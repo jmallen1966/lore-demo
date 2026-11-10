@@ -133,3 +133,36 @@ ended them, which is a sound reason, so that was left alone. Two decision points
 - A refusal or an exception inside an agent is recorded as `no_decision` and is not cached.
 
 **Model calls so far.** 520 calls; 1,799,485 input and 264,598 output tokens.
+
+## Milestone 3: API and first screens (done)
+
+**Built.** FastAPI app over the index (`engine/lore/api/app.py`): status (model, store, call counter,
+each agent's adapter), incidents with baseline match rate per agent, replay view per incident, agent
+and condition, the evidence endpoint (every raw record entry flagged `hidden` when after the
+cutoff), and "Run live" (one decision point without the cache, judged, returned beside the stored
+result and never written over it). The interface shell (left menu, persistent **Synthetic data**
+label in the top bar and the menu, the call counter) and the Incidents and Replay screens: the
+incident timeline with its decision points placed at their cutoffs; for each, the agent's decision
+and rationale, the team's decision, the verdict as a word with colour as a second cue, the judge's
+reason, any block with the rule card and the second decision, when the cached result was computed,
+and "Run live". The evidence panel shows alert, chat, timeline and telemetry, with a cutoff line and
+everything after it greyed out and labelled "hidden from agent". `lore serve` serves the built
+interface and the API on one port.
+
+**Checks** (server started in the background, requests made, server stopped).
+- `npm run build`: no type errors.
+- `/api/status`, `/api/incidents` (18 incidents with baseline rates), `/api/replay/INC-004`
+  (four decision points with stored decisions, verdicts and computed-at times), `/` and a deep link
+  (200) all load from the real run.
+- `/api/evidence/INC-004/act`: 18 chat messages visible, 14 flagged hidden, including the key
+  message at 16:31:10.
+- "Run live" on INC-004 act for Vendor A: a fresh decision in about 12 seconds (3 model calls). It
+  came back as `page_team dba` where the stored result is `failover_database payments-db`, which
+  shows that it is a real call and that runs vary. The stored result was unchanged afterwards.
+
+**Decisions the brief did not settle.**
+- Routing is by URL hash (`#/replay/INC-004?agent=vendor_b&condition=with_cards&dp=act`), so links
+  can be shared and the server needs no route table.
+- Live results are not stored in the index; they are shown and discarded.
+
+**Model calls so far.** 523 calls.
