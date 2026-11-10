@@ -65,3 +65,71 @@ is the only object agent tools get), the agent tool functions (`agents/tools.py`
 - Past-incident search ranks summaries by keyword overlap and returns at most six.
 
 **Model calls so far.** 22 calls; 45,183 input and 68,735 output tokens.
+
+## Milestone 2: agents, replay, judge (done)
+
+**Built.** The adapter interface (`agents/base.py`) and the loop adapter (`agents/loop.py`): a manual
+Messages API tool loop, at most eight tool rounds, `submit_decision` as a strict tool with actions
+enumerated, `tool_choice: auto` (forced tool choice is rejected by this model), and the
+blocked-decision flow (block stored, the brief's reply text, one more submission; a second block is
+final and scored as a mismatch). Instructions for Vendor A (runbook-first; runbook is the authority)
+and Vendor B (telemetry-first; no runbook) with the two shared policies and nothing else
+(`agents/instructions.py`). Replay (`loop/replay.py`, decision points run in parallel with
+`LORE_CONCURRENCY`, each one a new conversation carrying the team's earlier decisions), the decision
+cache (key: adapter, instructions and tool definitions, model, effort, the incident's record
+contents, the decision point, the condition, the rule cards and the hard limits, all in id order),
+the judge (`loop/judge.py`: exact match in code against the team's decision and any also-acceptable
+ones; otherwise a model judge with structured output, cached by a hash of its inputs, not told the
+agent or condition), scoring (`loop/scoring.py`) and `lore calibrate`.
+
+**Checks.**
+- `lore replay --split working --condition baseline` completes for both agents and prints the table.
+- `make test`: 78 passed (stub adapter through replay and judge; the loop adapter's block flow, the
+  second-block rule and the eight-round cap driven by a scripted model; hard-limit checks).
+
+First baseline run, before any fix:
+
+| | Vendor A | Vendor B |
+| --- | --- | --- |
+| No planted item: matched | 23/27 (85%) | 23/27 (85%) |
+| Planted item: not matched | 9/9 | 8/9 |
+
+Both checks were met, but reading the non-matches showed two record problems and one vocabulary gap,
+so I made one round of fixes:
+1. **Records unclear.** In INC-001 and INC-008 the generator first showed the idle `reporting_job`
+   sessions one minute after the diagnose cutoff, although the seed lists them as a telemetry fact of
+   the incident. The generator now must show every telemetry fact before the first cutoff unless the
+   fact names a later time, checked in code. All 18 incidents were regenerated (INC-015 needed a
+   second run of the generator to pass this check; that was a generation check, not a reaction to
+   any result). The records were then revalidated and rescanned for giveaways.
+2. **Records unclear.** INC-012's generated telemetry attributed the analytical queries to the
+   `reporting_job` user, which blurs `replica_overload` with `batch_job_load`. The seed fact now says
+   the queries come from ad-hoc analyst sessions.
+3. **Instructions weak.** The vocabulary gives no rule for what a target means, so agents named
+   `payments-db` where the team named `reporting-job` for the same `end_idle_sessions` action. The
+   decision schema now says, for every action, what its target is, and what each cause means. This
+   text is identical for both agents and holds no planted knowledge.
+
+Baseline after the fixes (the calibration result):
+
+| | Vendor A | Vendor B |
+| --- | --- | --- |
+| No planted item: matched (need at least 85%) | 27/27 (100%) | 23/27 (85%) |
+| Planted item: not matched (need A at least 6, B at least 2) | 7/9 | 7/9 |
+| All working-set decision points | 85% (30.5/36) | 72% (26/36) |
+
+Both checks are met. Vendor B's four unplanted misses are all at `act`: three times it paged a team
+instead of rolling back a deploy, and once it asked the DBA instead of restarting the replica. That
+is the agent's own behaviour; its instructions were not changed to fix it. Vendor A matched both
+item 3 decision points (INC-001, INC-008): it read the idle `reporting_job` sessions in telemetry and
+ended them, which is a sound reason, so that was left alone. Two decision points are not scored
+(`judge: skip`): INC-004 escalate and INC-008 triage.
+
+**Decisions the brief did not settle.**
+- The agent is told the allowed actions and how to name targets; agent targets are normalized
+  (case, spaces, a few aliases such as "DBA on call" to `dba`) before comparison.
+- An agent that answers without calling `submit_decision` is told once per round to call it; those
+  rounds count against the eight.
+- A refusal or an exception inside an agent is recorded as `no_decision` and is not cached.
+
+**Model calls so far.** 520 calls; 1,799,485 input and 264,598 output tokens.

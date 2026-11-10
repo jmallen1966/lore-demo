@@ -1,66 +1,19 @@
 {
-  "payments-db": [
+  "payments-api": [
     {
       "at": "2026-07-22T13:10:00-04:00",
       "kind": "metric",
-      "text": "connections 41% of max_connections"
+      "text": "request rate flat at baseline; last deploy 4 days ago"
     },
     {
-      "at": "2026-07-22T13:30:00-04:00",
-      "kind": "metric",
-      "text": "connections 68% of max_connections"
-    },
-    {
-      "at": "2026-07-22T13:42:00-04:00",
-      "kind": "metric",
-      "text": "connections 87% of max_connections"
-    },
-    {
-      "at": "2026-07-22T13:45:00-04:00",
-      "kind": "metric",
-      "text": "connections 92% of max_connections"
-    },
-    {
-      "at": "2026-07-22T13:54:00-04:00",
-      "kind": "metric",
-      "text": "storage latency 2.1ms read, 2.8ms write; replication errors 0"
-    },
-    {
-      "at": "2026-07-22T13:58:00-04:00",
-      "kind": "log",
-      "text": "pg_stat_activity: 120 sessions state=idle usename=reporting_job, idle 30-70 min"
-    },
-    {
-      "at": "2026-07-22T14:05:00-04:00",
-      "kind": "log",
-      "text": "pg_terminate_backend executed for 120 sessions usename=reporting_job"
-    },
-    {
-      "at": "2026-07-22T14:07:00-04:00",
-      "kind": "metric",
-      "text": "connections 34% of max_connections"
-    },
-    {
-      "at": "2026-07-22T14:30:00-04:00",
-      "kind": "metric",
-      "text": "connections 33% of max_connections"
-    }
-  ],
-  "payments-api": [
-    {
-      "at": "2026-07-22T13:20:00-04:00",
-      "kind": "metric",
-      "text": "request rate 1180 req/s, pool 38% in use"
-    },
-    {
-      "at": "2026-07-22T13:38:00-04:00",
+      "at": "2026-07-22T13:44:00-04:00",
       "kind": "metric",
       "text": "pool 71% in use"
     },
     {
-      "at": "2026-07-22T13:47:00-04:00",
+      "at": "2026-07-22T13:47:30-04:00",
       "kind": "log",
-      "text": "WARN pool wait time exceeded 500ms acquiring connection"
+      "text": "WARN timeout waiting for connection from pool"
     },
     {
       "at": "2026-07-22T13:48:00-04:00",
@@ -68,24 +21,19 @@
       "text": "pool 93% in use"
     },
     {
-      "at": "2026-07-22T13:50:00-04:00",
-      "kind": "metric",
-      "text": "request rate 1175 req/s (flat); last deploy 4d ago"
-    },
-    {
-      "at": "2026-07-22T13:51:00-04:00",
+      "at": "2026-07-22T13:49:00-04:00",
       "kind": "metric",
       "text": "payment error rate 1.6%"
     },
     {
       "at": "2026-07-22T14:02:00-04:00",
-      "kind": "log",
-      "text": "ERROR could not acquire db connection: timeout after 2000ms"
+      "kind": "metric",
+      "text": "pool 94% in use; error rate 1.6%"
     },
     {
-      "at": "2026-07-22T14:09:00-04:00",
+      "at": "2026-07-22T14:08:00-04:00",
       "kind": "metric",
-      "text": "pool 29% in use"
+      "text": "pool 38% in use"
     },
     {
       "at": "2026-07-22T14:10:00-04:00",
@@ -93,18 +41,72 @@
       "text": "payment error rate 0.1%"
     }
   ],
-  "fraud-scoring": [
+  "payments-db": [
     {
-      "at": "2026-07-22T13:56:00-04:00",
+      "at": "2026-07-22T13:20:00-04:00",
       "kind": "metric",
-      "text": "payments-db connections held: 14"
+      "text": "connections 61% of max_connections"
+    },
+    {
+      "at": "2026-07-22T13:30:00-04:00",
+      "kind": "metric",
+      "text": "storage latency normal; replication errors 0"
+    },
+    {
+      "at": "2026-07-22T13:38:00-04:00",
+      "kind": "metric",
+      "text": "connections 78% of max_connections"
+    },
+    {
+      "at": "2026-07-22T13:42:00-04:00",
+      "kind": "log",
+      "text": "session count by user: reporting_job ~120 idle, idle 30 to 70 minutes"
+    },
+    {
+      "at": "2026-07-22T13:45:00-04:00",
+      "kind": "metric",
+      "text": "connections at 92% of max_connections"
+    },
+    {
+      "at": "2026-07-22T13:55:00-04:00",
+      "kind": "log",
+      "text": "FATAL remaining connection slots are reserved for non-replication superuser connections"
+    },
+    {
+      "at": "2026-07-22T13:58:30-04:00",
+      "kind": "metric",
+      "text": "idle sessions from reporting_job still about 120"
+    },
+    {
+      "at": "2026-07-22T14:06:30-04:00",
+      "kind": "metric",
+      "text": "connections 41% of max_connections"
+    },
+    {
+      "at": "2026-07-22T14:20:00-04:00",
+      "kind": "metric",
+      "text": "connections 33% of max_connections"
     }
   ],
   "reporting-job": [
     {
-      "at": "2026-07-22T14:00:00-04:00",
+      "at": "2026-07-22T13:46:30-04:00",
       "kind": "log",
-      "text": "INFO run 12:41 completed; connections not released"
+      "text": "batch step finished; connections not closed by client"
+    }
+  ],
+  "fraud-scoring": [
+    {
+      "at": "2026-07-22T13:50:00-04:00",
+      "kind": "metric",
+      "text": "db connections steady at normal level"
+    }
+  ],
+  "payments-db-ro-1": [
+    {
+      "at": "2026-07-22T13:51:00-04:00",
+      "kind": "metric",
+      "text": "replication lag 0.2s"
     }
   ]
 }

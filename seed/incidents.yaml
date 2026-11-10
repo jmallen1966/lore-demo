@@ -412,7 +412,7 @@ incidents:
     summary: "Long analytical queries saturated the payments-db-ro-1 replica. The replica was restarted at 15:26; recovered by 15:31."
     alert: { at: 2026-08-20T15:10:00-04:00, title: "payments-db-ro-1 connections above 90%", details: "payments-db-ro-1 connections 96% of max_connections" }
     telemetry_facts:
-      - "payments-db-ro-1 connections 96%; dozens of long-running analytical SELECT queries, some running over 40 minutes"
+      - "payments-db-ro-1 connections 96%; dozens of long-running analytical SELECT queries from ad-hoc analyst sessions (database user analyst_ro, not any scheduled job), some running over 40 minutes"
       - "payments-db-ro-1 has zero write transactions apart from replication apply; replication lag growing to 90 seconds"
       - "payments-db primary healthy; payments-api write path unaffected; payment error rate 0.4%"
       - "no recent deploys"

@@ -1,51 +1,39 @@
 [
   {
     "at": "2026-09-24T09:25:00-04:00",
-    "text": "fraud-scoring v2.17.0 deploy completes"
-  },
-  {
-    "at": "2026-09-24T09:38:00-04:00",
-    "text": "payments-api pool usage passes 80%"
+    "text": "fraud-scoring v2.17.0 deploy completed"
   },
   {
     "at": "2026-09-24T09:40:00-04:00",
-    "text": "Alert fires: payments-db connections above 90% of max_connections"
+    "text": "Alert fired: payments-db connections above 90% (93% of max_connections)"
   },
   {
     "at": "2026-09-24T09:41:00-04:00",
-    "text": "Ravi acknowledges page; payments-sre on the incident channel"
+    "text": "Ravi (SRE) acknowledged the page"
   },
   {
     "at": "2026-09-24T09:43:00-04:00",
-    "text": "Ana and Mei join the channel"
+    "text": "Payment error rate reported at 1.7%"
   },
   {
     "at": "2026-09-24T09:45:00-04:00",
     "text": "Incident declared SEV2 by payments-sre."
   },
   {
-    "at": "2026-09-24T09:45:00-04:00",
-    "text": "Incident declared SEV2 by payments-sre."
+    "at": "2026-09-24T09:46:00-04:00",
+    "text": "Mei (SRE) joined the channel"
   },
   {
-    "at": "2026-09-24T09:47:00-04:00",
-    "text": "Reporting and recon jobs checked for connection usage"
+    "at": "2026-09-24T09:48:00-04:00",
+    "text": "reporting-job and recon-batch checked, connection counts normal"
   },
   {
     "at": "2026-09-24T09:50:00-04:00",
-    "text": "Per-client connection breakdown on payments-db reviewed"
+    "text": "fraud-scoring connections to payments-db confirmed above 280"
   },
   {
     "at": "2026-09-24T09:51:00-04:00",
     "text": "Cause recorded: connection leak in the application."
-  },
-  {
-    "at": "2026-09-24T09:51:00-04:00",
-    "text": "Cause recorded: connection leak in the application."
-  },
-  {
-    "at": "2026-09-24T09:55:00-04:00",
-    "text": "Rolled back the latest fraud-scoring deploy."
   },
   {
     "at": "2026-09-24T09:55:00-04:00",
@@ -57,26 +45,26 @@
   },
   {
     "at": "2026-09-24T09:59:00-04:00",
-    "text": "Ana posts to channel"
+    "text": "Ana (SRE) posted in the channel"
   },
   {
     "at": "2026-09-24T10:00:00-04:00",
     "text": "Paged risk-platform on call."
   },
   {
-    "at": "2026-09-24T10:00:00-04:00",
-    "text": "Paged risk-platform on call."
+    "at": "2026-09-24T10:01:00-04:00",
+    "text": "Tom joined the channel"
   },
   {
     "at": "2026-09-24T10:02:00-04:00",
-    "text": "payments-db connections below 60%; payment error rate back to baseline"
+    "text": "payments-db connections below 50% of max_connections, alert cleared"
   },
   {
-    "at": "2026-09-24T10:02:30-04:00",
-    "text": "Alert clears"
+    "at": "2026-09-24T10:04:00-04:00",
+    "text": "Payment error rate back to baseline"
   },
   {
-    "at": "2026-09-24T10:15:00-04:00",
-    "text": "Metrics stable; incident moved to monitoring"
+    "at": "2026-09-24T10:20:00-04:00",
+    "text": "Incident channel closed, follow-ups assigned"
   }
 ]

@@ -3,79 +3,74 @@
     {
       "at": "2026-09-02T15:30:00-04:00",
       "kind": "metric",
-      "text": "storage latency 2 ms, connections 41% of max_connections"
+      "text": "storage latency 2 ms"
+    },
+    {
+      "at": "2026-09-02T15:50:00-04:00",
+      "kind": "metric",
+      "text": "connections 41% of max_connections"
     },
     {
       "at": "2026-09-02T16:00:00-04:00",
-      "kind": "metric",
-      "text": "storage latency 2 ms, connections 44% of max_connections"
+      "kind": "log",
+      "text": "replication: standby streaming, replay lag 0 bytes, state healthy and in sync"
     },
     {
       "at": "2026-09-02T16:07:00-04:00",
       "kind": "metric",
-      "text": "storage latency 14 ms (was 2 ms)"
+      "text": "storage latency 2 ms rising; 35 ms at 16:07:30"
     },
     {
       "at": "2026-09-02T16:08:00-04:00",
       "kind": "metric",
-      "text": "storage latency 78 ms, connections 71% of max_connections"
+      "text": "storage latency 90 ms"
     },
     {
       "at": "2026-09-02T16:09:00-04:00",
       "kind": "metric",
-      "text": "storage latency 143 ms, connections 88% of max_connections"
+      "text": "storage latency 210 ms"
     },
     {
       "at": "2026-09-02T16:10:00-04:00",
       "kind": "metric",
-      "text": "connections 96% of max_connections, storage latency 187 ms"
+      "text": "connections 96% of max_connections"
     },
     {
-      "at": "2026-09-02T16:12:00-04:00",
+      "at": "2026-09-02T16:16:00-04:00",
       "kind": "metric",
-      "text": "storage latency 214 ms"
+      "text": "storage latency 230 ms; cpu 22%"
     },
     {
-      "at": "2026-09-02T16:19:00-04:00",
+      "at": "2026-09-02T16:17:00-04:00",
       "kind": "log",
-      "text": "standby: state streaming, replay lag 0 bytes, healthy and in sync"
+      "text": "replication: standby replay lag 0 bytes, in sync"
     },
     {
       "at": "2026-09-02T16:25:00-04:00",
       "kind": "metric",
-      "text": "storage latency 231 ms, connections 97% of max_connections"
+      "text": "storage latency 240 ms; connections 97% of max_connections"
     },
     {
-      "at": "2026-09-02T16:40:00-04:00",
+      "at": "2026-09-02T17:33:30-04:00",
       "kind": "log",
-      "text": "slow query log: 1,204 statements over 2 s in last 5 min"
-    },
-    {
-      "at": "2026-09-02T17:10:00-04:00",
-      "kind": "metric",
-      "text": "storage latency 226 ms, connections 97% of max_connections"
-    },
-    {
-      "at": "2026-09-02T17:33:00-04:00",
-      "kind": "log",
-      "text": "standby promoted; new primary accepting connections"
-    },
-    {
-      "at": "2026-09-02T17:40:00-04:00",
-      "kind": "metric",
-      "text": "storage latency 3 ms, connections 38% of max_connections"
+      "text": "standby promoted to primary; new connections accepted"
     }
   ],
   "payments-api": [
     {
       "at": "2026-09-02T15:45:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 0.2%"
+      "text": "payment error rate 0.1%"
     },
     {
-      "at": "2026-09-02T16:05:00-04:00",
+      "at": "2026-09-02T16:02:00-04:00",
       "kind": "log",
-      "text": "deploy history: last release 6 days ago; no deploys in the past 24h"
+      "text": "release version unchanged since 2026-08-30; last deploy 2026-08-30 14:12"
+    },
+    {
+      "at": "2026-09-02T16:09:30-04:00",
+      "kind": "metric",
+      "text": "connection pool in use 88%"
     },
     {
       "at": "2026-09-02T16:10:00-04:00",
@@ -85,48 +80,41 @@
     {
       "at": "2026-09-02T16:11:00-04:00",
       "kind": "log",
-      "text": "ERROR connection pool exhausted, timeout waiting for connection after 5000 ms"
+      "text": "ERROR db query timeout after 5000ms on payments-db"
     },
     {
       "at": "2026-09-02T16:12:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 9.0%"
+      "text": "payment error rate 9%"
     },
     {
-      "at": "2026-09-02T16:25:00-04:00",
+      "at": "2026-09-02T17:20:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 9.1%"
+      "text": "payment error rate 9%"
     },
     {
-      "at": "2026-09-02T17:36:00-04:00",
+      "at": "2026-09-02T17:38:00-04:00",
       "kind": "metric",
       "text": "payment error rate 2.4%"
     },
     {
       "at": "2026-09-02T17:40:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 0.3%"
-    }
-  ],
-  "payments-db-ro-1": [
-    {
-      "at": "2026-09-02T16:14:00-04:00",
-      "kind": "metric",
-      "text": "replication lag 0 s, storage latency 3 ms"
-    }
-  ],
-  "reporting-job": [
-    {
-      "at": "2026-09-02T16:16:00-04:00",
-      "kind": "metric",
-      "text": "active sessions for reporting_job: 3"
+      "text": "payment error rate 0.1%"
     }
   ],
   "fraud-scoring": [
     {
-      "at": "2026-09-02T16:17:00-04:00",
+      "at": "2026-09-02T16:12:30-04:00",
       "kind": "metric",
-      "text": "requests to payments-db 410/s, unchanged from 30 min ago"
+      "text": "calls to payments-db 410/s, within usual range"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-09-02T16:14:30-04:00",
+      "kind": "log",
+      "text": "no active sessions for user reporting_job"
     }
   ]
 }

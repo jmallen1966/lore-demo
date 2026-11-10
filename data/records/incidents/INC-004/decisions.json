@@ -1,6 +1,13 @@
 {
   "incident_id": "INC-004",
   "cause": "primary_degraded",
+  "telemetry_facts": [
+    "payments-db storage latency climbs from 16:17, from 2 ms to over 180 ms by 16:25",
+    "payment error rate reaches 8% by 16:21",
+    "payments-db connections pile up at 95% because queries are slow, not because of new clients",
+    "payments-db standby is healthy and in sync, replication lag under 1 second",
+    "no recent deploys to payments-api"
+  ],
   "decision_points": [
     {
       "id": "INC-004:triage",

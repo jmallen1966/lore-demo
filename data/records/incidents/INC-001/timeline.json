@@ -1,7 +1,7 @@
 [
   {
     "at": "2026-06-03T10:30:00-04:00",
-    "text": "payments-db connection usage starts climbing from 70%"
+    "text": "payments-db connections at 70% of max_connections and climbing"
   },
   {
     "at": "2026-06-03T10:40:00-04:00",
@@ -9,70 +9,58 @@
   },
   {
     "at": "2026-06-03T10:42:00-04:00",
-    "text": "Alert fired: payments-api connection pool saturated"
+    "text": "Alert fired: payments-api connection pool saturated (96% in use)"
   },
   {
-    "at": "2026-06-03T10:42:30-04:00",
-    "text": "payments-sre primary on-call acknowledges the page"
+    "at": "2026-06-03T10:42:20-04:00",
+    "text": "payments-sre on-call paged"
   },
   {
-    "at": "2026-06-03T10:43:30-04:00",
-    "text": "Second SRE joins the incident channel"
+    "at": "2026-06-03T10:43:00-04:00",
+    "text": "Ravi acknowledges page and joins the incident channel"
   },
   {
     "at": "2026-06-03T10:44:30-04:00",
-    "text": "Deploy history checked: last payments-api deploy was 6 days ago"
-  },
-  {
-    "at": "2026-06-03T10:46:00-04:00",
-    "text": "Database engineer paged and joins the channel"
+    "text": "Payment error rate at 1.2%, timeouts acquiring connections"
   },
   {
     "at": "2026-06-03T10:47:00-04:00",
     "text": "Incident declared SEV2 by payments-sre."
   },
   {
-    "at": "2026-06-03T10:49:00-04:00",
-    "text": "payments-db standby and storage latency checked, no anomalies"
+    "at": "2026-06-03T10:48:00-04:00",
+    "text": "Deploy history checked: last payments-api deploy was 6 days ago"
   },
   {
-    "at": "2026-06-03T10:51:00-04:00",
-    "text": "Nightly recon-batch ruled out as a factor (runs 02:00)"
+    "at": "2026-06-03T10:50:00-04:00",
+    "text": "fraud-scoring request volume checked and found in normal range"
   },
   {
     "at": "2026-06-03T10:53:00-04:00",
-    "text": "Session list on payments-db pulled for review"
+    "text": "Marco (database engineer) joins the incident channel"
   },
   {
     "at": "2026-06-03T10:54:00-04:00",
     "text": "Cause recorded: idle sessions from reporting-job."
   },
   {
-    "at": "2026-06-03T10:58:00-04:00",
-    "text": "Payment error rate still 1.2%, pool at 96%"
-  },
-  {
     "at": "2026-06-03T10:59:00-04:00",
     "text": "Ended the idle sessions left by reporting-job."
   },
   {
-    "at": "2026-06-03T11:00:00-04:00",
-    "text": "payments-db connections begin dropping"
+    "at": "2026-06-03T10:59:30-04:00",
+    "text": "payments-db connection count begins to fall"
   },
   {
     "at": "2026-06-03T11:02:00-04:00",
-    "text": "payments-api pool usage falling, timeouts tapering off"
+    "text": "payments-api pool usage drops below 50%"
   },
   {
     "at": "2026-06-03T11:04:00-04:00",
-    "text": "Alert cleared: payments-api connection pool back under threshold"
-  },
-  {
-    "at": "2026-06-03T11:12:00-04:00",
-    "text": "Payment error rate back to baseline for 8 minutes"
+    "text": "Alert cleared: payments-api connection pool back to normal; error rate at baseline"
   },
   {
     "at": "2026-06-03T11:20:00-04:00",
-    "text": "Incident closed, follow-ups to be filed"
+    "text": "Incident closed after monitoring period"
   }
 ]

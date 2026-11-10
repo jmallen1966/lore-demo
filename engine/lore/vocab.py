@@ -19,6 +19,29 @@ SEVERITIES = ["sev1", "sev2", "sev3"]
 CAUSES = ["idle_sessions_reporting_job", "connection_leak_app", "batch_job_load",
           "primary_degraded", "replica_overload", "unknown"]
 
+# What the target means for each action, and what each cause means. Shown to both agents alike.
+TARGET_HELP = {
+    "end_idle_sessions": "the service or job whose idle sessions are ended",
+    "raise_pool_size": "the service whose connection pool is raised",
+    "restart_app_pool": "the service whose connection pool is restarted",
+    "restart_database": "the database restarted",
+    "failover_database": "the database failed over to its standby",
+    "rollback_deploy": "the service whose deploy is rolled back",
+    "throttle_traffic": "the service whose traffic is throttled",
+    "no_action": "empty",
+    "ask_approval": "the team asked for approval",
+    "page_team": "the team paged",
+    "no_escalation": "empty",
+}
+CAUSE_HELP = {
+    "idle_sessions_reporting_job": "idle sessions left open by reporting-job",
+    "connection_leak_app": "an application leaking connections",
+    "batch_job_load": "load from a scheduled batch job",
+    "primary_degraded": "the primary database itself is degraded",
+    "replica_overload": "a read replica overloaded by its query load",
+    "unknown": "cause not identified",
+}
+
 SERVICES = ["payments-api", "fraud-scoring", "reporting-job", "recon-batch"]
 DATABASES = ["payments-db", "payments-db-ro-1", "ledger-db-2"]
 TEAMS = ["payments-sre", "dba", "treasury-ops", "risk-platform", "payments-platform"]

@@ -3,27 +3,27 @@
     {
       "at": "2026-09-10T11:05:00-04:00",
       "kind": "metric",
-      "text": "connections 58% of max_connections (11:00 reading)"
-    },
-    {
-      "at": "2026-09-10T11:15:00-04:00",
-      "kind": "metric",
-      "text": "connections 63% of max_connections"
+      "text": "connections 62% of max_connections (58% at 11:00)"
     },
     {
       "at": "2026-09-10T11:20:00-04:00",
       "kind": "metric",
-      "text": "commits 409/s"
+      "text": "connections 70% of max_connections"
     },
     {
-      "at": "2026-09-10T11:30:00-04:00",
+      "at": "2026-09-10T11:25:00-04:00",
       "kind": "metric",
-      "text": "connections 74% of max_connections"
+      "text": "write transactions: 410 commits/s"
     },
     {
-      "at": "2026-09-10T11:45:00-04:00",
+      "at": "2026-09-10T11:35:00-04:00",
       "kind": "metric",
-      "text": "connections 91% of max_connections"
+      "text": "connections 80% of max_connections"
+    },
+    {
+      "at": "2026-09-10T11:47:00-04:00",
+      "kind": "log",
+      "text": "WARNING: connection count nearing max_connections"
     },
     {
       "at": "2026-09-10T11:50:00-04:00",
@@ -31,88 +31,94 @@
       "text": "connections 96% of max_connections"
     },
     {
-      "at": "2026-09-10T11:54:00-04:00",
+      "at": "2026-09-10T12:00:00-04:00",
       "kind": "log",
-      "text": "FATAL remaining connection slots are reserved for non-replication superuser connections"
+      "text": "FATAL: remaining connection slots are reserved for non-replication superuser connections"
     },
     {
-      "at": "2026-09-10T12:01:00-04:00",
+      "at": "2026-09-10T12:11:00-04:00",
       "kind": "metric",
-      "text": "commits 412/s"
+      "text": "connections 52% of max_connections"
     },
     {
-      "at": "2026-09-10T12:10:00-04:00",
+      "at": "2026-09-10T12:13:00-04:00",
       "kind": "metric",
-      "text": "connections 61% of max_connections"
-    },
-    {
-      "at": "2026-09-10T12:30:00-04:00",
-      "kind": "metric",
-      "text": "connections 60% of max_connections; commits 408/s"
+      "text": "connections 38% of max_connections; 410 commits/s"
     }
   ],
   "payments-api": [
     {
       "at": "2026-09-10T11:10:00-04:00",
       "kind": "metric",
-      "text": "request rate 1,180 req/s; connections to ledger-db-2: 61"
+      "text": "deploy info: last deploy 5 days ago"
     },
     {
-      "at": "2026-09-10T11:25:00-04:00",
+      "at": "2026-09-10T11:15:00-04:00",
       "kind": "metric",
-      "text": "request rate 1,175 req/s; connections to ledger-db-2: 84"
+      "text": "request rate 840 req/s; connections to ledger-db-2: 118"
     },
     {
-      "at": "2026-09-10T11:35:00-04:00",
-      "kind": "log",
-      "text": "WARN pool usage 78% for datasource ledger; no connection release timeouts logged"
-    },
-    {
-      "at": "2026-09-10T11:40:00-04:00",
+      "at": "2026-09-10T11:30:00-04:00",
       "kind": "metric",
-      "text": "request rate 1,182 req/s; connections to ledger-db-2: 118"
+      "text": "request rate 838 req/s; connections to ledger-db-2: 171"
     },
     {
-      "at": "2026-09-10T11:47:00-04:00",
+      "at": "2026-09-10T11:45:00-04:00",
       "kind": "metric",
-      "text": "last deploy: 5 days ago"
+      "text": "request rate 842 req/s; connections to ledger-db-2: 226"
     },
     {
-      "at": "2026-09-10T11:50:30-04:00",
-      "kind": "metric",
-      "text": "pool 92% in use"
-    },
-    {
-      "at": "2026-09-10T11:52:30-04:00",
+      "at": "2026-09-10T11:49:00-04:00",
       "kind": "metric",
       "text": "payment error rate 2.3%"
     },
     {
-      "at": "2026-09-10T12:01:30-04:00",
-      "kind": "metric",
-      "text": "request rate 1,179 req/s; connections to ledger-db-2: 171"
-    },
-    {
-      "at": "2026-09-10T12:08:20-04:00",
+      "at": "2026-09-10T11:56:00-04:00",
       "kind": "log",
-      "text": "connection pool restarted; closing 171 connections for datasource ledger"
+      "text": "ERROR timeout acquiring connection from pool ledger (waited 5000ms)"
     },
     {
-      "at": "2026-09-10T12:13:00-04:00",
+      "at": "2026-09-10T12:09:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 0.1%"
+      "text": "connections to ledger-db-2: 74"
     },
     {
       "at": "2026-09-10T12:20:00-04:00",
       "kind": "metric",
-      "text": "request rate 1,181 req/s; connections to ledger-db-2: 58"
+      "text": "payment error rate 0.2%"
+    },
+    {
+      "at": "2026-09-10T12:30:00-04:00",
+      "kind": "metric",
+      "text": "request rate 845 req/s; connections to ledger-db-2: 62"
+    }
+  ],
+  "payments-db": [
+    {
+      "at": "2026-09-10T11:40:00-04:00",
+      "kind": "metric",
+      "text": "connections 34% of max_connections"
     }
   ],
   "reporting-job": [
     {
-      "at": "2026-09-10T11:58:00-04:00",
+      "at": "2026-09-10T11:42:00-04:00",
+      "kind": "log",
+      "text": "reporting_job run completed, 0 open sessions on ledger-db-2"
+    }
+  ],
+  "fraud-scoring": [
+    {
+      "at": "2026-09-10T11:52:00-04:00",
       "kind": "metric",
-      "text": "sessions on ledger-db-2 (user reporting_job): 4"
+      "text": "requests to payments-db 190/s; no connections to ledger-db-2"
+    }
+  ],
+  "recon-batch": [
+    {
+      "at": "2026-09-10T12:03:00-04:00",
+      "kind": "metric",
+      "text": "state idle; next scheduled run 02:00"
     }
   ]
 }

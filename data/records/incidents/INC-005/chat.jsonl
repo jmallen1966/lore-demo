@@ -1,27 +1,28 @@
-{"at": "2026-07-02T09:15:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db connections above 90%. 94% of max_connections. payments-api pool 88% in use"}
-{"at": "2026-07-02T09:16:40-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
-{"at": "2026-07-02T09:17:10-04:00", "author": "Ravi", "role": "SRE", "text": "payments-api pool is high but its own connection count looks normal"}
-{"at": "2026-07-02T09:17:50-04:00", "author": "Ana", "role": "SRE", "text": "joining. error rate?"}
-{"at": "2026-07-02T09:18:20-04:00", "author": "Ravi", "role": "SRE", "text": "1.8% and holding"}
-{"at": "2026-07-02T09:18:45-04:00", "author": "Mei", "role": "SRE", "text": "customers will start seeing declines if that grows"}
-{"at": "2026-07-02T09:19:30-04:00", "author": "Ana", "role": "SRE", "text": "this is user impact, we should treat it as a real incident"}
-{"at": "2026-07-02T09:20:10-04:00", "author": "alertbot", "role": "bot", "text": "Incident INC-005 opened"}
-{"at": "2026-07-02T09:21:00-04:00", "author": "Tom", "role": "DBA", "text": "checking payments-db. storage latency is fine"}
-{"at": "2026-07-02T09:21:40-04:00", "author": "Tom", "role": "DBA", "text": "no replication errors either, standby is caught up"}
-{"at": "2026-07-02T09:22:20-04:00", "author": "Mei", "role": "SRE", "text": "maybe the read replica is lagging and pushing load back?"}
-{"at": "2026-07-02T09:22:50-04:00", "author": "Tom", "role": "DBA", "text": "no, ro-1 is fine. not it"}
-{"at": "2026-07-02T09:23:15-04:00", "author": "Ravi", "role": "SRE", "text": "reporting-job runs about now, checking its sessions"}
-{"at": "2026-07-02T09:23:40-04:00", "author": "Ravi", "role": "SRE", "text": "reporting_job has a handful of conns, nothing odd. recon-batch isn't until 02:00 anyway"}
-{"at": "2026-07-02T09:24:30-04:00", "author": "Tom", "role": "DBA", "text": "top client by connection count is fraud-scoring, over 300 now"}
-{"at": "2026-07-02T09:25:00-04:00", "author": "Mei", "role": "SRE", "text": "it was 20 at 08:52. request rate is flat though"}
-{"at": "2026-07-02T09:25:30-04:00", "author": "Ravi", "role": "SRE", "text": "v2.14.0 went out at 08:50"}
-{"at": "2026-07-02T09:27:00-04:00", "author": "Ana", "role": "SRE", "text": "so connections climbing with flat traffic, timing lines up with the deploy"}
-{"at": "2026-07-02T09:28:30-04:00", "author": "Tom", "role": "DBA", "text": "i can raise max_connections but it only buys a few minutes"}
-{"at": "2026-07-02T09:31:00-04:00", "author": "Mei", "role": "SRE", "text": "rollout finished, watching the count"}
-{"at": "2026-07-02T09:32:30-04:00", "author": "Tom", "role": "DBA", "text": "fraud-scoring conns dropping, ~210"}
+{"at": "2026-07-02T09:15:00-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db connections above 90%. 94% of max_connections; payments-api pool 88% in use"}
+{"at": "2026-07-02T09:15:40-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-07-02T09:16:30-04:00", "author": "Ravi", "role": "SRE", "text": "db is at 94% of max. api pool at 88%"}
+{"at": "2026-07-02T09:17:10-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-api error rate above 1%"}
+{"at": "2026-07-02T09:17:50-04:00", "author": "Mei", "role": "SRE", "text": "joining"}
+{"at": "2026-07-02T09:18:20-04:00", "author": "Mei", "role": "SRE", "text": "is it the api leaking? it holds the pool"}
+{"at": "2026-07-02T09:18:50-04:00", "author": "Ravi", "role": "SRE", "text": "checking api connection count"}
+{"at": "2026-07-02T09:20:30-04:00", "author": "Ravi", "role": "SRE", "text": "api count looks normal actually. not the api"}
+{"at": "2026-07-02T09:21:10-04:00", "author": "Dmitri", "role": "DBA", "text": "here. checking storage and replication on the db"}
+{"at": "2026-07-02T09:21:50-04:00", "author": "Mei", "role": "SRE", "text": "reporting-job runs around now, anything from reporting_job user?"}
+{"at": "2026-07-02T09:22:40-04:00", "author": "Dmitri", "role": "DBA", "text": "reporting_job has a few sessions, nothing unusual. ruling it out"}
+{"at": "2026-07-02T09:23:10-04:00", "author": "Dmitri", "role": "DBA", "text": "storage latency fine, no replication errors. not an io problem"}
+{"at": "2026-07-02T09:23:40-04:00", "author": "Ravi", "role": "SRE", "text": "connections by client: fraud-scoring is the big one"}
+{"at": "2026-07-02T09:24:20-04:00", "author": "Mei", "role": "SRE", "text": "it was deployed at 08:50, climb starts 08:52. request rate flat"}
+{"at": "2026-07-02T09:25:30-04:00", "author": "Ana", "role": "SRE", "text": "joining, catching up"}
+{"at": "2026-07-02T09:27:00-04:00", "author": "Ana", "role": "SRE", "text": "so what do we do about the deploy"}
+{"at": "2026-07-02T09:27:40-04:00", "author": "Mei", "role": "SRE", "text": "restarting pods only buys time, it would climb again"}
+{"at": "2026-07-02T09:28:30-04:00", "author": "Dmitri", "role": "DBA", "text": "raising max_connections is risky on memory, i'd skip that"}
+{"at": "2026-07-02T09:31:00-04:00", "author": "Ravi", "role": "SRE", "text": "rollout of the previous version in progress"}
+{"at": "2026-07-02T09:32:30-04:00", "author": "Mei", "role": "SRE", "text": "fraud-scoring connections dropping"}
 {"at": "2026-07-02T09:34:00-04:00", "author": "Ana", "role": "SRE", "text": "Paging Risk Platform."}
 {"at": "2026-07-02T09:34:00-04:00", "author": "Ana", "role": "payments SRE", "text": "Paging Risk Platform."}
-{"at": "2026-07-02T09:36:30-04:00", "author": "Tom", "role": "DBA", "text": "down to ~80 and still falling"}
-{"at": "2026-07-02T09:38:10-04:00", "author": "Ravi", "role": "SRE", "text": "db under 60%, api pool normal"}
-{"at": "2026-07-02T09:42:20-04:00", "author": "Mei", "role": "SRE", "text": "error rate back to baseline"}
-{"at": "2026-07-02T09:50:30-04:00", "author": "Ana", "role": "SRE", "text": "alerts clear. keeping the channel open a bit longer"}
+{"at": "2026-07-02T09:35:30-04:00", "author": "Ravi", "role": "SRE", "text": "api pool coming down too"}
+{"at": "2026-07-02T09:36:40-04:00", "author": "Dmitri", "role": "DBA", "text": "db connections under 60% and falling"}
+{"at": "2026-07-02T09:38:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-db connections above 90%"}
+{"at": "2026-07-02T09:38:50-04:00", "author": "Mei", "role": "SRE", "text": "error rate back to baseline"}
+{"at": "2026-07-02T09:40:00-04:00", "author": "Ravi", "role": "SRE", "text": "keeping an eye on it for a while"}
+{"at": "2026-07-02T09:59:00-04:00", "author": "Ana", "role": "SRE", "text": "stable for 20 min, closing out"}

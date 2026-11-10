@@ -5,11 +5,11 @@
   },
   {
     "at": "2026-07-30T16:45:00-04:00",
-    "text": "Alert fired: payments-db connections above 90%"
+    "text": "Alert fired: payments-db connections above 90% (93% of max_connections), payment error rate 5.2%"
   },
   {
-    "at": "2026-07-30T16:46:00-04:00",
-    "text": "payments-sre on-call acknowledges page"
+    "at": "2026-07-30T16:45:40-04:00",
+    "text": "Ravi (SRE) acknowledges the page"
   },
   {
     "at": "2026-07-30T16:47:00-04:00",
@@ -32,6 +32,10 @@
     "text": "Cause recorded: degraded primary database."
   },
   {
+    "at": "2026-07-30T16:55:40-04:00",
+    "text": "One payments-api pod restarted; error rate unchanged"
+  },
+  {
     "at": "2026-07-30T16:58:00-04:00",
     "text": "Asked treasury-ops for approval before failing over."
   },
@@ -48,20 +52,20 @@
     "text": "Paged dba on call."
   },
   {
-    "at": "2026-07-30T17:06:00-04:00",
-    "text": "dba on call joins the incident channel"
+    "at": "2026-07-30T17:02:30-04:00",
+    "text": "Arjun (DBA) joins the incident channel"
   },
   {
-    "at": "2026-07-30T17:15:00-04:00",
-    "text": "Treasury-ops approval to fail over granted"
+    "at": "2026-07-30T17:30:20-04:00",
+    "text": "treasury-ops gives go-ahead for failover"
   },
   {
     "at": "2026-07-30T17:31:00-04:00",
-    "text": "Failover of payments-db to standby started and completed"
+    "text": "Failover of payments-db to standby started"
   },
   {
-    "at": "2026-07-30T17:35:00-04:00",
-    "text": "Payment error rate falling"
+    "at": "2026-07-30T17:33:00-04:00",
+    "text": "Standby promoted; payments-api reconnecting"
   },
   {
     "at": "2026-07-30T17:39:00-04:00",
@@ -69,6 +73,6 @@
   },
   {
     "at": "2026-07-30T17:50:00-04:00",
-    "text": "Incident closed, monitoring continues"
+    "text": "Incident closed after monitoring period"
   }
 ]

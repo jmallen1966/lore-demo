@@ -1,31 +1,29 @@
-{"at": "2026-07-15T13:30:00-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: ledger-db-2 connections above 90%. ledger-db-2 connections 95% of max_connections; payments-api pool 90% in use"}
-{"at": "2026-07-15T13:31:10-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
-{"at": "2026-07-15T13:31:50-04:00", "author": "Ravi", "role": "SRE", "text": "connections have been climbing since about 12:40, this isnt a spike"}
-{"at": "2026-07-15T13:32:30-04:00", "author": "Ravi", "role": "SRE", "text": "no deploy recently, last payments-api deploy was 9 days ago"}
-{"at": "2026-07-15T13:33:00-04:00", "author": "Dana", "role": "Support", "text": "seeing a couple of merchant tickets about failed payments, is this related?"}
-{"at": "2026-07-15T13:33:40-04:00", "author": "Ravi", "role": "SRE", "text": "probably. checking if reporting-job is hammering ledger-db-2 again"}
-{"at": "2026-07-15T13:34:20-04:00", "author": "Ravi", "role": "SRE", "text": "reporting-job isnt running right now, no reporting_job sessions. ruling that out"}
-{"at": "2026-07-15T13:35:00-04:00", "author": "Ravi", "role": "SRE", "text": "error rate is moving, going to declare this"}
-{"at": "2026-07-15T13:35:30-04:00", "author": "Ravi", "role": "SRE", "text": "recon-batch is 02:00 so not that either"}
-{"at": "2026-07-15T13:36:10-04:00", "author": "Dana", "role": "Support", "text": "thanks, will tell the ticket queue we have an incident"}
-{"at": "2026-07-15T13:37:00-04:00", "author": "Mei", "role": "SRE", "text": "joining. what do we know"}
-{"at": "2026-07-15T13:37:40-04:00", "author": "Ravi", "role": "SRE", "text": "ledger-db-2 at 95% conns, climbing steady for 50 min. no deploy, not reporting, not recon"}
-{"at": "2026-07-15T13:38:30-04:00", "author": "Mei", "role": "SRE", "text": "is fraud-scoring touching ledger-db-2? it calls payments-db iirc"}
-{"at": "2026-07-15T13:39:10-04:00", "author": "Ravi", "role": "SRE", "text": "fraud-scoring is on payments-db only, nothing on ledger. ruled out"}
-{"at": "2026-07-15T13:39:40-04:00", "author": "Dana", "role": "Support", "text": "error rate showing 1.9% on the dashboard"}
-{"at": "2026-07-15T13:40:30-04:00", "author": "Mei", "role": "SRE", "text": "request rate on payments-api is flat though"}
-{"at": "2026-07-15T13:41:00-04:00", "author": "Ravi", "role": "SRE", "text": "yeah and conns from payments-api keep growing, lots of them idle in transaction"}
-{"at": "2026-07-15T13:42:30-04:00", "author": "Mei", "role": "SRE", "text": "same shape as last time. ok"}
-{"at": "2026-07-15T13:43:00-04:00", "author": "Mei", "role": "SRE", "text": "we could raise max_connections on ledger-db-2 to buy time"}
-{"at": "2026-07-15T13:43:40-04:00", "author": "Ravi", "role": "SRE", "text": "that only delays it, and needs a restart"}
-{"at": "2026-07-15T13:44:10-04:00", "author": "Tomas", "role": "Senior SRE", "text": "just joined, reading back"}
-{"at": "2026-07-15T13:45:00-04:00", "author": "Mei", "role": "SRE", "text": "ledger-db-2 still at 96%"}
-{"at": "2026-07-15T13:45:30-04:00", "author": "Ravi", "role": "SRE", "text": "writes still flowing, commits steady"}
+{"at": "2026-07-15T13:30:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: ledger-db-2 connections above 90%. 95% of max_connections; payments-api pool 90% in use"}
+{"at": "2026-07-15T13:31:15-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-07-15T13:31:50-04:00", "author": "Ravi", "role": "SRE", "text": "connections have been climbing for almost an hour, not a spike"}
+{"at": "2026-07-15T13:32:30-04:00", "author": "Dana", "role": "SRE", "text": "joining. error rate is up a bit, 1.9% on payments"}
+{"at": "2026-07-15T13:33:00-04:00", "author": "Ravi", "role": "SRE", "text": "was there a deploy today?"}
+{"at": "2026-07-15T13:33:25-04:00", "author": "Dana", "role": "SRE", "text": "checking"}
+{"at": "2026-07-15T13:33:50-04:00", "author": "Dana", "role": "SRE", "text": "no. payments-api last deployed 9 days ago"}
+{"at": "2026-07-15T13:34:30-04:00", "author": "Ravi", "role": "SRE", "text": "customers are seeing failures, i think this needs to be an incident"}
+{"at": "2026-07-15T13:35:05-04:00", "author": "Priya", "role": "Incident Commander", "text": "ok i'm taking IC"}
+{"at": "2026-07-15T13:35:40-04:00", "author": "Priya", "role": "Incident Commander", "text": "ravi, can you check whether anything batch-like is holding connections"}
+{"at": "2026-07-15T13:36:45-04:00", "author": "Ravi", "role": "SRE", "text": "reporting_job has a few, recon-batch isn't running till 02:00. not them"}
+{"at": "2026-07-15T13:37:30-04:00", "author": "Dana", "role": "SRE", "text": "write rate on ledger-db-2 looks normal, ~380 commits/s"}
+{"at": "2026-07-15T13:38:20-04:00", "author": "Marcus", "role": "Support", "text": "seeing a few merchant tickets about declined payments"}
+{"at": "2026-07-15T13:39:10-04:00", "author": "Dana", "role": "SRE", "text": "is fraud-scoring doing anything odd? it talks to payments-db"}
+{"at": "2026-07-15T13:39:50-04:00", "author": "Ravi", "role": "SRE", "text": "fraud-scoring is flat, and it's on payments-db anyway. ruling out"}
+{"at": "2026-07-15T13:40:30-04:00", "author": "Dana", "role": "SRE", "text": "by client, payments-api connections are growing in a straight line"}
+{"at": "2026-07-15T13:41:00-04:00", "author": "Dana", "role": "SRE", "text": "request rate is flat though, so it isn't load"}
+{"at": "2026-07-15T13:41:30-04:00", "author": "Ravi", "role": "SRE", "text": "lots of them idle in transaction from payments-api"}
+{"at": "2026-07-15T13:42:10-04:00", "author": "Priya", "role": "Incident Commander", "text": "agreed, recording that as the cause"}
+{"at": "2026-07-15T13:43:00-04:00", "author": "Dana", "role": "SRE", "text": "same pattern as last time"}
+{"at": "2026-07-15T13:44:20-04:00", "author": "Ravi", "role": "SRE", "text": "what are our options to free connections quickly?"}
+{"at": "2026-07-15T13:45:10-04:00", "author": "Dana", "role": "SRE", "text": "raising max_connections needs a restart too, so no"}
+{"at": "2026-07-15T13:46:20-04:00", "author": "Tomas", "role": "Senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
 {"at": "2026-07-15T13:46:20-04:00", "author": "Tomas", "role": "senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
-{"at": "2026-07-15T13:47:20-04:00", "author": "Mei", "role": "SRE", "text": "ok doing the pool now"}
-{"at": "2026-07-15T13:48:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool restart done, watching connections"}
-{"at": "2026-07-15T13:50:15-04:00", "author": "Mei", "role": "SRE", "text": "ledger-db-2 conns dropping, 60% and falling"}
-{"at": "2026-07-15T13:51:30-04:00", "author": "Dana", "role": "Support", "text": "ticket volume slowing down"}
-{"at": "2026-07-15T13:53:10-04:00", "author": "Ravi", "role": "SRE", "text": "conns back to normal, error rate at baseline"}
-{"at": "2026-07-15T13:54:00-04:00", "author": "Mei", "role": "SRE", "text": "will keep monitoring and file a follow up for the leak"}
-{"at": "2026-07-15T14:15:00-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: ledger-db-2 connections below threshold for 20m. Incident closed."}
+{"at": "2026-07-15T13:48:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool restarted, watching connections"}
+{"at": "2026-07-15T13:50:10-04:00", "author": "Dana", "role": "SRE", "text": "connections dropping fast"}
+{"at": "2026-07-15T13:51:30-04:00", "author": "Marcus", "role": "Support", "text": "no new declined payment tickets"}
+{"at": "2026-07-15T13:53:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: ledger-db-2 connections below 90%"}
+{"at": "2026-07-15T13:54:00-04:00", "author": "Priya", "role": "Incident Commander", "text": "good. keep watching, then follow-up ticket for the leak"}

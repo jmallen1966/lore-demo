@@ -1,19 +1,27 @@
 [
   {
+    "at": "2026-09-02T15:55:00-04:00",
+    "text": "Routine nightly checks complete; no open alerts on payments-db"
+  },
+  {
     "at": "2026-09-02T16:07:00-04:00",
-    "text": "payments-db storage latency begins rising"
+    "text": "payments-db storage latency begins climbing"
+  },
+  {
+    "at": "2026-09-02T16:09:30-04:00",
+    "text": "payments-api connection pool utilisation rising"
   },
   {
     "at": "2026-09-02T16:10:00-04:00",
-    "text": "Alert fired: payments-db connections above 90%"
+    "text": "Alert fired: payments-db connections above 90% (96% of max_connections)"
   },
   {
     "at": "2026-09-02T16:10:30-04:00",
     "text": "payments-sre on-call acknowledges page"
   },
   {
-    "at": "2026-09-02T16:11:00-04:00",
-    "text": "Payments error rate alert fires"
+    "at": "2026-09-02T16:12:00-04:00",
+    "text": "Payment error rate reaches 9%"
   },
   {
     "at": "2026-09-02T16:14:00-04:00",
@@ -24,16 +32,16 @@
     "text": "Incident declared SEV1 by payments-sre."
   },
   {
-    "at": "2026-09-02T16:15:00-04:00",
-    "text": "Incident channel opened; SRE lead joins"
-  },
-  {
     "at": "2026-09-02T16:18:00-04:00",
     "text": "Cause recorded: degraded primary database."
   },
   {
     "at": "2026-09-02T16:18:00-04:00",
     "text": "Cause recorded: degraded primary database."
+  },
+  {
+    "at": "2026-09-02T16:20:00-04:00",
+    "text": "Jordan joins incident channel"
   },
   {
     "at": "2026-09-02T16:23:00-04:00",
@@ -53,26 +61,22 @@
   },
   {
     "at": "2026-09-02T16:31:00-04:00",
-    "text": "dba on call joins the channel"
-  },
-  {
-    "at": "2026-09-02T17:20:00-04:00",
-    "text": "Approval to fail over received from treasury-ops"
+    "text": "dba on call joins channel and reviews primary storage"
   },
   {
     "at": "2026-09-02T17:33:00-04:00",
-    "text": "Failover of payments-db to standby completed"
+    "text": "Failover of payments-db to standby executed"
   },
   {
-    "at": "2026-09-02T17:36:00-04:00",
-    "text": "Connections and error rate falling"
+    "at": "2026-09-02T17:38:00-04:00",
+    "text": "Payment error rate falling, connections dropping"
   },
   {
     "at": "2026-09-02T17:40:00-04:00",
-    "text": "Payment error rate back to baseline; alerts clear"
+    "text": "Payment error rate back to baseline; alerts cleared"
   },
   {
     "at": "2026-09-02T17:45:00-04:00",
-    "text": "Incident closed, monitoring continues"
+    "text": "Incident closed; monitoring continues"
   }
 ]

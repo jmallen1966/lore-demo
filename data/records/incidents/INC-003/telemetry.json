@@ -6,34 +6,19 @@
       "text": "connections 45% of max_connections"
     },
     {
-      "at": "2026-06-18T01:45:00-04:00",
-      "kind": "metric",
-      "text": "connections 45% of max_connections"
-    },
-    {
-      "at": "2026-06-18T01:55:00-04:00",
-      "kind": "metric",
-      "text": "storage latency p99 4 ms"
-    },
-    {
       "at": "2026-06-18T02:01:00-04:00",
       "kind": "metric",
-      "text": "connections 91% of max_connections (45% at 02:00)"
+      "text": "connections 91% of max_connections (was 45%)"
     },
     {
-      "at": "2026-06-18T02:05:30-04:00",
+      "at": "2026-06-18T02:04:00-04:00",
       "kind": "metric",
-      "text": "storage latency p99 4 ms"
+      "text": "storage latency read 1.2ms write 1.6ms; replication lag 0s, 0 replication errors"
     },
     {
-      "at": "2026-06-18T02:05:45-04:00",
-      "kind": "log",
-      "text": "standby replication: no errors, replay lag 0 s"
-    },
-    {
-      "at": "2026-06-18T02:09:30-04:00",
+      "at": "2026-06-18T02:11:00-04:00",
       "kind": "metric",
-      "text": "connections 91% of max_connections"
+      "text": "connections 90% of max_connections"
     },
     {
       "at": "2026-06-18T02:14:00-04:00",
@@ -41,92 +26,94 @@
       "text": "connections 74% of max_connections"
     },
     {
-      "at": "2026-06-18T02:17:30-04:00",
+      "at": "2026-06-18T02:19:00-04:00",
       "kind": "metric",
-      "text": "connections 46% of max_connections"
+      "text": "connections 47% of max_connections"
     }
   ],
   "payments-api": [
     {
-      "at": "2026-06-18T01:30:00-04:00",
+      "at": "2026-06-18T01:40:00-04:00",
       "kind": "metric",
       "text": "connection pool 38% in use"
     },
     {
-      "at": "2026-06-18T02:00:30-04:00",
+      "at": "2026-06-18T01:50:00-04:00",
       "kind": "metric",
-      "text": "connection pool 47% in use"
+      "text": "payment volume 14 req/min"
     },
     {
-      "at": "2026-06-18T02:01:30-04:00",
+      "at": "2026-06-18T02:01:10-04:00",
       "kind": "metric",
       "text": "connection pool 92% in use"
-    },
-    {
-      "at": "2026-06-18T02:02:30-04:00",
-      "kind": "log",
-      "text": "WARN pool wait queue growing, acquire time 340 ms"
     },
     {
       "at": "2026-06-18T02:03:00-04:00",
-      "kind": "metric",
-      "text": "connection pool 92% in use"
+      "kind": "log",
+      "text": "WARN pool wait queue length 6, acquire time 420ms"
     },
     {
-      "at": "2026-06-18T02:04:00-04:00",
+      "at": "2026-06-18T02:03:20-04:00",
       "kind": "metric",
-      "text": "payment error rate 0.1%"
+      "text": "payment error rate 0.1%; payment volume 11 req/min"
     },
     {
-      "at": "2026-06-18T02:04:30-04:00",
+      "at": "2026-06-18T02:09:30-04:00",
       "kind": "metric",
-      "text": "payment volume 6 requests/min"
-    },
-    {
-      "at": "2026-06-18T02:12:30-04:00",
-      "kind": "metric",
-      "text": "connection pool 90% in use"
+      "text": "connection pool 91% in use; payment error rate 0.1%"
     },
     {
       "at": "2026-06-18T02:16:00-04:00",
       "kind": "metric",
-      "text": "connection pool 64% in use, below alert threshold"
-    },
-    {
-      "at": "2026-06-18T02:19:30-04:00",
-      "kind": "metric",
-      "text": "connection pool 40% in use"
+      "text": "connection pool 71% in use, below alert threshold"
     }
   ],
   "recon-batch": [
     {
       "at": "2026-06-18T02:00:05-04:00",
       "kind": "log",
-      "text": "job started at 02:00:05; running large read and write queries against payments-db"
+      "text": "job reconcile-nightly started; running large read and write queries against payments-db"
     },
     {
-      "at": "2026-06-18T02:15:30-04:00",
+      "at": "2026-06-18T02:00:40-04:00",
       "kind": "log",
-      "text": "reconciliation complete; closing database sessions"
+      "text": "batch worker pool opened 40 sessions to payments-db"
+    },
+    {
+      "at": "2026-06-18T02:13:00-04:00",
+      "kind": "log",
+      "text": "reconcile-nightly final partition 38/40 committed"
+    },
+    {
+      "at": "2026-06-18T02:16:10-04:00",
+      "kind": "log",
+      "text": "job reconcile-nightly finished; sessions closed"
     }
   ],
   "fraud-scoring": [
     {
-      "at": "2026-06-18T02:06:30-04:00",
+      "at": "2026-06-18T02:05:00-04:00",
       "kind": "metric",
-      "text": "payments-db connections held 12, unchanged"
+      "text": "payments-db connections 8, unchanged from 01:30"
     }
   ],
   "reporting-job": [
     {
+      "at": "2026-06-18T02:06:00-04:00",
+      "kind": "metric",
+      "text": "idle, 0 active sessions for user reporting_job"
+    }
+  ],
+  "payments-db-ro-1": [
+    {
       "at": "2026-06-18T02:07:00-04:00",
       "kind": "metric",
-      "text": "reporting_job sessions 0"
+      "text": "replay lag 0s, connections 12% of max"
     }
   ],
   "ledger-db-2": [
     {
-      "at": "2026-06-18T02:10:30-04:00",
+      "at": "2026-06-18T02:08:00-04:00",
       "kind": "metric",
       "text": "connections 22% of max_connections"
     }

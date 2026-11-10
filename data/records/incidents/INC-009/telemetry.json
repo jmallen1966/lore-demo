@@ -1,19 +1,39 @@
 {
   "payments-db": [
     {
-      "at": "2026-07-30T16:10:00-04:00",
+      "at": "2026-07-30T16:05:00-04:00",
       "kind": "metric",
-      "text": "storage latency 2 ms; connections 41% of max_connections"
+      "text": "storage latency 2 ms, disk queue depth 1"
     },
     {
-      "at": "2026-07-30T16:42:00-04:00",
+      "at": "2026-07-30T16:25:00-04:00",
       "kind": "metric",
-      "text": "storage latency 2 ms -> 150 ms rising; disk queue depth high"
+      "text": "connections 41% of max_connections"
     },
     {
-      "at": "2026-07-30T16:43:00-04:00",
+      "at": "2026-07-30T16:41:00-04:00",
       "kind": "metric",
-      "text": "connections 71% of max_connections; avg query time 900 ms"
+      "text": "storage latency 2 ms, disk queue depth 1"
+    },
+    {
+      "at": "2026-07-30T16:42:30-04:00",
+      "kind": "metric",
+      "text": "storage latency 18 ms, disk queue depth 6"
+    },
+    {
+      "at": "2026-07-30T16:43:30-04:00",
+      "kind": "metric",
+      "text": "storage latency 70 ms, disk queue depth 19"
+    },
+    {
+      "at": "2026-07-30T16:44:00-04:00",
+      "kind": "log",
+      "text": "walreceiver connected, replay lag 0 ms, sync_state=sync"
+    },
+    {
+      "at": "2026-07-30T16:44:30-04:00",
+      "kind": "metric",
+      "text": "storage latency 120 ms, disk queue depth 31"
     },
     {
       "at": "2026-07-30T16:45:00-04:00",
@@ -21,51 +41,41 @@
       "text": "connections 93% of max_connections"
     },
     {
-      "at": "2026-07-30T16:52:00-04:00",
+      "at": "2026-07-30T16:50:00-04:00",
       "kind": "metric",
-      "text": "storage latency 150 ms; disk queue depth high"
+      "text": "storage latency 150 ms, disk queue depth 38"
     },
     {
-      "at": "2026-07-30T16:52:30-04:00",
+      "at": "2026-07-30T16:55:00-04:00",
       "kind": "log",
-      "text": "standby: streaming replication state=streaming, replay lag 0 bytes; healthy and in sync"
+      "text": "LOG checkpoint complete: sync=41.2 s, longest sync=18.9 s"
     },
     {
-      "at": "2026-07-30T17:10:00-04:00",
+      "at": "2026-07-30T17:05:00-04:00",
       "kind": "metric",
-      "text": "storage latency 148 ms; connections 92% of max_connections"
+      "text": "storage latency 152 ms, disk queue depth 40"
     },
     {
       "at": "2026-07-30T17:31:30-04:00",
       "kind": "log",
-      "text": "new primary accepting connections; promotion complete"
-    },
-    {
-      "at": "2026-07-30T17:45:00-04:00",
-      "kind": "metric",
-      "text": "storage latency 2 ms; connections 38% of max_connections"
+      "text": "LOG received promote request on replica; timeline switched"
     }
   ],
   "payments-api": [
     {
-      "at": "2026-07-30T16:20:00-04:00",
+      "at": "2026-07-30T16:15:00-04:00",
       "kind": "metric",
       "text": "payment error rate 0.1%"
     },
     {
       "at": "2026-07-30T16:30:00-04:00",
       "kind": "log",
-      "text": "deploy history: last release 2026-07-28 11:20, none since"
-    },
-    {
-      "at": "2026-07-30T16:44:00-04:00",
-      "kind": "log",
-      "text": "WARN db pool wait time exceeded 2000ms, retrying"
+      "text": "deploy history: last deploy 2026-07-27 11:12, no deploys since"
     },
     {
       "at": "2026-07-30T16:45:30-04:00",
-      "kind": "metric",
-      "text": "payment error rate 5.2%"
+      "kind": "log",
+      "text": "WARN pool exhausted: waited 5000 ms for connection to payments-db"
     },
     {
       "at": "2026-07-30T16:47:00-04:00",
@@ -73,52 +83,33 @@
       "text": "payment error rate 6%"
     },
     {
-      "at": "2026-07-30T16:55:00-04:00",
-      "kind": "log",
-      "text": "ERROR query timeout after 5000ms on payments-db"
-    },
-    {
-      "at": "2026-07-30T17:00:00-04:00",
+      "at": "2026-07-30T17:20:00-04:00",
       "kind": "metric",
       "text": "payment error rate 6%"
     },
     {
-      "at": "2026-07-30T17:35:00-04:00",
+      "at": "2026-07-30T17:36:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 1.4%"
+      "text": "payment error rate 1.5%"
     },
     {
-      "at": "2026-07-30T17:39:00-04:00",
+      "at": "2026-07-30T17:40:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 0.1%"
-    }
-  ],
-  "payments-db-ro-1": [
-    {
-      "at": "2026-07-30T16:38:00-04:00",
-      "kind": "metric",
-      "text": "replication lag 0.2 s"
+      "text": "payment error rate 0.1%, connections 38% of max_connections"
     }
   ],
   "reporting-job": [
     {
-      "at": "2026-07-30T16:48:00-04:00",
+      "at": "2026-07-30T16:38:00-04:00",
       "kind": "metric",
-      "text": "active sessions as reporting_job: 2"
+      "text": "active sessions for reporting_job: 4"
     }
   ],
   "fraud-scoring": [
     {
-      "at": "2026-07-30T16:50:00-04:00",
+      "at": "2026-07-30T16:46:00-04:00",
       "kind": "metric",
-      "text": "requests to payments-db 310/s, steady"
-    }
-  ],
-  "ledger-db-2": [
-    {
-      "at": "2026-07-30T17:20:00-04:00",
-      "kind": "metric",
-      "text": "storage latency 3 ms; connections 35%"
+      "text": "requests to payments-db 310/s (baseline 305/s)"
     }
   ]
 }

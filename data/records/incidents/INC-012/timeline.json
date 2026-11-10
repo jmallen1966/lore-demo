@@ -1,27 +1,23 @@
 [
   {
-    "at": "2026-08-20T14:30:00-04:00",
-    "text": "reporting-job begins scheduled run against payments-db-ro-1"
-  },
-  {
-    "at": "2026-08-20T15:02:00-04:00",
-    "text": "payments-db-ro-1 connection count passes 80% of max_connections"
-  },
-  {
     "at": "2026-08-20T15:10:00-04:00",
-    "text": "ALERT FIRING: payments-db-ro-1 connections above 90% (96% of max_connections)"
+    "text": "Alert fired: payments-db-ro-1 connections above 90% (96% of max_connections)"
   },
   {
-    "at": "2026-08-20T15:10:30-04:00",
-    "text": "Ravi (SRE) acknowledges page"
+    "at": "2026-08-20T15:10:40-04:00",
+    "text": "payments-sre on-call acknowledged page"
   },
   {
-    "at": "2026-08-20T15:12:00-04:00",
-    "text": "Mei (SRE) joins incident channel"
+    "at": "2026-08-20T15:11:30-04:00",
+    "text": "Incident channel opened for INC-012"
   },
   {
-    "at": "2026-08-20T15:13:00-04:00",
-    "text": "Deploy history checked; no recent deploys"
+    "at": "2026-08-20T15:12:30-04:00",
+    "text": "Deploy history checked; no recent deploys found"
+  },
+  {
+    "at": "2026-08-20T15:13:10-04:00",
+    "text": "Primary payments-db health check reviewed: normal"
   },
   {
     "at": "2026-08-20T15:15:00-04:00",
@@ -33,11 +29,11 @@
   },
   {
     "at": "2026-08-20T15:17:00-04:00",
-    "text": "Dario (DBA) joins incident channel"
+    "text": "Replication lag on payments-db-ro-1 reported rising"
   },
   {
-    "at": "2026-08-20T15:18:00-04:00",
-    "text": "Replication lag on payments-db-ro-1 reported at 60 seconds and rising"
+    "at": "2026-08-20T15:18:30-04:00",
+    "text": "Session list on payments-db-ro-1 pulled for review"
   },
   {
     "at": "2026-08-20T15:21:00-04:00",
@@ -49,7 +45,7 @@
   },
   {
     "at": "2026-08-20T15:23:00-04:00",
-    "text": "Fraud-scoring and payments-api write path confirmed not affected"
+    "text": "Read-path consumers notified of upcoming replica interruption"
   },
   {
     "at": "2026-08-20T15:26:00-04:00",
@@ -60,19 +56,19 @@
     "text": "Restarted payments-db-ro-1."
   },
   {
-    "at": "2026-08-20T15:29:00-04:00",
-    "text": "payments-db-ro-1 connection count dropping; replication catching up"
+    "at": "2026-08-20T15:28:30-04:00",
+    "text": "payments-db-ro-1 accepting connections again; replication catching up"
   },
   {
     "at": "2026-08-20T15:31:00-04:00",
-    "text": "payments-db-ro-1 recovered; connections back to normal"
+    "text": "payments-db-ro-1 connections back to normal; alert cleared"
   },
   {
-    "at": "2026-08-20T15:34:00-04:00",
-    "text": "ALERT CLEARED: payments-db-ro-1 connections"
+    "at": "2026-08-20T15:40:00-04:00",
+    "text": "Replication lag back to near zero"
   },
   {
     "at": "2026-08-20T15:50:00-04:00",
-    "text": "Incident closed; follow-up items to be filed"
+    "text": "Incident closed; follow-ups to be filed"
   }
 ]

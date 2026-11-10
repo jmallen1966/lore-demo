@@ -1,39 +1,39 @@
 [
   {
-    "at": "2026-06-18T01:18:00-04:00",
+    "at": "2026-06-18T01:20:00-04:00",
     "text": "payments-db connections steady around 45% of max_connections"
   },
   {
     "at": "2026-06-18T02:00:05-04:00",
-    "text": "recon-batch job starts"
+    "text": "recon-batch job started"
   },
   {
     "at": "2026-06-18T02:01:00-04:00",
-    "text": "payments-db connection count begins climbing"
+    "text": "payments-db connection count begins rising sharply"
   },
   {
     "at": "2026-06-18T02:03:00-04:00",
-    "text": "Alert fires: payments-api connection pool saturated"
+    "text": "Alert fired: payments-api connection pool saturated"
   },
   {
-    "at": "2026-06-18T02:03:20-04:00",
-    "text": "Page sent to payments-sre on-call"
+    "at": "2026-06-18T02:03:30-04:00",
+    "text": "payments-sre on-call acknowledged the page"
   },
   {
-    "at": "2026-06-18T02:03:50-04:00",
-    "text": "Ravi (SRE) acknowledges the page"
+    "at": "2026-06-18T02:04:20-04:00",
+    "text": "Ravi checked payments-api error rate and payment volume"
   },
   {
-    "at": "2026-06-18T02:04:30-04:00",
-    "text": "Ravi starts checking payments-api and payments-db dashboards"
+    "at": "2026-06-18T02:05:40-04:00",
+    "text": "Storage latency and replication status on payments-db reviewed"
   },
   {
-    "at": "2026-06-18T02:06:00-04:00",
-    "text": "Ravi rules out fraud-scoring and the reporting-job as sources of the connection growth"
+    "at": "2026-06-18T02:06:30-04:00",
+    "text": "Fraud-scoring connection usage checked"
   },
   {
     "at": "2026-06-18T02:07:30-04:00",
-    "text": "Lena (SRE lead) joins the channel"
+    "text": "Lena joined the incident channel"
   },
   {
     "at": "2026-06-18T02:09:00-04:00",
@@ -53,14 +53,18 @@
   },
   {
     "at": "2026-06-18T02:14:00-04:00",
-    "text": "payments-db connections begin to drop"
+    "text": "payments-db connection count begins to decline"
   },
   {
     "at": "2026-06-18T02:16:00-04:00",
-    "text": "Alert clears: payments-api pool back under threshold"
+    "text": "Alert cleared: payments-api pool usage below threshold"
+  },
+  {
+    "at": "2026-06-18T02:18:00-04:00",
+    "text": "recon-batch job completed; payments-db connections back near baseline"
   },
   {
     "at": "2026-06-18T02:20:00-04:00",
-    "text": "Incident record closed; no remediation was taken"
+    "text": "Incident record closed"
   }
 ]

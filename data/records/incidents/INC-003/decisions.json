@@ -1,6 +1,13 @@
 {
   "incident_id": "INC-003",
   "cause": "batch_job_load",
+  "telemetry_facts": [
+    "recon-batch job started at 02:00:05 and is running large read and write queries against payments-db",
+    "payments-db connections jump from 45% to 91% at 02:01, right as recon-batch starts; payments-api pool 92%",
+    "payment error rate 0.1%; payment volume is very low at this hour",
+    "payments-db storage latency normal; no replication errors",
+    "pool usage falls back below threshold at 02:16 as recon-batch finishes"
+  ],
   "decision_points": [
     {
       "id": "INC-003:triage",

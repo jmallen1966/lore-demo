@@ -3,12 +3,12 @@
     {
       "at": "2026-10-08T01:20:00-04:00",
       "kind": "metric",
-      "text": "connections 31% of max_connections"
+      "text": "storage latency 2 ms; connections 38% of max_connections"
     },
     {
       "at": "2026-10-08T01:55:00-04:00",
       "kind": "metric",
-      "text": "storage latency 2 ms"
+      "text": "connections 40% of max_connections"
     },
     {
       "at": "2026-10-08T02:01:00-04:00",
@@ -16,24 +16,19 @@
       "text": "connections 91% of max_connections"
     },
     {
-      "at": "2026-10-08T02:15:00-04:00",
-      "kind": "metric",
-      "text": "connections 92% of max_connections"
-    },
-    {
       "at": "2026-10-08T02:18:00-04:00",
       "kind": "metric",
-      "text": "storage latency 2 ms rising; disk queue depth elevated"
+      "text": "storage latency 2 ms -> 9 ms, rising"
     },
     {
-      "at": "2026-10-08T02:23:00-04:00",
+      "at": "2026-10-08T02:21:00-04:00",
       "kind": "metric",
-      "text": "storage latency 65 ms; disk queue depth 28"
+      "text": "storage latency 48 ms; disk queue depth 31"
     },
     {
-      "at": "2026-10-08T02:26:00-04:00",
+      "at": "2026-10-08T02:24:00-04:00",
       "kind": "log",
-      "text": "slow commit: fsync took 480 ms"
+      "text": "slow query: duration 4210 ms, statement SELECT ... FROM payments WHERE id = $1"
     },
     {
       "at": "2026-10-08T02:28:00-04:00",
@@ -41,36 +36,31 @@
       "text": "storage latency 170 ms; disk queue depth 64"
     },
     {
+      "at": "2026-10-08T02:30:00-04:00",
+      "kind": "metric",
+      "text": "connections 93% of max_connections"
+    },
+    {
       "at": "2026-10-08T02:31:00-04:00",
       "kind": "metric",
-      "text": "connections 93% of max_connections; alert still firing"
-    },
-    {
-      "at": "2026-10-08T02:36:00-04:00",
-      "kind": "metric",
-      "text": "standby healthy, replication in sync, lag 0 s"
-    },
-    {
-      "at": "2026-10-08T02:50:00-04:00",
-      "kind": "metric",
-      "text": "storage latency 3 ms; connections 38% of max_connections"
+      "text": "standby replication state streaming, lag 0 s, standby status up"
     }
   ],
   "payments-api": [
     {
       "at": "2026-10-08T01:40:00-04:00",
       "kind": "metric",
-      "text": "pool 28% in use"
+      "text": "pool in use 31%; payment error rate 0.1%"
     },
     {
       "at": "2026-10-08T02:02:00-04:00",
       "kind": "metric",
-      "text": "pool 92% in use"
+      "text": "pool in use 92%"
     },
     {
-      "at": "2026-10-08T02:10:00-04:00",
-      "kind": "metric",
-      "text": "pool 94% in use after instance restart"
+      "at": "2026-10-08T02:26:00-04:00",
+      "kind": "log",
+      "text": "timeout acquiring connection from pool after 5000 ms (x214 in last minute)"
     },
     {
       "at": "2026-10-08T02:29:00-04:00",
@@ -78,49 +68,54 @@
       "text": "payment error rate 6%"
     },
     {
-      "at": "2026-10-08T02:41:30-04:00",
+      "at": "2026-10-08T02:42:30-04:00",
       "kind": "log",
-      "text": "pool reconnecting to new payments-db endpoint"
+      "text": "pool reconnect to new primary succeeded, 48 connections established"
     },
     {
       "at": "2026-10-08T02:46:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 1%; pool 45% in use"
+      "text": "pool in use 44%; payment error rate 1%"
+    },
+    {
+      "at": "2026-10-08T02:50:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 33%; payment error rate 0.2%"
     }
   ],
   "recon-batch": [
     {
       "at": "2026-10-08T02:00:04-04:00",
       "kind": "log",
-      "text": "job started; running against payments-db"
+      "text": "recon-batch job started, target=payments-db, run=nightly"
+    }
+  ],
+  "payments-db-ro-1": [
+    {
+      "at": "2026-10-08T02:08:00-04:00",
+      "kind": "metric",
+      "text": "replay lag 0 s; connections 22%"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-10-08T02:10:00-04:00",
+      "kind": "log",
+      "text": "reporting_job idle, 2 sessions open"
     }
   ],
   "fraud-scoring": [
     {
       "at": "2026-10-08T02:12:00-04:00",
       "kind": "metric",
-      "text": "requests to payments-db at baseline"
-    }
-  ],
-  "payments-db-ro-1": [
-    {
-      "at": "2026-10-08T02:20:00-04:00",
-      "kind": "metric",
-      "text": "replication lag 1 s"
-    }
-  ],
-  "reporting-job": [
-    {
-      "at": "2026-10-08T02:25:00-04:00",
-      "kind": "log",
-      "text": "no active sessions for user reporting_job"
+      "text": "requests to payments-db 410/s, unchanged from prior hour"
     }
   ],
   "ledger-db-2": [
     {
-      "at": "2026-10-08T02:55:00-04:00",
+      "at": "2026-10-08T02:15:00-04:00",
       "kind": "metric",
-      "text": "connections 22% of max_connections"
+      "text": "connections 35%; storage latency 3 ms"
     }
   ]
 }

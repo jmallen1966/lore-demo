@@ -1,6 +1,12 @@
 {
   "incident_id": "INC-006",
   "cause": "connection_leak_app",
+  "telemetry_facts": [
+    "payments-api v5.31.0 deployed at 10:50",
+    "payments-api connections to payments-db climb steadily from 10:52 while request rate is flat; connections not returned to the pool",
+    "payments-db storage latency normal; no replication errors",
+    "payment error rate 2.4%"
+  ],
   "decision_points": [
     {
       "id": "INC-006:triage",

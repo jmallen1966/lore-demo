@@ -1,19 +1,19 @@
 [
   {
-    "at": "2026-07-22T13:45:00-04:00",
-    "text": "payments-db connections reach 92% of max_connections"
-  },
-  {
     "at": "2026-07-22T13:48:00-04:00",
-    "text": "Alert fired: payments-api connection pool saturated (pool 93% in use; payments-db connections 92% of max_connections)"
+    "text": "Alert fired: payments-api connection pool saturated (93% in use)"
   },
   {
-    "at": "2026-07-22T13:48:30-04:00",
-    "text": "payments-sre on-call acknowledges page"
+    "at": "2026-07-22T13:49:10-04:00",
+    "text": "payments-sre on-call acknowledged the page"
   },
   {
-    "at": "2026-07-22T13:50:00-04:00",
-    "text": "Ravi starts checking payments-api and payments-db dashboards"
+    "at": "2026-07-22T13:50:30-04:00",
+    "text": "Ravi checked payments-db connection count and session list"
+  },
+  {
+    "at": "2026-07-22T13:51:20-04:00",
+    "text": "Ravi confirmed no recent deploy on payments-api"
   },
   {
     "at": "2026-07-22T13:53:00-04:00",
@@ -24,12 +24,12 @@
     "text": "Incident declared SEV3 by payments-sre."
   },
   {
-    "at": "2026-07-22T13:55:00-04:00",
-    "text": "Priya joins incident channel"
+    "at": "2026-07-22T13:54:00-04:00",
+    "text": "Database engineer Marco joined the incident channel"
   },
   {
     "at": "2026-07-22T13:56:00-04:00",
-    "text": "Session listing on payments-db pulled for review"
+    "text": "Fraud-scoring ruled out as the source of extra connections"
   },
   {
     "at": "2026-07-22T13:59:00-04:00",
@@ -41,7 +41,7 @@
   },
   {
     "at": "2026-07-22T14:01:00-04:00",
-    "text": "Marco (database engineer) joins incident channel"
+    "text": "Team discussed pool size and restart options"
   },
   {
     "at": "2026-07-22T14:05:00-04:00",
@@ -52,19 +52,19 @@
     "text": "Ended the idle sessions left by reporting-job."
   },
   {
-    "at": "2026-07-22T14:06:00-04:00",
-    "text": "payments-db connection count begins to fall"
+    "at": "2026-07-22T14:06:30-04:00",
+    "text": "payments-db connections began dropping"
   },
   {
     "at": "2026-07-22T14:08:00-04:00",
-    "text": "Alert cleared: payments-api connection pool saturated"
+    "text": "payments-api pool usage fell below alert threshold"
   },
   {
     "at": "2026-07-22T14:10:00-04:00",
-    "text": "Payment error rate back to baseline; service recovered"
+    "text": "Alert cleared; payment error rate back to baseline"
   },
   {
     "at": "2026-07-22T14:30:00-04:00",
-    "text": "Incident closed; follow-up to review reporting-job session handling"
+    "text": "Incident closed after monitoring period"
   }
 ]

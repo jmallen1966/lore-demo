@@ -1,27 +1,27 @@
 [
   {
     "at": "2026-08-13T09:45:00-04:00",
-    "text": "payments-api v5.34.0 deploy started and completed"
+    "text": "payments-api v5.34.0 deploy completed"
   },
   {
     "at": "2026-08-13T09:47:00-04:00",
     "text": "payments-api connections to payments-db begin climbing"
   },
   {
-    "at": "2026-08-13T10:02:00-04:00",
-    "text": "payments-api error rate crosses 3%"
+    "at": "2026-08-13T10:05:00-04:00",
+    "text": "Alert fired: payments-api connection pool saturated (99% in use), payment error rate 5.8%"
   },
   {
-    "at": "2026-08-13T10:05:00-04:00",
-    "text": "Alert fired: payments-api connection pool saturated (99% in use, error rate 5.8%)"
+    "at": "2026-08-13T10:05:30-04:00",
+    "text": "payments-sre on-call acknowledged page"
   },
   {
     "at": "2026-08-13T10:06:00-04:00",
-    "text": "Ravi (SRE) acknowledges page and joins incident channel"
+    "text": "Second responder joined incident channel"
   },
   {
     "at": "2026-08-13T10:07:00-04:00",
-    "text": "payment error rate reaches 7%"
+    "text": "Payment error rate reached 7%"
   },
   {
     "at": "2026-08-13T10:09:00-04:00",
@@ -33,7 +33,7 @@
   },
   {
     "at": "2026-08-13T10:11:00-04:00",
-    "text": "Fraud-scoring and reporting-job checked; no anomaly found"
+    "text": "Reporting-job and recon-batch checked, no activity overlapping the onset"
   },
   {
     "at": "2026-08-13T10:14:00-04:00",
@@ -61,11 +61,11 @@
   },
   {
     "at": "2026-08-13T10:23:00-04:00",
-    "text": "payments-api connection count falling after rollback"
+    "text": "payments-api connections to payments-db falling after rollback"
   },
   {
     "at": "2026-08-13T10:26:00-04:00",
-    "text": "Pool usage and error rate back to normal; recovery confirmed"
+    "text": "Payment error rate back to baseline; pool usage normal"
   },
   {
     "at": "2026-08-13T10:45:00-04:00",

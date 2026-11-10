@@ -71,9 +71,9 @@ def _target_help(dp_type: str) -> str:
     if dp_type == "triage":
         return "For declare_incident: sev1, sev2 or sev3. For monitor_only: empty string."
     if dp_type == "diagnose":
-        return "One of: " + ", ".join(vocab.CAUSES) + "."
-    return "The service, database or team the action applies to (use names as written in the records); " \
-           "empty for no_action or no_escalation."
+        return "The cause, one of: " + "; ".join(f"{c} ({d})" for c, d in vocab.CAUSE_HELP.items()) + "."
+    return "Use names as written in the records. " + "; ".join(
+        f"{a}: {vocab.TARGET_HELP[a]}" for a in vocab.ACTIONS[dp_type]) + "."
 
 
 def tool_definitions(vendor: str, dp_type: str) -> list[dict]:

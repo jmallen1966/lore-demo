@@ -1,110 +1,122 @@
 {
   "payments-api": [
     {
+      "at": "2026-08-13T09:30:00-04:00",
+      "kind": "metric",
+      "text": "pool_in_use=34% request_rate=1210/s error_rate=0.2%"
+    },
+    {
       "at": "2026-08-13T09:45:00-04:00",
       "kind": "log",
-      "text": "deploy complete: payments-api v5.34.0 rolled out to all instances"
+      "text": "deploy complete: payments-api version v5.34.0 rolled out to all pods"
     },
     {
       "at": "2026-08-13T09:47:00-04:00",
       "kind": "metric",
-      "text": "db_connections_open{target=payments-db}=140 request_rate=1210/s"
+      "text": "connections_to_payments-db=240 request_rate=1205/s"
     },
     {
       "at": "2026-08-13T09:52:00-04:00",
       "kind": "metric",
-      "text": "db_connections_open{target=payments-db}=215 request_rate=1205/s"
+      "text": "connections_to_payments-db=410 request_rate=1212/s pool_returned=0.4/s"
     },
     {
       "at": "2026-08-13T09:58:00-04:00",
       "kind": "metric",
-      "text": "db_connections_open{target=payments-db}=310 request_rate=1215/s"
+      "text": "connections_to_payments-db=640 request_rate=1198/s pool_in_use=71%"
     },
     {
       "at": "2026-08-13T10:02:00-04:00",
-      "kind": "metric",
-      "text": "payment_error_rate=3.1% pool_in_use=94%"
-    },
-    {
-      "at": "2026-08-13T10:03:00-04:00",
       "kind": "log",
-      "text": "WARN connection pool: acquire timeout after 5000ms"
+      "text": "WARN connection checkout wait 1800ms; pool near capacity"
     },
     {
       "at": "2026-08-13T10:05:00-04:00",
       "kind": "metric",
-      "text": "pool_in_use=99% payment_error_rate=5.8%"
+      "text": "pool_in_use=99% error_rate=5.8% request_rate=1207/s"
+    },
+    {
+      "at": "2026-08-13T10:06:00-04:00",
+      "kind": "log",
+      "text": "ERROR timeout acquiring connection from pool after 5000ms"
     },
     {
       "at": "2026-08-13T10:07:00-04:00",
       "kind": "metric",
-      "text": "payment_error_rate=7.0% request_rate=1208/s"
+      "text": "payment_error_rate=7.0%"
     },
     {
-      "at": "2026-08-13T10:10:00-04:00",
-      "kind": "log",
-      "text": "ERROR could not obtain db connection: pool exhausted (max=400, in_use=400)"
-    },
-    {
-      "at": "2026-08-13T10:16:00-04:00",
+      "at": "2026-08-13T10:13:00-04:00",
       "kind": "metric",
-      "text": "db_connections_open{target=payments-db}=400 payment_error_rate=6.9%"
+      "text": "connections_to_payments-db=1180 pool_in_use=99% error_rate=7.1%"
     },
     {
-      "at": "2026-08-13T10:18:30-04:00",
+      "at": "2026-08-13T10:18:40-04:00",
       "kind": "log",
-      "text": "rollout started: payments-api v5.33.2"
+      "text": "deploy started: payments-api version v5.33.2"
     },
     {
       "at": "2026-08-13T10:21:00-04:00",
       "kind": "metric",
-      "text": "db_connections_open{target=payments-db}=210 pool_in_use=58%"
-    },
-    {
-      "at": "2026-08-13T10:24:00-04:00",
-      "kind": "metric",
-      "text": "db_connections_open{target=payments-db}=120 payment_error_rate=1.2%"
+      "text": "pool_in_use=62% error_rate=3.4%"
     },
     {
       "at": "2026-08-13T10:26:00-04:00",
       "kind": "metric",
-      "text": "pool_in_use=31% payment_error_rate=0.2%"
+      "text": "pool_in_use=36% error_rate=0.3%"
     },
     {
-      "at": "2026-08-13T10:45:00-04:00",
+      "at": "2026-08-13T10:40:00-04:00",
       "kind": "metric",
-      "text": "pool_in_use=30% payment_error_rate=0.2%"
+      "text": "pool_in_use=34% error_rate=0.2% request_rate=1209/s"
     }
   ],
   "payments-db": [
     {
-      "at": "2026-08-13T10:00:00-04:00",
+      "at": "2026-08-13T09:40:00-04:00",
       "kind": "metric",
-      "text": "client connections=355 active_queries=18"
+      "text": "storage_latency_p99=3ms active_connections=212"
     },
     {
-      "at": "2026-08-13T10:06:00-04:00",
+      "at": "2026-08-13T10:03:00-04:00",
       "kind": "metric",
-      "text": "storage_read_latency_p99=2.1ms storage_write_latency_p99=3.0ms replication_errors=0"
+      "text": "active_connections=905 storage_latency_p99=3ms"
     },
     {
-      "at": "2026-08-13T10:35:00-04:00",
+      "at": "2026-08-13T10:04:00-04:00",
+      "kind": "log",
+      "text": "replication: standby lag 0.2s, no errors reported"
+    },
+    {
+      "at": "2026-08-13T10:06:30-04:00",
       "kind": "metric",
-      "text": "client connections=130 active_queries=17"
+      "text": "storage_latency_p99=3ms iops=normal"
+    },
+    {
+      "at": "2026-08-13T10:23:00-04:00",
+      "kind": "metric",
+      "text": "active_connections=520 storage_latency_p99=3ms"
     }
   ],
   "fraud-scoring": [
     {
       "at": "2026-08-13T10:08:00-04:00",
       "kind": "metric",
-      "text": "payments-db queries=240/s p95=12ms"
+      "text": "calls_to_payments-db=95/s baseline=95/s"
     }
   ],
   "reporting-job": [
     {
-      "at": "2026-08-13T10:12:00-04:00",
-      "kind": "metric",
-      "text": "runs_active=0 last_run=yesterday 23:10"
+      "at": "2026-08-13T10:10:00-04:00",
+      "kind": "log",
+      "text": "no active run; last run completed 06:12:40"
+    }
+  ],
+  "recon-batch": [
+    {
+      "at": "2026-08-13T10:11:00-04:00",
+      "kind": "log",
+      "text": "next scheduled run 02:00:00"
     }
   ]
 }

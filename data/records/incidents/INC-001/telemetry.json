@@ -3,12 +3,12 @@
     {
       "at": "2026-06-03T09:58:00-04:00",
       "kind": "metric",
-      "text": "request rate 1,180 req/s; pool in use 41%"
+      "text": "request rate 1,180 req/s"
     },
     {
-      "at": "2026-06-03T10:22:00-04:00",
+      "at": "2026-06-03T10:40:30-04:00",
       "kind": "metric",
-      "text": "pool in use 55%"
+      "text": "request rate 1,175 req/s (flat vs previous hour); last deploy 6 days ago"
     },
     {
       "at": "2026-06-03T10:41:00-04:00",
@@ -18,39 +18,24 @@
     {
       "at": "2026-06-03T10:42:00-04:00",
       "kind": "metric",
-      "text": "pool in use 96%"
+      "text": "connection pool 96% in use"
     },
     {
-      "at": "2026-06-03T10:43:00-04:00",
+      "at": "2026-06-03T10:42:30-04:00",
       "kind": "metric",
       "text": "payment error rate 1.2% (timeouts acquiring connections)"
     },
     {
-      "at": "2026-06-03T10:44:30-04:00",
-      "kind": "metric",
-      "text": "request rate 1,175 req/s, flat vs previous hour; last deploy 6 days ago"
-    },
-    {
-      "at": "2026-06-03T11:01:30-04:00",
-      "kind": "metric",
-      "text": "pool in use 58%; error rate 0.4%"
-    },
-    {
       "at": "2026-06-03T11:04:00-04:00",
       "kind": "metric",
-      "text": "pool in use 43%; error rate 0.0%"
+      "text": "payment error rate 0.1%; connection pool 38% in use"
     }
   ],
   "payments-db": [
     {
-      "at": "2026-06-03T10:05:00-04:00",
-      "kind": "metric",
-      "text": "connections 52% of max_connections"
-    },
-    {
       "at": "2026-06-03T10:15:00-04:00",
       "kind": "metric",
-      "text": "connections 58% of max_connections"
+      "text": "connections 61% of max_connections"
     },
     {
       "at": "2026-06-03T10:30:00-04:00",
@@ -65,53 +50,72 @@
     {
       "at": "2026-06-03T10:40:00-04:00",
       "kind": "metric",
-      "text": "connections 96% of max_connections (70% at 10:30, steady at 96% since 10:40)"
+      "text": "connections 96% of max_connections, flat since"
     },
     {
-      "at": "2026-06-03T10:49:00-04:00",
+      "at": "2026-06-03T10:43:00-04:00",
       "kind": "metric",
-      "text": "storage latency 2-3 ms; replication errors 0; standby in sync"
+      "text": "storage latency 2-3 ms; replication errors 0; replay lag 0 s"
     },
     {
-      "at": "2026-06-03T10:53:00-04:00",
+      "at": "2026-06-03T10:44:00-04:00",
       "kind": "log",
-      "text": "session list: ~140 sessions state=idle, user=reporting_job, idle for 40-90 min"
+      "text": "pg_stat_activity: ~140 sessions state=idle, usename=reporting_job, idle for 40-90 min"
     },
     {
-      "at": "2026-06-03T10:58:00-04:00",
+      "at": "2026-06-03T10:52:00-04:00",
+      "kind": "log",
+      "text": "FATAL remaining connection slots are reserved for non-replication superuser connections"
+    },
+    {
+      "at": "2026-06-03T10:59:40-04:00",
       "kind": "metric",
-      "text": "connections 96% of max_connections"
+      "text": "connections 71% of max_connections and falling"
     },
     {
-      "at": "2026-06-03T11:00:00-04:00",
-      "kind": "metric",
-      "text": "connections 71% of max_connections"
-    },
-    {
-      "at": "2026-06-03T11:03:00-04:00",
+      "at": "2026-06-03T11:02:00-04:00",
       "kind": "metric",
       "text": "connections 44% of max_connections"
+    },
+    {
+      "at": "2026-06-03T11:15:00-04:00",
+      "kind": "metric",
+      "text": "connections 42% of max_connections"
     }
   ],
   "fraud-scoring": [
     {
-      "at": "2026-06-03T10:46:00-04:00",
+      "at": "2026-06-03T10:45:00-04:00",
       "kind": "metric",
-      "text": "queries to payments-db 220/s, unchanged from baseline"
-    }
-  ],
-  "recon-batch": [
-    {
-      "at": "2026-06-03T10:51:00-04:00",
-      "kind": "log",
-      "text": "last run completed 02:14, next scheduled 02:00"
+      "text": "calls to payments-db 210/s, within normal range"
     }
   ],
   "reporting-job": [
     {
-      "at": "2026-06-03T11:15:00-04:00",
+      "at": "2026-06-03T10:47:30-04:00",
       "kind": "log",
-      "text": "connections open 6, all active"
+      "text": "last query completed 09:12; no active statements"
+    }
+  ],
+  "recon-batch": [
+    {
+      "at": "2026-06-03T10:50:00-04:00",
+      "kind": "metric",
+      "text": "no run active; next scheduled 02:00"
+    }
+  ],
+  "payments-db-ro-1": [
+    {
+      "at": "2026-06-03T10:55:00-04:00",
+      "kind": "metric",
+      "text": "replay lag 0 s; connections 22% of max"
+    }
+  ],
+  "ledger-db-2": [
+    {
+      "at": "2026-06-03T10:58:00-04:00",
+      "kind": "metric",
+      "text": "connections 31% of max_connections"
     }
   ]
 }

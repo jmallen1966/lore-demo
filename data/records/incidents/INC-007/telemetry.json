@@ -8,27 +8,32 @@
     {
       "at": "2026-07-15T12:50:00-04:00",
       "kind": "metric",
-      "text": "connections 63% of max_connections"
+      "text": "connections 62% of max_connections"
     },
     {
       "at": "2026-07-15T13:00:00-04:00",
       "kind": "metric",
-      "text": "connections 72% of max_connections"
+      "text": "connections 70% of max_connections"
     },
     {
       "at": "2026-07-15T13:00:00-04:00",
       "kind": "metric",
-      "text": "commits 379/s"
+      "text": "commits per second 381"
     },
     {
       "at": "2026-07-15T13:10:00-04:00",
       "kind": "metric",
-      "text": "connections 80% of max_connections"
+      "text": "connections 78% of max_connections"
     },
     {
       "at": "2026-07-15T13:20:00-04:00",
       "kind": "metric",
-      "text": "connections 88% of max_connections"
+      "text": "connections 87% of max_connections"
+    },
+    {
+      "at": "2026-07-15T13:25:00-04:00",
+      "kind": "metric",
+      "text": "commits per second 379"
     },
     {
       "at": "2026-07-15T13:30:00-04:00",
@@ -36,97 +41,82 @@
       "text": "connections 95% of max_connections"
     },
     {
-      "at": "2026-07-15T13:33:00-04:00",
-      "kind": "metric",
-      "text": "write transactions: about 380 commits/s, steady"
-    },
-    {
-      "at": "2026-07-15T13:45:00-04:00",
-      "kind": "metric",
-      "text": "connections 96% of max_connections; commits 381/s"
+      "at": "2026-07-15T13:40:00-04:00",
+      "kind": "log",
+      "text": "connections by client: payments-api 270 (idle in transaction 198), reporting_job 4, other 12"
     },
     {
       "at": "2026-07-15T13:50:00-04:00",
       "kind": "metric",
-      "text": "connections 60% of max_connections"
+      "text": "connections 31% of max_connections"
     },
     {
-      "at": "2026-07-15T13:53:00-04:00",
+      "at": "2026-07-15T14:05:00-04:00",
       "kind": "metric",
-      "text": "connections 41% of max_connections"
-    },
-    {
-      "at": "2026-07-15T14:10:00-04:00",
-      "kind": "metric",
-      "text": "connections 42% of max_connections; commits 378/s"
+      "text": "connections 33% of max_connections; commits per second 380"
     }
   ],
   "payments-api": [
     {
-      "at": "2026-07-15T12:45:00-04:00",
-      "kind": "metric",
-      "text": "request rate 1210 req/s (flat over last 60m)"
-    },
-    {
       "at": "2026-07-15T13:00:00-04:00",
       "kind": "metric",
-      "text": "connections to ledger-db-2: 140, up from 95 at 12:40; request rate unchanged"
+      "text": "connections to ledger-db-2: 140; request rate 1,200 rps"
     },
     {
-      "at": "2026-07-15T13:25:00-04:00",
+      "at": "2026-07-15T13:15:00-04:00",
       "kind": "metric",
-      "text": "connections to ledger-db-2: 182; request rate 1205 req/s"
+      "text": "connections to ledger-db-2: 205; request rate 1,195 rps"
+    },
+    {
+      "at": "2026-07-15T13:30:00-04:00",
+      "kind": "metric",
+      "text": "pool 90% in use; connections to ledger-db-2: 270; request rate 1,205 rps"
     },
     {
       "at": "2026-07-15T13:31:00-04:00",
       "kind": "log",
-      "text": "pool state: ledger-db-2 active=6 idle_in_transaction=171 max=200"
+      "text": "WARN timeout acquiring connection to ledger-db-2 after 5000ms"
     },
     {
       "at": "2026-07-15T13:32:00-04:00",
       "kind": "metric",
-      "text": "last deploy: 9 days ago"
-    },
-    {
-      "at": "2026-07-15T13:39:00-04:00",
-      "kind": "metric",
       "text": "payment error rate 1.9%"
     },
     {
-      "at": "2026-07-15T13:40:00-04:00",
-      "kind": "log",
-      "text": "WARN timeout acquiring connection to ledger-db-2 after 5000ms"
-    },
-    {
-      "at": "2026-07-15T13:48:10-04:00",
-      "kind": "log",
-      "text": "connection pool to ledger-db-2 closed and re-created"
-    },
-    {
-      "at": "2026-07-15T13:54:00-04:00",
+      "at": "2026-07-15T13:33:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 0.1%"
+      "text": "last deploy: 9 days ago"
+    },
+    {
+      "at": "2026-07-15T13:49:00-04:00",
+      "kind": "log",
+      "text": "INFO connection pool re-initialized; open connections to ledger-db-2: 24"
+    },
+    {
+      "at": "2026-07-15T13:53:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.2%"
     }
   ],
   "reporting-job": [
     {
-      "at": "2026-07-15T13:34:00-04:00",
-      "kind": "log",
-      "text": "no active run; last run completed 06:12"
-    }
-  ],
-  "recon-batch": [
-    {
       "at": "2026-07-15T13:36:00-04:00",
-      "kind": "log",
-      "text": "no active run; next scheduled 02:00"
+      "kind": "metric",
+      "text": "connections to ledger-db-2 from reporting_job: 4"
     }
   ],
   "fraud-scoring": [
     {
-      "at": "2026-07-15T13:41:00-04:00",
+      "at": "2026-07-15T13:38:00-04:00",
       "kind": "metric",
-      "text": "connections: payments-db only; none to ledger-db-2"
+      "text": "connections to payments-db: 32 (flat)"
+    }
+  ],
+  "recon-batch": [
+    {
+      "at": "2026-07-15T13:44:00-04:00",
+      "kind": "metric",
+      "text": "state: idle, next run 02:00"
     }
   ]
 }

@@ -43,7 +43,44 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _incident_ids(split: str | None, ids: str | None) -> list[str]:
+    from .db import get_index
+    if ids:
+        return ids.split(",")
+    q = "SELECT id FROM incidents" + (" WHERE split=?" if split and split != "all" else "") + " ORDER BY id"
+    return [r["id"] for r in get_index().all(q, (split,) if split and split != "all" else ())]
+
+
+def cmd_replay(args: argparse.Namespace) -> int:
+    import time
+    from .agents.instructions import AGENTS
+    from .loop import judge, replay, scoring
+    from . import llm
+    agents = args.agent.split(",") if args.agent else AGENTS
+    ids = _incident_ids(args.split, args.ids)
+    t0 = time.time()
+
+    def progress(done, total):
+        if done % 10 == 0 or done == total:
+            print(f"  {done}/{total} decisions ({time.time() - t0:.0f}s)", flush=True)
+
+    print(f"replaying {len(ids)} incident(s) for {agents} in {args.condition}")
+    runs = replay.replay_many(agents, ids, args.condition, progress)
+    print(f"judging {judge.judge_runs(runs)} decisions")
+    print(scoring.table(args.split if args.split != "all" else "working", args.condition))
+    print("usage:", llm.cap_status())
+    return 0
+
+
+def cmd_calibrate(args: argparse.Namespace) -> int:
+    from .loop.calibrate import report
+    print(report())
+    return 0
+
+
 COMMANDS: dict[str, tuple] = {
+    "calibrate": (cmd_calibrate, "the calibration checks on the working-set baseline"),
+    "replay": (cmd_replay, "replay agents over incidents in one condition, judge and score"),
     "generate": (cmd_generate, "write incident records from the seed (run once)"),
     "validate": (cmd_validate, "check the records and load them into the index"),
     "ping": (cmd_ping, "one small model call to check the key"),
@@ -57,6 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
     for name, (fn, help_) in COMMANDS.items():
         sp = sub.add_parser(name, help=help_)
         sp.set_defaults(fn=fn)
+        if name == "replay":
+            sp.add_argument("--split", default="working", choices=["working", "held_back", "all"])
+            sp.add_argument("--condition", default="baseline", choices=["baseline", "limits_only", "with_cards"])
+            sp.add_argument("--agent", help="vendor_a, vendor_b or both (default)")
+            sp.add_argument("--ids", help="comma-separated incident ids")
         if name == "generate":
             sp.add_argument("--ids", help="comma-separated incident ids (default: all)")
     return p

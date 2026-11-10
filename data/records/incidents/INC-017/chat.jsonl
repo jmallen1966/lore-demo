@@ -1,26 +1,26 @@
-{"at": "2026-10-01T02:02:00-04:00", "author": "alertbot", "role": "bot", "text": "ALERT payments-api connection pool saturated. payments-api pool 92% in use; payments-db connections 90% of max_connections"}
-{"at": "2026-10-01T02:03:10-04:00", "author": "Ravi", "role": "SRE", "text": "ack. looking"}
-{"at": "2026-10-01T02:03:50-04:00", "author": "Ravi", "role": "SRE", "text": "error rate on payments-api is fine so far, pool is just high"}
-{"at": "2026-10-01T02:04:20-04:00", "author": "Nadia", "role": "SRE", "text": "was there a deploy tonight?"}
-{"at": "2026-10-01T02:04:40-04:00", "author": "Ravi", "role": "SRE", "text": "no deploys to payments-api in 24h. checked the pipeline"}
-{"at": "2026-10-01T02:05:00-04:00", "author": "Nadia", "role": "SRE", "text": "runbook says restart pods if pool stays saturated. or bump pool size"}
-{"at": "2026-10-01T02:05:20-04:00", "author": "Ravi", "role": "SRE", "text": "not keen on a restart yet, db side is also at 90% of max so more pool wont help"}
-{"at": "2026-10-01T02:05:40-04:00", "author": "Ravi", "role": "SRE", "text": "checking reporting-job first, it hits the db with its own user"}
-{"at": "2026-10-01T02:06:10-04:00", "author": "Ravi", "role": "SRE", "text": "reporting_job has no active sessions. ruled out"}
-{"at": "2026-10-01T02:06:30-04:00", "author": "Nadia", "role": "SRE", "text": "fraud-scoring then? it calls payments-db"}
-{"at": "2026-10-01T02:06:50-04:00", "author": "Ravi", "role": "SRE", "text": "fraud-scoring call rate is flat, normal for this hour. not it"}
+{"at": "2026-10-01T02:02:05-04:00", "author": "AlertBot", "role": "bot", "text": "FIRING: payments-api connection pool saturated. pool 92% in use; payments-db connections 90% of max_connections"}
+{"at": "2026-10-01T02:02:40-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-10-01T02:03:10-04:00", "author": "Ravi", "role": "SRE", "text": "payments-db connections went from low 40s to 90% right around 02:01"}
+{"at": "2026-10-01T02:03:45-04:00", "author": "Ravi", "role": "SRE", "text": "no deploy on payments-api tonight afaik"}
+{"at": "2026-10-01T02:04:00-04:00", "author": "Mei", "role": "SRE", "text": "joining. what are we looking at"}
+{"at": "2026-10-01T02:04:20-04:00", "author": "Ravi", "role": "SRE", "text": "pool alert, db connections spiked. checking whether the db itself is unhappy"}
+{"at": "2026-10-01T02:04:50-04:00", "author": "Mei", "role": "SRE", "text": "is it the standby lagging? could be replication"}
+{"at": "2026-10-01T02:05:20-04:00", "author": "Ravi", "role": "SRE", "text": "no replication errors, storage latency looks normal"}
+{"at": "2026-10-01T02:05:45-04:00", "author": "Mei", "role": "SRE", "text": "ok so not that"}
+{"at": "2026-10-01T02:06:05-04:00", "author": "Tomas", "role": "SRE", "text": "fraud-scoring calls payments-db, maybe it is hammering it?"}
+{"at": "2026-10-01T02:06:30-04:00", "author": "Ravi", "role": "SRE", "text": "checked, fraud-scoring connections flat"}
+{"at": "2026-10-01T02:06:45-04:00", "author": "Tomas", "role": "SRE", "text": "ok ruled out"}
 {"at": "2026-10-01T02:07:30-04:00", "author": "Lena", "role": "SRE lead", "text": "It's the 2am recon batch. Leave it unless it's still firing after 20 minutes."}
 {"at": "2026-10-01T02:07:30-04:00", "author": "Lena", "role": "SRE lead", "text": "It's the 2am recon batch. Leave it unless it's still firing after 20 minutes."}
-{"at": "2026-10-01T02:08:20-04:00", "author": "Ravi", "role": "SRE", "text": "ok"}
-{"at": "2026-10-01T02:09:00-04:00", "author": "Ravi", "role": "SRE", "text": "error rate 0.1%, volume is very low, so customers arent really hurting"}
-{"at": "2026-10-01T02:09:40-04:00", "author": "Nadia", "role": "SRE", "text": "storage latency on the db?"}
-{"at": "2026-10-01T02:10:00-04:00", "author": "Ravi", "role": "SRE", "text": "normal. no replication errors either"}
-{"at": "2026-10-01T02:10:30-04:00", "author": "Mei", "role": "DBA", "text": "joining, looking at sessions on payments-db"}
-{"at": "2026-10-01T02:11:30-04:00", "author": "Mei", "role": "DBA", "text": "a lot of long read queries from one batch user, nothing blocked"}
-{"at": "2026-10-01T02:12:10-04:00", "author": "Nadia", "role": "SRE", "text": "noted in the ticket"}
-{"at": "2026-10-01T02:13:10-04:00", "author": "Ravi", "role": "SRE", "text": "pool usage starting to come down"}
-{"at": "2026-10-01T02:14:20-04:00", "author": "Ravi", "role": "SRE", "text": "payments-db connections dropping too"}
-{"at": "2026-10-01T02:15:05-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED payments-api connection pool saturated"}
-{"at": "2026-10-01T02:15:40-04:00", "author": "Mei", "role": "DBA", "text": "sessions from that user are gone"}
-{"at": "2026-10-01T02:17:00-04:00", "author": "Ravi", "role": "SRE", "text": "db connections back near baseline. all quiet"}
-{"at": "2026-10-01T02:18:30-04:00", "author": "Nadia", "role": "SRE", "text": "ill close out the ticket"}
+{"at": "2026-10-01T02:08:00-04:00", "author": "Decision", "role": "system", "text": "Decision: monitor only, no incident declared."}
+{"at": "2026-10-01T02:08:30-04:00", "author": "Mei", "role": "SRE", "text": "payment error rate is 0.1%, volume is very low"}
+{"at": "2026-10-01T02:09:00-04:00", "author": "Tomas", "role": "SRE", "text": "reporting_job user isn't showing extra sessions either"}
+{"at": "2026-10-01T02:09:40-04:00", "author": "Ravi", "role": "SRE", "text": "recon-batch started 02:00:04, running big queries on payments-db"}
+{"at": "2026-10-01T02:10:20-04:00", "author": "Mei", "role": "SRE", "text": "timing lines up with the connection jump"}
+{"at": "2026-10-01T02:11:00-04:00", "author": "Decision", "role": "system", "text": "Cause recorded: batch job load."}
+{"at": "2026-10-01T02:12:00-04:00", "author": "Ravi", "role": "SRE", "text": "watching the pool graph"}
+{"at": "2026-10-01T02:13:20-04:00", "author": "Tomas", "role": "SRE", "text": "pool starting to come down"}
+{"at": "2026-10-01T02:15:10-04:00", "author": "AlertBot", "role": "bot", "text": "RESOLVED: payments-api connection pool saturated"}
+{"at": "2026-10-01T02:15:40-04:00", "author": "Mei", "role": "SRE", "text": "recon-batch finished, pool back below threshold"}
+{"at": "2026-10-01T02:16:30-04:00", "author": "Ravi", "role": "SRE", "text": "error rate still 0.1%, nothing customer facing"}
+{"at": "2026-10-01T02:17:00-04:00", "author": "Lena", "role": "SRE lead", "text": "thanks all, closing out"}

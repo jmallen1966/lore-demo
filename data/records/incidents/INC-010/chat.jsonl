@@ -1,26 +1,28 @@
-{"at": "2026-08-06T02:01:00-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-api connection pool saturated. pool 91% in use; payments-db connections 90% of max_connections"}
-{"at": "2026-08-06T02:02:15-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
-{"at": "2026-08-06T02:02:40-04:00", "author": "Ravi", "role": "SRE", "text": "db connections went from 40 to 90 in about a minute"}
-{"at": "2026-08-06T02:03:05-04:00", "author": "Mei", "role": "SRE", "text": "joining"}
-{"at": "2026-08-06T02:03:20-04:00", "author": "Mei", "role": "SRE", "text": "any deploy tonight?"}
-{"at": "2026-08-06T02:03:45-04:00", "author": "Ravi", "role": "SRE", "text": "nothing on payments-api in the last day"}
-{"at": "2026-08-06T02:04:00-04:00", "author": "Mei", "role": "SRE", "text": "ok so not a deploy. checking error rate"}
-{"at": "2026-08-06T02:04:25-04:00", "author": "Mei", "role": "SRE", "text": "errors 0.1%, volume is really low right now"}
-{"at": "2026-08-06T02:04:50-04:00", "author": "Ravi", "role": "SRE", "text": "maybe fraud-scoring is hammering the db?"}
-{"at": "2026-08-06T02:05:10-04:00", "author": "Tomas", "role": "Payments dev", "text": "fraud-scoring calls look flat on my side"}
-{"at": "2026-08-06T02:05:25-04:00", "author": "Mei", "role": "SRE", "text": "yeah fraud-scoring query count is normal, ruled out"}
-{"at": "2026-08-06T02:05:40-04:00", "author": "Lena", "role": "SRE lead", "text": "just got here, catching up"}
-{"at": "2026-08-06T02:05:55-04:00", "author": "Ravi", "role": "SRE", "text": "storage latency looks fine, no replication errors either"}
+{"at": "2026-08-06T02:01:00-04:00", "author": "AlertBot", "role": "bot", "text": "ALERT payments-api connection pool saturated. pool 91% in use; payments-db connections 90% of max_connections"}
+{"at": "2026-08-06T02:01:25-04:00", "author": "Ravi", "role": "SRE", "text": "ack. looking"}
+{"at": "2026-08-06T02:02:15-04:00", "author": "Ravi", "role": "SRE", "text": "opened this channel. pool is at 91, db connections jumped hard in the last minute"}
+{"at": "2026-08-06T02:02:40-04:00", "author": "Ravi", "role": "SRE", "text": "was there a deploy to payments-api tonight?"}
+{"at": "2026-08-06T02:02:55-04:00", "author": "Marcus", "role": "Release eng", "text": "nothing shipped to payments-api since tuesday"}
+{"at": "2026-08-06T02:03:10-04:00", "author": "Ravi", "role": "SRE", "text": "ok so not a deploy"}
+{"at": "2026-08-06T02:03:35-04:00", "author": "Ravi", "role": "SRE", "text": "error rate is 0.1%, volume is really low right now"}
+{"at": "2026-08-06T02:04:00-04:00", "author": "Priya", "role": "DBA", "text": "joining. looking at payments-db"}
+{"at": "2026-08-06T02:04:20-04:00", "author": "Ravi", "role": "SRE", "text": "could fraud-scoring be hammering the db? it calls it directly"}
+{"at": "2026-08-06T02:04:50-04:00", "author": "Priya", "role": "DBA", "text": "fraud-scoring query rate looks flat. not it"}
+{"at": "2026-08-06T02:05:10-04:00", "author": "Priya", "role": "DBA", "text": "storage latency is normal, no replication errors either"}
+{"at": "2026-08-06T02:05:35-04:00", "author": "Lena", "role": "SRE lead", "text": "here, catching up"}
+{"at": "2026-08-06T02:05:50-04:00", "author": "Ravi", "role": "SRE", "text": "summary: pool high, db conns 40->90 at 02:01, payments fine, no deploy, fraud-scoring flat"}
+{"at": "2026-08-06T02:06:15-04:00", "author": "Priya", "role": "DBA", "text": "seeing some big queries from a batch user on the primary, checking which"}
 {"at": "2026-08-06T02:06:30-04:00", "author": "Lena", "role": "SRE lead", "text": "It's the 2am recon batch. Leave it unless it's still firing after 20 minutes."}
-{"at": "2026-08-06T02:06:30-04:00", "author": "Lena", "role": "SRE lead", "text": "It's the 2am recon batch. Leave it unless it's still firing after 20 minutes."}
-{"at": "2026-08-06T02:07:00-04:00", "author": "alertbot", "role": "bot", "text": "Decision: monitor only, no incident declared."}
-{"at": "2026-08-06T02:07:40-04:00", "author": "Tomas", "role": "Payments dev", "text": "i can see recon-batch started 02:00:03 running big queries on payments-db"}
-{"at": "2026-08-06T02:08:30-04:00", "author": "Mei", "role": "SRE", "text": "pool still around 90, not climbing"}
-{"at": "2026-08-06T02:09:10-04:00", "author": "Ravi", "role": "SRE", "text": "reporting-job also idle, checked that too"}
-{"at": "2026-08-06T02:10:00-04:00", "author": "alertbot", "role": "bot", "text": "Cause recorded: batch job load."}
-{"at": "2026-08-06T02:11:30-04:00", "author": "Mei", "role": "SRE", "text": "db connections starting to drop"}
-{"at": "2026-08-06T02:12:20-04:00", "author": "Tomas", "role": "Payments dev", "text": "recon queries finishing up"}
-{"at": "2026-08-06T02:14:05-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-api connection pool saturated"}
-{"at": "2026-08-06T02:14:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool back under threshold"}
-{"at": "2026-08-06T02:15:30-04:00", "author": "Mei", "role": "SRE", "text": "error rate still 0.1%, all quiet"}
-{"at": "2026-08-06T02:17:00-04:00", "author": "Lena", "role": "SRE lead", "text": "thanks all, closing out"}
+{"at": "2026-08-06T02:06:45-04:00", "author": "Ravi", "role": "SRE", "text": "ok"}
+{"at": "2026-08-06T02:07:05-04:00", "author": "Ravi", "role": "SRE", "text": "noted, not declaring"}
+{"at": "2026-08-06T02:07:40-04:00", "author": "Marcus", "role": "Release eng", "text": "anything I should hold on my side?"}
+{"at": "2026-08-06T02:08:00-04:00", "author": "Lena", "role": "SRE lead", "text": "no, nothing to hold"}
+{"at": "2026-08-06T02:08:30-04:00", "author": "Priya", "role": "DBA", "text": "queries are from recon-batch, started 02:00:03"}
+{"at": "2026-08-06T02:09:20-04:00", "author": "Ravi", "role": "SRE", "text": "reporting-job isn't running right now, so that's ruled out too"}
+{"at": "2026-08-06T02:10:05-04:00", "author": "Ravi", "role": "SRE", "text": "recorded"}
+{"at": "2026-08-06T02:11:00-04:00", "author": "Priya", "role": "DBA", "text": "recon queries winding down"}
+{"at": "2026-08-06T02:12:10-04:00", "author": "Ravi", "role": "SRE", "text": "pool dropping, 70% now"}
+{"at": "2026-08-06T02:14:05-04:00", "author": "AlertBot", "role": "bot", "text": "RESOLVED payments-api connection pool back below threshold"}
+{"at": "2026-08-06T02:14:30-04:00", "author": "Ravi", "role": "SRE", "text": "confirmed, pool normal"}
+{"at": "2026-08-06T02:16:10-04:00", "author": "Priya", "role": "DBA", "text": "db connections back near baseline"}
+{"at": "2026-08-06T02:17:30-04:00", "author": "Ravi", "role": "SRE", "text": "closing the channel"}

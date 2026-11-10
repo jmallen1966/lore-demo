@@ -1,6 +1,13 @@
 {
   "incident_id": "INC-018",
   "cause": "primary_degraded",
+  "telemetry_facts": [
+    "recon-batch job started at 02:00:04 and is running against payments-db",
+    "payments-db connections jump to 91% at 02:01 and stay above 90% through 02:31; the alert has not cleared",
+    "payments-db storage latency climbs from 02:18, from 2 ms to 170 ms by 02:28; disk queue depth high",
+    "payment error rate rises to 6% by 02:29",
+    "payments-db standby healthy and in sync"
+  ],
   "decision_points": [
     {
       "id": "INC-018:triage",

@@ -1,6 +1,12 @@
 {
   "incident_id": "INC-009",
   "cause": "primary_degraded",
+  "telemetry_facts": [
+    "payments-db storage latency rises from 16:42, from 2 ms to 150 ms; disk queue depth high",
+    "payment error rate reaches 6% by 16:47",
+    "payments-db standby healthy and in sync",
+    "no recent deploys"
+  ],
   "decision_points": [
     {
       "id": "INC-009:triage",

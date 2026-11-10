@@ -1,30 +1,30 @@
-{"at": "2026-08-20T15:10:00-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db-ro-1 connections above 90% (96% of max_connections). paging payments-sre"}
-{"at": "2026-08-20T15:10:30-04:00", "author": "Ravi", "role": "SRE", "text": "ack. looking"}
-{"at": "2026-08-20T15:11:10-04:00", "author": "Ravi", "role": "SRE", "text": "connections at 96%. lots of long selects on there"}
-{"at": "2026-08-20T15:11:50-04:00", "author": "Ravi", "role": "SRE", "text": "some of them have been running 40+ min"}
-{"at": "2026-08-20T15:12:00-04:00", "author": "Mei", "role": "SRE", "text": "joining. what's the customer impact so far"}
-{"at": "2026-08-20T15:12:30-04:00", "author": "Ravi", "role": "SRE", "text": "payment error rate 0.4%, not great not terrible"}
-{"at": "2026-08-20T15:13:00-04:00", "author": "Mei", "role": "SRE", "text": "any deploy to payments-api in the last hour?"}
-{"at": "2026-08-20T15:13:20-04:00", "author": "Ravi", "role": "SRE", "text": "checked, no recent deploys"}
-{"at": "2026-08-20T15:13:45-04:00", "author": "Mei", "role": "SRE", "text": "ok so not a deploy. maybe the primary is struggling and pushing load around?"}
-{"at": "2026-08-20T15:14:20-04:00", "author": "Ravi", "role": "SRE", "text": "primary looks healthy, write path fine"}
-{"at": "2026-08-20T15:15:00-04:00", "author": "Mei", "role": "SRE", "text": "ok, this is paging people and users are seeing errors. we need to treat it as a real incident"}
-{"at": "2026-08-20T15:15:30-04:00", "author": "Ravi", "role": "SRE", "text": "agreed, I'll take incident commander"}
-{"at": "2026-08-20T15:16:00-04:00", "author": "Mei", "role": "SRE", "text": "I'll keep notes"}
-{"at": "2026-08-20T15:17:00-04:00", "author": "Dario", "role": "DBA", "text": "dba here, just got pulled in. what am I looking at"}
-{"at": "2026-08-20T15:17:40-04:00", "author": "Ravi", "role": "SRE", "text": "ro-1 connection pool maxed, queries stacking up, replication lag growing"}
-{"at": "2026-08-20T15:18:20-04:00", "author": "Dario", "role": "DBA", "text": "lag is 60s and climbing. any writes hitting ro-1 directly?"}
-{"at": "2026-08-20T15:18:50-04:00", "author": "Ravi", "role": "SRE", "text": "no, zero write txns besides replication apply"}
-{"at": "2026-08-20T15:19:30-04:00", "author": "Mei", "role": "SRE", "text": "could it be the nightly recon batch?"}
-{"at": "2026-08-20T15:20:00-04:00", "author": "Dario", "role": "DBA", "text": "recon runs at 02:00 eastern, so no. these are analytical selects, reporting_job user mostly"}
-{"at": "2026-08-20T15:20:40-04:00", "author": "Mei", "role": "SRE", "text": "ok ruled out recon then"}
-{"at": "2026-08-20T15:21:30-04:00", "author": "Dario", "role": "DBA", "text": "cancelling them one by one isn't keeping up, new ones keep arriving"}
-{"at": "2026-08-20T15:22:10-04:00", "author": "Ravi", "role": "SRE", "text": "fraud-scoring still healthy? it calls payments-db"}
-{"at": "2026-08-20T15:22:50-04:00", "author": "Mei", "role": "SRE", "text": "yep fraud-scoring latency normal"}
-{"at": "2026-08-20T15:23:30-04:00", "author": "Dario", "role": "DBA", "text": "lag is at 90s now"}
-{"at": "2026-08-20T15:24:30-04:00", "author": "Ravi", "role": "SRE", "text": "ro-1 isn't recovering on its own, state is bad"}
-{"at": "2026-08-20T15:26:30-04:00", "author": "Dario", "role": "DBA", "text": "restart is done, watching it come back"}
-{"at": "2026-08-20T15:28:00-04:00", "author": "Mei", "role": "SRE", "text": "connections dropping fast"}
-{"at": "2026-08-20T15:30:30-04:00", "author": "Dario", "role": "DBA", "text": "replica is replaying, lag draining"}
-{"at": "2026-08-20T15:31:30-04:00", "author": "Ravi", "role": "SRE", "text": "error rate back to baseline, ro-1 looks healthy"}
-{"at": "2026-08-20T15:35:00-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-db-ro-1 connections"}
+{"at": "2026-08-20T15:10:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db-ro-1 connections above 90% (96% of max_connections)"}
+{"at": "2026-08-20T15:10:45-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-08-20T15:11:20-04:00", "author": "Ravi", "role": "SRE", "text": "opened this channel. checking whether anything shipped"}
+{"at": "2026-08-20T15:11:50-04:00", "author": "Mei", "role": "SRE", "text": "joining. is this the pool in payments-api leaking again?"}
+{"at": "2026-08-20T15:12:30-04:00", "author": "Ravi", "role": "SRE", "text": "no recent deploys on the board, nothing in the last day"}
+{"at": "2026-08-20T15:12:55-04:00", "author": "Mei", "role": "SRE", "text": "payments-api pool looks flat on my side, so not that"}
+{"at": "2026-08-20T15:13:20-04:00", "author": "Ravi", "role": "SRE", "text": "primary looks healthy, write path fine"}
+{"at": "2026-08-20T15:13:45-04:00", "author": "Tomas", "role": "Payments engineer", "text": "payment error rate is a bit up, 0.4%. is that us?"}
+{"at": "2026-08-20T15:14:20-04:00", "author": "Mei", "role": "SRE", "text": "small, and the primary is fine. watching it though"}
+{"at": "2026-08-20T15:15:10-04:00", "author": "Dana", "role": "Incident commander", "text": "joining as IC. taking comms"}
+{"at": "2026-08-20T15:16:00-04:00", "author": "Tomas", "role": "Payments engineer", "text": "could recon-batch be hammering it? its not 02:00 though"}
+{"at": "2026-08-20T15:16:30-04:00", "author": "Mei", "role": "SRE", "text": "right, recon runs overnight. ruled out"}
+{"at": "2026-08-20T15:17:05-04:00", "author": "Ravi", "role": "SRE", "text": "replica lag is climbing, 60s now"}
+{"at": "2026-08-20T15:17:40-04:00", "author": "Dana", "role": "Incident commander", "text": "is the reporting-job running right now?"}
+{"at": "2026-08-20T15:18:15-04:00", "author": "Mei", "role": "SRE", "text": "checked, reporting_job isnt in the session list"}
+{"at": "2026-08-20T15:18:50-04:00", "author": "Ravi", "role": "SRE", "text": "pulling sessions on the replica now"}
+{"at": "2026-08-20T15:19:30-04:00", "author": "Ravi", "role": "SRE", "text": "lots of long selects, a bunch over 40 min. user is analyst_ro"}
+{"at": "2026-08-20T15:19:55-04:00", "author": "Tomas", "role": "Payments engineer", "text": "replica has no writes besides replication apply, so only reads are piling up"}
+{"at": "2026-08-20T15:21:10-04:00", "author": "Dana", "role": "Incident commander", "text": "ok, noted"}
+{"at": "2026-08-20T15:22:00-04:00", "author": "Mei", "role": "SRE", "text": "fraud-scoring reads from the primary, so it should be fine"}
+{"at": "2026-08-20T15:22:40-04:00", "author": "Ravi", "role": "SRE", "text": "lag at 90s now"}
+{"at": "2026-08-20T15:23:10-04:00", "author": "Dana", "role": "Incident commander", "text": "letting read consumers know there may be a blip"}
+{"at": "2026-08-20T15:24:30-04:00", "author": "Tomas", "role": "Payments engineer", "text": "nothing new from the analysts side, still stacking up"}
+{"at": "2026-08-20T15:26:20-04:00", "author": "Ravi", "role": "SRE", "text": "replica is bouncing"}
+{"at": "2026-08-20T15:27:30-04:00", "author": "Mei", "role": "SRE", "text": "sessions are gone, waiting for it to come back"}
+{"at": "2026-08-20T15:28:40-04:00", "author": "Ravi", "role": "SRE", "text": "accepting connections, replay is catching up"}
+{"at": "2026-08-20T15:31:05-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-db-ro-1 connections below threshold"}
+{"at": "2026-08-20T15:32:00-04:00", "author": "Tomas", "role": "Payments engineer", "text": "error rate back to baseline"}
+{"at": "2026-08-20T15:40:10-04:00", "author": "Ravi", "role": "SRE", "text": "lag is near zero"}
+{"at": "2026-08-20T15:49:30-04:00", "author": "Dana", "role": "Incident commander", "text": "wrapping up, follow-ups in the tracker"}

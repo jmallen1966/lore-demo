@@ -1,119 +1,134 @@
 {
-  "reporting-job": [
-    {
-      "at": "2026-08-20T14:30:00-04:00",
-      "kind": "log",
-      "text": "job run started; opening sessions on payments-db-ro-1 as reporting_job"
-    }
-  ],
   "payments-db-ro-1": [
     {
-      "at": "2026-08-20T14:35:00-04:00",
+      "at": "2026-08-20T14:30:00-04:00",
       "kind": "metric",
       "text": "connections 41% of max_connections"
     },
     {
-      "at": "2026-08-20T14:45:00-04:00",
-      "kind": "metric",
-      "text": "connections 63% of max_connections"
-    },
-    {
-      "at": "2026-08-20T14:55:00-04:00",
-      "kind": "metric",
-      "text": "connections 74% of max_connections"
-    },
-    {
-      "at": "2026-08-20T15:02:00-04:00",
-      "kind": "metric",
-      "text": "connections 82% of max_connections"
-    },
-    {
-      "at": "2026-08-20T15:06:00-04:00",
+      "at": "2026-08-20T14:40:00-04:00",
       "kind": "log",
-      "text": "slow query: SELECT ... GROUP BY merchant_id, day over payments_history, duration 2412s, user reporting_job"
+      "text": "session start user=analyst_ro query=SELECT ... FROM ledger_entries JOIN payments ... (long scan)"
+    },
+    {
+      "at": "2026-08-20T14:50:00-04:00",
+      "kind": "metric",
+      "text": "connections 68% of max_connections"
+    },
+    {
+      "at": "2026-08-20T15:00:00-04:00",
+      "kind": "metric",
+      "text": "connections 84% of max_connections"
+    },
+    {
+      "at": "2026-08-20T15:05:00-04:00",
+      "kind": "metric",
+      "text": "replication lag 12s"
+    },
+    {
+      "at": "2026-08-20T15:09:00-04:00",
+      "kind": "metric",
+      "text": "connections 96% of max_connections"
+    },
+    {
+      "at": "2026-08-20T15:09:30-04:00",
+      "kind": "log",
+      "text": "active sessions: dozens of long-running SELECT, user=analyst_ro, longest runtime 43m"
     },
     {
       "at": "2026-08-20T15:10:00-04:00",
       "kind": "metric",
-      "text": "connections 96% of max_connections; dozens of long-running analytical SELECT queries, some running over 40 minutes"
-    },
-    {
-      "at": "2026-08-20T15:11:00-04:00",
-      "kind": "log",
-      "text": "FATAL: remaining connection slots are reserved for non-replication superuser connections"
-    },
-    {
-      "at": "2026-08-20T15:16:00-04:00",
-      "kind": "metric",
-      "text": "write transactions 0 apart from replication apply; replication lag 45s"
-    },
-    {
-      "at": "2026-08-20T15:18:00-04:00",
-      "kind": "metric",
-      "text": "replication lag 60s"
-    },
-    {
-      "at": "2026-08-20T15:23:00-04:00",
-      "kind": "metric",
-      "text": "replication lag 90s; connections 97% of max_connections"
-    },
-    {
-      "at": "2026-08-20T15:27:00-04:00",
-      "kind": "log",
-      "text": "database system is starting up; accepting connections"
-    },
-    {
-      "at": "2026-08-20T15:29:00-04:00",
-      "kind": "metric",
-      "text": "connections 18% of max_connections; replication lag 30s"
-    },
-    {
-      "at": "2026-08-20T15:31:00-04:00",
-      "kind": "metric",
-      "text": "connections 12% of max_connections; replication lag 0s"
-    }
-  ],
-  "payments-db": [
-    {
-      "at": "2026-08-20T14:50:00-04:00",
-      "kind": "metric",
-      "text": "cpu 34%, replication to standby in sync"
+      "text": "write transactions (excluding replication apply): 0"
     },
     {
       "at": "2026-08-20T15:14:00-04:00",
       "kind": "metric",
-      "text": "cpu 33%, active connections 112, standby in sync; primary healthy"
-    }
-  ],
-  "payments-api": [
-    {
-      "at": "2026-08-20T15:12:00-04:00",
-      "kind": "metric",
-      "text": "payment error rate 0.4%; write path latency p99 normal"
+      "text": "replication lag 41s"
     },
     {
-      "at": "2026-08-20T15:13:00-04:00",
+      "at": "2026-08-20T15:16:30-04:00",
+      "kind": "metric",
+      "text": "replication lag 60s"
+    },
+    {
+      "at": "2026-08-20T15:20:00-04:00",
       "kind": "log",
-      "text": "release history: last deploy 3 days ago; no recent deploys"
+      "text": "FATAL: remaining connection slots are reserved for non-replication superuser connections"
+    },
+    {
+      "at": "2026-08-20T15:22:30-04:00",
+      "kind": "metric",
+      "text": "replication lag 90s"
+    },
+    {
+      "at": "2026-08-20T15:26:30-04:00",
+      "kind": "log",
+      "text": "database system is shut down; starting up"
+    },
+    {
+      "at": "2026-08-20T15:28:30-04:00",
+      "kind": "log",
+      "text": "database system is ready to accept connections"
+    },
+    {
+      "at": "2026-08-20T15:31:00-04:00",
+      "kind": "metric",
+      "text": "connections 9% of max_connections"
     },
     {
       "at": "2026-08-20T15:40:00-04:00",
       "kind": "metric",
-      "text": "payment error rate 0.0%"
+      "text": "replication lag 1s"
     }
   ],
-  "recon-batch": [
+  "payments-api": [
     {
-      "at": "2026-08-20T15:20:00-04:00",
+      "at": "2026-08-20T14:55:00-04:00",
+      "kind": "metric",
+      "text": "db pool in use 34/100"
+    },
+    {
+      "at": "2026-08-20T15:11:00-04:00",
+      "kind": "metric",
+      "text": "write path p99 212ms, error rate 0.4%"
+    },
+    {
+      "at": "2026-08-20T15:12:00-04:00",
       "kind": "log",
-      "text": "last run completed 02:41:12, next scheduled 02:00:00"
+      "text": "deploy history: last release 6 days ago; no deploys in the last 24h"
+    },
+    {
+      "at": "2026-08-20T15:48:00-04:00",
+      "kind": "metric",
+      "text": "error rate 0.05%"
+    }
+  ],
+  "payments-db": [
+    {
+      "at": "2026-08-20T15:10:30-04:00",
+      "kind": "metric",
+      "text": "primary status: up, cpu 38%, replication to standby in sync"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-08-20T15:13:00-04:00",
+      "kind": "log",
+      "text": "no active sessions for user reporting_job"
     }
   ],
   "fraud-scoring": [
     {
-      "at": "2026-08-20T15:24:00-04:00",
-      "kind": "metric",
-      "text": "latency p99 normal; calls to payments-db succeeding"
+      "at": "2026-08-20T15:18:00-04:00",
+      "kind": "log",
+      "text": "query target host=payments-db, p95 latency 48ms"
+    }
+  ],
+  "recon-batch": [
+    {
+      "at": "2026-08-20T15:25:00-04:00",
+      "kind": "log",
+      "text": "next scheduled run 02:00 ET; idle"
     }
   ]
 }

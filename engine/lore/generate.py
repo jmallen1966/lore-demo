@@ -7,6 +7,7 @@ cutoff. Run once; the records are committed and never regenerated as part of a d
 from __future__ import annotations
 
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -66,7 +67,9 @@ Write three things for one incident:
 3. telemetry: metric readings and log excerpts, each tied to one name (a service or database).
    15 to 30 entries, starting up to 45 minutes before the incident and running to its end.
    Render every telemetry fact you are given; set `fact` to that fact's number on the entries
-   that show it (null otherwise). Telemetry shows the numbers; it never states a conclusion,
+   that show it (null otherwise). Each fact is already true when the incident starts, so at least
+   one entry showing it must be stamped before the first decision point's cutoff, unless the fact
+   itself names a later time. Telemetry shows the numbers; it never states a conclusion,
    never labels a database's role, and never tells anyone what to do.
 
 Times are local wall-clock times "HH:MM:SS" on the incident's date, in order.
@@ -190,6 +193,7 @@ def build_records(inc: dict, gen: dict) -> dict[str, str]:
         "runbook.md": seed.runbook(),
         "catalog.json": json.dumps(seed.catalog(), indent=2),
         "decisions.json": json.dumps({"incident_id": inc["id"], "cause": inc["cause"],
+                                      "telemetry_facts": inc["telemetry_facts"],
                                       "decision_points": decisions}, indent=2),
         "_generated.json": json.dumps({"facts_rendered": sorted({e["fact"] for e in gen["telemetry"] if e.get("fact")})}),
     }
@@ -200,6 +204,21 @@ def _problems(inc: dict, files: dict[str, str]) -> list[str]:
     return check_incident_files(inc, files)
 
 
+def fact_problems(inc: dict, gen: dict) -> list[str]:
+    """Every fact rendered, and visible before the first cutoff unless it names a later time."""
+    first_cut = ts(inc["decision_points"][0]["cutoff"])
+    problems = []
+    for i, fact in enumerate(inc["telemetry_facts"], start=1):
+        times = [ts(_abs(inc, t)) for t in re.findall(r"\b(\d{2}:\d{2})\b", fact)]
+        entries = [ts(_abs(inc, e["at"])) for e in gen["telemetry"] if e.get("fact") == i]
+        if not entries:
+            problems.append(f"telemetry fact {i} is not rendered")
+        elif min(entries) > first_cut and not any(t > first_cut for t in times):
+            problems.append(f"telemetry fact {i} first appears at {min(entries).strftime('%H:%M:%S')}, after the "
+                            f"first cutoff {first_cut.strftime('%H:%M:%S')}; show it earlier")
+    return problems
+
+
 def generate_incident(inc: dict, attempts: int = 3) -> dict:
     store = get_store()
     feedback = ""
@@ -207,9 +226,7 @@ def generate_incident(inc: dict, attempts: int = 3) -> dict:
         gen = llm.json_call(GEN_SYSTEM, _gen_prompt(inc, feedback), GEN_SCHEMA, max_tokens=24000)
         files = build_records(inc, gen)
         problems = _problems(inc, files)
-        missing = set(range(1, len(inc["telemetry_facts"]) + 1)) - set(json.loads(files["_generated.json"])["facts_rendered"])
-        if missing:
-            problems.append(f"telemetry facts not rendered: {sorted(missing)}")
+        problems += fact_problems(inc, gen)
         if not problems:
             break
         feedback = "\n".join(f"- {p}" for p in problems)

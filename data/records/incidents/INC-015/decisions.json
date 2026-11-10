@@ -1,6 +1,13 @@
 {
   "incident_id": "INC-015",
   "cause": "idle_sessions_reporting_job",
+  "telemetry_facts": [
+    "payments-db connections at 93% from 14:20",
+    "about 130 idle sessions on payments-db from the reporting-job database user, idle 35 to 80 minutes",
+    "payments-db storage latency normal; no replication errors",
+    "payments-api request rate flat; last deploy 8 days ago",
+    "payment error rate 1.5%"
+  ],
   "decision_points": [
     {
       "id": "INC-015:triage",

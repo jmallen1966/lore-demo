@@ -5,66 +5,62 @@
   },
   {
     "at": "2026-09-10T11:51:10-04:00",
-    "text": "payments-sre on-call acknowledged page"
+    "text": "Ravi (SRE) acknowledged the page"
   },
   {
     "at": "2026-09-10T11:52:30-04:00",
-    "text": "Payment error rate rises to 2.3%"
+    "text": "Mei (SRE) joined the incident channel"
+  },
+  {
+    "at": "2026-09-10T11:53:20-04:00",
+    "text": "reporting-job session count on ledger-db-2 checked: none active"
   },
   {
     "at": "2026-09-10T11:55:00-04:00",
     "text": "Incident declared SEV2 by payments-sre."
   },
   {
-    "at": "2026-09-10T11:55:00-04:00",
-    "text": "Incident declared SEV2 by payments-sre."
-  },
-  {
-    "at": "2026-09-10T11:57:00-04:00",
-    "text": "Incident commander assigned; fraud-scoring and reporting-job checked for connection use"
+    "at": "2026-09-10T11:57:40-04:00",
+    "text": "Recon-batch schedule checked: next run 02:00 Eastern, not running now"
   },
   {
     "at": "2026-09-10T11:58:30-04:00",
-    "text": "recon-batch ruled out: not scheduled until 02:00"
+    "text": "fraud-scoring ruled out: it does not connect to ledger-db-2"
+  },
+  {
+    "at": "2026-09-10T12:01:00-04:00",
+    "text": "Tomas (SRE manager) joined the incident channel"
   },
   {
     "at": "2026-09-10T12:02:00-04:00",
     "text": "Cause recorded: connection leak in the application."
   },
   {
-    "at": "2026-09-10T12:02:00-04:00",
-    "text": "Cause recorded: connection leak in the application."
-  },
-  {
-    "at": "2026-09-10T12:03:30-04:00",
-    "text": "Deploy history reviewed: no payments-api deploy in last 5 days"
+    "at": "2026-09-10T12:04:00-04:00",
+    "text": "Raising max_connections on ledger-db-2 discussed and set aside as a stopgap"
   },
   {
     "at": "2026-09-10T12:06:30-04:00",
-    "text": "Senior SRE guidance posted to channel on handling ledger-db-2"
+    "text": "Dana (senior SRE) joined and posted guidance in channel"
   },
   {
     "at": "2026-09-10T12:08:00-04:00",
     "text": "Restarted the payments-api connection pool."
   },
   {
-    "at": "2026-09-10T12:08:00-04:00",
-    "text": "Restarted the payments-api connection pool."
-  },
-  {
-    "at": "2026-09-10T12:09:30-04:00",
-    "text": "payments-api connections to ledger-db-2 begin dropping"
-  },
-  {
-    "at": "2026-09-10T12:11:00-04:00",
-    "text": "Alert for ledger-db-2 connections clears threshold"
+    "at": "2026-09-10T12:10:00-04:00",
+    "text": "payments-api connections to ledger-db-2 falling"
   },
   {
     "at": "2026-09-10T12:13:00-04:00",
-    "text": "Payment error rate back to baseline; service recovered"
+    "text": "ledger-db-2 connections back under 40%; alert cleared"
+  },
+  {
+    "at": "2026-09-10T12:18:00-04:00",
+    "text": "Payment error rate returned to baseline"
   },
   {
     "at": "2026-09-10T12:35:00-04:00",
-    "text": "Incident closed after monitoring period; follow-up ticket opened for pool leak"
+    "text": "Incident monitoring window closed; connections stable"
   }
 ]

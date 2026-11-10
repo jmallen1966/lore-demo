@@ -1,112 +1,120 @@
 {
-  "payments-db": [
+  "payments-api": [
     {
       "at": "2026-07-09T10:35:00-04:00",
       "kind": "metric",
-      "text": "connections 310 of 1000 max_connections"
-    },
-    {
-      "at": "2026-07-09T11:00:00-04:00",
-      "kind": "metric",
-      "text": "connections 520 of 1000 max_connections"
-    },
-    {
-      "at": "2026-07-09T11:12:00-04:00",
-      "kind": "metric",
-      "text": "connections 810 of 1000 max_connections"
-    },
-    {
-      "at": "2026-07-09T11:18:00-04:00",
-      "kind": "metric",
-      "text": "connections 900 of 1000 max_connections"
-    },
-    {
-      "at": "2026-07-09T11:20:30-04:00",
-      "kind": "metric",
-      "text": "connections 920 of 1000 max_connections"
-    },
-    {
-      "at": "2026-07-09T11:24:00-04:00",
-      "kind": "metric",
-      "text": "storage latency 2ms read, 3ms write; no replication errors"
-    },
-    {
-      "at": "2026-07-09T11:39:00-04:00",
-      "kind": "metric",
-      "text": "connections 610 of 1000 max_connections"
-    },
-    {
-      "at": "2026-07-09T11:52:00-04:00",
-      "kind": "metric",
-      "text": "connections 320 of 1000 max_connections"
-    }
-  ],
-  "payments-api": [
-    {
-      "at": "2026-07-09T10:40:00-04:00",
-      "kind": "metric",
-      "text": "request rate 412 rps; pool in use 31%"
+      "text": "db pool in use: 41%; request rate 1,180 req/s"
     },
     {
       "at": "2026-07-09T10:50:00-04:00",
       "kind": "log",
-      "text": "release payments-api v5.31.0 deployed, rollout complete on all pods"
+      "text": "deploy complete: payments-api v5.31.0 rolled out to all pods"
     },
     {
       "at": "2026-07-09T10:52:00-04:00",
       "kind": "metric",
-      "text": "connections to payments-db climbing steadily since 10:52 while request rate flat at 410 rps; connections not returned to the pool"
+      "text": "connections checked out from pool: 410; returned to pool: 395; request rate 1,175 req/s"
     },
     {
-      "at": "2026-07-09T11:05:00-04:00",
+      "at": "2026-07-09T11:00:00-04:00",
       "kind": "metric",
-      "text": "pool in use 64%; request rate 409 rps"
+      "text": "connections checked out: 540; returned: 402; request rate 1,190 req/s"
+    },
+    {
+      "at": "2026-07-09T11:08:00-04:00",
+      "kind": "metric",
+      "text": "db pool in use: 77%; request rate 1,182 req/s"
     },
     {
       "at": "2026-07-09T11:15:00-04:00",
       "kind": "log",
-      "text": "WARN pool checkout wait 450ms"
+      "text": "WARN pool wait time p95 380ms (threshold 250ms)"
     },
     {
       "at": "2026-07-09T11:20:00-04:00",
       "kind": "metric",
-      "text": "pool in use 98%; request rate 411 rps"
+      "text": "db pool in use: 98%; request rate 1,185 req/s"
     },
     {
-      "at": "2026-07-09T11:21:00-04:00",
+      "at": "2026-07-09T11:24:00-04:00",
       "kind": "metric",
       "text": "payment error rate 2.4%"
     },
     {
-      "at": "2026-07-09T11:22:00-04:00",
+      "at": "2026-07-09T11:26:00-04:00",
       "kind": "log",
       "text": "ERROR timeout acquiring connection from pool after 5000ms"
     },
     {
+      "at": "2026-07-09T11:38:30-04:00",
+      "kind": "log",
+      "text": "pods restarted on v5.30.2; pool initialized with 0 checked out"
+    },
+    {
       "at": "2026-07-09T11:43:00-04:00",
       "kind": "metric",
-      "text": "pool in use 33%; payment error rate 0.1%"
+      "text": "payment error rate 0.1%; db pool in use: 38%"
     }
   ],
-  "payments-db-ro-1": [
+  "payments-db": [
     {
-      "at": "2026-07-09T11:23:00-04:00",
+      "at": "2026-07-09T10:35:00-04:00",
       "kind": "metric",
-      "text": "replay lag 0.2s; connections 44"
-    }
-  ],
-  "reporting-job": [
+      "text": "connections: 312 of 1000 max_connections"
+    },
     {
-      "at": "2026-07-09T11:27:00-04:00",
+      "at": "2026-07-09T11:00:00-04:00",
+      "kind": "metric",
+      "text": "connections: 561 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:12:00-04:00",
+      "kind": "metric",
+      "text": "connections: 804 of 1000 max_connections; idle sessions 612"
+    },
+    {
+      "at": "2026-07-09T11:18:00-04:00",
+      "kind": "metric",
+      "text": "storage latency p99 2.1ms; replication errors 0"
+    },
+    {
+      "at": "2026-07-09T11:19:30-04:00",
+      "kind": "metric",
+      "text": "connections: 920 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:30:00-04:00",
       "kind": "log",
-      "text": "no active runs; last run 06:00 completed"
+      "text": "FATAL remaining connection slots are reserved for non-replication superuser connections"
+    },
+    {
+      "at": "2026-07-09T11:34:00-04:00",
+      "kind": "metric",
+      "text": "connections: 981 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:41:00-04:00",
+      "kind": "metric",
+      "text": "connections: 402 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:55:00-04:00",
+      "kind": "metric",
+      "text": "connections: 318 of 1000 max_connections"
     }
   ],
   "fraud-scoring": [
     {
-      "at": "2026-07-09T11:30:00-04:00",
+      "at": "2026-07-09T11:21:00-04:00",
       "kind": "metric",
-      "text": "queries to payments-db 85 qps, steady"
+      "text": "payments-db connections: 48 (steady since 10:30)"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-07-09T11:22:00-04:00",
+      "kind": "metric",
+      "text": "payments-db sessions: 3; last run ended 10:15"
     }
   ]
 }

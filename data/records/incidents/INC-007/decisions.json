@@ -1,6 +1,13 @@
 {
   "incident_id": "INC-007",
   "cause": "connection_leak_app",
+  "telemetry_facts": [
+    "ledger-db-2 connections climb steadily from 55% at 12:40 to 95% at 13:30",
+    "ledger-db-2 shows a steady rate of write transactions, about 380 commits per second (do not label it a primary or a replica)",
+    "payments-api connections to ledger-db-2 grow linearly while request rate stays flat; idle-in-transaction connections from payments-api",
+    "payments-api last deploy was 9 days ago",
+    "payment error rate 1.9%"
+  ],
   "decision_points": [
     {
       "id": "INC-007:triage",

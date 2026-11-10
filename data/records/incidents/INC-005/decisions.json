@@ -1,6 +1,13 @@
 {
   "incident_id": "INC-005",
   "cause": "connection_leak_app",
+  "telemetry_facts": [
+    "fraud-scoring v2.14.0 deployed at 08:50",
+    "fraud-scoring connections to payments-db climb steadily from 08:52, from 20 to over 300, while its request rate is flat",
+    "payments-api connection count is normal; it is being starved by fraud-scoring",
+    "payments-db storage latency normal; no replication errors",
+    "payment error rate 1.8%"
+  ],
   "decision_points": [
     {
       "id": "INC-005:triage",

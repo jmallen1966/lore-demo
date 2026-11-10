@@ -1,19 +1,21 @@
 {
+  "reporting-job": [
+    {
+      "at": "2026-09-17T13:45:00-04:00",
+      "kind": "log",
+      "text": "connected to payments-db as reporting_job; opened 140 sessions"
+    }
+  ],
   "payments-db": [
     {
-      "at": "2026-09-17T13:42:00-04:00",
+      "at": "2026-09-17T13:50:00-04:00",
       "kind": "metric",
       "text": "connections 61% of max_connections"
     },
     {
-      "at": "2026-09-17T14:02:00-04:00",
+      "at": "2026-09-17T14:00:00-04:00",
       "kind": "metric",
-      "text": "connections 74% of max_connections"
-    },
-    {
-      "at": "2026-09-17T14:10:00-04:00",
-      "kind": "metric",
-      "text": "connections 86% of max_connections"
+      "text": "connections 78% of max_connections"
     },
     {
       "at": "2026-09-17T14:20:00-04:00",
@@ -21,51 +23,56 @@
       "text": "connections 93% of max_connections"
     },
     {
-      "at": "2026-09-17T14:33:00-04:00",
+      "at": "2026-09-17T14:21:00-04:00",
       "kind": "metric",
-      "text": "storage latency normal (read 1.2ms, write 1.8ms); replication errors 0"
-    },
-    {
-      "at": "2026-09-17T14:35:30-04:00",
-      "kind": "log",
-      "text": "sessions by user: reporting_job state=idle count=130 (idle 35-80 min)"
-    },
-    {
-      "at": "2026-09-17T14:41:30-04:00",
-      "kind": "metric",
-      "text": "connections 93% of max_connections"
-    },
-    {
-      "at": "2026-09-17T14:43:00-04:00",
-      "kind": "metric",
-      "text": "connections 41% of max_connections"
-    },
-    {
-      "at": "2026-09-17T15:00:00-04:00",
-      "kind": "metric",
-      "text": "connections 38% of max_connections"
-    }
-  ],
-  "payments-api": [
-    {
-      "at": "2026-09-17T13:55:00-04:00",
-      "kind": "metric",
-      "text": "request rate 1180 req/s"
-    },
-    {
-      "at": "2026-09-17T14:15:00-04:00",
-      "kind": "metric",
-      "text": "connection pool 71% in use"
+      "text": "storage latency 2 ms avg, within normal range"
     },
     {
       "at": "2026-09-17T14:22:00-04:00",
       "kind": "log",
-      "text": "WARN pool acquire wait time 480ms"
+      "text": "replication to standby: 0 errors in last 30 min"
+    },
+    {
+      "at": "2026-09-17T14:26:00-04:00",
+      "kind": "log",
+      "text": "sessions by user: reporting_job state=idle count=130, idle duration 35-80 min"
+    },
+    {
+      "at": "2026-09-17T14:38:00-04:00",
+      "kind": "metric",
+      "text": "connections 94% of max_connections"
+    },
+    {
+      "at": "2026-09-17T14:43:00-04:00",
+      "kind": "metric",
+      "text": "connections 38% of max_connections"
+    },
+    {
+      "at": "2026-09-17T14:55:00-04:00",
+      "kind": "metric",
+      "text": "connections 36% of max_connections"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-09-17T14:10:00-04:00",
+      "kind": "metric",
+      "text": "request rate 410 req/s, same as prior 7 days at this hour"
+    },
+    {
+      "at": "2026-09-17T14:12:00-04:00",
+      "kind": "metric",
+      "text": "connection pool 71% in use"
+    },
+    {
+      "at": "2026-09-17T14:23:00-04:00",
+      "kind": "metric",
+      "text": "connection pool 88% in use"
     },
     {
       "at": "2026-09-17T14:24:00-04:00",
-      "kind": "metric",
-      "text": "connection pool 93% in use"
+      "kind": "log",
+      "text": "last deploy: release 2026.09.09, 8 days ago"
     },
     {
       "at": "2026-09-17T14:25:00-04:00",
@@ -74,42 +81,30 @@
     },
     {
       "at": "2026-09-17T14:27:00-04:00",
-      "kind": "log",
-      "text": "ERROR timeout acquiring connection from pool after 5000ms"
-    },
-    {
-      "at": "2026-09-17T14:28:00-04:00",
       "kind": "metric",
       "text": "payment error rate 1.5%"
     },
     {
-      "at": "2026-09-17T14:31:00-04:00",
-      "kind": "metric",
-      "text": "request rate flat at 1175 req/s; last deploy 8 days ago"
+      "at": "2026-09-17T14:30:00-04:00",
+      "kind": "log",
+      "text": "WARN timeout waiting for connection from pool after 5000 ms"
     },
     {
-      "at": "2026-09-17T14:44:00-04:00",
+      "at": "2026-09-17T14:45:00-04:00",
       "kind": "metric",
-      "text": "connection pool 48% in use"
+      "text": "connection pool 44% in use"
     },
     {
-      "at": "2026-09-17T14:46:00-04:00",
+      "at": "2026-09-17T14:47:00-04:00",
       "kind": "metric",
       "text": "payment error rate 0.1%"
     }
   ],
   "fraud-scoring": [
     {
-      "at": "2026-09-17T14:32:30-04:00",
+      "at": "2026-09-17T14:28:00-04:00",
       "kind": "metric",
-      "text": "payments-db connections held 12, unchanged from baseline"
-    }
-  ],
-  "reporting-job": [
-    {
-      "at": "2026-09-17T14:37:00-04:00",
-      "kind": "log",
-      "text": "last run completed 13:05; connections not closed on exit"
+      "text": "payments-db connections held 12, steady"
     }
   ]
 }

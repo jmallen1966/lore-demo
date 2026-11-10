@@ -1,35 +1,39 @@
 [
   {
+    "at": "2026-10-01T01:17:00-04:00",
+    "text": "payments-api pool usage steady at roughly 35%"
+  },
+  {
+    "at": "2026-10-01T02:00:04-04:00",
+    "text": "recon-batch job starts"
+  },
+  {
+    "at": "2026-10-01T02:01:00-04:00",
+    "text": "payments-db connection count rises sharply"
+  },
+  {
     "at": "2026-10-01T02:02:00-04:00",
-    "text": "Alert fired: payments-api connection pool saturated (92% in use)"
+    "text": "Alert fires: payments-api connection pool saturated"
   },
   {
-    "at": "2026-10-01T02:02:20-04:00",
-    "text": "payments-sre primary on-call paged"
+    "at": "2026-10-01T02:02:30-04:00",
+    "text": "payments-sre on-call acknowledges the page"
   },
   {
-    "at": "2026-10-01T02:03:10-04:00",
-    "text": "Ravi (SRE) acknowledged the page"
+    "at": "2026-10-01T02:03:30-04:00",
+    "text": "Ravi starts checking payments-db and replication health"
   },
   {
-    "at": "2026-10-01T02:03:45-04:00",
-    "text": "Ravi opened the incident channel and started checking payments-api and payments-db"
-  },
-  {
-    "at": "2026-10-01T02:04:30-04:00",
-    "text": "Recent deploy history checked: no deploys to payments-api in the last 24h"
-  },
-  {
-    "at": "2026-10-01T02:05:15-04:00",
-    "text": "reporting-job and fraud-scoring checked for unusual load"
+    "at": "2026-10-01T02:05:00-04:00",
+    "text": "Storage latency and replication checked, no anomalies"
   },
   {
     "at": "2026-10-01T02:06:00-04:00",
-    "text": "Nadia (SRE) joined the channel"
+    "text": "Fraud-scoring ruled out as source of new connections"
   },
   {
-    "at": "2026-10-01T02:07:30-04:00",
-    "text": "Lena (SRE lead) joined the channel"
+    "at": "2026-10-01T02:08:00-04:00",
+    "text": "Decision: monitor only, no incident declared."
   },
   {
     "at": "2026-10-01T02:08:00-04:00",
@@ -37,11 +41,11 @@
   },
   {
     "at": "2026-10-01T02:09:00-04:00",
-    "text": "Payment error rate confirmed at 0.1% with very low volume"
+    "text": "Reporting-job checked and ruled out"
   },
   {
-    "at": "2026-10-01T02:10:20-04:00",
-    "text": "Mei (DBA) joined and began reviewing active sessions on payments-db"
+    "at": "2026-10-01T02:11:00-04:00",
+    "text": "Cause recorded: batch job load."
   },
   {
     "at": "2026-10-01T02:11:00-04:00",
@@ -49,18 +53,14 @@
   },
   {
     "at": "2026-10-01T02:13:00-04:00",
-    "text": "Pool usage on payments-api begins to decline"
+    "text": "payments-api pool usage begins to decline"
   },
   {
     "at": "2026-10-01T02:15:00-04:00",
-    "text": "Alert cleared: payments-api pool back below threshold"
-  },
-  {
-    "at": "2026-10-01T02:17:00-04:00",
-    "text": "Ravi confirmed payments-db connection count back near baseline"
+    "text": "Alert clears: pool usage back below threshold as recon-batch finishes"
   },
   {
     "at": "2026-10-01T02:20:00-04:00",
-    "text": "Incident closed"
+    "text": "Incident record closed, error rate unchanged"
   }
 ]

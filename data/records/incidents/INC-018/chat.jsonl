@@ -1,31 +1,29 @@
 {"at": "2026-10-08T02:02:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-api connection pool saturated. pool 92% in use; payments-db connections 91% of max_connections"}
-{"at": "2026-10-08T02:03:40-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
-{"at": "2026-10-08T02:04:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool is pinned on payments-api, all instances"}
-{"at": "2026-10-08T02:05:50-04:00", "author": "Ravi", "role": "SRE", "text": "was there a deploy tonight?"}
-{"at": "2026-10-08T02:06:40-04:00", "author": "Mei", "role": "release eng", "text": "no deploys to payments-api since tuesday"}
-{"at": "2026-10-08T02:07:30-04:00", "author": "Ravi", "role": "SRE", "text": "ok so not a deploy. db connections at 91% though"}
-{"at": "2026-10-08T02:08:20-04:00", "author": "Ravi", "role": "SRE", "text": "going to bounce one api instance and see if the pool recovers"}
-{"at": "2026-10-08T02:10:10-04:00", "author": "Ravi", "role": "SRE", "text": "bounced. pool filled right back up"}
-{"at": "2026-10-08T02:11:30-04:00", "author": "Ravi", "role": "SRE", "text": "maybe fraud-scoring is hammering the db?"}
-{"at": "2026-10-08T02:13:00-04:00", "author": "Tomas", "role": "fraud eng", "text": "fraud-scoring call volume is normal, nothing odd on our side"}
-{"at": "2026-10-08T02:13:50-04:00", "author": "Ravi", "role": "SRE", "text": "ok ruling out fraud-scoring"}
-{"at": "2026-10-08T02:16:00-04:00", "author": "Ravi", "role": "SRE", "text": "recon-batch started at 02:00, it's the usual nightly. checking whether it's heavier than normal"}
-{"at": "2026-10-08T02:19:20-04:00", "author": "Ravi", "role": "SRE", "text": "batch row counts look about the same as last night"}
-{"at": "2026-10-08T02:21:00-04:00", "author": "Ravi", "role": "SRE", "text": "still firing. pinging for a second set of eyes"}
-{"at": "2026-10-08T02:24:10-04:00", "author": "Dana", "role": "SRE", "text": "joining. catching up"}
-{"at": "2026-10-08T02:25:30-04:00", "author": "Dana", "role": "SRE", "text": "is the reporting-job running too?"}
-{"at": "2026-10-08T02:26:40-04:00", "author": "Ravi", "role": "SRE", "text": "reporting_job has no sessions right now, ruled out"}
-{"at": "2026-10-08T02:28:00-04:00", "author": "Dana", "role": "SRE", "text": "payment errors are showing up on the dashboard"}
-{"at": "2026-10-08T02:29:40-04:00", "author": "Dana", "role": "SRE", "text": "error rate 6% and climbing a bit"}
-{"at": "2026-10-08T02:31:10-04:00", "author": "Ravi", "role": "SRE", "text": "alert has been firing 29 min, customers are seeing failures"}
-{"at": "2026-10-08T02:32:10-04:00", "author": "alertbot", "role": "bot", "text": "Incident declared SEV1 by payments-sre."}
-{"at": "2026-10-08T02:33:00-04:00", "author": "Dana", "role": "SRE", "text": "i'll take comms, Ravi keep digging"}
-{"at": "2026-10-08T02:35:30-04:00", "author": "Ravi", "role": "SRE", "text": "looking at db host metrics now"}
-{"at": "2026-10-08T02:37:10-04:00", "author": "alertbot", "role": "bot", "text": "Cause recorded: degraded primary database."}
-{"at": "2026-10-08T02:38:30-04:00", "author": "Dana", "role": "SRE", "text": "standby is in sync, checking the failover steps"}
-{"at": "2026-10-08T02:40:20-04:00", "author": "Ravi", "role": "SRE", "text": "ready when you are"}
-{"at": "2026-10-08T02:41:10-04:00", "author": "alertbot", "role": "bot", "text": "Failed over payments-db to its standby."}
-{"at": "2026-10-08T02:42:30-04:00", "author": "Ravi", "role": "SRE", "text": "api reconnecting to the new primary"}
-{"at": "2026-10-08T02:44:10-04:00", "author": "alertbot", "role": "bot", "text": "Paged dba on call."}
-{"at": "2026-10-08T02:47:20-04:00", "author": "Dana", "role": "SRE", "text": "error rate dropping, pool at 40%"}
-{"at": "2026-10-08T02:50:30-04:00", "author": "Ravi", "role": "SRE", "text": "alert cleared. monitoring"}
+{"at": "2026-10-08T02:04:20-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-10-08T02:05:40-04:00", "author": "Ravi", "role": "SRE", "text": "no payments-api deploy tonight. pool is just full"}
+{"at": "2026-10-08T02:07:10-04:00", "author": "Ravi", "role": "SRE", "text": "maybe a leaked connection in the api? checking per-pod pool numbers"}
+{"at": "2026-10-08T02:10:25-04:00", "author": "Ravi", "role": "SRE", "text": "all pods look about the same, ~92%. not one bad pod"}
+{"at": "2026-10-08T02:12:00-04:00", "author": "Ravi", "role": "SRE", "text": "ruling out the api pods then. it's the db side holding connections"}
+{"at": "2026-10-08T02:13:30-04:00", "author": "Ravi", "role": "SRE", "text": "reporting-job runs around now sometimes, checking"}
+{"at": "2026-10-08T02:15:00-04:00", "author": "Ravi", "role": "SRE", "text": "reporting_job has few sessions, not it"}
+{"at": "2026-10-08T02:16:40-04:00", "author": "Ravi", "role": "SRE", "text": "recon-batch started at 02:00 like every night, it's connected to payments-db"}
+{"at": "2026-10-08T02:19:00-04:00", "author": "Ravi", "role": "SRE", "text": "recon always uses a bunch of connections, but this feels heavier than usual"}
+{"at": "2026-10-08T02:24:40-04:00", "author": "Dana", "role": "SRE", "text": "hey, just joined. catching up"}
+{"at": "2026-10-08T02:25:30-04:00", "author": "Ravi", "role": "SRE", "text": "summary: pool full since 02:02, db connections over 90%, no deploy, reporting ruled out"}
+{"at": "2026-10-08T02:26:50-04:00", "author": "Dana", "role": "SRE", "text": "is fraud-scoring hammering the db? it calls payments-db"}
+{"at": "2026-10-08T02:27:40-04:00", "author": "Dana", "role": "SRE", "text": "fraud-scoring request rate is flat, not it"}
+{"at": "2026-10-08T02:29:10-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payment error rate above 5% (currently 6%)"}
+{"at": "2026-10-08T02:29:50-04:00", "author": "Dana", "role": "SRE", "text": "customers are seeing failures now"}
+{"at": "2026-10-08T02:30:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool alert has been firing nearly 30 min. this is bad"}
+{"at": "2026-10-08T02:32:10-04:00", "author": "Dana", "role": "SRE", "text": "ok sev1 is declared, i'll take comms"}
+{"at": "2026-10-08T02:33:20-04:00", "author": "Ravi", "role": "SRE", "text": "i'll keep digging on the db"}
+{"at": "2026-10-08T02:34:10-04:00", "author": "Dana", "role": "SRE", "text": "status page updated, payments degraded"}
+{"at": "2026-10-08T02:36:00-04:00", "author": "Ravi", "role": "SRE", "text": "queries on the primary are slow even for simple ones, disk queue is deep"}
+{"at": "2026-10-08T02:37:20-04:00", "author": "Dana", "role": "SRE", "text": "noted in the log"}
+{"at": "2026-10-08T02:38:30-04:00", "author": "Dana", "role": "SRE", "text": "what's the standby look like?"}
+{"at": "2026-10-08T02:39:10-04:00", "author": "Ravi", "role": "SRE", "text": "standby is up and replication lag is zero"}
+{"at": "2026-10-08T02:41:20-04:00", "author": "Ravi", "role": "SRE", "text": "failover done, watching the api pools"}
+{"at": "2026-10-08T02:43:00-04:00", "author": "Dana", "role": "SRE", "text": "new primary taking writes, connections dropping"}
+{"at": "2026-10-08T02:44:20-04:00", "author": "Dana", "role": "SRE", "text": "dba on call is paged for follow-up on the old primary"}
+{"at": "2026-10-08T02:47:00-04:00", "author": "Ravi", "role": "SRE", "text": "error rate at 1% and falling"}
+{"at": "2026-10-08T02:50:30-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-api connection pool saturated"}
