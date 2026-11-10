@@ -1,0 +1,9 @@
+{
+  "id": "INC-012",
+  "title": "payments-db-ro-1 connections exhausted",
+  "start": "2026-08-20T15:10:00-04:00",
+  "end": "2026-08-20T15:50:00-04:00",
+  "service": "payments-api",
+  "split": "working",
+  "summary": "Long analytical queries saturated the payments-db-ro-1 replica. The replica was restarted at 15:26; recovered by 15:31."
+}

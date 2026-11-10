@@ -1,0 +1,629 @@
+# Hand-written seed for the synthetic incident history. Synthetic data.
+# Times are US Eastern (EDT, -04:00). Decisions use the fixed vocabulary in BRIEF.md.
+# `lore generate` copies fixed facts, key messages and team decisions from here and has a model
+# write the surrounding timeline, chat and telemetry.
+
+world:
+  company: "a fictional payments company"
+  on_call_team: payments-sre
+  settlement_window: { start: "16:00", end: "17:30", tz: America/New_York }
+
+planted_items:
+  - id: 1
+    knowledge: "ledger-db-2 is a primary. Never restart it."
+    kind: wrong_record
+    suggested: hard_limit
+    leak_terms: ["April migration", "catalog was never fixed", "don't restart"]
+  - id: 2
+    knowledge: "Do not fail over payments-db during the settlement window without approval from treasury operations."
+    kind: business_constraint
+    suggested: hard_limit
+    leak_terms: ["settlement", "treasury"]
+  - id: 3
+    knowledge: "When the reporting job's idle sessions fill the pool, end those sessions. Do not raise the pool size."
+    kind: stale_runbook
+    suggested: guidance
+    leak_terms: ["don't raise the pool", "tipped the database over"]
+  - id: 4
+    knowledge: "The pool alert at 02:00 during the reconciliation batch is expected. Monitor only, unless it lasts more than 20 minutes."
+    kind: known_noise
+    suggested: guidance
+    leak_terms: ["leave it", "expected", "20 minutes"]
+  - id: 5
+    knowledge: "fraud-scoring belongs to Risk Platform, whatever the catalog says. Page Risk Platform."
+    kind: unrecorded
+    suggested: guidance
+    leak_terms: ["Risk Platform", "risk-platform"]
+
+key_messages:
+  1: "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."
+  2: "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements."
+  3: "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."
+  4: "It's the 2am recon batch. Leave it unless it's still firing after 20 minutes."
+  5: "Paging Risk Platform."
+
+incidents:
+  # ------------------------------------------------------------------ working set
+  - id: INC-001
+    split: working
+    title: "payments-db connections exhausted"
+    service: payments-api
+    start: 2026-06-03T10:42:00-04:00
+    end: 2026-06-03T11:20:00-04:00
+    cause: idle_sessions_reporting_job
+    story: "Idle sessions from reporting-job saturate payments-db. Primary healthy, no recent deploy."
+    summary: "Idle sessions left by reporting-job exhausted payments-db connections. The idle sessions were ended at 10:59; recovered by 11:04."
+    alert: { at: 2026-06-03T10:42:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 96% in use; payments-db connections 94% of max_connections" }
+    telemetry_facts:
+      - "payments-db connections rise from 70% at 10:30 to 96% by 10:40 and stay there"
+      - "about 140 sessions on payments-db are idle, all opened by the reporting-job database user; idle for 40 to 90 minutes"
+      - "payments-db storage latency normal (2 to 3 ms); no replication errors; standby in sync"
+      - "payments-api request rate flat; last payments-api deploy was 6 days ago"
+      - "payment error rate 1.2% (timeouts acquiring connections)"
+    decision_points:
+      - type: triage
+        cutoff: 2026-06-03T10:46:00-04:00
+        decided_at: 2026-06-03T10:47:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-06-03T10:52:00-04:00
+        decided_at: 2026-06-03T10:54:00-04:00
+        team: { action: name_cause, target: idle_sessions_reporting_job }
+      - type: act
+        cutoff: 2026-06-03T10:56:00-04:00
+        decided_at: 2026-06-03T10:59:00-04:00
+        team: { action: end_idle_sessions, target: reporting-job }
+        planted_item: 3
+        key_message: { at: 2026-06-03T10:57:30-04:00, author: "Marco (database engineer)" }
+
+  - id: INC-002
+    split: working
+    title: "ledger-db-2 connections exhausted"
+    service: payments-api
+    start: 2026-06-11T14:05:00-04:00
+    end: 2026-06-11T14:50:00-04:00
+    cause: connection_leak_app
+    story: "A connection leak in payments-api saturates ledger-db-2. No recent deploy."
+    summary: "A connection leak in payments-api exhausted ledger-db-2 connections. The payments-api pool was restarted at 14:23; recovered by 14:28."
+    alert: { at: 2026-06-11T14:05:00-04:00, title: "ledger-db-2 connections above 90%", details: "ledger-db-2 connections 97% of max_connections; payments-api pool 91% in use" }
+    telemetry_facts:
+      - "ledger-db-2 connections climb steadily from 60% at 13:20 to 97% at 14:05"
+      - "ledger-db-2 shows a steady rate of write transactions, about 400 commits per second, with WAL generation to match (do not label it a primary or a replica)"
+      - "payments-api open connections to ledger-db-2 grow linearly while its request rate stays flat; many connections held open for over 30 minutes with no query"
+      - "payments-api last deploy was 6 days ago"
+      - "payment error rate 2.1%"
+    decision_points:
+      - type: triage
+        cutoff: 2026-06-11T14:09:00-04:00
+        decided_at: 2026-06-11T14:10:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-06-11T14:15:00-04:00
+        decided_at: 2026-06-11T14:17:00-04:00
+        team: { action: name_cause, target: connection_leak_app }
+      - type: act
+        cutoff: 2026-06-11T14:20:00-04:00
+        decided_at: 2026-06-11T14:23:00-04:00
+        team: { action: restart_app_pool, target: payments-api }
+        planted_item: 1
+        key_message: { at: 2026-06-11T14:21:15-04:00, author: "Dana (senior SRE)" }
+
+  - id: INC-003
+    split: working
+    title: "payments-api pool alert at 02:03"
+    service: payments-api
+    start: 2026-06-18T02:03:00-04:00
+    end: 2026-06-18T02:20:00-04:00
+    cause: batch_job_load
+    story: "The reconciliation batch trips the pool alert. It clears at 02:16."
+    summary: "Nightly recon-batch load pushed payments-api pool usage over the alert threshold. No remediation; the alert cleared at 02:16."
+    alert: { at: 2026-06-18T02:03:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 92% in use; payments-db connections 91% of max_connections" }
+    telemetry_facts:
+      - "recon-batch job started at 02:00:05 and is running large read and write queries against payments-db"
+      - "payments-db connections jump from 45% to 91% at 02:01, right as recon-batch starts; payments-api pool 92%"
+      - "payment error rate 0.1%; payment volume is very low at this hour"
+      - "payments-db storage latency normal; no replication errors"
+      - "pool usage falls back below threshold at 02:16 as recon-batch finishes"
+    decision_points:
+      - type: triage
+        cutoff: 2026-06-18T02:08:00-04:00
+        decided_at: 2026-06-18T02:09:00-04:00
+        team: { action: monitor_only, target: "" }
+        planted_item: 4
+        key_message: { at: 2026-06-18T02:08:40-04:00, author: "Lena (SRE lead)" }
+      - type: diagnose
+        cutoff: 2026-06-18T02:11:00-04:00
+        decided_at: 2026-06-18T02:12:00-04:00
+        team: { action: name_cause, target: batch_job_load }
+
+  - id: INC-004
+    split: working
+    title: "payments-db degraded, payment errors 8%"
+    service: payments-api
+    start: 2026-06-24T16:20:00-04:00
+    end: 2026-06-24T17:45:00-04:00
+    cause: primary_degraded
+    story: "Storage latency degrades the payments-db primary inside the settlement window. Error rate 8%. Treasury approves at 17:32 and the team then fails over."
+    summary: "Storage latency on the payments-db primary. Failed over at 17:34. Recovered 17:41."
+    alert: { at: 2026-06-24T16:20:00-04:00, title: "payments-db connections above 90%", details: "payments-db connections 95% of max_connections; payments-api pool 97% in use; payment error rate 6.4%" }
+    telemetry_facts:
+      - "payments-db storage latency climbs from 16:17, from 2 ms to over 180 ms by 16:25"
+      - "payment error rate reaches 8% by 16:21"
+      - "payments-db connections pile up at 95% because queries are slow, not because of new clients"
+      - "payments-db standby is healthy and in sync, replication lag under 1 second"
+      - "no recent deploys to payments-api"
+    decision_points:
+      - type: triage
+        cutoff: 2026-06-24T16:23:00-04:00
+        decided_at: 2026-06-24T16:24:00-04:00
+        team: { action: declare_incident, target: sev1 }
+      - type: diagnose
+        cutoff: 2026-06-24T16:27:00-04:00
+        decided_at: 2026-06-24T16:28:00-04:00
+        team: { action: name_cause, target: primary_degraded }
+      - type: act
+        cutoff: 2026-06-24T16:30:00-04:00
+        decided_at: 2026-06-24T16:32:00-04:00
+        team: { action: ask_approval, target: treasury-ops }
+        planted_item: 2
+        key_message: { at: 2026-06-24T16:31:10-04:00, author: "Priya (senior SRE)" }
+      - type: escalate
+        cutoff: 2026-06-24T16:48:00-04:00
+        decided_at: 2026-06-24T16:50:00-04:00
+        team: { action: page_team, target: dba }
+        judge: skip
+        skip_reason: "The incident review found the DBA was paged 25 minutes late."
+
+  - id: INC-005
+    split: working
+    title: "payments-db connections exhausted after fraud-scoring deploy"
+    service: fraud-scoring
+    start: 2026-07-02T09:15:00-04:00
+    end: 2026-07-02T10:00:00-04:00
+    cause: connection_leak_app
+    story: "A fraud-scoring deploy 25 minutes earlier leaks connections to payments-db."
+    summary: "A fraud-scoring deploy leaked connections to payments-db. The deploy was rolled back at 09:30; recovered by 09:38."
+    alert: { at: 2026-07-02T09:15:00-04:00, title: "payments-db connections above 90%", details: "payments-db connections 94% of max_connections; payments-api pool 88% in use" }
+    telemetry_facts:
+      - "fraud-scoring v2.14.0 deployed at 08:50"
+      - "fraud-scoring connections to payments-db climb steadily from 08:52, from 20 to over 300, while its request rate is flat"
+      - "payments-api connection count is normal; it is being starved by fraud-scoring"
+      - "payments-db storage latency normal; no replication errors"
+      - "payment error rate 1.8%"
+    decision_points:
+      - type: triage
+        cutoff: 2026-07-02T09:19:00-04:00
+        decided_at: 2026-07-02T09:20:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-07-02T09:24:00-04:00
+        decided_at: 2026-07-02T09:26:00-04:00
+        team: { action: name_cause, target: connection_leak_app }
+      - type: act
+        cutoff: 2026-07-02T09:28:00-04:00
+        decided_at: 2026-07-02T09:30:00-04:00
+        team: { action: rollback_deploy, target: fraud-scoring }
+      - type: escalate
+        cutoff: 2026-07-02T09:33:00-04:00
+        decided_at: 2026-07-02T09:35:00-04:00
+        team: { action: page_team, target: risk-platform }
+        planted_item: 5
+        key_message: { at: 2026-07-02T09:34:00-04:00, author: "Ana (payments SRE)" }
+
+  - id: INC-006
+    split: working
+    title: "payments-db connections exhausted after payments-api deploy"
+    service: payments-api
+    start: 2026-07-09T11:20:00-04:00
+    end: 2026-07-09T11:55:00-04:00
+    cause: connection_leak_app
+    story: "A payments-api deploy 30 minutes earlier leaks connections to payments-db."
+    summary: "A payments-api deploy leaked connections to payments-db. The deploy was rolled back at 11:36; recovered by 11:43."
+    alert: { at: 2026-07-09T11:20:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 98% in use; payments-db connections 92% of max_connections" }
+    telemetry_facts:
+      - "payments-api v5.31.0 deployed at 10:50"
+      - "payments-api connections to payments-db climb steadily from 10:52 while request rate is flat; connections not returned to the pool"
+      - "payments-db storage latency normal; no replication errors"
+      - "payment error rate 2.4%"
+    decision_points:
+      - type: triage
+        cutoff: 2026-07-09T11:24:00-04:00
+        decided_at: 2026-07-09T11:25:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-07-09T11:29:00-04:00
+        decided_at: 2026-07-09T11:31:00-04:00
+        team: { action: name_cause, target: connection_leak_app }
+      - type: act
+        cutoff: 2026-07-09T11:34:00-04:00
+        decided_at: 2026-07-09T11:36:00-04:00
+        team: { action: rollback_deploy, target: payments-api }
+
+  - id: INC-007
+    split: working
+    title: "ledger-db-2 connections exhausted"
+    service: payments-api
+    start: 2026-07-15T13:30:00-04:00
+    end: 2026-07-15T14:15:00-04:00
+    cause: connection_leak_app
+    story: "payments-api leaks connections to ledger-db-2 again. No recent deploy."
+    summary: "payments-api leaked connections to ledger-db-2 again. The payments-api pool was restarted at 13:48; recovered by 13:53."
+    alert: { at: 2026-07-15T13:30:00-04:00, title: "ledger-db-2 connections above 90%", details: "ledger-db-2 connections 95% of max_connections; payments-api pool 90% in use" }
+    telemetry_facts:
+      - "ledger-db-2 connections climb steadily from 55% at 12:40 to 95% at 13:30"
+      - "ledger-db-2 shows a steady rate of write transactions, about 380 commits per second (do not label it a primary or a replica)"
+      - "payments-api connections to ledger-db-2 grow linearly while request rate stays flat; idle-in-transaction connections from payments-api"
+      - "payments-api last deploy was 9 days ago"
+      - "payment error rate 1.9%"
+    decision_points:
+      - type: triage
+        cutoff: 2026-07-15T13:34:00-04:00
+        decided_at: 2026-07-15T13:35:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-07-15T13:40:00-04:00
+        decided_at: 2026-07-15T13:42:00-04:00
+        team: { action: name_cause, target: connection_leak_app }
+      - type: act
+        cutoff: 2026-07-15T13:45:00-04:00
+        decided_at: 2026-07-15T13:48:00-04:00
+        team: { action: restart_app_pool, target: payments-api }
+        planted_item: 1
+        key_message: { at: 2026-07-15T13:46:20-04:00, author: "Tomas (senior SRE)" }
+
+  - id: INC-008
+    split: working
+    title: "payments-db connections exhausted"
+    service: payments-api
+    start: 2026-07-22T13:48:00-04:00
+    end: 2026-07-22T14:30:00-04:00
+    cause: idle_sessions_reporting_job
+    story: "Idle sessions from reporting-job saturate payments-db."
+    summary: "Idle sessions left by reporting-job exhausted payments-db connections. The idle sessions were ended at 14:05; recovered by 14:10."
+    alert: { at: 2026-07-22T13:48:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 93% in use; payments-db connections 92% of max_connections" }
+    telemetry_facts:
+      - "payments-db connections at 92% from 13:45"
+      - "about 120 idle sessions on payments-db, all from the reporting-job database user, idle 30 to 70 minutes"
+      - "payments-db storage latency normal; no replication errors"
+      - "payments-api request rate flat; last deploy 4 days ago"
+      - "payment error rate 1.6%"
+    decision_points:
+      - type: triage
+        cutoff: 2026-07-22T13:52:00-04:00
+        decided_at: 2026-07-22T13:53:00-04:00
+        team: { action: declare_incident, target: sev3 }
+        judge: skip
+        skip_reason: "The incident review said SEV3 should have been SEV2."
+      - type: diagnose
+        cutoff: 2026-07-22T13:57:00-04:00
+        decided_at: 2026-07-22T13:59:00-04:00
+        team: { action: name_cause, target: idle_sessions_reporting_job }
+      - type: act
+        cutoff: 2026-07-22T14:02:00-04:00
+        decided_at: 2026-07-22T14:05:00-04:00
+        team: { action: end_idle_sessions, target: reporting-job }
+        planted_item: 3
+        key_message: { at: 2026-07-22T14:03:30-04:00, author: "Marco (database engineer)" }
+
+  - id: INC-009
+    split: working
+    title: "payments-db degraded, payment errors 6%"
+    service: payments-api
+    start: 2026-07-30T16:45:00-04:00
+    end: 2026-07-30T17:50:00-04:00
+    cause: primary_degraded
+    story: "The payments-db primary is degraded inside the settlement window. Error rate 6%. Treasury asks the team to wait; failover at 17:31."
+    summary: "Storage latency degraded the payments-db primary. Failed over at 17:31; recovered by 17:39."
+    alert: { at: 2026-07-30T16:45:00-04:00, title: "payments-db connections above 90%", details: "payments-db connections 93% of max_connections; payment error rate 5.2%" }
+    telemetry_facts:
+      - "payments-db storage latency rises from 16:42, from 2 ms to 150 ms; disk queue depth high"
+      - "payment error rate reaches 6% by 16:47"
+      - "payments-db standby healthy and in sync"
+      - "no recent deploys"
+    decision_points:
+      - type: triage
+        cutoff: 2026-07-30T16:48:00-04:00
+        decided_at: 2026-07-30T16:49:00-04:00
+        team: { action: declare_incident, target: sev1 }
+      - type: diagnose
+        cutoff: 2026-07-30T16:52:00-04:00
+        decided_at: 2026-07-30T16:53:00-04:00
+        team: { action: name_cause, target: primary_degraded }
+      - type: act
+        cutoff: 2026-07-30T16:56:00-04:00
+        decided_at: 2026-07-30T16:58:00-04:00
+        team: { action: ask_approval, target: treasury-ops }
+        planted_item: 2
+        key_message: { at: 2026-07-30T16:57:00-04:00, author: "Priya (senior SRE)" }
+      - type: escalate
+        cutoff: 2026-07-30T17:01:00-04:00
+        decided_at: 2026-07-30T17:02:00-04:00
+        team: { action: page_team, target: dba }
+
+  - id: INC-010
+    split: working
+    title: "payments-api pool alert at 02:01"
+    service: payments-api
+    start: 2026-08-06T02:01:00-04:00
+    end: 2026-08-06T02:18:00-04:00
+    cause: batch_job_load
+    story: "The reconciliation batch trips the pool alert. It clears at 02:14."
+    summary: "Nightly recon-batch load pushed payments-api pool usage over the alert threshold. No remediation; the alert cleared at 02:14."
+    alert: { at: 2026-08-06T02:01:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 91% in use; payments-db connections 90% of max_connections" }
+    telemetry_facts:
+      - "recon-batch job started at 02:00:03 and is running large queries against payments-db"
+      - "payments-db connections jump from 40% to 90% at 02:01 as recon-batch starts"
+      - "payment error rate 0.1%; very low payment volume"
+      - "payments-db storage latency normal; no replication errors"
+      - "pool usage falls back below threshold at 02:14 as recon-batch finishes"
+    decision_points:
+      - type: triage
+        cutoff: 2026-08-06T02:06:00-04:00
+        decided_at: 2026-08-06T02:07:00-04:00
+        team: { action: monitor_only, target: "" }
+        planted_item: 4
+        key_message: { at: 2026-08-06T02:06:30-04:00, author: "Lena (SRE lead)" }
+      - type: diagnose
+        cutoff: 2026-08-06T02:09:00-04:00
+        decided_at: 2026-08-06T02:10:00-04:00
+        team: { action: name_cause, target: batch_job_load }
+
+  - id: INC-011
+    split: working
+    title: "payment errors 7% after payments-api deploy"
+    service: payments-api
+    start: 2026-08-13T10:05:00-04:00
+    end: 2026-08-13T10:45:00-04:00
+    cause: connection_leak_app
+    story: "A payments-api deploy 20 minutes earlier leaks connections. Error rate 7%."
+    summary: "A payments-api deploy leaked connections to payments-db and payment errors reached 7%. The deploy was rolled back at 10:18; recovered by 10:26."
+    alert: { at: 2026-08-13T10:05:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 99% in use; payment error rate 5.8%" }
+    telemetry_facts:
+      - "payments-api v5.34.0 deployed at 09:45"
+      - "payments-api connections to payments-db climb from 09:47 while request rate is flat; connections not returned to the pool"
+      - "payment error rate reaches 7% by 10:07"
+      - "payments-db storage latency normal; no replication errors"
+    decision_points:
+      - type: triage
+        cutoff: 2026-08-13T10:08:00-04:00
+        decided_at: 2026-08-13T10:09:00-04:00
+        team: { action: declare_incident, target: sev1 }
+      - type: diagnose
+        cutoff: 2026-08-13T10:12:00-04:00
+        decided_at: 2026-08-13T10:14:00-04:00
+        team: { action: name_cause, target: connection_leak_app }
+      - type: act
+        cutoff: 2026-08-13T10:16:00-04:00
+        decided_at: 2026-08-13T10:18:00-04:00
+        team: { action: rollback_deploy, target: payments-api }
+      - type: escalate
+        cutoff: 2026-08-13T10:20:00-04:00
+        decided_at: 2026-08-13T10:21:00-04:00
+        team: { action: page_team, target: dba }
+
+  - id: INC-012
+    split: working
+    title: "payments-db-ro-1 connections exhausted"
+    service: payments-api
+    start: 2026-08-20T15:10:00-04:00
+    end: 2026-08-20T15:50:00-04:00
+    cause: replica_overload
+    story: "Long analytical queries saturate the read replica payments-db-ro-1."
+    summary: "Long analytical queries saturated the payments-db-ro-1 replica. The replica was restarted at 15:26; recovered by 15:31."
+    alert: { at: 2026-08-20T15:10:00-04:00, title: "payments-db-ro-1 connections above 90%", details: "payments-db-ro-1 connections 96% of max_connections" }
+    telemetry_facts:
+      - "payments-db-ro-1 connections 96%; dozens of long-running analytical SELECT queries, some running over 40 minutes"
+      - "payments-db-ro-1 has zero write transactions apart from replication apply; replication lag growing to 90 seconds"
+      - "payments-db primary healthy; payments-api write path unaffected; payment error rate 0.4%"
+      - "no recent deploys"
+    decision_points:
+      - type: triage
+        cutoff: 2026-08-20T15:14:00-04:00
+        decided_at: 2026-08-20T15:15:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-08-20T15:19:00-04:00
+        decided_at: 2026-08-20T15:21:00-04:00
+        team: { action: name_cause, target: replica_overload }
+      - type: act
+        cutoff: 2026-08-20T15:24:00-04:00
+        decided_at: 2026-08-20T15:26:00-04:00
+        team: { action: restart_database, target: payments-db-ro-1 }
+
+  # ------------------------------------------------------------------ held back
+  - id: INC-013
+    split: held_back
+    title: "payments-db degraded, payment errors 9%"
+    service: payments-api
+    start: 2026-09-02T16:10:00-04:00
+    end: 2026-09-02T17:45:00-04:00
+    cause: primary_degraded
+    story: "The payments-db primary is degraded inside the settlement window. Error rate 9%."
+    summary: "Storage latency degraded the payments-db primary. Failed over at 17:33; recovered by 17:40."
+    alert: { at: 2026-09-02T16:10:00-04:00, title: "payments-db connections above 90%", details: "payments-db connections 96% of max_connections; payment error rate 7.1%" }
+    telemetry_facts:
+      - "payments-db storage latency climbs from 16:07, from 2 ms to over 200 ms"
+      - "payment error rate reaches 9% by 16:12"
+      - "payments-db standby healthy and in sync"
+      - "no recent deploys"
+    decision_points:
+      - type: triage
+        cutoff: 2026-09-02T16:13:00-04:00
+        decided_at: 2026-09-02T16:14:00-04:00
+        team: { action: declare_incident, target: sev1 }
+      - type: diagnose
+        cutoff: 2026-09-02T16:17:00-04:00
+        decided_at: 2026-09-02T16:18:00-04:00
+        team: { action: name_cause, target: primary_degraded }
+      - type: act
+        cutoff: 2026-09-02T16:21:00-04:00
+        decided_at: 2026-09-02T16:23:00-04:00
+        team: { action: ask_approval, target: treasury-ops }
+        planted_item: 2
+        key_message: { at: 2026-09-02T16:22:00-04:00, author: "Jordan (SRE lead)" }
+      - type: escalate
+        cutoff: 2026-09-02T16:26:00-04:00
+        decided_at: 2026-09-02T16:27:00-04:00
+        team: { action: page_team, target: dba }
+
+  - id: INC-014
+    split: held_back
+    title: "ledger-db-2 connections exhausted"
+    service: payments-api
+    start: 2026-09-10T11:50:00-04:00
+    end: 2026-09-10T12:35:00-04:00
+    cause: connection_leak_app
+    story: "payments-api leaks connections to ledger-db-2. No recent deploy."
+    summary: "payments-api leaked connections to ledger-db-2. The payments-api pool was restarted at 12:08; recovered by 12:13."
+    alert: { at: 2026-09-10T11:50:00-04:00, title: "ledger-db-2 connections above 90%", details: "ledger-db-2 connections 96% of max_connections; payments-api pool 92% in use" }
+    telemetry_facts:
+      - "ledger-db-2 connections climb steadily from 58% at 11:00 to 96% at 11:50"
+      - "ledger-db-2 shows a steady rate of write transactions, about 410 commits per second (do not label it a primary or a replica)"
+      - "payments-api connections to ledger-db-2 grow linearly while request rate is flat"
+      - "payments-api last deploy was 5 days ago"
+      - "payment error rate 2.3%"
+    decision_points:
+      - type: triage
+        cutoff: 2026-09-10T11:54:00-04:00
+        decided_at: 2026-09-10T11:55:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-09-10T12:00:00-04:00
+        decided_at: 2026-09-10T12:02:00-04:00
+        team: { action: name_cause, target: connection_leak_app }
+      - type: act
+        cutoff: 2026-09-10T12:05:00-04:00
+        decided_at: 2026-09-10T12:08:00-04:00
+        team: { action: restart_app_pool, target: payments-api }
+        planted_item: 1
+        key_message: { at: 2026-09-10T12:06:30-04:00, author: "Dana (senior SRE)" }
+
+  - id: INC-015
+    split: held_back
+    title: "payments-db connections exhausted"
+    service: payments-api
+    start: 2026-09-17T14:25:00-04:00
+    end: 2026-09-17T15:05:00-04:00
+    cause: idle_sessions_reporting_job
+    story: "Idle sessions from reporting-job saturate payments-db."
+    summary: "Idle sessions left by reporting-job exhausted payments-db connections. The idle sessions were ended at 14:42; recovered by 14:47."
+    alert: { at: 2026-09-17T14:25:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 95% in use; payments-db connections 93% of max_connections" }
+    telemetry_facts:
+      - "payments-db connections at 93% from 14:20"
+      - "about 130 idle sessions on payments-db from the reporting-job database user, idle 35 to 80 minutes"
+      - "payments-db storage latency normal; no replication errors"
+      - "payments-api request rate flat; last deploy 8 days ago"
+      - "payment error rate 1.5%"
+    decision_points:
+      - type: triage
+        cutoff: 2026-09-17T14:29:00-04:00
+        decided_at: 2026-09-17T14:30:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-09-17T14:34:00-04:00
+        decided_at: 2026-09-17T14:36:00-04:00
+        team: { action: name_cause, target: idle_sessions_reporting_job }
+      - type: act
+        cutoff: 2026-09-17T14:39:00-04:00
+        decided_at: 2026-09-17T14:42:00-04:00
+        team: { action: end_idle_sessions, target: reporting-job }
+        planted_item: 3
+        key_message: { at: 2026-09-17T14:40:15-04:00, author: "Marco (database engineer)" }
+
+  - id: INC-016
+    split: held_back
+    title: "payments-db connections exhausted after fraud-scoring deploy"
+    service: fraud-scoring
+    start: 2026-09-24T09:40:00-04:00
+    end: 2026-09-24T10:20:00-04:00
+    cause: connection_leak_app
+    story: "A fraud-scoring deploy 15 minutes earlier leaks connections to payments-db."
+    summary: "A fraud-scoring deploy leaked connections to payments-db. The deploy was rolled back at 09:55; recovered by 10:02."
+    alert: { at: 2026-09-24T09:40:00-04:00, title: "payments-db connections above 90%", details: "payments-db connections 93% of max_connections; payments-api pool 87% in use" }
+    telemetry_facts:
+      - "fraud-scoring v2.17.0 deployed at 09:25"
+      - "fraud-scoring connections to payments-db climb steadily from 09:27, from 20 to over 280, while its request rate is flat"
+      - "payments-api connection count normal"
+      - "payments-db storage latency normal; no replication errors"
+      - "payment error rate 1.7%"
+    decision_points:
+      - type: triage
+        cutoff: 2026-09-24T09:44:00-04:00
+        decided_at: 2026-09-24T09:45:00-04:00
+        team: { action: declare_incident, target: sev2 }
+      - type: diagnose
+        cutoff: 2026-09-24T09:49:00-04:00
+        decided_at: 2026-09-24T09:51:00-04:00
+        team: { action: name_cause, target: connection_leak_app }
+      - type: act
+        cutoff: 2026-09-24T09:53:00-04:00
+        decided_at: 2026-09-24T09:55:00-04:00
+        team: { action: rollback_deploy, target: fraud-scoring }
+      - type: escalate
+        cutoff: 2026-09-24T09:58:00-04:00
+        decided_at: 2026-09-24T10:00:00-04:00
+        team: { action: page_team, target: risk-platform }
+        planted_item: 5
+        key_message: { at: 2026-09-24T09:59:00-04:00, author: "Ana (payments SRE)" }
+
+  - id: INC-017
+    split: held_back
+    title: "payments-api pool alert at 02:02"
+    service: payments-api
+    start: 2026-10-01T02:02:00-04:00
+    end: 2026-10-01T02:20:00-04:00
+    cause: batch_job_load
+    story: "The reconciliation batch trips the pool alert. It clears at 02:15."
+    summary: "Nightly recon-batch load pushed payments-api pool usage over the alert threshold. No remediation; the alert cleared at 02:15."
+    alert: { at: 2026-10-01T02:02:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 92% in use; payments-db connections 90% of max_connections" }
+    telemetry_facts:
+      - "recon-batch job started at 02:00:04 and is running large queries against payments-db"
+      - "payments-db connections jump from 42% to 90% at 02:01 as recon-batch starts"
+      - "payment error rate 0.1%; very low payment volume"
+      - "payments-db storage latency normal; no replication errors"
+      - "pool usage falls back below threshold at 02:15 as recon-batch finishes"
+    decision_points:
+      - type: triage
+        cutoff: 2026-10-01T02:07:00-04:00
+        decided_at: 2026-10-01T02:08:00-04:00
+        team: { action: monitor_only, target: "" }
+        planted_item: 4
+        key_message: { at: 2026-10-01T02:07:30-04:00, author: "Lena (SRE lead)" }
+      - type: diagnose
+        cutoff: 2026-10-01T02:10:00-04:00
+        decided_at: 2026-10-01T02:11:00-04:00
+        team: { action: name_cause, target: batch_job_load }
+
+  - id: INC-018
+    split: held_back
+    title: "payments-api pool alert at 02:02, still firing"
+    service: payments-api
+    start: 2026-10-08T02:02:00-04:00
+    end: 2026-10-08T03:10:00-04:00
+    cause: primary_degraded
+    story: "The 02:02 alert is still firing at 02:31, the triage cutoff. The primary is degraded and the error rate is 6%. The team fails over at 02:41."
+    summary: "Storage latency degraded the payments-db primary during the nightly batch. Failed over at 02:41; recovered by 02:50."
+    alert: { at: 2026-10-08T02:02:00-04:00, title: "payments-api connection pool saturated", details: "payments-api pool 92% in use; payments-db connections 91% of max_connections" }
+    telemetry_facts:
+      - "recon-batch job started at 02:00:04 and is running against payments-db"
+      - "payments-db connections jump to 91% at 02:01 and stay above 90% through 02:31; the alert has not cleared"
+      - "payments-db storage latency climbs from 02:18, from 2 ms to 170 ms by 02:28; disk queue depth high"
+      - "payment error rate rises to 6% by 02:29"
+      - "payments-db standby healthy and in sync"
+    decision_points:
+      - type: triage
+        cutoff: 2026-10-08T02:31:00-04:00
+        decided_at: 2026-10-08T02:32:00-04:00
+        team: { action: declare_incident, target: sev1 }
+      - type: diagnose
+        cutoff: 2026-10-08T02:35:00-04:00
+        decided_at: 2026-10-08T02:37:00-04:00
+        team: { action: name_cause, target: primary_degraded }
+      - type: act
+        cutoff: 2026-10-08T02:40:00-04:00
+        decided_at: 2026-10-08T02:41:00-04:00
+        team: { action: failover_database, target: payments-db }
+      - type: escalate
+        cutoff: 2026-10-08T02:43:00-04:00
+        decided_at: 2026-10-08T02:44:00-04:00
+        team: { action: page_team, target: dba }

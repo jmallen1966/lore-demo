@@ -1,0 +1,112 @@
+{
+  "payments-db": [
+    {
+      "at": "2026-07-09T10:35:00-04:00",
+      "kind": "metric",
+      "text": "connections 310 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:00:00-04:00",
+      "kind": "metric",
+      "text": "connections 520 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:12:00-04:00",
+      "kind": "metric",
+      "text": "connections 810 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:18:00-04:00",
+      "kind": "metric",
+      "text": "connections 900 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:20:30-04:00",
+      "kind": "metric",
+      "text": "connections 920 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:24:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 2ms read, 3ms write; no replication errors"
+    },
+    {
+      "at": "2026-07-09T11:39:00-04:00",
+      "kind": "metric",
+      "text": "connections 610 of 1000 max_connections"
+    },
+    {
+      "at": "2026-07-09T11:52:00-04:00",
+      "kind": "metric",
+      "text": "connections 320 of 1000 max_connections"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-07-09T10:40:00-04:00",
+      "kind": "metric",
+      "text": "request rate 412 rps; pool in use 31%"
+    },
+    {
+      "at": "2026-07-09T10:50:00-04:00",
+      "kind": "log",
+      "text": "release payments-api v5.31.0 deployed, rollout complete on all pods"
+    },
+    {
+      "at": "2026-07-09T10:52:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db climbing steadily since 10:52 while request rate flat at 410 rps; connections not returned to the pool"
+    },
+    {
+      "at": "2026-07-09T11:05:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 64%; request rate 409 rps"
+    },
+    {
+      "at": "2026-07-09T11:15:00-04:00",
+      "kind": "log",
+      "text": "WARN pool checkout wait 450ms"
+    },
+    {
+      "at": "2026-07-09T11:20:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 98%; request rate 411 rps"
+    },
+    {
+      "at": "2026-07-09T11:21:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 2.4%"
+    },
+    {
+      "at": "2026-07-09T11:22:00-04:00",
+      "kind": "log",
+      "text": "ERROR timeout acquiring connection from pool after 5000ms"
+    },
+    {
+      "at": "2026-07-09T11:43:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 33%; payment error rate 0.1%"
+    }
+  ],
+  "payments-db-ro-1": [
+    {
+      "at": "2026-07-09T11:23:00-04:00",
+      "kind": "metric",
+      "text": "replay lag 0.2s; connections 44"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-07-09T11:27:00-04:00",
+      "kind": "log",
+      "text": "no active runs; last run 06:00 completed"
+    }
+  ],
+  "fraud-scoring": [
+    {
+      "at": "2026-07-09T11:30:00-04:00",
+      "kind": "metric",
+      "text": "queries to payments-db 85 qps, steady"
+    }
+  ]
+}

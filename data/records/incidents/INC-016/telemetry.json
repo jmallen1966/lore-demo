@@ -1,0 +1,120 @@
+{
+  "payments-db": [
+    {
+      "at": "2026-09-24T09:10:00-04:00",
+      "kind": "metric",
+      "text": "connections 31% of max_connections"
+    },
+    {
+      "at": "2026-09-24T09:36:00-04:00",
+      "kind": "metric",
+      "text": "connections 74% of max_connections"
+    },
+    {
+      "at": "2026-09-24T09:40:10-04:00",
+      "kind": "metric",
+      "text": "connections 93% of max_connections"
+    },
+    {
+      "at": "2026-09-24T09:43:00-04:00",
+      "kind": "log",
+      "text": "FATAL: remaining connection slots are reserved for non-replication superuser connections"
+    },
+    {
+      "at": "2026-09-24T09:49:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 2.1 ms read / 1.8 ms write; replication errors 0"
+    },
+    {
+      "at": "2026-09-24T09:59:00-04:00",
+      "kind": "metric",
+      "text": "connections 74% of max_connections"
+    },
+    {
+      "at": "2026-09-24T10:02:00-04:00",
+      "kind": "metric",
+      "text": "connections 38% of max_connections"
+    },
+    {
+      "at": "2026-09-24T10:15:00-04:00",
+      "kind": "metric",
+      "text": "connections 36% of max_connections"
+    }
+  ],
+  "fraud-scoring": [
+    {
+      "at": "2026-09-24T09:20:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 20"
+    },
+    {
+      "at": "2026-09-24T09:25:00-04:00",
+      "kind": "log",
+      "text": "deploy complete: fraud-scoring v2.17.0 rolled out to all instances"
+    },
+    {
+      "at": "2026-09-24T09:27:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 24; request rate 410 rps"
+    },
+    {
+      "at": "2026-09-24T09:31:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 115; request rate 408 rps"
+    },
+    {
+      "at": "2026-09-24T09:35:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 190; request rate 412 rps"
+    },
+    {
+      "at": "2026-09-24T09:40:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 282 (from 20 at 09:27); request rate 409 rps, flat"
+    },
+    {
+      "at": "2026-09-24T09:55:30-04:00",
+      "kind": "log",
+      "text": "rollout of previous version started on all instances"
+    },
+    {
+      "at": "2026-09-24T09:57:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 168"
+    },
+    {
+      "at": "2026-09-24T10:01:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 22"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-09-24T09:38:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 81%"
+    },
+    {
+      "at": "2026-09-24T09:41:00-04:00",
+      "kind": "metric",
+      "text": "connection count to payments-db: 96, in line with 7-day baseline"
+    },
+    {
+      "at": "2026-09-24T09:42:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 1.7%"
+    },
+    {
+      "at": "2026-09-24T10:02:30-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.1%"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-09-24T09:47:00-04:00",
+      "kind": "metric",
+      "text": "connections as reporting_job: 4"
+    }
+  ]
+}

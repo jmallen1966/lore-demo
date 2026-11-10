@@ -1,0 +1,31 @@
+{"at": "2026-06-24T16:20:00-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db connections above 90%. connections 95% of max_connections, payments-api pool 97% in use, payment error rate 6.4%"}
+{"at": "2026-06-24T16:21:20-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-06-24T16:21:50-04:00", "author": "Ravi", "role": "SRE", "text": "error rate is 8% now, climbing from 6"}
+{"at": "2026-06-24T16:22:30-04:00", "author": "Dana", "role": "SRE", "text": "joining. is it a connection leak in payments-api?"}
+{"at": "2026-06-24T16:22:50-04:00", "author": "Ravi", "role": "SRE", "text": "checking client counts, new connections look flat to me"}
+{"at": "2026-06-24T16:23:20-04:00", "author": "Dana", "role": "SRE", "text": "yeah no growth in clients. so not a leak"}
+{"at": "2026-06-24T16:24:30-04:00", "author": "Marcus", "role": "Support", "text": "seeing a bunch of customer tickets for failed card payments"}
+{"at": "2026-06-24T16:25:10-04:00", "author": "Ravi", "role": "SRE", "text": "payments-db storage latency is over 180ms, was 2ms at 16:17"}
+{"at": "2026-06-24T16:25:40-04:00", "author": "Dana", "role": "SRE", "text": "reporting-job could be hammering it? checking its queries"}
+{"at": "2026-06-24T16:26:30-04:00", "author": "Dana", "role": "SRE", "text": "reporting-job idle, last run finished 15:10. ruled out"}
+{"at": "2026-06-24T16:27:10-04:00", "author": "Ravi", "role": "SRE", "text": "fraud-scoring call volume is normal too"}
+{"at": "2026-06-24T16:28:20-04:00", "author": "Ravi", "role": "SRE", "text": "no deploys to payments-api recently either"}
+{"at": "2026-06-24T16:28:50-04:00", "author": "Dana", "role": "SRE", "text": "standby looks healthy, replication lag under 1s"}
+{"at": "2026-06-24T16:29:30-04:00", "author": "Ravi", "role": "SRE", "text": "queries are just slow, so connections pile up behind them"}
+{"at": "2026-06-24T16:30:40-04:00", "author": "Dana", "role": "SRE", "text": "so what are our options here"}
+{"at": "2026-06-24T16:31:10-04:00", "author": "Priya", "role": "senior SRE", "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements."}
+{"at": "2026-06-24T16:33:00-04:00", "author": "Ravi", "role": "SRE", "text": "ok request is out, waiting to hear back"}
+{"at": "2026-06-24T16:36:30-04:00", "author": "Marcus", "role": "Support", "text": "tickets still coming in, want me to post a status banner?"}
+{"at": "2026-06-24T16:37:10-04:00", "author": "Dana", "role": "SRE", "text": "yes please, say payments are partially degraded"}
+{"at": "2026-06-24T16:41:00-04:00", "author": "Ravi", "role": "SRE", "text": "latency not recovering by itself. connections still 95%"}
+{"at": "2026-06-24T16:46:00-04:00", "author": "Dana", "role": "SRE", "text": "recon-batch not scheduled until 02:00 so not that"}
+{"at": "2026-06-24T16:51:00-04:00", "author": "Ravi", "role": "SRE", "text": "we need storage expertise on this, dba is paged"}
+{"at": "2026-06-24T16:52:40-04:00", "author": "Mei", "role": "DBA", "text": "here. looking at storage stats on the primary"}
+{"at": "2026-06-24T16:58:00-04:00", "author": "Mei", "role": "DBA", "text": "io wait is very high on the primary volume, standby volume fine"}
+{"at": "2026-06-24T17:12:00-04:00", "author": "Dana", "role": "SRE", "text": "still 8% errors. no change"}
+{"at": "2026-06-24T17:32:20-04:00", "author": "Priya", "role": "Senior SRE", "text": "approval is in. go ahead"}
+{"at": "2026-06-24T17:33:30-04:00", "author": "Ravi", "role": "SRE", "text": "starting failover now"}
+{"at": "2026-06-24T17:34:40-04:00", "author": "Mei", "role": "DBA", "text": "standby promoted, payments-api reconnecting"}
+{"at": "2026-06-24T17:38:00-04:00", "author": "Dana", "role": "SRE", "text": "connections dropping, errors falling"}
+{"at": "2026-06-24T17:41:30-04:00", "author": "Ravi", "role": "SRE", "text": "error rate back to baseline. looks recovered"}
+{"at": "2026-06-24T17:44:00-04:00", "author": "Marcus", "role": "Support", "text": "tickets have stopped, removing banner"}

@@ -1,0 +1,78 @@
+[
+  {
+    "at": "2026-06-11T13:20:00-04:00",
+    "text": "ledger-db-2 connections at 60% of max_connections"
+  },
+  {
+    "at": "2026-06-11T13:50:00-04:00",
+    "text": "ledger-db-2 connections at 85%"
+  },
+  {
+    "at": "2026-06-11T14:05:00-04:00",
+    "text": "Alert fired: ledger-db-2 connections above 90% (97% of max_connections)"
+  },
+  {
+    "at": "2026-06-11T14:05:30-04:00",
+    "text": "payments-sre on-call acknowledged page"
+  },
+  {
+    "at": "2026-06-11T14:06:00-04:00",
+    "text": "Incident channel opened for INC-002"
+  },
+  {
+    "at": "2026-06-11T14:08:00-04:00",
+    "text": "Payment error rate observed at 2.1%"
+  },
+  {
+    "at": "2026-06-11T14:10:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-06-11T14:10:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-06-11T14:12:00-04:00",
+    "text": "Deploy history for payments-api checked; last deploy 6 days ago"
+  },
+  {
+    "at": "2026-06-11T14:13:00-04:00",
+    "text": "reporting-job and recon-batch checked; no unusual activity on ledger-db-2 sessions"
+  },
+  {
+    "at": "2026-06-11T14:17:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-06-11T14:17:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-06-11T14:19:00-04:00",
+    "text": "Options for relieving ledger-db-2 discussed in channel"
+  },
+  {
+    "at": "2026-06-11T14:21:15-04:00",
+    "text": "Senior SRE guidance posted about how to relieve connections"
+  },
+  {
+    "at": "2026-06-11T14:23:00-04:00",
+    "text": "Restarted the payments-api connection pool."
+  },
+  {
+    "at": "2026-06-11T14:23:00-04:00",
+    "text": "Restarted the payments-api connection pool."
+  },
+  {
+    "at": "2026-06-11T14:25:00-04:00",
+    "text": "ledger-db-2 connections falling; payments-api pool usage dropping"
+  },
+  {
+    "at": "2026-06-11T14:28:00-04:00",
+    "text": "ledger-db-2 connections back to normal; payment error rate recovered"
+  },
+  {
+    "at": "2026-06-11T14:50:00-04:00",
+    "text": "Incident closed after monitoring period"
+  }
+]

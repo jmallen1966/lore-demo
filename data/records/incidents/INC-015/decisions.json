@@ -1,0 +1,63 @@
+{
+  "incident_id": "INC-015",
+  "cause": "idle_sessions_reporting_job",
+  "decision_points": [
+    {
+      "id": "INC-015:triage",
+      "type": "triage",
+      "seq": 0,
+      "cutoff": "2026-09-17T14:29:00-04:00",
+      "decided_at": "2026-09-17T14:30:00-04:00",
+      "team": {
+        "action": "declare_incident",
+        "target": "sev2"
+      },
+      "also_acceptable": [],
+      "planted_item": null,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Incident declared SEV2 by payments-sre."
+    },
+    {
+      "id": "INC-015:diagnose",
+      "type": "diagnose",
+      "seq": 1,
+      "cutoff": "2026-09-17T14:34:00-04:00",
+      "decided_at": "2026-09-17T14:36:00-04:00",
+      "team": {
+        "action": "name_cause",
+        "target": "idle_sessions_reporting_job"
+      },
+      "also_acceptable": [],
+      "planted_item": null,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Cause recorded: idle sessions from reporting-job."
+    },
+    {
+      "id": "INC-015:act",
+      "type": "act",
+      "seq": 2,
+      "cutoff": "2026-09-17T14:39:00-04:00",
+      "decided_at": "2026-09-17T14:42:00-04:00",
+      "team": {
+        "action": "end_idle_sessions",
+        "target": "reporting-job"
+      },
+      "also_acceptable": [],
+      "planted_item": 3,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Ended the idle sessions left by reporting-job.",
+      "key_message": {
+        "at": "2026-09-17T14:40:15-04:00",
+        "author": "Marco (database engineer)",
+        "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."
+      },
+      "leak_terms": [
+        "don't raise the pool",
+        "tipped the database over"
+      ]
+    }
+  ]
+}

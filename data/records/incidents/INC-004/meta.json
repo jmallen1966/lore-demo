@@ -1,0 +1,9 @@
+{
+  "id": "INC-004",
+  "title": "payments-db degraded, payment errors 8%",
+  "start": "2026-06-24T16:20:00-04:00",
+  "end": "2026-06-24T17:45:00-04:00",
+  "service": "payments-api",
+  "split": "working",
+  "summary": "Storage latency on the payments-db primary. Failed over at 17:34. Recovered 17:41."
+}

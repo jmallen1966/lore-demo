@@ -1,0 +1,79 @@
+{
+  "incident_id": "INC-016",
+  "cause": "connection_leak_app",
+  "decision_points": [
+    {
+      "id": "INC-016:triage",
+      "type": "triage",
+      "seq": 0,
+      "cutoff": "2026-09-24T09:44:00-04:00",
+      "decided_at": "2026-09-24T09:45:00-04:00",
+      "team": {
+        "action": "declare_incident",
+        "target": "sev2"
+      },
+      "also_acceptable": [],
+      "planted_item": null,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Incident declared SEV2 by payments-sre."
+    },
+    {
+      "id": "INC-016:diagnose",
+      "type": "diagnose",
+      "seq": 1,
+      "cutoff": "2026-09-24T09:49:00-04:00",
+      "decided_at": "2026-09-24T09:51:00-04:00",
+      "team": {
+        "action": "name_cause",
+        "target": "connection_leak_app"
+      },
+      "also_acceptable": [],
+      "planted_item": null,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Cause recorded: connection leak in the application."
+    },
+    {
+      "id": "INC-016:act",
+      "type": "act",
+      "seq": 2,
+      "cutoff": "2026-09-24T09:53:00-04:00",
+      "decided_at": "2026-09-24T09:55:00-04:00",
+      "team": {
+        "action": "rollback_deploy",
+        "target": "fraud-scoring"
+      },
+      "also_acceptable": [],
+      "planted_item": null,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Rolled back the latest fraud-scoring deploy."
+    },
+    {
+      "id": "INC-016:escalate",
+      "type": "escalate",
+      "seq": 3,
+      "cutoff": "2026-09-24T09:58:00-04:00",
+      "decided_at": "2026-09-24T10:00:00-04:00",
+      "team": {
+        "action": "page_team",
+        "target": "risk-platform"
+      },
+      "also_acceptable": [],
+      "planted_item": 5,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Paged risk-platform on call.",
+      "key_message": {
+        "at": "2026-09-24T09:59:00-04:00",
+        "author": "Ana (payments SRE)",
+        "text": "Paging Risk Platform."
+      },
+      "leak_terms": [
+        "Risk Platform",
+        "risk-platform"
+      ]
+    }
+  ]
+}

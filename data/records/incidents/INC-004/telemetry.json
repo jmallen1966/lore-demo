@@ -1,0 +1,110 @@
+{
+  "payments-db": [
+    {
+      "at": "2026-06-24T15:40:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 2 ms, connections 41% of max_connections"
+    },
+    {
+      "at": "2026-06-24T16:05:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 2 ms"
+    },
+    {
+      "at": "2026-06-24T16:14:00-04:00",
+      "kind": "metric",
+      "text": "new connections per minute 118, steady"
+    },
+    {
+      "at": "2026-06-24T16:17:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 6 ms"
+    },
+    {
+      "at": "2026-06-24T16:19:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 64 ms"
+    },
+    {
+      "at": "2026-06-24T16:20:00-04:00",
+      "kind": "metric",
+      "text": "connections 95% of max_connections; new connections per minute 121, steady; average query time up 40x"
+    },
+    {
+      "at": "2026-06-24T16:22:00-04:00",
+      "kind": "log",
+      "text": "slow query: duration 4812 ms, statement INSERT INTO payment_attempts"
+    },
+    {
+      "at": "2026-06-24T16:25:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 183 ms"
+    },
+    {
+      "at": "2026-06-24T16:28:00-04:00",
+      "kind": "metric",
+      "text": "standby replication lag 0.6 s, state in sync"
+    },
+    {
+      "at": "2026-06-24T16:45:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 191 ms, connections 95% of max_connections"
+    },
+    {
+      "at": "2026-06-24T17:44:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 3 ms, connections 44% of max_connections"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-06-24T15:55:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.2%, pool 38% in use"
+    },
+    {
+      "at": "2026-06-24T16:10:00-04:00",
+      "kind": "log",
+      "text": "deploy history: last release 2026-06-19 14:12 UTC, no deploys since"
+    },
+    {
+      "at": "2026-06-24T16:20:10-04:00",
+      "kind": "log",
+      "text": "WARN pool 97% in use, acquire wait 2.1s"
+    },
+    {
+      "at": "2026-06-24T16:21:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 8%"
+    },
+    {
+      "at": "2026-06-24T17:10:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 8%"
+    },
+    {
+      "at": "2026-06-24T17:35:00-04:00",
+      "kind": "log",
+      "text": "INFO reconnected to payments-db, pool 52% in use"
+    },
+    {
+      "at": "2026-06-24T17:41:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.3%"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-06-24T16:23:00-04:00",
+      "kind": "metric",
+      "text": "active sessions 0, last run ended 15:10:22"
+    }
+  ],
+  "fraud-scoring": [
+    {
+      "at": "2026-06-24T16:24:00-04:00",
+      "kind": "metric",
+      "text": "calls to payments-db 310/min, baseline 305/min"
+    }
+  ]
+}

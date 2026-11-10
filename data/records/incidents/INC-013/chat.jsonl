@@ -1,0 +1,29 @@
+{"at": "2026-09-02T16:10:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db connections above 90% (96% of max_connections). payment error rate 7.1%"}
+{"at": "2026-09-02T16:10:50-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "ack. looking at payments-db"}
+{"at": "2026-09-02T16:11:30-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "pool is nearly full on payments-api side too. errors climbing"}
+{"at": "2026-09-02T16:12:10-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "joining. was there a deploy?"}
+{"at": "2026-09-02T16:12:40-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "checked, nothing deployed recently"}
+{"at": "2026-09-02T16:13:10-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "error rate is 9% now. this is customer facing, i think we call it"}
+{"at": "2026-09-02T16:14:20-04:00", "author": "alertbot", "role": "bot", "text": "Incident INC-013 opened, severity SEV1"}
+{"at": "2026-09-02T16:15:10-04:00", "author": "Jordan (SRE lead)", "role": "lead", "text": "jordan here. what do we know"}
+{"at": "2026-09-02T16:15:50-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "connections maxed, queries queueing on the primary. no deploys"}
+{"at": "2026-09-02T16:16:10-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "could be reporting-job holding connections? it runs around now"}
+{"at": "2026-09-02T16:16:40-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "checked, reporting_job has a normal count of sessions. not it"}
+{"at": "2026-09-02T16:17:20-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "what about fraud-scoring hammering the db?"}
+{"at": "2026-09-02T16:17:45-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "its call rate is flat. not it either. storage latency on the primary is huge though, 200ms+"}
+{"at": "2026-09-02T16:18:30-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "yeah queries are slow because of disk, connections pile up behind that"}
+{"at": "2026-09-02T16:19:20-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "standby is healthy and in sync"}
+{"at": "2026-09-02T16:20:00-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "restarting the pool on payments-api wouldn't help, db is the bottleneck"}
+{"at": "2026-09-02T16:20:40-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "agreed. standby is ready whenever we want to use it"}
+{"at": "2026-09-02T16:22:00-04:00", "author": "Jordan", "role": "SRE lead", "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements."}
+{"at": "2026-09-02T16:22:20-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "ok understood jordan"}
+{"at": "2026-09-02T16:23:20-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "message sent to treasury-ops, waiting on them"}
+{"at": "2026-09-02T16:24:30-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "latency still over 200ms, errors steady around 9%"}
+{"at": "2026-09-02T16:25:30-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "no reply yet from treasury-ops"}
+{"at": "2026-09-02T16:27:20-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "dba paged"}
+{"at": "2026-09-02T16:31:10-04:00", "author": "Priya (DBA)", "role": "dba", "text": "priya here. reading the storage stats on the primary"}
+{"at": "2026-09-02T16:33:00-04:00", "author": "Priya (DBA)", "role": "dba", "text": "confirm the primary's volume is the problem, standby looks clean"}
+{"at": "2026-09-02T17:20:30-04:00", "author": "Jordan (SRE lead)", "role": "lead", "text": "treasury-ops approved. go ahead with the failover"}
+{"at": "2026-09-02T17:33:20-04:00", "author": "Priya (DBA)", "role": "dba", "text": "failover done, standby is now primary"}
+{"at": "2026-09-02T17:36:30-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "connections dropping, errors falling"}
+{"at": "2026-09-02T17:40:30-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-db connections, payment error rate"}

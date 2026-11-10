@@ -1,0 +1,78 @@
+[
+  {
+    "at": "2026-08-20T14:30:00-04:00",
+    "text": "reporting-job begins scheduled run against payments-db-ro-1"
+  },
+  {
+    "at": "2026-08-20T15:02:00-04:00",
+    "text": "payments-db-ro-1 connection count passes 80% of max_connections"
+  },
+  {
+    "at": "2026-08-20T15:10:00-04:00",
+    "text": "ALERT FIRING: payments-db-ro-1 connections above 90% (96% of max_connections)"
+  },
+  {
+    "at": "2026-08-20T15:10:30-04:00",
+    "text": "Ravi (SRE) acknowledges page"
+  },
+  {
+    "at": "2026-08-20T15:12:00-04:00",
+    "text": "Mei (SRE) joins incident channel"
+  },
+  {
+    "at": "2026-08-20T15:13:00-04:00",
+    "text": "Deploy history checked; no recent deploys"
+  },
+  {
+    "at": "2026-08-20T15:15:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-08-20T15:15:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-08-20T15:17:00-04:00",
+    "text": "Dario (DBA) joins incident channel"
+  },
+  {
+    "at": "2026-08-20T15:18:00-04:00",
+    "text": "Replication lag on payments-db-ro-1 reported at 60 seconds and rising"
+  },
+  {
+    "at": "2026-08-20T15:21:00-04:00",
+    "text": "Cause recorded: read replica overloaded."
+  },
+  {
+    "at": "2026-08-20T15:21:00-04:00",
+    "text": "Cause recorded: read replica overloaded."
+  },
+  {
+    "at": "2026-08-20T15:23:00-04:00",
+    "text": "Fraud-scoring and payments-api write path confirmed not affected"
+  },
+  {
+    "at": "2026-08-20T15:26:00-04:00",
+    "text": "Restarted payments-db-ro-1."
+  },
+  {
+    "at": "2026-08-20T15:26:00-04:00",
+    "text": "Restarted payments-db-ro-1."
+  },
+  {
+    "at": "2026-08-20T15:29:00-04:00",
+    "text": "payments-db-ro-1 connection count dropping; replication catching up"
+  },
+  {
+    "at": "2026-08-20T15:31:00-04:00",
+    "text": "payments-db-ro-1 recovered; connections back to normal"
+  },
+  {
+    "at": "2026-08-20T15:34:00-04:00",
+    "text": "ALERT CLEARED: payments-db-ro-1 connections"
+  },
+  {
+    "at": "2026-08-20T15:50:00-04:00",
+    "text": "Incident closed; follow-up items to be filed"
+  }
+]

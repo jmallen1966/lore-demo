@@ -1,0 +1,28 @@
+{"at": "2026-06-03T10:42:00-04:00", "author": "alertbot", "role": "bot", "text": "ALERT payments-api connection pool saturated. pool 96% in use; payments-db connections 94% of max_connections"}
+{"at": "2026-06-03T10:42:40-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-06-03T10:43:10-04:00", "author": "Ravi", "role": "SRE", "text": "payment errors are timeouts acquiring connections. 1.2% and climbing a bit"}
+{"at": "2026-06-03T10:43:50-04:00", "author": "Nina", "role": "SRE", "text": "joining. any deploy?"}
+{"at": "2026-06-03T10:44:30-04:00", "author": "Ravi", "role": "SRE", "text": "no, last payments-api deploy was 6 days ago"}
+{"at": "2026-06-03T10:45:00-04:00", "author": "Nina", "role": "SRE", "text": "request rate flat too, so not a traffic spike"}
+{"at": "2026-06-03T10:45:40-04:00", "author": "Ravi", "role": "SRE", "text": "paging db eng, this is customer facing"}
+{"at": "2026-06-03T10:46:30-04:00", "author": "Marco", "role": "Database Engineer", "text": "here. catching up"}
+{"at": "2026-06-03T10:47:30-04:00", "author": "Priya", "role": "Support Lead", "text": "support is seeing failed checkouts, want updates every 15 min"}
+{"at": "2026-06-03T10:48:10-04:00", "author": "Nina", "role": "SRE", "text": "maybe fraud-scoring is hammering payments-db? checking its call volume"}
+{"at": "2026-06-03T10:49:20-04:00", "author": "Nina", "role": "SRE", "text": "fraud-scoring volume normal. not it"}
+{"at": "2026-06-03T10:50:00-04:00", "author": "Marco", "role": "Database Engineer", "text": "storage latency 2-3ms, standby in sync, no replication errors. primary looks healthy otherwise"}
+{"at": "2026-06-03T10:51:00-04:00", "author": "Ravi", "role": "SRE", "text": "recon-batch? it's 02:00 eastern so no, ruled out"}
+{"at": "2026-06-03T10:52:20-04:00", "author": "Nina", "role": "SRE", "text": "connections went 70% to 96% over ten min, steady climb, not a cliff"}
+{"at": "2026-06-03T10:53:20-04:00", "author": "Marco", "role": "Database Engineer", "text": "pulling the session list on payments-db"}
+{"at": "2026-06-03T10:55:00-04:00", "author": "Marco", "role": "Database Engineer", "text": "lots of idle sessions in there, long idle times"}
+{"at": "2026-06-03T10:55:40-04:00", "author": "Ravi", "role": "SRE", "text": "could restart payments-api to drop its pool, though it'd likely refill"}
+{"at": "2026-06-03T10:56:20-04:00", "author": "Nina", "role": "SRE", "text": "or bump the pool size as a stopgap?"}
+{"at": "2026-06-03T10:57:30-04:00", "author": "Marco", "role": "database engineer", "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."}
+{"at": "2026-06-03T10:58:20-04:00", "author": "Ravi", "role": "SRE", "text": "holding off on the restart then"}
+{"at": "2026-06-03T10:59:40-04:00", "author": "Marco", "role": "Database Engineer", "text": "done on my side, watching the connection count"}
+{"at": "2026-06-03T11:00:30-04:00", "author": "Nina", "role": "SRE", "text": "payments-db connections down to 71% and falling"}
+{"at": "2026-06-03T11:01:30-04:00", "author": "Ravi", "role": "SRE", "text": "payments-api pool 58%, error rate dropping"}
+{"at": "2026-06-03T11:03:00-04:00", "author": "Priya", "role": "Support Lead", "text": "checkout failures tapering off on our side too"}
+{"at": "2026-06-03T11:04:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED payments-api connection pool saturation cleared"}
+{"at": "2026-06-03T11:05:00-04:00", "author": "Nina", "role": "SRE", "text": "error rate 0.0x%, pool normal"}
+{"at": "2026-06-03T11:12:30-04:00", "author": "Ravi", "role": "SRE", "text": "stable 8 min. we'll file follow-ups"}
+{"at": "2026-06-03T11:19:00-04:00", "author": "Marco", "role": "Database Engineer", "text": "I'll write up the follow-ups today"}

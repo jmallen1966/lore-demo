@@ -1,0 +1,74 @@
+[
+  {
+    "at": "2026-06-24T16:17:00-04:00",
+    "text": "payments-db storage latency begins rising"
+  },
+  {
+    "at": "2026-06-24T16:20:00-04:00",
+    "text": "Alert fired: payments-db connections above 90%"
+  },
+  {
+    "at": "2026-06-24T16:21:00-04:00",
+    "text": "Payment error rate reaches 8%"
+  },
+  {
+    "at": "2026-06-24T16:22:00-04:00",
+    "text": "payments-sre on-call acknowledges alert and opens incident channel"
+  },
+  {
+    "at": "2026-06-24T16:24:00-04:00",
+    "text": "Incident declared SEV1 by payments-sre."
+  },
+  {
+    "at": "2026-06-24T16:25:00-04:00",
+    "text": "payments-db storage latency passes 180 ms"
+  },
+  {
+    "at": "2026-06-24T16:26:00-04:00",
+    "text": "reporting-job ruled out as source of load"
+  },
+  {
+    "at": "2026-06-24T16:28:00-04:00",
+    "text": "Cause recorded: degraded primary database."
+  },
+  {
+    "at": "2026-06-24T16:29:00-04:00",
+    "text": "Deploy history for payments-api checked, no recent changes"
+  },
+  {
+    "at": "2026-06-24T16:32:00-04:00",
+    "text": "Asked treasury-ops for approval before failing over."
+  },
+  {
+    "at": "2026-06-24T16:36:00-04:00",
+    "text": "Waiting for response on approval request"
+  },
+  {
+    "at": "2026-06-24T16:50:00-04:00",
+    "text": "Paged dba on call."
+  },
+  {
+    "at": "2026-06-24T16:52:00-04:00",
+    "text": "dba on call joins the incident channel"
+  },
+  {
+    "at": "2026-06-24T17:10:00-04:00",
+    "text": "Error rate holding at 8%, latency still elevated"
+  },
+  {
+    "at": "2026-06-24T17:32:00-04:00",
+    "text": "Approval received to proceed"
+  },
+  {
+    "at": "2026-06-24T17:34:00-04:00",
+    "text": "Failover of payments-db started and completed"
+  },
+  {
+    "at": "2026-06-24T17:41:00-04:00",
+    "text": "Error rate back to baseline, connections normal, incident recovered"
+  },
+  {
+    "at": "2026-06-24T17:45:00-04:00",
+    "text": "Incident closed, monitoring continues"
+  }
+]

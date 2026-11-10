@@ -1,0 +1,117 @@
+{
+  "fraud-scoring": [
+    {
+      "at": "2026-07-02T08:50:00-04:00",
+      "kind": "log",
+      "text": "deploy complete: fraud-scoring v2.14.0 rolled out to all instances"
+    },
+    {
+      "at": "2026-07-02T08:52:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 20"
+    },
+    {
+      "at": "2026-07-02T09:00:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 110; request rate 480 rps"
+    },
+    {
+      "at": "2026-07-02T09:05:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 190; request rate 482 rps"
+    },
+    {
+      "at": "2026-07-02T09:12:00-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 270; request rate 479 rps"
+    },
+    {
+      "at": "2026-07-02T09:24:30-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 312; request rate 481 rps"
+    },
+    {
+      "at": "2026-07-02T09:30:30-04:00",
+      "kind": "log",
+      "text": "rollback complete: fraud-scoring restored to previous version"
+    },
+    {
+      "at": "2026-07-02T09:32:30-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 210"
+    },
+    {
+      "at": "2026-07-02T09:36:30-04:00",
+      "kind": "metric",
+      "text": "connections to payments-db: 80"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-07-02T08:55:00-04:00",
+      "kind": "metric",
+      "text": "db connection count steady at baseline"
+    },
+    {
+      "at": "2026-07-02T09:15:10-04:00",
+      "kind": "metric",
+      "text": "connection pool 88% in use"
+    },
+    {
+      "at": "2026-07-02T09:16:00-04:00",
+      "kind": "log",
+      "text": "WARN timeout acquiring db connection from pool (wait 2000ms)"
+    },
+    {
+      "at": "2026-07-02T09:18:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 1.8%"
+    },
+    {
+      "at": "2026-07-02T09:42:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.1%"
+    }
+  ],
+  "payments-db": [
+    {
+      "at": "2026-07-02T09:10:00-04:00",
+      "kind": "metric",
+      "text": "connections 84% of max_connections"
+    },
+    {
+      "at": "2026-07-02T09:15:00-04:00",
+      "kind": "metric",
+      "text": "connections 94% of max_connections"
+    },
+    {
+      "at": "2026-07-02T09:21:30-04:00",
+      "kind": "metric",
+      "text": "storage latency p99 3ms; replication errors 0"
+    },
+    {
+      "at": "2026-07-02T09:38:00-04:00",
+      "kind": "metric",
+      "text": "connections 57% of max_connections"
+    },
+    {
+      "at": "2026-07-02T09:50:00-04:00",
+      "kind": "metric",
+      "text": "connections 41% of max_connections"
+    }
+  ],
+  "payments-db-ro-1": [
+    {
+      "at": "2026-07-02T09:22:30-04:00",
+      "kind": "metric",
+      "text": "replication lag 0s"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-07-02T09:23:30-04:00",
+      "kind": "metric",
+      "text": "db sessions by reporting_job: 6"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{"at": "2026-06-11T14:05:00-04:00", "author": "alertbot", "role": "bot", "text": "ALERT ledger-db-2 connections above 90%. 97% of max_connections; payments-api pool 91% in use"}
+{"at": "2026-06-11T14:05:40-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-06-11T14:06:20-04:00", "author": "Ravi", "role": "SRE", "text": "connections have been climbing since about 13:20, not a spike"}
+{"at": "2026-06-11T14:07:00-04:00", "author": "Mei", "role": "SRE", "text": "joining. is it traffic?"}
+{"at": "2026-06-11T14:07:45-04:00", "author": "Ravi", "role": "SRE", "text": "payments-api request rate looks flat, so no"}
+{"at": "2026-06-11T14:08:30-04:00", "author": "Tomas", "role": "Support", "text": "seeing customer reports of failed payments, error rate showing 2.1%"}
+{"at": "2026-06-11T14:09:10-04:00", "author": "Mei", "role": "SRE", "text": "that's enough impact, we should get formal about this"}
+{"at": "2026-06-11T14:10:00-04:00", "author": "Ravi", "role": "SRE", "text": "agreed, going ahead with the incident process"}
+{"at": "2026-06-11T14:11:00-04:00", "author": "Priya", "role": "Eng manager", "text": "i'm here. what do we know so far"}
+{"at": "2026-06-11T14:11:40-04:00", "author": "Ravi", "role": "SRE", "text": "ledger-db-2 near max connections, payments-api holds most of them"}
+{"at": "2026-06-11T14:12:20-04:00", "author": "Mei", "role": "SRE", "text": "was there a deploy?"}
+{"at": "2026-06-11T14:12:50-04:00", "author": "Ravi", "role": "SRE", "text": "no, last payments-api deploy was 6 days ago"}
+{"at": "2026-06-11T14:13:30-04:00", "author": "Mei", "role": "SRE", "text": "maybe reporting-job is hogging sessions? it runs around now"}
+{"at": "2026-06-11T14:14:10-04:00", "author": "Ravi", "role": "SRE", "text": "checked, reporting_job has only a handful of sessions. not it"}
+{"at": "2026-06-11T14:14:40-04:00", "author": "Mei", "role": "SRE", "text": "recon-batch isn't until 02:00 so that's out too"}
+{"at": "2026-06-11T14:15:30-04:00", "author": "Ravi", "role": "SRE", "text": "payments-api connections grow linearly, lots idle for 30+ min with no query"}
+{"at": "2026-06-11T14:16:30-04:00", "author": "Mei", "role": "SRE", "text": "that looks like handles never being returned to the pool"}
+{"at": "2026-06-11T14:17:10-04:00", "author": "Priya", "role": "Eng manager", "text": "ok, noted as the cause"}
+{"at": "2026-06-11T14:18:00-04:00", "author": "Mei", "role": "SRE", "text": "options: fail ledger-db-2 over, restart it, or do something on the app side"}
+{"at": "2026-06-11T14:19:00-04:00", "author": "Ravi", "role": "SRE", "text": "runbook says restart the db to clear sessions. i'm wary, it's taking writes"}
+{"at": "2026-06-11T14:20:30-04:00", "author": "Dana", "role": "Senior SRE", "text": "just got to my laptop, reading back"}
+{"at": "2026-06-11T14:21:15-04:00", "author": "Dana", "role": "Senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
+{"at": "2026-06-11T14:21:15-04:00", "author": "Dana", "role": "senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
+{"at": "2026-06-11T14:22:00-04:00", "author": "Ravi", "role": "SRE", "text": "ok, doing that"}
+{"at": "2026-06-11T14:23:10-04:00", "author": "Ravi", "role": "SRE", "text": "pool restart done on payments-api"}
+{"at": "2026-06-11T14:24:20-04:00", "author": "Mei", "role": "SRE", "text": "connections on ledger-db-2 dropping"}
+{"at": "2026-06-11T14:26:00-04:00", "author": "Tomas", "role": "Support", "text": "failed payment reports tapering off"}
+{"at": "2026-06-11T14:28:30-04:00", "author": "Ravi", "role": "SRE", "text": "ledger-db-2 back to normal levels, error rate recovered"}
+{"at": "2026-06-11T14:30:00-04:00", "author": "Priya", "role": "Eng manager", "text": "let's keep watching for a while, then follow up on the leak itself"}
+{"at": "2026-06-11T14:49:30-04:00", "author": "Mei", "role": "SRE", "text": "stable for 20 min, wrapping up"}

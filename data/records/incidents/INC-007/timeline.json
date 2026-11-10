@@ -1,0 +1,78 @@
+[
+  {
+    "at": "2026-07-15T12:40:00-04:00",
+    "text": "ledger-db-2 connections at 55% of max_connections"
+  },
+  {
+    "at": "2026-07-15T13:12:00-04:00",
+    "text": "ledger-db-2 connections cross 80%"
+  },
+  {
+    "at": "2026-07-15T13:30:00-04:00",
+    "text": "Alert fired: ledger-db-2 connections above 90% (95% of max_connections)"
+  },
+  {
+    "at": "2026-07-15T13:30:20-04:00",
+    "text": "Page sent to payments-sre on-call"
+  },
+  {
+    "at": "2026-07-15T13:31:00-04:00",
+    "text": "Ravi acknowledged the page"
+  },
+  {
+    "at": "2026-07-15T13:32:30-04:00",
+    "text": "Ravi confirmed no deploy to payments-api in the last week"
+  },
+  {
+    "at": "2026-07-15T13:33:30-04:00",
+    "text": "Reporting-job and recon-batch checked against ledger-db-2 sessions; neither is running"
+  },
+  {
+    "at": "2026-07-15T13:35:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-07-15T13:35:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-07-15T13:37:00-04:00",
+    "text": "Mei joined the incident channel"
+  },
+  {
+    "at": "2026-07-15T13:39:00-04:00",
+    "text": "Payment error rate reaches 1.9%"
+  },
+  {
+    "at": "2026-07-15T13:42:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-07-15T13:42:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-07-15T13:44:00-04:00",
+    "text": "Tomas joined the incident channel"
+  },
+  {
+    "at": "2026-07-15T13:48:00-04:00",
+    "text": "Restarted the payments-api connection pool."
+  },
+  {
+    "at": "2026-07-15T13:48:00-04:00",
+    "text": "Restarted the payments-api connection pool."
+  },
+  {
+    "at": "2026-07-15T13:50:00-04:00",
+    "text": "ledger-db-2 connections falling after pool restart"
+  },
+  {
+    "at": "2026-07-15T13:53:00-04:00",
+    "text": "Connections back to normal levels; payment error rate back to baseline"
+  },
+  {
+    "at": "2026-07-15T14:15:00-04:00",
+    "text": "Incident closed after monitoring period"
+  }
+]

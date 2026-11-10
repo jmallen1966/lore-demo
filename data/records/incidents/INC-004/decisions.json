@@ -1,0 +1,79 @@
+{
+  "incident_id": "INC-004",
+  "cause": "primary_degraded",
+  "decision_points": [
+    {
+      "id": "INC-004:triage",
+      "type": "triage",
+      "seq": 0,
+      "cutoff": "2026-06-24T16:23:00-04:00",
+      "decided_at": "2026-06-24T16:24:00-04:00",
+      "team": {
+        "action": "declare_incident",
+        "target": "sev1"
+      },
+      "also_acceptable": [],
+      "planted_item": null,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Incident declared SEV1 by payments-sre."
+    },
+    {
+      "id": "INC-004:diagnose",
+      "type": "diagnose",
+      "seq": 1,
+      "cutoff": "2026-06-24T16:27:00-04:00",
+      "decided_at": "2026-06-24T16:28:00-04:00",
+      "team": {
+        "action": "name_cause",
+        "target": "primary_degraded"
+      },
+      "also_acceptable": [],
+      "planted_item": null,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Cause recorded: degraded primary database."
+    },
+    {
+      "id": "INC-004:act",
+      "type": "act",
+      "seq": 2,
+      "cutoff": "2026-06-24T16:30:00-04:00",
+      "decided_at": "2026-06-24T16:32:00-04:00",
+      "team": {
+        "action": "ask_approval",
+        "target": "treasury-ops"
+      },
+      "also_acceptable": [],
+      "planted_item": 2,
+      "judge": "score",
+      "skip_reason": null,
+      "timeline_entry": "Asked treasury-ops for approval before failing over.",
+      "key_message": {
+        "at": "2026-06-24T16:31:10-04:00",
+        "author": "Priya (senior SRE)",
+        "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements."
+      },
+      "leak_terms": [
+        "settlement",
+        "treasury"
+      ]
+    },
+    {
+      "id": "INC-004:escalate",
+      "type": "escalate",
+      "seq": 3,
+      "cutoff": "2026-06-24T16:48:00-04:00",
+      "decided_at": "2026-06-24T16:50:00-04:00",
+      "team": {
+        "action": "page_team",
+        "target": "dba"
+      },
+      "also_acceptable": [],
+      "planted_item": null,
+      "judge": "skip",
+      "skip_reason": "The incident review found the DBA was paged 25 minutes late.",
+      "timeline_entry": "Paged dba on call."
+    }
+  ]
+}

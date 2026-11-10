@@ -1,0 +1,31 @@
+{"at": "2026-07-30T16:45:00-04:00", "author": "alertbot", "role": "bot", "text": "ALERT payments-db connections above 90%: 93% of max_connections; payment error rate 5.2%"}
+{"at": "2026-07-30T16:46:00-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-07-30T16:46:40-04:00", "author": "Ravi", "role": "SRE", "text": "pool in payments-api is nearly full, errors are timeouts mostly"}
+{"at": "2026-07-30T16:47:20-04:00", "author": "Mei", "role": "SRE", "text": "joining. error rate is 6% now"}
+{"at": "2026-07-30T16:47:40-04:00", "author": "Ravi", "role": "SRE", "text": "first guess: bad deploy?"}
+{"at": "2026-07-30T16:48:10-04:00", "author": "Mei", "role": "SRE", "text": "no recent deploys on payments-api or anything near it"}
+{"at": "2026-07-30T16:48:40-04:00", "author": "Ravi", "role": "SRE", "text": "ok ruling that out. this is customer impacting, calling it sev1"}
+{"at": "2026-07-30T16:49:30-04:00", "author": "Ravi", "role": "SRE", "text": "maybe reporting-job is hammering the db again?"}
+{"at": "2026-07-30T16:50:10-04:00", "author": "Mei", "role": "SRE", "text": "checked, reporting_job session count is normal, nothing heavy running"}
+{"at": "2026-07-30T16:50:40-04:00", "author": "Ravi", "role": "SRE", "text": "ok not that either. connections are piling up because queries are slow"}
+{"at": "2026-07-30T16:51:20-04:00", "author": "Tomas", "role": "SRE", "text": "late, catching up. fraud-scoring traffic looks flat fwiw"}
+{"at": "2026-07-30T16:51:50-04:00", "author": "Mei", "role": "SRE", "text": "storage latency on payments-db is 150ms, was 2ms at 16:42. disk queue is deep"}
+{"at": "2026-07-30T16:52:30-04:00", "author": "Tomas", "role": "SRE", "text": "standby looks fine and in sync"}
+{"at": "2026-07-30T16:54:00-04:00", "author": "Ravi", "role": "SRE", "text": "so it's the primary itself. standby is healthy, failover is the obvious runbook move"}
+{"at": "2026-07-30T16:55:00-04:00", "author": "Mei", "role": "SRE", "text": "agree it's the standard step, prepping the commands"}
+{"at": "2026-07-30T16:55:40-04:00", "author": "Tomas", "role": "SRE", "text": "replica lag on payments-db-ro-1 is fine too"}
+{"at": "2026-07-30T16:57:00-04:00", "author": "Priya", "role": "senior SRE", "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements."}
+{"at": "2026-07-30T16:57:00-04:00", "author": "Priya", "role": "senior SRE", "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements."}
+{"at": "2026-07-30T16:57:30-04:00", "author": "Ravi", "role": "SRE", "text": "understood, holding"}
+{"at": "2026-07-30T16:58:20-04:00", "author": "Mei", "role": "SRE", "text": "message sent to treasury-ops, waiting on reply"}
+{"at": "2026-07-30T16:59:00-04:00", "author": "Tomas", "role": "SRE", "text": "error rate steady at 6%, not climbing"}
+{"at": "2026-07-30T17:00:00-04:00", "author": "Ravi", "role": "SRE", "text": "we should get a storage person in on this"}
+{"at": "2026-07-30T17:02:30-04:00", "author": "Mei", "role": "SRE", "text": "dba paged"}
+{"at": "2026-07-30T17:06:00-04:00", "author": "Dana", "role": "DBA", "text": "here. looking at the primary's volume now"}
+{"at": "2026-07-30T17:09:00-04:00", "author": "Dana", "role": "DBA", "text": "confirm io wait is high on the primary, nothing wrong on the standby"}
+{"at": "2026-07-30T17:15:00-04:00", "author": "Priya", "role": "senior SRE", "text": "treasury ops approved the failover. go when ready"}
+{"at": "2026-07-30T17:30:00-04:00", "author": "Mei", "role": "SRE", "text": "final check, standby in sync. starting"}
+{"at": "2026-07-30T17:31:40-04:00", "author": "Ravi", "role": "SRE", "text": "failover done, payments-api reconnecting"}
+{"at": "2026-07-30T17:35:00-04:00", "author": "Tomas", "role": "SRE", "text": "errors dropping, connections back under 40%"}
+{"at": "2026-07-30T17:39:00-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED payments-db connections alert cleared"}
+{"at": "2026-07-30T17:40:00-04:00", "author": "Priya", "role": "senior SRE", "text": "good. keep watching until close"}

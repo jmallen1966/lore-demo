@@ -1,0 +1,66 @@
+[
+  {
+    "at": "2026-08-06T02:00:03-04:00",
+    "text": "recon-batch job starts"
+  },
+  {
+    "at": "2026-08-06T02:01:00-04:00",
+    "text": "Alert fires: payments-api connection pool saturated (91% in use)"
+  },
+  {
+    "at": "2026-08-06T02:01:20-04:00",
+    "text": "Page sent to payments-sre on-call"
+  },
+  {
+    "at": "2026-08-06T02:02:10-04:00",
+    "text": "On-call acknowledges the page"
+  },
+  {
+    "at": "2026-08-06T02:03:00-04:00",
+    "text": "Incident channel opened; additional SRE joins"
+  },
+  {
+    "at": "2026-08-06T02:04:30-04:00",
+    "text": "Payment error rate and DB storage checks reviewed"
+  },
+  {
+    "at": "2026-08-06T02:05:30-04:00",
+    "text": "SRE lead joins the channel"
+  },
+  {
+    "at": "2026-08-06T02:07:00-04:00",
+    "text": "Decision: monitor only, no incident declared."
+  },
+  {
+    "at": "2026-08-06T02:07:00-04:00",
+    "text": "Decision: monitor only, no incident declared."
+  },
+  {
+    "at": "2026-08-06T02:08:30-04:00",
+    "text": "Pool usage re-checked; still elevated, no growth"
+  },
+  {
+    "at": "2026-08-06T02:10:00-04:00",
+    "text": "Cause recorded: batch job load."
+  },
+  {
+    "at": "2026-08-06T02:10:00-04:00",
+    "text": "Cause recorded: batch job load."
+  },
+  {
+    "at": "2026-08-06T02:12:00-04:00",
+    "text": "recon-batch queries tapering off"
+  },
+  {
+    "at": "2026-08-06T02:14:00-04:00",
+    "text": "Pool usage falls below threshold; alert clears"
+  },
+  {
+    "at": "2026-08-06T02:16:00-04:00",
+    "text": "payments-db connections back near baseline"
+  },
+  {
+    "at": "2026-08-06T02:18:00-04:00",
+    "text": "Channel quiet; incident record closed"
+  }
+]

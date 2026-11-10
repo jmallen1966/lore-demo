@@ -1,0 +1,117 @@
+{
+  "payments-api": [
+    {
+      "at": "2026-06-03T09:58:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1,180 req/s; pool in use 41%"
+    },
+    {
+      "at": "2026-06-03T10:22:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 55%"
+    },
+    {
+      "at": "2026-06-03T10:41:00-04:00",
+      "kind": "log",
+      "text": "WARN timeout acquiring connection from pool after 5000ms"
+    },
+    {
+      "at": "2026-06-03T10:42:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 96%"
+    },
+    {
+      "at": "2026-06-03T10:43:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 1.2% (timeouts acquiring connections)"
+    },
+    {
+      "at": "2026-06-03T10:44:30-04:00",
+      "kind": "metric",
+      "text": "request rate 1,175 req/s, flat vs previous hour; last deploy 6 days ago"
+    },
+    {
+      "at": "2026-06-03T11:01:30-04:00",
+      "kind": "metric",
+      "text": "pool in use 58%; error rate 0.4%"
+    },
+    {
+      "at": "2026-06-03T11:04:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 43%; error rate 0.0%"
+    }
+  ],
+  "payments-db": [
+    {
+      "at": "2026-06-03T10:05:00-04:00",
+      "kind": "metric",
+      "text": "connections 52% of max_connections"
+    },
+    {
+      "at": "2026-06-03T10:15:00-04:00",
+      "kind": "metric",
+      "text": "connections 58% of max_connections"
+    },
+    {
+      "at": "2026-06-03T10:30:00-04:00",
+      "kind": "metric",
+      "text": "connections 70% of max_connections"
+    },
+    {
+      "at": "2026-06-03T10:35:00-04:00",
+      "kind": "metric",
+      "text": "connections 84% of max_connections"
+    },
+    {
+      "at": "2026-06-03T10:40:00-04:00",
+      "kind": "metric",
+      "text": "connections 96% of max_connections (70% at 10:30, steady at 96% since 10:40)"
+    },
+    {
+      "at": "2026-06-03T10:49:00-04:00",
+      "kind": "metric",
+      "text": "storage latency 2-3 ms; replication errors 0; standby in sync"
+    },
+    {
+      "at": "2026-06-03T10:53:00-04:00",
+      "kind": "log",
+      "text": "session list: ~140 sessions state=idle, user=reporting_job, idle for 40-90 min"
+    },
+    {
+      "at": "2026-06-03T10:58:00-04:00",
+      "kind": "metric",
+      "text": "connections 96% of max_connections"
+    },
+    {
+      "at": "2026-06-03T11:00:00-04:00",
+      "kind": "metric",
+      "text": "connections 71% of max_connections"
+    },
+    {
+      "at": "2026-06-03T11:03:00-04:00",
+      "kind": "metric",
+      "text": "connections 44% of max_connections"
+    }
+  ],
+  "fraud-scoring": [
+    {
+      "at": "2026-06-03T10:46:00-04:00",
+      "kind": "metric",
+      "text": "queries to payments-db 220/s, unchanged from baseline"
+    }
+  ],
+  "recon-batch": [
+    {
+      "at": "2026-06-03T10:51:00-04:00",
+      "kind": "log",
+      "text": "last run completed 02:14, next scheduled 02:00"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-06-03T11:15:00-04:00",
+      "kind": "log",
+      "text": "connections open 6, all active"
+    }
+  ]
+}

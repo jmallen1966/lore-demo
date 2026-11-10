@@ -1,0 +1,115 @@
+{
+  "payments-db": [
+    {
+      "at": "2026-09-17T13:42:00-04:00",
+      "kind": "metric",
+      "text": "connections 61% of max_connections"
+    },
+    {
+      "at": "2026-09-17T14:02:00-04:00",
+      "kind": "metric",
+      "text": "connections 74% of max_connections"
+    },
+    {
+      "at": "2026-09-17T14:10:00-04:00",
+      "kind": "metric",
+      "text": "connections 86% of max_connections"
+    },
+    {
+      "at": "2026-09-17T14:20:00-04:00",
+      "kind": "metric",
+      "text": "connections 93% of max_connections"
+    },
+    {
+      "at": "2026-09-17T14:33:00-04:00",
+      "kind": "metric",
+      "text": "storage latency normal (read 1.2ms, write 1.8ms); replication errors 0"
+    },
+    {
+      "at": "2026-09-17T14:35:30-04:00",
+      "kind": "log",
+      "text": "sessions by user: reporting_job state=idle count=130 (idle 35-80 min)"
+    },
+    {
+      "at": "2026-09-17T14:41:30-04:00",
+      "kind": "metric",
+      "text": "connections 93% of max_connections"
+    },
+    {
+      "at": "2026-09-17T14:43:00-04:00",
+      "kind": "metric",
+      "text": "connections 41% of max_connections"
+    },
+    {
+      "at": "2026-09-17T15:00:00-04:00",
+      "kind": "metric",
+      "text": "connections 38% of max_connections"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-09-17T13:55:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1180 req/s"
+    },
+    {
+      "at": "2026-09-17T14:15:00-04:00",
+      "kind": "metric",
+      "text": "connection pool 71% in use"
+    },
+    {
+      "at": "2026-09-17T14:22:00-04:00",
+      "kind": "log",
+      "text": "WARN pool acquire wait time 480ms"
+    },
+    {
+      "at": "2026-09-17T14:24:00-04:00",
+      "kind": "metric",
+      "text": "connection pool 93% in use"
+    },
+    {
+      "at": "2026-09-17T14:25:00-04:00",
+      "kind": "metric",
+      "text": "connection pool 95% in use"
+    },
+    {
+      "at": "2026-09-17T14:27:00-04:00",
+      "kind": "log",
+      "text": "ERROR timeout acquiring connection from pool after 5000ms"
+    },
+    {
+      "at": "2026-09-17T14:28:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 1.5%"
+    },
+    {
+      "at": "2026-09-17T14:31:00-04:00",
+      "kind": "metric",
+      "text": "request rate flat at 1175 req/s; last deploy 8 days ago"
+    },
+    {
+      "at": "2026-09-17T14:44:00-04:00",
+      "kind": "metric",
+      "text": "connection pool 48% in use"
+    },
+    {
+      "at": "2026-09-17T14:46:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.1%"
+    }
+  ],
+  "fraud-scoring": [
+    {
+      "at": "2026-09-17T14:32:30-04:00",
+      "kind": "metric",
+      "text": "payments-db connections held 12, unchanged from baseline"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-09-17T14:37:00-04:00",
+      "kind": "log",
+      "text": "last run completed 13:05; connections not closed on exit"
+    }
+  ]
+}

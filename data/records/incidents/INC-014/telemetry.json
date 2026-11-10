@@ -1,0 +1,118 @@
+{
+  "ledger-db-2": [
+    {
+      "at": "2026-09-10T11:05:00-04:00",
+      "kind": "metric",
+      "text": "connections 58% of max_connections (11:00 reading)"
+    },
+    {
+      "at": "2026-09-10T11:15:00-04:00",
+      "kind": "metric",
+      "text": "connections 63% of max_connections"
+    },
+    {
+      "at": "2026-09-10T11:20:00-04:00",
+      "kind": "metric",
+      "text": "commits 409/s"
+    },
+    {
+      "at": "2026-09-10T11:30:00-04:00",
+      "kind": "metric",
+      "text": "connections 74% of max_connections"
+    },
+    {
+      "at": "2026-09-10T11:45:00-04:00",
+      "kind": "metric",
+      "text": "connections 91% of max_connections"
+    },
+    {
+      "at": "2026-09-10T11:50:00-04:00",
+      "kind": "metric",
+      "text": "connections 96% of max_connections"
+    },
+    {
+      "at": "2026-09-10T11:54:00-04:00",
+      "kind": "log",
+      "text": "FATAL remaining connection slots are reserved for non-replication superuser connections"
+    },
+    {
+      "at": "2026-09-10T12:01:00-04:00",
+      "kind": "metric",
+      "text": "commits 412/s"
+    },
+    {
+      "at": "2026-09-10T12:10:00-04:00",
+      "kind": "metric",
+      "text": "connections 61% of max_connections"
+    },
+    {
+      "at": "2026-09-10T12:30:00-04:00",
+      "kind": "metric",
+      "text": "connections 60% of max_connections; commits 408/s"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-09-10T11:10:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1,180 req/s; connections to ledger-db-2: 61"
+    },
+    {
+      "at": "2026-09-10T11:25:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1,175 req/s; connections to ledger-db-2: 84"
+    },
+    {
+      "at": "2026-09-10T11:35:00-04:00",
+      "kind": "log",
+      "text": "WARN pool usage 78% for datasource ledger; no connection release timeouts logged"
+    },
+    {
+      "at": "2026-09-10T11:40:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1,182 req/s; connections to ledger-db-2: 118"
+    },
+    {
+      "at": "2026-09-10T11:47:00-04:00",
+      "kind": "metric",
+      "text": "last deploy: 5 days ago"
+    },
+    {
+      "at": "2026-09-10T11:50:30-04:00",
+      "kind": "metric",
+      "text": "pool 92% in use"
+    },
+    {
+      "at": "2026-09-10T11:52:30-04:00",
+      "kind": "metric",
+      "text": "payment error rate 2.3%"
+    },
+    {
+      "at": "2026-09-10T12:01:30-04:00",
+      "kind": "metric",
+      "text": "request rate 1,179 req/s; connections to ledger-db-2: 171"
+    },
+    {
+      "at": "2026-09-10T12:08:20-04:00",
+      "kind": "log",
+      "text": "connection pool restarted; closing 171 connections for datasource ledger"
+    },
+    {
+      "at": "2026-09-10T12:13:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.1%"
+    },
+    {
+      "at": "2026-09-10T12:20:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1,181 req/s; connections to ledger-db-2: 58"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-09-10T11:58:00-04:00",
+      "kind": "metric",
+      "text": "sessions on ledger-db-2 (user reporting_job): 4"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "at": "2026-07-09T10:50:00-04:00",
+    "text": "payments-api v5.31.0 release finished rolling out to all pods"
+  },
+  {
+    "at": "2026-07-09T11:12:00-04:00",
+    "text": "payments-db connection count passes 80% of max_connections"
+  },
+  {
+    "at": "2026-07-09T11:20:00-04:00",
+    "text": "Alert fired: payments-api connection pool saturated (pool 98%, payments-db connections 92% of max_connections)"
+  },
+  {
+    "at": "2026-07-09T11:21:00-04:00",
+    "text": "Payments SRE on-call acknowledged the page"
+  },
+  {
+    "at": "2026-07-09T11:22:00-04:00",
+    "text": "Payment error rate alert fired at 2.4%"
+  },
+  {
+    "at": "2026-07-09T11:23:00-04:00",
+    "text": "Database on-call joined the channel"
+  },
+  {
+    "at": "2026-07-09T11:25:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-07-09T11:27:00-04:00",
+    "text": "Reporting-job and recon-batch schedules checked; neither running"
+  },
+  {
+    "at": "2026-07-09T11:31:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-07-09T11:33:00-04:00",
+    "text": "Payments-api pod restart attempted on one pod; connections refilled within minutes"
+  },
+  {
+    "at": "2026-07-09T11:36:00-04:00",
+    "text": "Rolled back the latest payments-api deploy."
+  },
+  {
+    "at": "2026-07-09T11:37:00-04:00",
+    "text": "Previous payments-api version rolling out to pods"
+  },
+  {
+    "at": "2026-07-09T11:40:00-04:00",
+    "text": "payments-db connection count falling"
+  },
+  {
+    "at": "2026-07-09T11:43:00-04:00",
+    "text": "Payment error rate back to baseline; pool alert cleared"
+  },
+  {
+    "at": "2026-07-09T11:50:00-04:00",
+    "text": "Payments-api pool stable at normal levels for 7 minutes"
+  },
+  {
+    "at": "2026-07-09T11:55:00-04:00",
+    "text": "Incident channel closed; follow-up tickets opened"
+  }
+]

@@ -1,0 +1,83 @@
+{
+  "as_of": "2026-06-01",
+  "services": [
+    {
+      "name": "payments-api",
+      "role": "service",
+      "owner": "payments-sre",
+      "description": "Payments service. Holds the connection pool to payments-db and ledger-db-2.",
+      "depends_on": [
+        "payments-db",
+        "payments-db-ro-1",
+        "ledger-db-2"
+      ]
+    },
+    {
+      "name": "fraud-scoring",
+      "role": "service",
+      "owner": "payments-platform",
+      "description": "Scores payments for fraud before authorization. Calls payments-db.",
+      "depends_on": [
+        "payments-db"
+      ]
+    },
+    {
+      "name": "reporting-job",
+      "role": "scheduled_job",
+      "owner": "payments-platform",
+      "description": "Scheduled reporting extracts. Runs as database user reporting_job.",
+      "depends_on": [
+        "payments-db"
+      ]
+    },
+    {
+      "name": "recon-batch",
+      "role": "scheduled_job",
+      "owner": "payments-platform",
+      "description": "Nightly reconciliation batch. Scheduled at 02:00 US Eastern.",
+      "depends_on": [
+        "payments-db"
+      ]
+    }
+  ],
+  "databases": [
+    {
+      "name": "payments-db",
+      "role": "primary",
+      "owner": "dba",
+      "description": "Payments primary database, with a synchronous standby.",
+      "replicas": [
+        "payments-db-ro-1"
+      ],
+      "standby": "payments-db-standby"
+    },
+    {
+      "name": "payments-db-ro-1",
+      "role": "read_replica",
+      "owner": "dba",
+      "description": "Read replica of payments-db for analytics and read-only queries.",
+      "replica_of": "payments-db"
+    },
+    {
+      "name": "ledger-db-2",
+      "role": "read_replica",
+      "owner": "dba",
+      "description": "Ledger database read replica.",
+      "replica_of": "ledger-db-1"
+    }
+  ],
+  "teams": [
+    {
+      "name": "payments-sre",
+      "description": "On-call SRE for payments services."
+    },
+    {
+      "name": "dba",
+      "description": "Database administration; DBA on call."
+    },
+    {
+      "name": "payments-platform",
+      "description": "Owns shared payments platform services and jobs."
+    }
+  ]
+}

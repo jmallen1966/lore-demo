@@ -1,0 +1,29 @@
+{"at": "2026-09-24T09:40:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db connections above 90%. payments-db connections 93% of max_connections; payments-api pool 87% in use"}
+{"at": "2026-09-24T09:41:10-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "ack. looking"}
+{"at": "2026-09-24T09:41:50-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "pool is at 87% on payments-api, db at 93%. payments are starting to fail"}
+{"at": "2026-09-24T09:42:30-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "is it the payments-api side? did we deploy anything"}
+{"at": "2026-09-24T09:43:00-04:00", "author": "Ana (SRE)", "role": "on-call", "text": "joining"}
+{"at": "2026-09-24T09:43:40-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "no payments-api deploy today. connection count there looks normal actually"}
+{"at": "2026-09-24T09:44:20-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "error rate is 1.7% and rising a bit"}
+{"at": "2026-09-24T09:46:00-04:00", "author": "Ana (SRE)", "role": "on-call", "text": "sev2 is declared, i'll keep notes. ravi lead?"}
+{"at": "2026-09-24T09:46:20-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "yep"}
+{"at": "2026-09-24T09:47:10-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "maybe reporting-job? it has hit us before"}
+{"at": "2026-09-24T09:47:50-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "reporting_job user has a handful of connections only. not it"}
+{"at": "2026-09-24T09:48:20-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "recon-batch isn't until 02:00 anyway. ruled out"}
+{"at": "2026-09-24T09:48:50-04:00", "author": "Dev (DBA)", "role": "dba", "text": "here. checking storage and replication in case it's the db itself"}
+{"at": "2026-09-24T09:49:40-04:00", "author": "Dev (DBA)", "role": "dba", "text": "storage latency is fine, no replication errors. db is healthy, just full of connections"}
+{"at": "2026-09-24T09:50:20-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "grouping connections by client. fraud-scoring is way out of line"}
+{"at": "2026-09-24T09:50:50-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "it went from 20 to 280+ since 09:27 and its request rate is flat"}
+{"at": "2026-09-24T09:51:30-04:00", "author": "Ana (SRE)", "role": "on-call", "text": "v2.17.0 went out at 09:25, lines up"}
+{"at": "2026-09-24T09:52:30-04:00", "author": "Dev (DBA)", "role": "dba", "text": "i can bump max_connections but that just buys time"}
+{"at": "2026-09-24T09:53:30-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "agreed, leave it for now"}
+{"at": "2026-09-24T09:56:00-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "rollout finished on fraud-scoring, watching connections"}
+{"at": "2026-09-24T09:57:30-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "fraud-scoring connections dropping"}
+{"at": "2026-09-24T09:58:30-04:00", "author": "Dev (DBA)", "role": "dba", "text": "db at 78% and falling"}
+{"at": "2026-09-24T09:59:00-04:00", "author": "Ana", "role": "payments SRE", "text": "Paging Risk Platform."}
+{"at": "2026-09-24T10:00:30-04:00", "author": "Ana (SRE)", "role": "on-call", "text": "will update the incident doc"}
+{"at": "2026-09-24T10:01:20-04:00", "author": "Mei (SRE)", "role": "on-call", "text": "payments-api pool at 41%"}
+{"at": "2026-09-24T10:02:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-db connections above 90%"}
+{"at": "2026-09-24T10:03:00-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "error rate back to baseline. we'll watch it a while"}
+{"at": "2026-09-24T10:08:00-04:00", "author": "Dev (DBA)", "role": "dba", "text": "connections steady around 50%"}
+{"at": "2026-09-24T10:15:30-04:00", "author": "Ravi (SRE)", "role": "on-call", "text": "all stable, moving to monitoring. postmortem to follow"}

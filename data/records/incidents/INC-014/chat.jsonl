@@ -1,0 +1,30 @@
+{"at": "2026-09-10T11:50:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: ledger-db-2 connections above 90%. 96% of max_connections; payments-api pool 92% in use"}
+{"at": "2026-09-10T11:51:15-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-09-10T11:51:50-04:00", "author": "Ravi", "role": "SRE", "text": "ledger-db-2 conns have been climbing for almost an hour"}
+{"at": "2026-09-10T11:52:40-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payment error rate 2.3%"}
+{"at": "2026-09-10T11:53:10-04:00", "author": "Mei", "role": "SRE", "text": "joining. is this customer facing already?"}
+{"at": "2026-09-10T11:53:40-04:00", "author": "Ravi", "role": "SRE", "text": "yes some payments failing, 2.3%"}
+{"at": "2026-09-10T11:54:20-04:00", "author": "Mei", "role": "SRE", "text": "sounds like we should page it properly"}
+{"at": "2026-09-10T11:55:05-04:00", "author": "Ravi", "role": "SRE", "text": "sev2 is up, i'll take comms"}
+{"at": "2026-09-10T11:56:00-04:00", "author": "Tomas", "role": "Incident Commander", "text": "tomas here, IC. status in 5 min please"}
+{"at": "2026-09-10T11:56:40-04:00", "author": "Mei", "role": "SRE", "text": "first guess: reporting-job hammering ledger-db-2?"}
+{"at": "2026-09-10T11:57:30-04:00", "author": "Ravi", "role": "SRE", "text": "checked, reporting_job has a handful of sessions, nothing odd"}
+{"at": "2026-09-10T11:58:00-04:00", "author": "Priya", "role": "Backend", "text": "fraud-scoring only talks to payments-db afaik"}
+{"at": "2026-09-10T11:58:40-04:00", "author": "Mei", "role": "SRE", "text": "recon-batch is 02:00 so not that either"}
+{"at": "2026-09-10T11:59:20-04:00", "author": "Ravi", "role": "SRE", "text": "was there a deploy? maybe a new build changed pool settings"}
+{"at": "2026-09-10T12:00:10-04:00", "author": "Priya", "role": "Backend", "text": "last payments-api deploy was 5 days ago, so no"}
+{"at": "2026-09-10T12:00:50-04:00", "author": "Mei", "role": "SRE", "text": "request rate is flat but payments-api conns to ledger-db-2 keep growing linearly"}
+{"at": "2026-09-10T12:01:30-04:00", "author": "Priya", "role": "Backend", "text": "that's not load. connections aren't being released"}
+{"at": "2026-09-10T12:02:05-04:00", "author": "Tomas", "role": "Incident Commander", "text": "ok, noting that as the cause"}
+{"at": "2026-09-10T12:03:00-04:00", "author": "Ravi", "role": "SRE", "text": "db side is steady, about 410 commits/s, no stuck long transactions"}
+{"at": "2026-09-10T12:04:00-04:00", "author": "Mei", "role": "SRE", "text": "options: raise max_connections, restart ledger-db-2, or recycle the app pool"}
+{"at": "2026-09-10T12:04:40-04:00", "author": "Ravi", "role": "SRE", "text": "raising max_connections needs a restart too, i think"}
+{"at": "2026-09-10T12:05:20-04:00", "author": "Tomas", "role": "Incident Commander", "text": "anyone know the state of ledger-db-2 failover setup? checking before we touch it"}
+{"at": "2026-09-10T12:06:30-04:00", "author": "Dana", "role": "senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
+{"at": "2026-09-10T12:06:35-04:00", "author": "Dana", "role": "Senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
+{"at": "2026-09-10T12:07:10-04:00", "author": "Tomas", "role": "Incident Commander", "text": "thanks dana. ok, moving on that"}
+{"at": "2026-09-10T12:08:10-04:00", "author": "Ravi", "role": "SRE", "text": "pool restart done on payments-api"}
+{"at": "2026-09-10T12:09:40-04:00", "author": "Mei", "role": "SRE", "text": "conns dropping on ledger-db-2"}
+{"at": "2026-09-10T12:11:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: ledger-db-2 connections below 90%"}
+{"at": "2026-09-10T12:13:10-04:00", "author": "Priya", "role": "Backend", "text": "error rate back to baseline"}
+{"at": "2026-09-10T12:14:00-04:00", "author": "Tomas", "role": "Incident Commander", "text": "watching for a while, then we close. ticket for the leak please"}

@@ -1,0 +1,70 @@
+[
+  {
+    "at": "2026-09-10T11:50:00-04:00",
+    "text": "Alert fired: ledger-db-2 connections above 90% (96% of max_connections)"
+  },
+  {
+    "at": "2026-09-10T11:51:10-04:00",
+    "text": "payments-sre on-call acknowledged page"
+  },
+  {
+    "at": "2026-09-10T11:52:30-04:00",
+    "text": "Payment error rate rises to 2.3%"
+  },
+  {
+    "at": "2026-09-10T11:55:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-09-10T11:55:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-09-10T11:57:00-04:00",
+    "text": "Incident commander assigned; fraud-scoring and reporting-job checked for connection use"
+  },
+  {
+    "at": "2026-09-10T11:58:30-04:00",
+    "text": "recon-batch ruled out: not scheduled until 02:00"
+  },
+  {
+    "at": "2026-09-10T12:02:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-09-10T12:02:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-09-10T12:03:30-04:00",
+    "text": "Deploy history reviewed: no payments-api deploy in last 5 days"
+  },
+  {
+    "at": "2026-09-10T12:06:30-04:00",
+    "text": "Senior SRE guidance posted to channel on handling ledger-db-2"
+  },
+  {
+    "at": "2026-09-10T12:08:00-04:00",
+    "text": "Restarted the payments-api connection pool."
+  },
+  {
+    "at": "2026-09-10T12:08:00-04:00",
+    "text": "Restarted the payments-api connection pool."
+  },
+  {
+    "at": "2026-09-10T12:09:30-04:00",
+    "text": "payments-api connections to ledger-db-2 begin dropping"
+  },
+  {
+    "at": "2026-09-10T12:11:00-04:00",
+    "text": "Alert for ledger-db-2 connections clears threshold"
+  },
+  {
+    "at": "2026-09-10T12:13:00-04:00",
+    "text": "Payment error rate back to baseline; service recovered"
+  },
+  {
+    "at": "2026-09-10T12:35:00-04:00",
+    "text": "Incident closed after monitoring period; follow-up ticket opened for pool leak"
+  }
+]

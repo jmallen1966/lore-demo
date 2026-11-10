@@ -1,0 +1,28 @@
+{"at": "2026-07-09T11:20:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-api connection pool saturated. pool 98% in use; payments-db connections 92% of max_connections"}
+{"at": "2026-07-09T11:20:50-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-07-09T11:21:30-04:00", "author": "Ravi", "role": "SRE", "text": "error rate is climbing too, 2.4% on payments"}
+{"at": "2026-07-09T11:22:10-04:00", "author": "Mei", "role": "SRE", "text": "joining. is this load? checking request rate"}
+{"at": "2026-07-09T11:22:50-04:00", "author": "Mei", "role": "SRE", "text": "rps looks flat, nothing unusual"}
+{"at": "2026-07-09T11:23:20-04:00", "author": "Tomas", "role": "DBA", "text": "here. payments-db is near max_connections, cpu is fine"}
+{"at": "2026-07-09T11:23:50-04:00", "author": "Ravi", "role": "SRE", "text": "maybe the standby or replica is lagging and dragging things?"}
+{"at": "2026-07-09T11:24:20-04:00", "author": "Tomas", "role": "DBA", "text": "no replication errors, storage latency normal. not that"}
+{"at": "2026-07-09T11:25:40-04:00", "author": "Priya", "role": "Incident Commander", "text": "i'll take IC. mei on comms, ravi and tomas on investigation"}
+{"at": "2026-07-09T11:26:10-04:00", "author": "Mei", "role": "SRE", "text": "ack, posting to status page"}
+{"at": "2026-07-09T11:26:50-04:00", "author": "Ravi", "role": "SRE", "text": "reporting-job was a suspect, it hits payments-db sometimes"}
+{"at": "2026-07-09T11:27:30-04:00", "author": "Tomas", "role": "DBA", "text": "no reporting_job sessions right now. and recon-batch only runs at 02:00"}
+{"at": "2026-07-09T11:28:00-04:00", "author": "Ravi", "role": "SRE", "text": "ok ruled out both"}
+{"at": "2026-07-09T11:28:40-04:00", "author": "Sam", "role": "Fraud eng", "text": "fraud-scoring calls payments-db, i see normal query volume from us"}
+{"at": "2026-07-09T11:29:30-04:00", "author": "Tomas", "role": "DBA", "text": "most of the connections are idle from the payments-api hosts"}
+{"at": "2026-07-09T11:30:20-04:00", "author": "Priya", "role": "Incident Commander", "text": "what's changed on payments-api recently?"}
+{"at": "2026-07-09T11:32:00-04:00", "author": "Ravi", "role": "SRE", "text": "restarting one pod to see what it does"}
+{"at": "2026-07-09T11:33:20-04:00", "author": "Ravi", "role": "SRE", "text": "pod came back, pool refilled in a few minutes. same shape"}
+{"at": "2026-07-09T11:34:30-04:00", "author": "Priya", "role": "Incident Commander", "text": "errors still at 2%+, we need to act on the api side"}
+{"at": "2026-07-09T11:35:10-04:00", "author": "Mei", "role": "SRE", "text": "customers reporting failed checkouts in support queue"}
+{"at": "2026-07-09T11:36:40-04:00", "author": "Ravi", "role": "SRE", "text": "starting the previous version rollout on payments-api now"}
+{"at": "2026-07-09T11:38:00-04:00", "author": "Ravi", "role": "SRE", "text": "half the pods are on the old version"}
+{"at": "2026-07-09T11:39:30-04:00", "author": "Tomas", "role": "DBA", "text": "connection count on payments-db is dropping"}
+{"at": "2026-07-09T11:41:00-04:00", "author": "Mei", "role": "SRE", "text": "error rate down to 0.6%"}
+{"at": "2026-07-09T11:43:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-api connection pool saturated"}
+{"at": "2026-07-09T11:44:00-04:00", "author": "Priya", "role": "Incident Commander", "text": "good. keeping watch for ten minutes"}
+{"at": "2026-07-09T11:50:30-04:00", "author": "Tomas", "role": "DBA", "text": "connections steady, nothing odd on payments-db"}
+{"at": "2026-07-09T11:53:00-04:00", "author": "Priya", "role": "Incident Commander", "text": "wrapping up. ravi please file the follow-ups"}

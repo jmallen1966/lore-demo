@@ -1,0 +1,125 @@
+{
+  "ledger-db-2": [
+    {
+      "at": "2026-06-11T13:20:00-04:00",
+      "kind": "metric",
+      "text": "connections 60% of max_connections"
+    },
+    {
+      "at": "2026-06-11T13:30:00-04:00",
+      "kind": "metric",
+      "text": "connections 67% of max_connections"
+    },
+    {
+      "at": "2026-06-11T13:35:00-04:00",
+      "kind": "metric",
+      "text": "commits 401/s, WAL generation 11 MB/s"
+    },
+    {
+      "at": "2026-06-11T13:45:00-04:00",
+      "kind": "metric",
+      "text": "connections 79% of max_connections"
+    },
+    {
+      "at": "2026-06-11T13:50:00-04:00",
+      "kind": "metric",
+      "text": "connections 85% of max_connections"
+    },
+    {
+      "at": "2026-06-11T14:05:00-04:00",
+      "kind": "metric",
+      "text": "connections 97% of max_connections"
+    },
+    {
+      "at": "2026-06-11T14:18:00-04:00",
+      "kind": "metric",
+      "text": "commits 398/s, WAL generation 11 MB/s"
+    },
+    {
+      "at": "2026-06-11T14:25:00-04:00",
+      "kind": "metric",
+      "text": "connections 52% of max_connections"
+    },
+    {
+      "at": "2026-06-11T14:28:00-04:00",
+      "kind": "metric",
+      "text": "connections 31% of max_connections"
+    },
+    {
+      "at": "2026-06-11T14:45:00-04:00",
+      "kind": "metric",
+      "text": "connections 33% of max_connections, commits 402/s"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-06-11T13:25:00-04:00",
+      "kind": "metric",
+      "text": "open connections to ledger-db-2: 310, request rate 1180 req/s"
+    },
+    {
+      "at": "2026-06-11T13:40:00-04:00",
+      "kind": "metric",
+      "text": "open connections to ledger-db-2: 365, request rate 1175 req/s"
+    },
+    {
+      "at": "2026-06-11T13:55:00-04:00",
+      "kind": "metric",
+      "text": "open connections to ledger-db-2: 428, request rate 1182 req/s"
+    },
+    {
+      "at": "2026-06-11T14:03:00-04:00",
+      "kind": "log",
+      "text": "WARN connection pool wait time 850ms acquiring ledger-db-2 connection"
+    },
+    {
+      "at": "2026-06-11T14:05:00-04:00",
+      "kind": "metric",
+      "text": "pool in use 91%"
+    },
+    {
+      "at": "2026-06-11T14:07:00-04:00",
+      "kind": "log",
+      "text": "ERROR could not acquire connection to ledger-db-2: pool timeout"
+    },
+    {
+      "at": "2026-06-11T14:08:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 2.1%"
+    },
+    {
+      "at": "2026-06-11T14:11:00-04:00",
+      "kind": "log",
+      "text": "INFO build info: last deploy 6 days ago"
+    },
+    {
+      "at": "2026-06-11T14:15:00-04:00",
+      "kind": "log",
+      "text": "connections to ledger-db-2 idle >30 min with no query: 212"
+    },
+    {
+      "at": "2026-06-11T14:23:30-04:00",
+      "kind": "log",
+      "text": "INFO connection pool restarted, released connections to ledger-db-2"
+    },
+    {
+      "at": "2026-06-11T14:28:30-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.1%"
+    }
+  ],
+  "payments-db": [
+    {
+      "at": "2026-06-11T14:00:00-04:00",
+      "kind": "metric",
+      "text": "connections 41% of max_connections, steady"
+    }
+  ],
+  "reporting-job": [
+    {
+      "at": "2026-06-11T14:13:00-04:00",
+      "kind": "metric",
+      "text": "sessions on ledger-db-2: 4 (user reporting_job)"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+[
+  {
+    "at": "2026-07-02T08:50:00-04:00",
+    "text": "fraud-scoring v2.14.0 deploy completed"
+  },
+  {
+    "at": "2026-07-02T09:15:00-04:00",
+    "text": "Alert fired: payments-db connections above 90% (94% of max_connections)"
+  },
+  {
+    "at": "2026-07-02T09:15:20-04:00",
+    "text": "Alert fired: payments-api pool 88% in use"
+  },
+  {
+    "at": "2026-07-02T09:16:30-04:00",
+    "text": "Ravi (SRE) acknowledged page and opened incident channel"
+  },
+  {
+    "at": "2026-07-02T09:18:00-04:00",
+    "text": "Payment error rate observed at 1.8%"
+  },
+  {
+    "at": "2026-07-02T09:20:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-07-02T09:20:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-07-02T09:22:00-04:00",
+    "text": "Replica and storage checks on payments-db found no anomalies"
+  },
+  {
+    "at": "2026-07-02T09:23:30-04:00",
+    "text": "reporting-job and recon-batch ruled out as sources of connection growth"
+  },
+  {
+    "at": "2026-07-02T09:26:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-07-02T09:26:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-07-02T09:30:00-04:00",
+    "text": "Rolled back the latest fraud-scoring deploy."
+  },
+  {
+    "at": "2026-07-02T09:30:00-04:00",
+    "text": "Rolled back the latest fraud-scoring deploy."
+  },
+  {
+    "at": "2026-07-02T09:32:00-04:00",
+    "text": "fraud-scoring connections to payments-db begin to fall"
+  },
+  {
+    "at": "2026-07-02T09:35:00-04:00",
+    "text": "Paged risk-platform on call."
+  },
+  {
+    "at": "2026-07-02T09:35:00-04:00",
+    "text": "Paged risk-platform on call."
+  },
+  {
+    "at": "2026-07-02T09:38:00-04:00",
+    "text": "payments-db connections below 60%; payments-api pool back to normal"
+  },
+  {
+    "at": "2026-07-02T09:42:00-04:00",
+    "text": "Payment error rate back to baseline"
+  },
+  {
+    "at": "2026-07-02T09:50:00-04:00",
+    "text": "Alerts cleared; monitoring continues"
+  },
+  {
+    "at": "2026-07-02T10:00:00-04:00",
+    "text": "Incident monitoring window ended"
+  }
+]

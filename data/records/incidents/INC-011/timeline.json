@@ -1,0 +1,74 @@
+[
+  {
+    "at": "2026-08-13T09:45:00-04:00",
+    "text": "payments-api v5.34.0 deploy started and completed"
+  },
+  {
+    "at": "2026-08-13T09:47:00-04:00",
+    "text": "payments-api connections to payments-db begin climbing"
+  },
+  {
+    "at": "2026-08-13T10:02:00-04:00",
+    "text": "payments-api error rate crosses 3%"
+  },
+  {
+    "at": "2026-08-13T10:05:00-04:00",
+    "text": "Alert fired: payments-api connection pool saturated (99% in use, error rate 5.8%)"
+  },
+  {
+    "at": "2026-08-13T10:06:00-04:00",
+    "text": "Ravi (SRE) acknowledges page and joins incident channel"
+  },
+  {
+    "at": "2026-08-13T10:07:00-04:00",
+    "text": "payment error rate reaches 7%"
+  },
+  {
+    "at": "2026-08-13T10:09:00-04:00",
+    "text": "Incident declared SEV1 by payments-sre."
+  },
+  {
+    "at": "2026-08-13T10:09:00-04:00",
+    "text": "Incident declared SEV1 by payments-sre."
+  },
+  {
+    "at": "2026-08-13T10:11:00-04:00",
+    "text": "Fraud-scoring and reporting-job checked; no anomaly found"
+  },
+  {
+    "at": "2026-08-13T10:14:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-08-13T10:14:00-04:00",
+    "text": "Cause recorded: connection leak in the application."
+  },
+  {
+    "at": "2026-08-13T10:18:00-04:00",
+    "text": "Rolled back the latest payments-api deploy."
+  },
+  {
+    "at": "2026-08-13T10:18:00-04:00",
+    "text": "Rolled back the latest payments-api deploy."
+  },
+  {
+    "at": "2026-08-13T10:21:00-04:00",
+    "text": "Paged dba on call."
+  },
+  {
+    "at": "2026-08-13T10:21:00-04:00",
+    "text": "Paged dba on call."
+  },
+  {
+    "at": "2026-08-13T10:23:00-04:00",
+    "text": "payments-api connection count falling after rollback"
+  },
+  {
+    "at": "2026-08-13T10:26:00-04:00",
+    "text": "Pool usage and error rate back to normal; recovery confirmed"
+  },
+  {
+    "at": "2026-08-13T10:45:00-04:00",
+    "text": "Incident closed after monitoring period"
+  }
+]
