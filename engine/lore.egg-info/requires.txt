@@ -1,0 +1,13 @@
+anthropic>=1.0
+fastapi>=0.110
+uvicorn>=0.29
+pyyaml>=6
+tzdata
+
+[adls]
+azure-storage-file-datalake
+azure-identity
+
+[dev]
+pytest>=8
+httpx

@@ -1,0 +1,15 @@
+Metadata-Version: 2.4
+Name: lore
+Version: 0.1.0
+Requires-Python: >=3.10
+Requires-Dist: anthropic>=1.0
+Requires-Dist: fastapi>=0.110
+Requires-Dist: uvicorn>=0.29
+Requires-Dist: pyyaml>=6
+Requires-Dist: tzdata
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: httpx; extra == "dev"
+Provides-Extra: adls
+Requires-Dist: azure-storage-file-datalake; extra == "adls"
+Requires-Dist: azure-identity; extra == "adls"
