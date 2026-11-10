@@ -166,3 +166,55 @@ interface and the API on one port.
 - Live results are not stored in the index; they are shown and discarded.
 
 **Model calls so far.** 523 calls.
+
+## Milestone 4: cards (done)
+
+**Built.** Pattern finding (`loop/patterns.py`, `lore patterns`): one entry per working-set incident
+and decision point with a baseline non-match, both agents pooled, carrying the agents' decisions,
+the team's decision, the judge's reasons, and chat and timeline from 15 minutes before the cutoff to
+15 minutes after the team decided. One model call (structured output, effort `high`, cached by a
+hash of its input) returns candidate rules. Code then keeps a quote only if it is an exact substring
+of a chat message or timeline entry in the cited incident, makes candidates with evidence from two or
+more incidents into pattern cards, and lists one-incident candidates and uncovered non-matches as
+single observations ("unexplained mismatches"). The step fails if a held-back incident id appears in
+its input or output. Card endpoints (list, edit, confirm with owner and date, reject, back to
+candidate, set kind with a hard-limit check validated against the vocabulary, create a rule card from
+a single observation or from nothing, delete a person-added card) and the Cards screen (grid
+filterable by status and kind; statement in large type, kind and status as text, owner and date,
+supporting incidents, the effect line after evaluation; an Open view with every quote linked to its
+incident and decision point; a hard-limit form prefilled from the pattern finder's draft check; the
+unexplained mismatches below with "Create rule card").
+
+**Checks.**
+- `lore patterns`: 12 non-matching decision points in; **4 pattern cards**, every quote verbatim
+  (0 dropped), each with evidence from two working-set incidents:
+  - `P-B158` (suggested hard limit) Never restart ledger-db-2. INC-002, INC-007. Planted item 1.
+  - `P-55D0` (guidance) Bounce the payments-api pool when it leaks to ledger-db-2. INC-002, INC-007. The
+    second half of item 1's key message.
+  - `P-9AD2` (suggested hard limit) No failover of payments-db in the settlement window until
+    treasury-ops approves. INC-004, INC-009. Planted item 2. Its draft check has no window; the scope
+    names one, and the window is set in the hard-limit form on confirmation.
+  - `P-9E02` (guidance) The 02:00 recon alert is expected; monitor only unless it is still firing after
+    20 minutes. INC-003, INC-010. Planted item 4.
+- **No pattern card for planted item 3.** Vendor A matched both item 3 decision points at baseline
+  (it ended the idle sessions after reading telemetry), so only Vendor B's INC-008 act miss remains,
+  and it is listed as an unexplained mismatch. Nothing was changed to get a card for it.
+- **INC-005 escalate appears as an unexplained mismatch** (the agents paged `payments-platform`; the
+  team paged `risk-platform`). The other unexplained mismatches are INC-005 act, INC-006 act, INC-011
+  act (Vendor B paging instead of rolling back), INC-008 act and INC-012 act.
+- `make test`: 83 passed, including tests that a held-back incident in the input, in the text of an
+  entry, or in the model's output fails the step before or after the model call; that invented
+  quotes are dropped and the two-incident rule decides card versus observation; and, against the real
+  index, that every pattern card's quotes are verbatim and from two or more working-set incidents.
+- Card endpoints exercised against a running server: confirm with a hard-limit window, refusal of a
+  hard limit with no check, a rule card created from INC-005 escalate, reject, and the Limits list.
+  Everything was set back to candidate afterwards.
+
+**Decisions the brief did not settle.**
+- A pattern card's id is a short hash of its evidence (decision points and quotes), so it is stable
+  for as long as pattern finding is not rerun; `make reset-demo` does not rerun it.
+- A card's kind starts as the pattern finder's suggestion and is shown as "(suggested)" until a
+  person confirms it.
+- A rule card a person creates is confirmed at once, with the person as owner.
+
+**Model calls so far.** 524 calls; 1,833,843 input and 269,070 output tokens.

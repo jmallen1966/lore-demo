@@ -93,7 +93,33 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_patterns(args: argparse.Namespace) -> int:
+    from .loop import patterns
+    from .loop.cards import all_cards
+    from .db import get_index
+    from . import llm
+    res = patterns.find_patterns()
+    print(f"{len(res['entries'])} non-matching decision points in; {len(res['cards'])} pattern card(s), "
+          f"{len(res['singles'])} single-incident candidate(s)/uncovered; {res['dropped_quotes']} quote(s) dropped "
+          f"(not verbatim)")
+    print(patterns.store_patterns(res))
+    for c in all_cards():
+        if c["origin"] == "from_record":
+            print(f"  {c['id']} [{c['suggested_kind']}] {c['statement']}  <- {', '.join(c['incidents'])}")
+            if c["reason"]:
+                print(f"      reason: {c['reason']}")
+            if c["draft_check"]:
+                print(f"      draft check: {c['draft_check']}")
+            for e in c["evidence"]:
+                print(f"      {e['dp_id']} {e['source']}: \"{e['quote']}\"")
+    for o in get_index().all("SELECT * FROM single_observations ORDER BY dp_id"):
+        print(f"  unexplained {o['id']} {o['dp_id']}: {o['statement'] or '(no candidate covers it)'}")
+    print("usage:", llm.cap_status())
+    return 0
+
+
 COMMANDS: dict[str, tuple] = {
+    "patterns": (cmd_patterns, "find pattern cards in the working-set baseline"),
     "serve": (cmd_serve, "serve the interface and the API on HOST:PORT"),
     "calibrate": (cmd_calibrate, "the calibration checks on the working-set baseline"),
     "replay": (cmd_replay, "replay agents over incidents in one condition, judge and score"),
