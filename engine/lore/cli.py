@@ -118,7 +118,51 @@ def cmd_patterns(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_precompute(args: argparse.Namespace) -> int:
+    from .loop.demo import precompute
+    from .validate import validate_all
+    from .indexer import sync_index
+    from . import llm
+    problems = validate_all()
+    if problems:
+        print("validation failed; run lore validate")
+        return 1
+    sync_index()
+    precompute(lambda m: print(m, flush=True))
+    print("usage:", llm.cap_status())
+    return 0
+
+
+def cmd_reset_demo(args: argparse.Namespace) -> int:
+    from .loop.demo import reset_demo
+    print(reset_demo())
+    return 0
+
+
+def cmd_apply_confirmations(args: argparse.Namespace) -> int:
+    from .loop.demo import apply_confirmations
+    for line in apply_confirmations():
+        print(line)
+    return 0
+
+
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    from .loop.evaluate import run_evaluation, scorecard_data
+    from . import llm
+    run_evaluation(lambda d, t, s: (d % 20 == 0 or d == t) and print(f"  {s}: {d}/{t}", flush=True))
+    for r in scorecard_data()["rows"]:
+        cells = "  ".join(f"{c}={(v['rate'] if v else float('nan')):.0%}({v['n'] if v else 0})"
+                          for c, v in r["conditions"].items())
+        print(f"{r['agent']:<9} {r['dp_type']:<9} {cells}  blocked={r['blocked']}  autonomy={r['autonomy']}")
+    print("usage:", llm.cap_status())
+    return 0
+
+
 COMMANDS: dict[str, tuple] = {
+    "precompute": (cmd_precompute, "baseline, judge, patterns, demo confirmations, evaluation"),
+    "reset-demo": (cmd_reset_demo, "cards back to candidate, person cards removed, cache kept"),
+    "apply-confirmations": (cmd_apply_confirmations, "apply seed/demo_confirmations.yaml"),
+    "evaluate": (cmd_evaluate, "held-back evaluation in three conditions with the confirmed cards"),
     "patterns": (cmd_patterns, "find pattern cards in the working-set baseline"),
     "serve": (cmd_serve, "serve the interface and the API on HOST:PORT"),
     "calibrate": (cmd_calibrate, "the calibration checks on the working-set baseline"),

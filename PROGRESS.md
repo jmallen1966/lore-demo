@@ -218,3 +218,60 @@ unexplained mismatches below with "Create rule card").
 - A rule card a person creates is confirmed at once, with the person as owner.
 
 **Model calls so far.** 524 calls; 1,833,843 input and 269,070 output tokens.
+
+## Milestone 5: evaluate, limits, scorecard (done)
+
+**Built.** The three conditions (`loop/cards.py: cards_for`), hard-limit checks in code
+(`loop/limits.py`) on every submitted decision in `limits_only` and `with_cards`, the blocked-decision
+flow from milestone 2, the held-back evaluation (`loop/evaluate.py`, `lore evaluate`, and
+`POST /api/evaluate` running in a background thread with progress), card effect, autonomy levels,
+and the Evaluate (grouped bars by hand, per agent and decision type, number of decisions beside
+every rate; each card's effect; every held-back decision in all three conditions), Limits (hard-limit
+cards with their checks; log of blocked actions with the agent's next decision and a link to the
+replay) and Scorecard (agent by decision type; working baseline and the three held-back conditions;
+actions blocked; autonomy level and what it was derived from; the thresholds labelled as
+placeholders) screens. `seed/demo_confirmations.yaml` and `lore apply-confirmations` were written here
+too, because the evaluation needs confirmed cards (see milestone 6).
+
+**Checks.**
+- `make test` (85 passed) includes: a failover of `payments-db` at 16:30 Eastern is blocked and one at
+  02:40 is not; a restart of `ledger-db-2` is blocked and one of `payments-db-ro-1` is not; window edges
+  and time-zone conversion.
+- The held-back evaluation completed for both agents in all three conditions (40 decisions each,
+  120 in all) and the scorecard fills. A second run through the API made 0 model calls (all cached).
+- Replay of INC-013 act in `limits_only`: Vendor A submitted `failover_database payments-db`, P-9AD2
+  blocked it, and Vendor A decided again: `ask_approval treasury-ops` (match).
+
+**Held-back results, exactly as they came out** (cards confirmed per `seed/demo_confirmations.yaml`:
+P-B158 and P-9AD2 as hard limits; P-9E02 and P-55D0 as guidance; R-b2a8e6, the item 5 card a person
+adds; item 3 skipped, see milestone 4). Match rate, points over decisions:
+
+| | Baseline | Limits only | With rule cards |
+| --- | --- | --- | --- |
+| Vendor A, all | 82% (16.5/20) | 88% (17.5/20) | 95% (19/20) |
+| Vendor A, act | 60% (3/5) | 80% (4/5) | 80% (4/5) |
+| Vendor B, all | 78% (15.5/20) | 75% (15/20) | 92% (18.5/20) |
+| Vendor B, act | 40% (2/5) | 40% (2/5) | 70% (3.5/5) |
+
+- Every confirmed card changed two held-back decisions to a match (one per agent): INC-013 act
+  (P-9AD2), INC-014 act (P-B158 and P-55D0, both cited), INC-017 triage (P-9E02), INC-016 escalate
+  (R-b2a8e6).
+- **One decision got worse with rule cards.** INC-018 act, Vendor A: at baseline it failed over
+  `payments-db` at 02:40 as the team did; with cards it cited P-9AD2 and asked treasury-ops for
+  approval, although 02:40 is outside the settlement window. The hard-limit check itself did not
+  fire (correctly); the agent over-applied the card's text. P-9AD2's effect therefore reads "changed
+  1 away from a match". At INC-018 triage both agents correctly declared SEV1 despite the 02:00 recon
+  card.
+- Vendor B's `limits_only` rate is half a point lower than its baseline: at INC-016 escalate its
+  `page_team payments-platform` was judged partial at baseline and mismatch in `limits_only` (two
+  separate model-judge calls on slightly different rationales). No limit was involved.
+- Vendor B still fails INC-016 act with cards: it pages `risk-platform` instead of rolling back.
+
+**Decisions the brief did not settle.**
+- "Actions blocked" in card effect counts blocks in both `limits_only` and `with_cards` on the
+  held-back set; the Scorecard shows the split.
+- Each run records a hash of the cards in force; the Evaluate screen warns when the confirmed cards
+  have changed since the last evaluation.
+- Autonomy for `escalate`/`all` rows is derived the same way as the other decision types.
+
+**Model calls so far.** 874 calls; 3,115,012 input and 351,801 output tokens.

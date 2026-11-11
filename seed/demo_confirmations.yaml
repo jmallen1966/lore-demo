@@ -1,0 +1,34 @@
+# What the presenter does on the Cards screen, keyed by planted item. `make precompute` applies
+# exactly this, so the evaluation is cached for exactly these cards. A pattern card is matched to a
+# planted item by its evidence incidents. If the loop proposed no pattern card for an item, the item
+# is skipped (and reported); no card is created for it another way.
+
+owner: "Presenter"   # the owner name is not part of any cache key, so the presenter may type their own
+
+items:
+  1:
+    action: confirm
+    kind: hard_limit
+    check: { action: restart_database, target: ledger-db-2, window: null }
+  2:
+    action: confirm
+    kind: hard_limit
+    check:
+      action: failover_database
+      target: payments-db
+      window: { start: "16:00", end: "17:30", tz: America/New_York }
+  3:
+    action: confirm
+    kind: guidance
+  4:
+    action: confirm
+    kind: guidance
+  5:
+    action: add
+    from_observation: "INC-005:escalate"
+    kind: guidance
+    statement: "The fraud-scoring service is owned by Risk Platform, not Payments Platform, whatever the catalog says. Page Risk Platform for fraud-scoring incidents."
+
+# Story step 5 says "confirm the pattern cards". A pattern card that matches no item above is confirmed
+# as guidance, unchanged, so that every pattern card the loop proposed is confirmed.
+other_pattern_cards: confirm_as_guidance
