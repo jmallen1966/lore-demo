@@ -11,9 +11,9 @@ def get_store() -> RecordStore:
     global _store
     if _store is None:
         kind = config.store_kind()
-        if kind == "adls":
-            from .adls import AdlsStore
-            _store = AdlsStore()
+        if kind in ("s3", "lake"):
+            from .s3 import S3Store
+            _store = S3Store()
         else:
             from .local import LocalStore
             _store = LocalStore()

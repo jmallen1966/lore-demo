@@ -164,7 +164,15 @@ def cmd_cleanup_managed(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_upload_lake(args: argparse.Namespace) -> int:
+    from .store.s3 import upload_records
+    r = upload_records()
+    print(r)
+    return 1 if r["mismatched"] else 0
+
+
 COMMANDS: dict[str, tuple] = {
+    "upload-lake": (cmd_upload_lake, "copy data/records/ into the RustFS (S3) lake"),
     "cleanup-managed": (cmd_cleanup_managed, "delete the Managed Agents sessions the demo created"),
     "precompute": (cmd_precompute, "baseline, judge, patterns, demo confirmations, evaluation"),
     "reset-demo": (cmd_reset_demo, "cards back to candidate, person cards removed, cache kept"),

@@ -1,12 +1,12 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: setup test generate validate baseline patterns precompute reset-demo serve web cleanup-managed demo-check ping
+.PHONY: upload-lake setup test generate validate baseline patterns precompute reset-demo serve web cleanup-managed demo-check ping
 
 setup:
 	test -d .venv || python3 -m venv .venv
 	.venv/bin/pip install -q --upgrade pip
-	.venv/bin/pip install -q -e 'engine[dev]'
+	.venv/bin/pip install -q -e 'engine[dev,lake]'
 	cd web && npm install --no-audit --no-fund
 
 test:
@@ -44,3 +44,6 @@ demo-check:
 
 cleanup-managed:
 	$(LORE) cleanup-managed
+
+upload-lake:
+	$(LORE) upload-lake

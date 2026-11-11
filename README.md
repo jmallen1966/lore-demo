@@ -29,12 +29,12 @@ chmod 600 .env
 | `LORE_EFFORT` | `medium` | Reasoning effort for agent and judge calls. Part of the cache key. |
 | `LORE_MAX_MODEL_CALLS` | `4000` | Hard cap on model calls, counted across every process. When reached, the interface says so and no further calls are made. |
 | `LORE_CONCURRENCY` | `6` | Model calls in parallel. |
-| `LORE_STORE` | `local` | Record store: `local` (`data/records/`) or `adls`. |
+| `LORE_STORE` | `local` | Record store: `local` (`data/records/`) or `s3` (the RustFS lake; run `make upload-lake` once). |
 | `LORE_VENDOR_B_ADAPTER` | `loop` (`.env.example`: `managed`) | `loop` or `managed` (Claude Managed Agents). The cache was precomputed with `managed`; with `loop`, Vendor B's results run live. |
 | `HOST` | `127.0.0.1` | Address the server binds to. Anything other than localhost requires `DEMO_PASSCODE`. |
 | `PORT` | `8000` | Port for the interface and the API (one process, one port). |
 | `DEMO_PASSCODE` | | Required when `HOST` is not localhost. Every request that changes cards or starts model calls must then carry it (the interface asks for it in the top bar). |
-| `ADLS_ACCOUNT_URL`, `ADLS_FILESYSTEM`, `ADLS_SAS_TOKEN` | | Data lake settings. Not used yet: milestone 8 was skipped because they were absent, so `LORE_STORE=adls` stops with a message. |
+| `LORE_S3_ENDPOINT`, `LORE_S3_REGION`, `LORE_S3_BUCKET`, `LORE_S3_ACCESS_KEY`, `LORE_S3_SECRET_KEY` | `LORE_S3_BUCKET`: `lore-demo` | The S3-compatible lake for `LORE_STORE=s3` (here, lore-coldstart's RustFS at `http://127.0.0.1:9000`). |
 
 ## First-time setup
 
@@ -111,6 +111,7 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@<vm-address>
 | `make generate` | Writes the incident records from `seed/` (run once; already done and committed). |
 | `make baseline` | Baseline replay of the working set for both agents, with the match-rate table. |
 | `make patterns` | Pattern finding on the working-set baseline. |
+| `make upload-lake` | Copies `data/records/` into the lake bucket and checks every file reads back the same. |
 | `make cleanup-managed` | Deletes the Claude Managed Agents sessions the demo created (their transcripts stay on Anthropic's servers until then). `.venv/bin/lore cleanup-managed --dry-run` lists them first. Cached decisions are kept. |
 | `.venv/bin/lore calibrate` | The calibration checks on the working-set baseline. |
 | `.venv/bin/lore usage` | Model calls and tokens so far. |
@@ -118,7 +119,7 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@<vm-address>
 ## Layout
 
 ```
-engine/lore/store/     record store interface, local and data lake stores, the time cut
+engine/lore/store/     record store interface, local and S3 lake stores, the time cut
 engine/lore/agents/    adapter interface, loop adapter, managed adapter, tools, instructions
 engine/lore/loop/      replay, judge, patterns, cards, evaluate, limits, scoring, demo support
 engine/lore/api/       FastAPI app

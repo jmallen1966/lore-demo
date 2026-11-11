@@ -33,12 +33,27 @@ def _fake_gen(inc):
 
 @pytest.fixture(scope="module")
 def store(tmp_path_factory):
-    s = LocalStore(tmp_path_factory.mktemp("records"))
+    """Records built from the seed. With LORE_STORE=s3 they live in the lake, under a throwaway prefix."""
+    import os
+    import uuid
+    if os.environ.get("LORE_STORE") in ("s3", "lake"):
+        from lore.store.s3 import S3Store
+        s = S3Store(prefix=f"pytest-{uuid.uuid4().hex[:8]}")
+        s.ensure_bucket()
+    else:
+        s = LocalStore(tmp_path_factory.mktemp("records"))
     for inc in seed.incidents():
         for name, text in build_records(inc, _fake_gen(inc)).items():
             if not name.startswith("_"):
                 s.write_text(inc["id"], name, text)
-    return s
+    if getattr(s, "name", "") == "s3":
+        s._cache.clear()   # make the tests read from the lake, not from memory
+    yield s
+    if getattr(s, "name", "") == "s3":
+        keys = [o["Key"] for page in s.s3.get_paginator("list_objects_v2").paginate(Bucket=s.bucket, Prefix=s.prefix)
+                for o in page.get("Contents", [])]
+        for i in range(0, len(keys), 500):
+            s.s3.delete_objects(Bucket=s.bucket, Delete={"Objects": [{"Key": k} for k in keys[i:i + 500]]})
 
 
 def _all_dps():
@@ -114,10 +129,15 @@ def test_past_search_never_returns_held_back_or_later(store):
 
 
 def test_real_records_validate_if_present():
+    import os
     from lore import config
     from lore.store.local import LocalStore as LS
     from lore.validate import check_incident_files
-    s = LS(config.RECORDS_DIR)
+    if os.environ.get("LORE_STORE") in ("s3", "lake"):
+        from lore.store.s3 import S3Store
+        s = S3Store()
+    else:
+        s = LS(config.RECORDS_DIR)
     if len(s.list_incidents()) < 18:
         pytest.skip("records not generated yet")
     for inc in seed.incidents():

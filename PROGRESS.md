@@ -2,8 +2,8 @@
 
 ## Summary
 
-**Status.** Milestones 0 to 7 are done; milestone 8 (data lake) was skipped because its settings are
-absent. The full loop runs end to end on real model calls: 18 synthetic incidents (Synthetic data),
+**Status.** All milestones 0 to 8 are done. Milestone 8 uses the RustFS (S3-compatible) lake from
+lore-coldstart instead of Azure Data Lake, as you asked. The full loop runs end to end on real model calls: 18 synthetic incidents (Synthetic data),
 two agents (Vendor A on the Messages API loop adapter, Vendor B on Claude Managed Agents), replay with
 the time cut enforced in the storage layer, a judge, pattern finding, a confirm step in the interface,
 the held-back evaluation in three conditions, hard limits enforced in code, and the scorecard.
@@ -16,7 +16,8 @@ reset, serve, background run script, sample systemd unit, Managed Agents cleanup
 a non-local `HOST`, and the model-call cap.
 
 **What does not, or not as the brief's story expected.**
-- Data lake store: not built (settings absent).
+- The data lake store is S3 on RustFS, not Azure Data Lake (by your choice); `LORE_STORE` defaults to
+  `local`.
 - Planted item 3 produced no pattern card: both agents ended the reporting job's idle sessions at
   baseline after reading telemetry, so item 3 is skipped in the confirmations and in DEMO.md.
 - The agents do not differ at INC-001; DEMO.md uses INC-007 act instead.
@@ -425,9 +426,35 @@ Risk Platform card it paged `risk-platform` instead).
 
 **Model calls so far.** 1,328 calls; 5,934,881 input and 467,069 output tokens.
 
-## Milestone 8: data lake (skipped)
+## Milestone 8: data lake (done, on the RustFS lake instead of Azure)
 
-`ADLS_ACCOUNT_URL` and `ADLS_FILESYSTEM` are not set, so per the brief this milestone was skipped and
-the demo stays on the local-folder record store. (The VM does have a signed-in Azure CLI identity, so
-setting those two variables would be enough to build it.) `LORE_STORE=adls` stops with a clear
-message instead of an import error (`engine/lore/store/adls.py`).
+**What changed from the brief.** The brief's milestone 8 names Azure Data Lake. There are no ADLS
+settings on this VM; the data lake here is lore-coldstart's RustFS object store (S3-compatible,
+running as the `lore-objects` container on `127.0.0.1:9000`). On your instruction ("it is the rustfs
+lake, don't care that it is not Azure") the record store was built against that instead, with
+`boto3` in place of `azure-storage-file-datalake` and `azure-identity`.
+
+**Built.** `engine/lore/store/s3.py`: an S3 record store behind the same storage interface, chosen
+with `LORE_STORE=s3`, reading `s3://lore-demo/incidents/<id>/<file>` (same layout as
+`data/records/`), with an in-memory read cache since records never change. `lore upload-lake` /
+`make upload-lake` copies `data/records/` into the lake and reads every file back to check it. The
+time cut is unchanged: it sits above the storage interface, so it applies to the lake store too.
+
+**Settings.** `.env` now holds `LORE_S3_ENDPOINT` (`http://127.0.0.1:9000`), `LORE_S3_REGION`,
+`LORE_S3_BUCKET` (`lore-demo`), and `LORE_S3_ACCESS_KEY` / `LORE_S3_SECRET_KEY`, the latter three
+copied from `~/lore-coldstart/.env` without printing them. The demo uses its own bucket, `lore-demo`,
+created on first upload, so lore-coldstart's `lore-lake` bucket and its Iceberg tables are untouched.
+
+**Checks.**
+- `lore upload-lake`: 144 files for 18 incidents uploaded; every file reads back identical.
+- `LORE_STORE=s3 lore validate`: passed (18 incidents, 58 decision points).
+- `LORE_STORE=s3 pytest`: all 87 tests pass, with the time-cut tests (66) reading their records from
+  the lake under a throwaway prefix that is deleted afterwards.
+- `LORE_STORE=s3 lore replay --ids INC-004`: the same 8 decisions as before, all from the cache,
+  0 model calls (the cache key includes the record contents, so identical records mean the same key).
+- `LORE_STORE=s3 scripts/demo_check.py --no-live`: passed, 0 model calls.
+
+**Default.** `LORE_STORE` stays `local`, so the demo does not depend on the RustFS container. Set
+`LORE_STORE=s3` in `.env` to serve from the lake.
+
+**Model calls so far.** 1,328 calls (milestone 8 made none).

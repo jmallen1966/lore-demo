@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx"]
-adls = ["azure-storage-file-datalake", "azure-identity"]
+lake = ["boto3"]
 
 [project.scripts]
 lore = "lore.cli:main"
