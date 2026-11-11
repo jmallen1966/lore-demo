@@ -17,7 +17,8 @@ make reset-demo
 make serve
 ```
 
-Open <http://localhost:8000> (through the SSH tunnel; see README). After the reset, every step below
+Open <https://20.1.172.213/lore-demo/> and log in with your lore-coldstart username and password
+(or use the SSH tunnel and <http://localhost:8000>; see README). After the reset, every step below
 is served from the cache except the two "Run live" clicks, which make real model calls (about 3 to 4
 calls and 10 to 20 seconds each). `make demo-check` performs these steps through the API and
 confirms that.

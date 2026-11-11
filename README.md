@@ -97,11 +97,18 @@ make demo-check
 
 ## Reach it from a laptop
 
-The server binds to `127.0.0.1:8000` on the VM. Open an SSH tunnel from the laptop, then browse to
-<http://localhost:8000>:
+**Through the front door (usual).** lore-coldstart's Caddy front door serves the demo at
+<https://20.1.172.213/lore-demo/>, with HTTPS and the same username and password as lore-coldstart
+(add people with `make lore-edge-user NAME=jo` in `~/lore-coldstart`). The route is the
+`handle_path /lore-demo/*` block in `~/lore-coldstart/lore/deploy/edge/Caddyfile`; the demo server
+itself still listens on `127.0.0.1:8000` only, so the passcode is not needed. The demo server must be
+running (`scripts/run_demo.sh start`), and so must the Caddy container (`make lore-edge-up` in
+lore-coldstart).
+
+**Through an SSH tunnel.** Open a tunnel from the laptop, then browse to <http://localhost:8000>:
 
 ```bash
-ssh -N -L 8000:127.0.0.1:8000 azureuser@<vm-address>
+ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 ```
 
 ## Other commands

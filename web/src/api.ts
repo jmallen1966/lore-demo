@@ -92,12 +92,15 @@ async function handle<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+// Paths are resolved against the page, so the interface also works behind a path prefix.
+const rel = (path: string) => path.replace(/^\//, "");
+
 export async function get<T>(path: string): Promise<T> {
-  return handle<T>(await fetch(path, { headers: headers() }));
+  return handle<T>(await fetch(rel(path), { headers: headers() }));
 }
 
 export async function post<T>(path: string, body: unknown = {}): Promise<T> {
-  return handle<T>(await fetch(path, { method: "POST", headers: headers(), body: JSON.stringify(body) }));
+  return handle<T>(await fetch(rel(path), { method: "POST", headers: headers(), body: JSON.stringify(body) }));
 }
 
 export const AGENT_LABEL: Record<string, string> = { vendor_a: "Vendor A", vendor_b: "Vendor B" };

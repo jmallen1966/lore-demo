@@ -37,6 +37,9 @@ matched 25/27, planted items missed 5/9.
 | Vendor A | 82% | 88% | 95% |
 | Vendor B | 80% | 88% | 92% |
 
+**Reach it.** <https://20.1.172.213/lore-demo/>, behind lore-coldstart's Caddy front door (HTTPS and
+its username and password), or by SSH tunnel to `127.0.0.1:8000`.
+
 **Start the demo.**
 
 ```bash
@@ -460,3 +463,20 @@ container is down or the records are missing. `make test` pins `LORE_STORE=local
 depend on the container; `make test-lake` runs it against the lake.
 
 **Model calls so far.** 1,328 calls (milestone 8 made none).
+
+## After the milestones: the front door
+
+At your request the demo is served through lore-coldstart's Caddy front door, at
+`https://20.1.172.213/lore-demo/`, behind the same HTTPS certificate and the same username and
+password as lore-coldstart. This goes beyond the brief, which kept the demo to an SSH tunnel.
+
+- `~/lore-coldstart/lore/deploy/edge/Caddyfile` gained a `handle_path /lore-demo/*` block that proxies
+  to `127.0.0.1:8000`; everything else still goes to lore-coldstart's API. The path is not `/demo`
+  because lore-coldstart has a Demo tab of its own. The change is not committed in lore-coldstart.
+- The interface now uses relative URLs (Vite `base: "./"`, API paths without a leading slash), so the
+  same build works at `/` and under `/lore-demo/`.
+- Checks: the edited Caddyfile validates and the running Caddy reloaded it. Without a login, every
+  `/lore-demo/` page and the API return 401 and lore-coldstart's page is unchanged. A throwaway local
+  Caddy with the same route (minus the login) served the page, its assets, `/api/status` and a replay
+  through the prefix; it was removed afterwards. Logging in with a real account could not be checked
+  here, because the users file holds only password hashes.
