@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: upload-lake setup test generate validate baseline patterns precompute reset-demo serve web cleanup-managed demo-check ping
+.PHONY: test-lake upload-lake setup test generate validate baseline patterns precompute reset-demo serve web cleanup-managed demo-check ping
 
 setup:
 	test -d .venv || python3 -m venv .venv
@@ -10,7 +10,10 @@ setup:
 	cd web && npm install --no-audit --no-fund
 
 test:
-	cd engine && ../$(PY) -m pytest -q
+	cd engine && LORE_STORE=local ../$(PY) -m pytest -q
+
+test-lake:
+	cd engine && LORE_STORE=s3 ../$(PY) -m pytest -q
 
 ping:
 	$(LORE) ping

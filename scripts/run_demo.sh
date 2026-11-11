@@ -17,7 +17,11 @@ case "${1:-start}" in
     [ -d web/dist ] || (cd web && npm run build)
     nohup .venv/bin/lore serve >>"$LOG" 2>&1 &
     echo $! >"$PIDFILE"
-    sleep 2
+    for _ in $(seq 1 40); do
+      running || break
+      curl -sf "http://127.0.0.1:${PORT:-8000}/api/status" >/dev/null 2>&1 && break
+      sleep 0.5
+    done
     if running; then
       echo "started (pid $(cat "$PIDFILE")), log in $LOG, serving on ${HOST:-127.0.0.1}:${PORT:-8000}"
     else

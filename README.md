@@ -29,7 +29,7 @@ chmod 600 .env
 | `LORE_EFFORT` | `medium` | Reasoning effort for agent and judge calls. Part of the cache key. |
 | `LORE_MAX_MODEL_CALLS` | `4000` | Hard cap on model calls, counted across every process. When reached, the interface says so and no further calls are made. |
 | `LORE_CONCURRENCY` | `6` | Model calls in parallel. |
-| `LORE_STORE` | `local` | Record store: `local` (`data/records/`) or `s3` (the RustFS lake; run `make upload-lake` once). |
+| `LORE_STORE` | `local` (`.env`: `s3`) | Record store: `s3`, the RustFS lake, which the demo serves from (run `make upload-lake` once; `lore serve` stops with a message if the lake is unreachable), or `local` (`data/records/`). `make test` always uses `local`; `make test-lake` runs the suite against the lake. |
 | `LORE_VENDOR_B_ADAPTER` | `loop` (`.env.example`: `managed`) | `loop` or `managed` (Claude Managed Agents). The cache was precomputed with `managed`; with `loop`, Vendor B's results run live. |
 | `HOST` | `127.0.0.1` | Address the server binds to. Anything other than localhost requires `DEMO_PASSCODE`. |
 | `PORT` | `8000` | Port for the interface and the API (one process, one port). |

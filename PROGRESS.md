@@ -16,8 +16,8 @@ reset, serve, background run script, sample systemd unit, Managed Agents cleanup
 a non-local `HOST`, and the model-call cap.
 
 **What does not, or not as the brief's story expected.**
-- The data lake store is S3 on RustFS, not Azure Data Lake (by your choice); `LORE_STORE` defaults to
-  `local`.
+- The data lake store is S3 on RustFS, not Azure Data Lake (by your choice). The demo serves from it,
+  so the `lore-objects` container must be running.
 - Planted item 3 produced no pattern card: both agents ended the reporting job's idle sessions at
   baseline after reading telemetry, so item 3 is skipped in the confirmations and in DEMO.md.
 - The agents do not differ at INC-001; DEMO.md uses INC-007 act instead.
@@ -454,7 +454,9 @@ created on first upload, so lore-coldstart's `lore-lake` bucket and its Iceberg 
   0 model calls (the cache key includes the record contents, so identical records mean the same key).
 - `LORE_STORE=s3 scripts/demo_check.py --no-live`: passed, 0 model calls.
 
-**Default.** `LORE_STORE` stays `local`, so the demo does not depend on the RustFS container. Set
-`LORE_STORE=s3` in `.env` to serve from the lake.
+**Default.** At your request the demo serves from the lake: `.env` (and `.env.example`) set
+`LORE_STORE=s3`. `lore serve` checks the lake at startup and stops with a clear message if the RustFS
+container is down or the records are missing. `make test` pins `LORE_STORE=local` so the suite does not
+depend on the container; `make test-lake` runs it against the lake.
 
 **Model calls so far.** 1,328 calls (milestone 8 made none).

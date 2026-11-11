@@ -87,6 +87,18 @@ def cmd_serve(args: argparse.Namespace) -> int:
     if not is_local_host(host) and not config.env("DEMO_PASSCODE"):
         print(f"Refusing to start on {host}: set DEMO_PASSCODE when HOST is not 127.0.0.1.")
         return 2
+    if config.store_kind() in ("s3", "lake"):
+        from .store import get_store
+        try:
+            n = len(get_store().list_incidents())
+        except Exception as e:
+            print(f"Cannot reach the lake at {config.env('LORE_S3_ENDPOINT')}: {type(e).__name__}. Start the RustFS "
+                  "container (lore-coldstart's lore-objects), or set LORE_STORE=local in .env.")
+            return 3
+        if n < 18:
+            print(f"The lake has {n} incidents; run make upload-lake first.")
+            return 3
+        print(f"Record store: RustFS lake, bucket {config.env('LORE_S3_BUCKET', 'lore-demo')}, {n} incidents.")
     if not config.WEB_DIST.exists():
         print("Note: web/dist is missing; run make serve (it builds the interface first).")
     uvicorn.run("lore.api.app:app", host=host, port=port, log_level="info")
