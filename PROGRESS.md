@@ -234,7 +234,7 @@ placeholders) screens. `seed/demo_confirmations.yaml` and `lore apply-confirmati
 too, because the evaluation needs confirmed cards (see milestone 6).
 
 **Checks.**
-- `make test` (85 passed) includes: a failover of `payments-db` at 16:30 Eastern is blocked and one at
+- `make test` (83 passed) includes: a failover of `payments-db` at 16:30 Eastern is blocked and one at
   02:40 is not; a restart of `ledger-db-2` is blocked and one of `payments-db-ro-1` is not; window edges
   and time-zone conversion.
 - The held-back evaluation completed for both agents in all three conditions (40 decisions each,
@@ -275,3 +275,42 @@ adds; item 3 skipped, see milestone 4). Match rate, points over decisions:
 - Autonomy for `escalate`/`all` rows is derived the same way as the other decision types.
 
 **Model calls so far.** 874 calls; 3,115,012 input and 351,801 output tokens.
+
+## Milestone 6: demo run (done)
+
+**Built.** `seed/demo_confirmations.yaml` (items 1 and 2 as hard limits with the brief's checks,
+items 3 and 4 as guidance, item 5 added with the brief's text; pattern cards are matched to items by
+their evidence incidents; any other pattern card is confirmed as guidance, because the story says
+"confirm the pattern cards"). `make precompute`, `make reset-demo`, `make serve`, `make demo-check`.
+`DEMO.md` (written from the runs), `README.md`, `scripts/run_demo.sh` (start, stop, status; log in
+`logs/lore-demo.log`), `deploy/lore-demo.service` (sample, not installed), and
+`scripts/demo_check.py`.
+
+**Checks.**
+- `make demo-check`: resets the demo, starts the server in the background, performs every DEMO.md
+  step through the API with the same requests the screens send, reads the call counter, stops the
+  server and resets again. Result: **passed**; 4 model calls in all, all 4 from "Run live", 0 from
+  everything else (the evaluation came from the cache).
+- One process serves the interface and the API on one port (`/` and `/api/*` on 8000).
+- `scripts/run_demo.sh start` / `status` / `stop` work; `GET /` returned 200 in between.
+- `make test`: 87 passed, now including the access rules: no passcode needed on 127.0.0.1; with any
+  other `HOST`, every endpoint that changes cards or starts model calls returns 401 without the
+  right `X-Demo-Passcode`; `lore serve` refuses to start on a non-local `HOST` without
+  `DEMO_PASSCODE`; a reached cap returns 429 and shows in `/api/status`.
+
+**Where the story did not come out as the brief described** (stated in DEMO.md):
+- Step 3: the agents do not differ at INC-001 (both matched all three decision points). DEMO.md uses
+  INC-007 act instead (Vendor A partial, Vendor B match).
+- Step 4 and 5: no pattern card for planted item 3, so item 3 is skipped in the confirmations and in
+  DEMO.md. A fourth pattern card (P-55D0, the "bounce the payments-api pool" half of item 1) is
+  confirmed as guidance.
+- Step 6: INC-018 shows the recon card correctly not applied at triage, but Vendor A over-applied the
+  settlement card at act (outside the window), a decision that got worse with cards.
+
+**Decisions the brief did not settle.**
+- `make reset-demo` also clears the held-back `limits_only` and `with_cards` runs from the index (not
+  from the cache), so the Evaluate screen starts empty and "Run the evaluation" fills it. Baseline
+  runs stay, so the Incidents screen keeps its rates.
+- The owner name is not part of any cache key, so the presenter can type their own.
+
+**Model calls so far.** 878 calls (4 from the demo check's Run live).

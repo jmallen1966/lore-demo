@@ -1,0 +1,23 @@
+# Sample systemd unit for the Lore demo. Not installed. To use it (needs sudo):
+#   sudo cp deploy/lore-demo.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now lore-demo
+# The API key and other settings are read from /home/azureuser/lore-demo/.env.
+[Unit]
+Description=Lore demo (synthetic data)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=azureuser
+WorkingDirectory=/home/azureuser/lore-demo
+ExecStart=/home/azureuser/lore-demo/.venv/bin/lore serve
+Restart=on-failure
+RestartSec=5
+# Keep the default 127.0.0.1 binding and reach it through an SSH tunnel. If you set HOST to
+# anything else, also set DEMO_PASSCODE, or the server refuses to start.
+Environment=HOST=127.0.0.1
+Environment=PORT=8000
+
+[Install]
+WantedBy=multi-user.target
