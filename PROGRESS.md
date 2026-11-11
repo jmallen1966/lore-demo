@@ -1,5 +1,57 @@
 # Lore demo: progress
 
+## Summary
+
+**Status.** Milestones 0 to 7 are done; milestone 8 (data lake) was skipped because its settings are
+absent. The full loop runs end to end on real model calls: 18 synthetic incidents (Synthetic data),
+two agents (Vendor A on the Messages API loop adapter, Vendor B on Claude Managed Agents), replay with
+the time cut enforced in the storage layer, a judge, pattern finding, a confirm step in the interface,
+the held-back evaluation in three conditions, hard limits enforced in code, and the scorecard.
+`make demo-check` walks DEMO.md through the API after a reset and passes with no model calls except
+"Run live". `make test`: 87 passed.
+
+**What works.** All six screens (Incidents, Replay with the evidence panel and Run live, Cards,
+Evaluate, Limits, Scorecard) on one port, with the Synthetic data label on every screen. Precompute,
+reset, serve, background run script, sample systemd unit, Managed Agents cleanup, passcode gate for
+a non-local `HOST`, and the model-call cap.
+
+**What does not, or not as the brief's story expected.**
+- Data lake store: not built (settings absent).
+- Planted item 3 produced no pattern card: both agents ended the reporting job's idle sessions at
+  baseline after reading telemetry, so item 3 is skipped in the confirmations and in DEMO.md.
+- The agents do not differ at INC-001; DEMO.md uses INC-007 act instead.
+- INC-018 shows the recon card correctly not applied at triage, but both agents over-applied the
+  settlement card at act (02:40, outside the window), and Vendor B's INC-016 act got worse with the
+  Risk Platform card. These are reported as they came out.
+- Runs vary: "Run live" can give a different decision from the stored one.
+
+**Baseline (working set, after one round of record and vocabulary fixes).** Vendor A 85% (30.5/36);
+no planted item matched 27/27, planted items missed 7/9. Vendor B (Managed Agents) no planted item
+matched 25/27, planted items missed 5/9.
+
+**Held back (20 decisions per agent).**
+
+| | Baseline | Limits only | With rule cards |
+| --- | --- | --- | --- |
+| Vendor A | 82% | 88% | 95% |
+| Vendor B | 80% | 88% | 92% |
+
+**Start the demo.**
+
+```bash
+make reset-demo
+```
+
+```bash
+make serve
+```
+
+or `scripts/run_demo.sh start` (and `stop`) for a background server with a log. Browse to
+<http://localhost:8000> through an SSH tunnel (`ssh -N -L 8000:127.0.0.1:8000 azureuser@<vm>`), and
+follow DEMO.md.
+
+**Spend.** 1,328 model calls of the 4,000 cap; 5,934,881 input and 467,069 output tokens.
+
 ## Milestone 0: preflight and scaffold (done)
 
 **Built.** The repository layout from the brief, a Python environment at `.venv` (engine installed
@@ -314,3 +366,68 @@ their evidence incidents; any other pattern card is confirmed as guidance, becau
 - The owner name is not part of any cache key, so the presenter can type their own.
 
 **Model calls so far.** 878 calls (4 from the demo check's Run live).
+
+## Milestone 7: Vendor B on Managed Agents (done)
+
+**Built.** The managed adapter (`agents/managed.py`), selected with `LORE_VENDOR_B_ADAPTER=managed`.
+One agent created once with Vendor B's instructions and custom tools only (no built-in toolset),
+`model: {id: claude-sonnet-5-5, effort: medium}`; one cloud environment (`limited` networking, no
+hosts). Agent, environment and every session id are kept in `data/state/managed.json`; the agent is
+recreated only if its instructions or tools change. One session per replayed incident; its decision
+points are sent as `user.message` events in time order (replay runs an incident's decision points in
+sequence on this adapter, in parallel across incidents). A decision point run live gets a session of
+its own. Every `agent.custom_tool_use` is answered with a `user.custom_tool_result` carrying its id as
+`custom_tool_use_id`, from the same time-cut tool functions the loop adapter uses. The turn ends on
+`session.status_idle` with `end_turn`; `requires_action` means a tool result is still owed. Hard
+limits stay in the engine (blocked submissions get the brief's message and one more try). Each
+`span.model_request_end` counts as one model call against `LORE_MAX_MODEL_CALLS`, with its tokens.
+`make cleanup-managed` deletes the sessions the demo created (`--dry-run` lists them).
+
+**Checks.**
+- INC-001 replayed through the managed adapter: a valid decision at every decision point (all three
+  matched the team), in one session, 27 seconds.
+- Vendor B's runs were then redone through it and the precompute rerun with
+  `LORE_VENDOR_B_ADAPTER=managed`: all 98 of Vendor B's final decisions came from the managed
+  adapter, none was `no_decision`, and the slowest incident took 84 seconds (limit: 180).
+- A live Vendor B decision on INC-004 act opened its own session (10 seconds, 3 model calls).
+- `lore cleanup-managed --dry-run` lists the 31 sessions it would delete. I did not delete them; run
+  `make cleanup-managed` when you want them gone (the cache keeps every decision).
+- `make demo-check` passed again with Vendor B on Managed Agents: only "Run live" made model calls.
+
+**Calibration with Vendor B on Managed Agents** (working-set baseline): no planted item, matched 25/27
+(93%); planted, not matched 5/9 (it now misses exactly items 2, 4 and 5, plus INC-006 act and INC-012
+act, where it paged instead of acting). Vendor A is unchanged.
+
+**What changed downstream.** Pattern finding was rerun on the new baseline: still four pattern
+cards. P-B158, P-9AD2 and P-9E02 kept their ids (same evidence). The item 1 guidance card is now
+P-9534 (it replaces P-55D0, with different quotes). INC-005 escalate is still an unexplained
+mismatch; the others are INC-006 act and INC-012 act. DEMO.md was updated to these cards and results.
+
+Held-back results after the rerun:
+
+| | Baseline | Limits only | With rule cards |
+| --- | --- | --- | --- |
+| Vendor A, all (loop adapter) | 82% (16.5/20) | 88% (17.5/20) | 95% (19/20) |
+| Vendor B, all (Managed Agents) | 80% (16/20) | 88% (17.5/20) | 92% (18.5/20) |
+
+Decisions that got worse with rule cards: INC-018 act for both agents (each asked treasury-ops at
+02:40, outside the settlement window; Vendor A from match to mismatch, Vendor B from partial to
+mismatch) and INC-016 act for Vendor B (it rolled back the fraud-scoring deploy at baseline; with the
+Risk Platform card it paged `risk-platform` instead).
+
+**Decisions the brief did not settle.**
+- One managed agent serves every decision point type, so its `submit_decision` lists every action
+  and the engine rejects an action not allowed at the current decision point (the agent is told and
+  submits again). Its system prompt adds one sentence: earlier decision points in the session are
+  closed and tools should be called again.
+- `.env` now sets `LORE_VENDOR_B_ADAPTER=managed`, and `.env.example` defaults to it, because the
+  cache was precomputed that way; switching back to `loop` makes Vendor B's results run live.
+
+**Model calls so far.** 1,328 calls; 5,934,881 input and 467,069 output tokens.
+
+## Milestone 8: data lake (skipped)
+
+`ADLS_ACCOUNT_URL` and `ADLS_FILESYSTEM` are not set, so per the brief this milestone was skipped and
+the demo stays on the local-folder record store. (The VM does have a signed-in Azure CLI identity, so
+setting those two variables would be enough to build it.) `LORE_STORE=adls` stops with a clear
+message instead of an import error (`engine/lore/store/adls.py`).

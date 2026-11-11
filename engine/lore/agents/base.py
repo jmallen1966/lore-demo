@@ -18,6 +18,7 @@ class DecisionRequest:
     cards: list[dict]           # rule cards given to the agent (with_cards only)
     limits: list[dict]          # hard-limit cards enforced in code (limits_only and with_cards)
     earlier: list[dict]         # the team's earlier decisions in this incident: type, action, target, at
+    session_key: str | None = None  # managed adapter: decision points with the same key share a session
 
 
 @dataclass

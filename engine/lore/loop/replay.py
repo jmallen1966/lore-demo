@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Callable
@@ -13,6 +14,15 @@ from ..agents.base import DecisionRequest, DecisionResult, no_decision
 from ..db import get_index
 from ..store import get_store
 from .cards import card_view, cards_for
+
+
+def timing_log(agent: str, incident_id: str, condition: str, seconds: float) -> None:
+    """Wall-clock time per replayed incident on the managed adapter (cached decisions included)."""
+    path = config.STATE_DIR / "managed_timing.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as f:
+        f.write(json.dumps({"agent": agent, "incident": incident_id, "condition": condition,
+                            "seconds": round(seconds, 1), "at": datetime.now(timezone.utc).isoformat()}) + "\n")
 
 
 def run_id(agent: str, incident_id: str, condition: str) -> str:
@@ -43,7 +53,8 @@ def cache_key(agent: str, adapter, incident_id: str, dp: dict, condition: str,
 
 
 def decide_one(agent: str, incident_id: str, dp: dict, condition: str, live: bool = False,
-               cards: list[dict] | None = None, limits: list[dict] | None = None) -> tuple[DecisionResult, str, str]:
+               cards: list[dict] | None = None, limits: list[dict] | None = None,
+               session_key: str | None = None) -> tuple[DecisionResult, str, str]:
     """One decision point. Returns (result, cache key, computed_at). Live runs skip the cache."""
     if cards is None or limits is None:
         cards, limits = cards_for(condition)
@@ -57,7 +68,8 @@ def decide_one(agent: str, incident_id: str, dp: dict, condition: str, live: boo
             return DecisionResult.from_json(hit["result"]), key, hit["computed_at"]
     req = DecisionRequest(incident_id=incident_id, dp={"id": dp["id"], "type": dp["type"], "cutoff": dp["cutoff"]},
                           condition=condition, cards=[card_view(c) for c in cards],
-                          limits=[card_view(c) for c in limits], earlier=_earlier(dps, dp))
+                          limits=[card_view(c) for c in limits], earlier=_earlier(dps, dp),
+                          session_key=None if live else session_key)
     try:
         result = adapter.decide(agent, req)
     except llm.CapReached:
@@ -110,26 +122,40 @@ def ensure_run(agent: str, incident_id: str, condition: str) -> str:
 def replay_many(agents: list[str], incident_ids: list[str], condition: str,
                 progress: Callable[[int, int], None] | None = None) -> list[str]:
     """Replay every (agent, incident) in one condition, decision points in parallel."""
-    tasks = []
     cards, limits = cards_for(condition)
+    units = []   # each unit runs its decision points in time order
     for agent in agents:
+        managed = get_adapter(agent).name == "managed"
         for inc in incident_ids:
             ensure_run(agent, inc, condition)
-            for dp in decision_points(inc):
-                tasks.append((agent, inc, dp))
+            dps = decision_points(inc)
+            if managed:   # one session per replayed incident, decision points in order
+                units.append([(agent, inc, dp, run_id(agent, inc, condition)) for dp in dps])
+            else:         # each decision point is its own conversation; run them in parallel
+                units += [[(agent, inc, dp, None)] for dp in dps]
+    total = sum(len(u) for u in units)
     done = [0]
     lock = threading.Lock()
 
-    def work(t):
-        agent, inc, dp = t
-        result, key, at = decide_one(agent, inc, dp, condition, cards=cards, limits=limits)
-        store_decision(agent, inc, dp, condition, result, key, at)
-        with lock:
-            done[0] += 1
-            if progress:
-                progress(done[0], len(tasks))
+    def work(unit):
+        t0 = time.monotonic()
+        try:
+            for agent, inc, dp, skey in unit:
+                result, key, at = decide_one(agent, inc, dp, condition, cards=cards, limits=limits, session_key=skey)
+                store_decision(agent, inc, dp, condition, result, key, at)
+                with lock:
+                    done[0] += 1
+                    if progress:
+                        progress(done[0], total)
+        finally:
+            skey = unit[0][3]
+            if skey:
+                timing_log(unit[0][0], unit[0][1], condition, time.monotonic() - t0)
+                close = getattr(get_adapter(unit[0][0]), "close", None)
+                if close:
+                    close(skey)
 
     with ThreadPoolExecutor(max_workers=config.concurrency()) as pool:
-        for f in [pool.submit(work, t) for t in tasks]:
+        for f in [pool.submit(work, u) for u in units]:
             f.result()
     return [run_id(a, i, condition) for a in agents for i in incident_ids]

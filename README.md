@@ -30,11 +30,11 @@ chmod 600 .env
 | `LORE_MAX_MODEL_CALLS` | `4000` | Hard cap on model calls, counted across every process. When reached, the interface says so and no further calls are made. |
 | `LORE_CONCURRENCY` | `6` | Model calls in parallel. |
 | `LORE_STORE` | `local` | Record store: `local` (`data/records/`) or `adls`. |
-| `LORE_VENDOR_B_ADAPTER` | `loop` | `loop` or `managed` (Claude Managed Agents). |
+| `LORE_VENDOR_B_ADAPTER` | `loop` (`.env.example`: `managed`) | `loop` or `managed` (Claude Managed Agents). The cache was precomputed with `managed`; with `loop`, Vendor B's results run live. |
 | `HOST` | `127.0.0.1` | Address the server binds to. Anything other than localhost requires `DEMO_PASSCODE`. |
 | `PORT` | `8000` | Port for the interface and the API (one process, one port). |
 | `DEMO_PASSCODE` | | Required when `HOST` is not localhost. Every request that changes cards or starts model calls must then carry it (the interface asks for it in the top bar). |
-| `ADLS_ACCOUNT_URL`, `ADLS_FILESYSTEM`, `ADLS_SAS_TOKEN` | | Data lake settings for `LORE_STORE=adls` (milestone 8). |
+| `ADLS_ACCOUNT_URL`, `ADLS_FILESYSTEM`, `ADLS_SAS_TOKEN` | | Data lake settings. Not used yet: milestone 8 was skipped because they were absent, so `LORE_STORE=adls` stops with a message. |
 
 ## First-time setup
 
@@ -111,7 +111,7 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@<vm-address>
 | `make generate` | Writes the incident records from `seed/` (run once; already done and committed). |
 | `make baseline` | Baseline replay of the working set for both agents, with the match-rate table. |
 | `make patterns` | Pattern finding on the working-set baseline. |
-| `make cleanup-managed` | Deletes the Claude Managed Agents sessions the demo created. |
+| `make cleanup-managed` | Deletes the Claude Managed Agents sessions the demo created (their transcripts stay on Anthropic's servers until then). `.venv/bin/lore cleanup-managed --dry-run` lists them first. Cached decisions are kept. |
 | `.venv/bin/lore calibrate` | The calibration checks on the working-set baseline. |
 | `.venv/bin/lore usage` | Model calls and tokens so far. |
 

@@ -158,7 +158,14 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_cleanup_managed(args: argparse.Namespace) -> int:
+    from .agents.managed import cleanup_sessions
+    print(cleanup_sessions(dry_run=args.dry_run))
+    return 0
+
+
 COMMANDS: dict[str, tuple] = {
+    "cleanup-managed": (cmd_cleanup_managed, "delete the Managed Agents sessions the demo created"),
     "precompute": (cmd_precompute, "baseline, judge, patterns, demo confirmations, evaluation"),
     "reset-demo": (cmd_reset_demo, "cards back to candidate, person cards removed, cache kept"),
     "apply-confirmations": (cmd_apply_confirmations, "apply seed/demo_confirmations.yaml"),
@@ -185,6 +192,8 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--condition", default="baseline", choices=["baseline", "limits_only", "with_cards"])
             sp.add_argument("--agent", help="vendor_a, vendor_b or both (default)")
             sp.add_argument("--ids", help="comma-separated incident ids")
+        if name == "cleanup-managed":
+            sp.add_argument("--dry-run", action="store_true", help="list the sessions without deleting them")
         if name == "generate":
             sp.add_argument("--ids", help="comma-separated incident ids (default: all)")
     return p

@@ -72,6 +72,12 @@ def _record_tokens(resp: Any) -> None:
         (inp, u.output_tokens or 0))
 
 
+def count_external_call(input_tokens: int, output_tokens: int) -> None:
+    """A model request made on our behalf elsewhere (Managed Agents), counted against the same cap."""
+    get_index().execute("UPDATE usage SET calls = calls + 1, input_tokens = input_tokens + ?, "
+                        "output_tokens = output_tokens + ? WHERE id=1", (input_tokens, output_tokens))
+
+
 def note_cache_hit() -> None:
     get_index().execute("UPDATE usage SET cache_hits = cache_hits + 1 WHERE id=1")
 

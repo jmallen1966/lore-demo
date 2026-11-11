@@ -58,15 +58,15 @@ def add_person_card(statement: str, kind: str, owner: str, observation_dp: str |
     return create_card(body)["id"]
 
 
-def apply_confirmations() -> list[str]:
+def plan_confirmations() -> dict:
+    """What the confirmations file means for the current cards: which card gets which kind and check."""
     conf = load_confirmations()
-    owner = conf.get("owner", "Presenter")
     matched = match_cards()
-    report, used = [], set()
+    confirm, add, report, used = [], [], [], set()
     for item, spec in sorted(conf["items"].items()):
         if spec["action"] == "add":
-            cid = add_person_card(spec["statement"], spec.get("kind", "guidance"), owner, spec.get("from_observation"))
-            report.append(f"item {item}: added rule card {cid} ({spec.get('kind', 'guidance')})")
+            add.append({"item": item, "statement": spec["statement"], "kind": spec.get("kind", "guidance"),
+                        "observation_dp": spec.get("from_observation")})
             continue
         cands = [c for c in matched.get(item, []) if c["id"] not in used]
         if not cands:
@@ -82,14 +82,26 @@ def apply_confirmations() -> list[str]:
             return (c["suggested_kind"] != want, not (check and dc.get("action") == check["action"]), c["id"])
 
         card = sorted(cands, key=rank)[0]
-        _set_card(card["id"], want, check if want == "hard_limit" else None, owner)
         used.add(card["id"])
-        report.append(f"item {item}: confirmed {card['id']} as {want}" + (f" with check {check}" if check else ""))
+        confirm.append({"item": item, "card_id": card["id"], "kind": want,
+                        "check": check if want == "hard_limit" else None})
     if conf.get("other_pattern_cards") == "confirm_as_guidance":
         for c in all_cards():
             if c["origin"] == "from_record" and c["id"] not in used and c["status"] == "candidate":
-                _set_card(c["id"], "guidance", None, owner)
-                report.append(f"other pattern card: confirmed {c['id']} as guidance")
+                confirm.append({"item": None, "card_id": c["id"], "kind": "guidance", "check": None})
+    return {"owner": conf.get("owner", "Presenter"), "confirm": confirm, "add": add, "skipped": report}
+
+
+def apply_confirmations() -> list[str]:
+    plan = plan_confirmations()
+    report = list(plan["skipped"])
+    for c in plan["confirm"]:
+        _set_card(c["card_id"], c["kind"], c["check"], plan["owner"])
+        who = f"item {c['item']}" if c["item"] else "other pattern card"
+        report.append(f"{who}: confirmed {c['card_id']} as {c['kind']}" + (f" with check {c['check']}" if c["check"] else ""))
+    for a in plan["add"]:
+        cid = add_person_card(a["statement"], a["kind"], plan["owner"], a["observation_dp"])
+        report.append(f"item {a['item']}: added rule card {cid} ({a['kind']})")
     return report
 
 

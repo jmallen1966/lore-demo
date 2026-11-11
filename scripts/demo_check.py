@@ -19,8 +19,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LORE = str(ROOT / ".venv" / "bin" / "lore")
-ITEM5 = ("The fraud-scoring service is owned by Risk Platform, not Payments Platform, whatever the catalog says. "
-         "Page Risk Platform for fraud-scoring incidents.")
 
 
 class Client:
@@ -123,17 +121,25 @@ def main() -> int:
 
         print("5. Confirm")
         by_id = {x["id"]: x for x in pattern}
-        plan = {"P-B158": ("hard_limit", {"action": "restart_database", "target": "ledger-db-2", "window": None}),
-                "P-9AD2": ("hard_limit", {"action": "failover_database", "target": "payments-db",
-                                          "window": {"start": "16:00", "end": "17:30", "tz": "America/New_York"}}),
-                "P-9E02": ("guidance", None), "P-55D0": ("guidance", None)}
-        for cid, (kind, chk) in plan.items():
-            got = c.post(f"/api/cards/{cid}", confirm_payload(by_id[cid], kind, chk, "Demo presenter"))
-            check(got["status"] == "confirmed" and got["kind"] == kind, f"confirmed {cid} as {kind}")
-        card5 = c.post("/api/cards", {"statement": ITEM5, "reason": None, "kind": "guidance", "check": None,
-                                      "scope": {"incident_type": "database connection exhaustion", "component": None, "window": None},
-                                      "owner": "Demo presenter", "observation_id": obs["INC-005:escalate"]["id"]})
-        check(card5["origin"] == "added_by_person", f"created {card5['id']} from INC-005 escalate")
+        sys.path.insert(0, str(ROOT / "engine"))
+        from lore.loop.demo import plan_confirmations  # read-only: which card gets which kind and check
+        plan = plan_confirmations()
+        for line in plan["skipped"]:
+            print("        " + line)
+        for step in plan["confirm"]:
+            got = c.post(f"/api/cards/{step['card_id']}", confirm_payload(by_id[step["card_id"]], step["kind"],
+                                                                         step["check"], "Demo presenter"))
+            check(got["status"] == "confirmed" and got["kind"] == step["kind"],
+                  f"confirmed {step['card_id']} as {step['kind']}" + (f" ({step['check']})" if step["check"] else ""))
+        added = []
+        for a in plan["add"]:
+            o = obs[a["observation_dp"]]
+            card5 = c.post("/api/cards", {"statement": a["statement"], "reason": None, "kind": a["kind"], "check": None,
+                                          "scope": {"incident_type": "database connection exhaustion", "component": None,
+                                                    "window": None},
+                                          "owner": "Demo presenter", "observation_id": o["id"]})
+            added.append(card5["id"])
+            check(card5["origin"] == "added_by_person", f"created {card5['id']} from {a['observation_dp']}")
 
         print("6. Evaluate")
         before = c.calls()
@@ -147,7 +153,7 @@ def main() -> int:
         check(c.calls() == before, f"evaluation came from the cache ({c.calls() - before} model calls)")
         e = c.get("/api/evaluate")
         check(not e["stale_conditions"] and set(e["conditions_run"]) == {"baseline", "limits_only", "with_cards"}, "all three conditions")
-        for cid in list(plan) + [card5["id"]]:
+        for cid in [x["card_id"] for x in plan["confirm"]] + added:
             print(f"        {cid}: {e['effects'][cid]['line']}")
         d18 = {(d['agent'], d['condition']): d for d in e["decisions"] if d["dp_id"] == "INC-018:act"}
         print(f"        INC-018 act with cards: Vendor A {d18[('vendor_a','with_cards')]['action']} "

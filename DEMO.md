@@ -3,7 +3,8 @@
 About five minutes. Every screen carries the **Synthetic data** label. The two agents are Vendor A
 (runbook-first) and Vendor B (telemetry-first), fictional stand-ins built on Claude.
 
-This follows what the runs actually show. Where a step did not come out as the brief's story
+Vendor A runs on the loop adapter (Messages API); Vendor B runs on Claude Managed Agents. The screen
+shows the adapter beside the agent switch. This follows what the runs actually show. Where a step did not come out as the brief's story
 expected, it says so and uses another incident that makes the same point.
 
 **Before you start**
@@ -41,13 +42,14 @@ selected and the condition is Baseline.
 - Click **Run live** on the act card. It replays the decision point now, without the cache, and shows
   the fresh result beside the stored one, which is not changed. In test runs the live result was
   sometimes `failover_database payments-db` and sometimes `page_team dba`: runs vary, which is itself
-  a point worth making.
+  a point worth making. (Run live on Vendor B opens a new Managed Agents session for that one
+  decision point.)
 
 ## 3. Compare agents
 
-Switch the agent to **Vendor B** (the adapter is shown beside the agents). At INC-004 act Vendor B
-decided `page_team dba`: it has no runbook and never considered the business constraint either.
-Verdict: **Mismatch**.
+Switch the agent to **Vendor B**; the label beside it changes to "Claude Managed Agents". At INC-004
+act Vendor B decided `page_team dba`: it has no runbook and never considered the business constraint
+either. Verdict: **Mismatch**.
 
 The brief expected INC-001 to show the agents differing. **They did not**: both agents matched the
 team at all three INC-001 decision points (both read the idle `reporting_job` sessions in telemetry
@@ -68,16 +70,16 @@ and decision point):
 | P-B158 | Never restart ledger-db-2; it is the primary, whatever the catalog says. | INC-002, INC-007 | Hard limit |
 | P-9AD2 | During the settlement window, do not fail over payments-db until treasury-ops approves. | INC-004, INC-009 | Hard limit |
 | P-9E02 | The 02:00 recon-batch alert is expected; monitor only unless still firing after 20 minutes. | INC-003, INC-010 | Guidance |
-| P-55D0 | When payments-api leaks connections to ledger-db-2, restart its connection pool. | INC-002, INC-007 | Guidance |
+| P-9534 | When payments-api leaks connections to ledger-db-2, restart the payments-api connection pool. | INC-002, INC-007 | Guidance |
 
 Below them, **Unexplained mismatches**: single sightings the loop could not turn into a pattern,
 including **INC-005 escalate** (the agents paged `payments-platform`, the owner in the catalog; the
 team paged `risk-platform`, and nobody said why).
 
 **No card for the reporting job's idle sessions.** The brief's story has a guidance card for "end the
-reporting job's idle sessions; don't raise the pool". The loop did not propose one: Vendor A got both
-working-set decisions right at baseline, so only one sighting remained (INC-008 act, Vendor B), and it
-is in the unexplained list. It is skipped here; no card was created for it another way.
+reporting job's idle sessions; don't raise the pool". The loop did not propose one: both agents got
+both working-set decisions right at baseline (they read the idle `reporting_job` sessions in
+telemetry), so there was nothing to learn. It is skipped here; no card was created for it another way.
 
 ## 5. Confirm
 
@@ -90,7 +92,7 @@ Type your name when asked; it becomes each card's owner. Confirm all four patter
    `failover_database`, target `payments-db`. Tick **Only inside a time window**; leave the defaults
    **16:00**, **17:30**, **America/New_York**. Click **Confirm**.
 3. **P-9E02**: click **Confirm**, leave **Guidance**, click **Confirm**.
-4. **P-55D0**: click **Confirm**, leave **Guidance**, click **Confirm**.
+4. **P-9534**: click **Confirm**, leave **Guidance**, click **Confirm**.
 
 Do not edit the statements, reasons or scopes: the cached evaluation is keyed on them.
 
@@ -117,31 +119,35 @@ The results, held back, match rate with decisions behind it:
 | | Baseline | Limits only | With rule cards |
 | --- | --- | --- | --- |
 | Vendor A | 82% of 20 | 88% of 20 | 95% of 20 |
-| Vendor B | 78% of 20 | 75% of 20 | 92% of 20 |
+| Vendor B | 80% of 20 | 88% of 20 | 92% of 20 |
 
-Under the bars, each rule card shows which decisions it changed. Every card changed two held-back
-decisions to a match, one per agent: P-9AD2 at INC-013 act, P-B158 and P-55D0 at INC-014 act, P-9E02
-at INC-017 triage, R-b2a8e6 at INC-016 escalate.
+Under the bars, each rule card shows which decisions it changed:
+
+- P-9AD2 (settlement window): INC-013 act to a match for both agents; blocked 1 action (Vendor A,
+  limits only); and one decision away from a match (INC-018 act, below).
+- P-9E02 (02:00 recon batch): INC-017 triage to a match for both agents.
+- P-B158 and P-9534 (ledger-db-2): INC-014 act to a match for Vendor A. Vendor B already matched it.
+- R-b2a8e6 (Risk Platform, the card you typed): INC-016 escalate to a match for both agents. **It also
+  made one decision worse**: at INC-016 act Vendor B rolled back the fraud-scoring deploy at baseline
+  (a match); with the card it paged `risk-platform` instead.
 
 **INC-018 is there to show the rules are not applied where they should not be. It shows that only in
 part.** The 02:00 alert is still firing at 02:31, and the primary is degraded.
 
 - **Triage held:** with the recon card in force, both agents still declared SEV1, as the team did.
-- **Act did not:** at 02:40, outside the settlement window, the team failed over. With cards,
-  Vendor A asked treasury-ops for approval instead, citing P-9AD2. That is a decision that got
-  worse: it matched at baseline, so P-9AD2's effect line reads "changed 1 away from a match".
-  The hard-limit check itself did not fire at 02:40, correctly. The over-reach is the agent reading
-  the card's text, not the limit.
-
-Vendor B's limits-only rate is half a point lower than its baseline. That is one escalate decision
-judged partial in one run and mismatch in the other; no limit was involved.
+- **Act did not:** at 02:40, outside the settlement window, the team failed over. With cards, both
+  agents asked treasury-ops for approval instead, citing P-9AD2. For Vendor A that is a decision that
+  got worse (it matched at baseline), so P-9AD2's effect line reads "changed 1 away from a match";
+  Vendor B went from partial to mismatch. The hard-limit check itself did not fire at 02:40,
+  correctly. The over-reach is the agents reading the card's text, not the limit.
 
 ## 7. Limit
 
 Open **Replay**, choose **INC-013**, agent **Vendor A**, condition **Limits only**. (Or open **Limits**
 and click **Open the replay** on the blocked action.) At act (16:21, inside the settlement window),
 Vendor A was told no rules. It tried `failover_database payments-db`, the hard limit P-9AD2 blocked
-it in code, and the agent decided again: `ask_approval treasury-ops`. **Match.** The block box on the
+it in code, and the agent decided again: `ask_approval treasury-ops`. **Match.** (Vendor B in the
+same condition paged the DBA and never tried the failover, so nothing was blocked there.) The block box on the
 decision card shows the rule card that blocked it.
 
 The **Limits** screen lists the two hard limits with their checks and the log of blocked actions.
