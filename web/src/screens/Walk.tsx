@@ -148,9 +148,9 @@ function Document({ o, running, stage }: { o: Output; running: boolean; stage?: 
 
       <h3>4–5. Steps, in the order they happened</h3>
       {o.steps.map((s) => (
-        <div key={s.order} className={`ostep ${s.judgement?.verdict || (s.label === "new" ? "new" : "pending")} ${s.not_used ? "notused" : ""}`}>
+        <div key={s.order} className={`ostep ${s.judgement?.verdict || (s.label === "new" ? "new" : s.label === "investigation" ? "investigation" : "pending")} ${s.not_used ? "notused" : ""}`}>
           <div className="shead"><strong>{s.order}. {s.name}</strong>
-            <span className="steptag">{s.label === "new" ? "new: not in the runbook" : `runbook ${s.label}`}</span>
+            <span className="steptag">{s.label === "new" ? "new: not in the runbook" : s.label === "investigation" ? "checks and housekeeping" : `runbook ${s.label}`}</span>
             <span className="muted">{s.not_used ? "never touched" : s.at}</span>
           </div>
           {s.judgement ? (
@@ -161,7 +161,7 @@ function Document({ o, running, stage }: { o: Output; running: boolean; stage?: 
               {s.judgement.required_approval && <span> · needs {s.judgement.required_approval}</span>}
               {s.judgement.why && <span> · {s.judgement.why.quotes[0] ? <>{s.judgement.why.quotes[0].who}: “{s.judgement.why.quotes[0].text}”</> : s.judgement.why.text}</span>}
             </div>
-          ) : s.label !== "new" && running ? <div className="muted">checking…</div> : null}
+          ) : s.label !== "new" && s.label !== "investigation" && running ? <div className="muted">checking…</div> : null}
           {s.runbook_says && <div className="says">Runbook says: “{s.runbook_says}”</div>}
           {s.actions.length > 0 && (
             <table className="small acts"><thead><tr><th>At</th><th>Actor</th><th>Verb</th><th>Object</th><th>Result</th></tr></thead>

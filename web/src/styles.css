@@ -261,3 +261,4 @@ table.acts { margin: 6px 0; }
 .ostep.new { border-left-color: var(--partial); }
 .ostep.notused { opacity: 0.75; }
 .walkcol .outdoc { padding: 0; }
+.ostep.investigation { border-left-color: var(--line); background: #fbfbfb; }

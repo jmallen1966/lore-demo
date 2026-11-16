@@ -111,9 +111,13 @@ record does not show something, write "not in the record". Keep every text field
   (from your register) and name as recorded ("" if not named); a short verb; the asset or team it was
   done to; and the result in a few words from the record ("unknown" if the record does not show one).
   Include: actions on the systems; paging and asking for approval; approvals given; explicit calls a
-  person made (e.g. "called a hold on the failover"); checks that decided whether a runbook step
-  applied (e.g. checked the deploy history); explicit decisions not to do something; declaring the
-  incident. Not general discussion.
+  person made (e.g. "called a hold on the failover"); checks (e.g. checked the deploy history);
+  explicit decisions not to do something; declaring the incident; housekeeping. Not general
+  discussion. Give each a kind:
+    change: it changes something or commits the team: an action on a system, declaring the incident,
+      paging, asking for or giving an approval, a call such as a hold, a decision not to act, a ticket;
+    check: looking at something to learn or rule something out;
+    housekeeping: acknowledging a page, assigning roles, status updates, setting monitoring, closing.
 - failing: one sentence on what was failing (context for the step checks)."""
 
 _SIGNAL = {"type": "object", "additionalProperties": False,
@@ -151,8 +155,9 @@ RECONSTRUCT_SCHEMA = {
                                           "evidence_shows": {"type": "string"},
                                           "affects_step": {"type": "integer"}, "evidence": IDS}}},
         "actions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                    "required": ["at", "actor_role", "actor_name", "verb", "object", "result", "evidence"],
+                    "required": ["at", "kind", "actor_role", "actor_name", "verb", "object", "result", "evidence"],
                     "properties": {"at": {"type": "string", "description": "HH:MM:SS"},
+                                   "kind": {"type": "string", "enum": ["change", "check", "housekeeping"]},
                                    "actor_role": {"type": "string", "enum": ROLES},
                                    "actor_name": {"type": "string"}, "verb": {"type": "string"},
                                    "object": {"type": "string"}, "result": {"type": "string"},
@@ -312,7 +317,9 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     known = {e["id"] for e in items}
     record = stream_text(items)
     names_in_record = _squash(" ".join(f"{e['who']} {e['text']}" for e in items)).lower()
-    w = {"format": 2, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
+    phases = [{"type": d["type"], "until": d["decided_at"][11:19]}
+              for d in sorted(src["decisions"], key=lambda d: d["decided_at"])]
+    w = {"format": 2, "phases": phases, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
          "live": not use_cache, "effort": effort(), "started_at": now(), "finished_at": None, "status": "running",
          "stage": "reconstructing", "runbook": rb, "entries": items, "recon": None, "steps": [], "outcome": None,
          "problems": [], "calls": 0, "seconds": None}
@@ -416,8 +423,15 @@ def annotated(w: dict) -> dict:
     cat = _catalog_index(src_catalog)
 
     def act(a: dict) -> dict:
-        return {"at": a["at"], "actor": {"role": a["actor_role"], "name": a["actor_name"] or None},
+        return {"at": a["at"], "kind": a.get("kind", "change"),
+                "actor": {"role": a["actor_role"], "name": a["actor_name"] or None},
                 "verb": a["verb"], "object": a["object"], "result": a["result"], "evidence": _ev(a["evidence"], by_id)}
+
+    def phase_of(at: str) -> str:
+        for ph in w.get("phases", []):
+            if at <= ph["until"]:
+                return ph["type"]
+        return "resolution"
 
     # 4 and 5: steps in time order, actions beneath, new steps, untouched steps at the end.
     covered, steps = set(), []
@@ -434,11 +448,20 @@ def annotated(w: dict) -> dict:
                                       for c in rc.get("contradictions", []) if c["affects_step"] == r["n"]],
                       "evidence": _ev(r["evidence"], by_id), "checks": r["checks"]})
     if w.get("status") == "done":
+        groups: dict[str, list] = {}
         for a in actions:
-            if a["n"] not in covered:
+            if a["n"] in covered:
+                continue
+            if a.get("kind", "change") == "change":
                 steps.append({"label": "new", "runbook_step": None, "name": f"{a['verb']} {a['object']}".strip(),
                               "runbook_says": None, "at": a["at"], "judgement": None, "actions": [act(a)],
                               "corrections": [], "evidence": [], "checks": []})
+            else:
+                groups.setdefault(phase_of(a["at"]), []).append(a)
+        for ph, acts in groups.items():
+            steps.append({"label": "investigation", "runbook_step": None, "name": f"Investigation ({ph})",
+                          "runbook_says": None, "at": acts[0]["at"], "judgement": None,
+                          "actions": [act(a) for a in acts], "corrections": [], "evidence": [], "checks": []})
     touched = sorted([s for s in steps if s["at"]], key=lambda s: s["at"])
     untouched = [dict(s, not_used=True) for s in steps if not s["at"]]
     ordered = [dict(s, order=i) for i, s in enumerate(touched + untouched, start=1)]

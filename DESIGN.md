@@ -287,6 +287,14 @@ rendered as a document, with a toggle to see the raw saved JSON.
    - **A decision not to act is a step at the moment it was made** (step 4 skipped at 16:26).
    - **Runbook steps never touched** (not applicable, never reached) close the same list, in the same
      format, with their line of judgement and no actions, so every written step is accounted for.
+   - **Actions the runbook does not cover are sorted by kind.** An action that **changes something**
+     (an action on a system, a page, an approval asked for or given, a call such as a hold, a decision
+     not to act, a ticket) becomes a **new** step of its own: a candidate change to the runbook. **Routine
+     checks** and **housekeeping** (acknowledging the page, assigning roles, setting monitoring, closing
+     the incident) are not dropped: they are grouped into **one investigation step per phase** (triage,
+     diagnose, act, escalate, resolution), with each check and its result listed beneath as usual. The
+     walk records them; whether a check repeated across incidents belongs in the runbook is the
+     curator's decision.
 
    INC-004 as it ran: recent deploy (step 2, 16:21) · triage (step 1, 16:24) · primary, skipped (step 4,
    16:26) · degraded primary, followed with an added condition (step 5, 16:32 to 17:33) · ticket to the
