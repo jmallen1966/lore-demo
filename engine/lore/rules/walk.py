@@ -178,8 +178,9 @@ Decide the verdict:
 - skipped: the condition held but the team did not do it;
 - done_differently: the condition held and the team did something else instead.
 Then:
-- actions: the action-log numbers (1-based) that belong to this step, including checks and decisions
-  not to act; empty if none.
+- actions: the action-log numbers (1-based) that belong to this step, including the checks that
+  decided whether it applied and any decision NOT to do what this step says (e.g. a decision not to
+  raise or restart a pool belongs to the pool step); empty if none.
 - at: when this step happened (HH:MM:SS of its first action or of the decision about it); empty if
   nothing in the record touches it.
 - deliberate: for followed_with_condition, skipped, followed_late or done_differently: deliberate
@@ -215,8 +216,10 @@ show something. Report:
 - disposition, exactly one of: resolved (the cause itself was fixed); mitigated (the impact was removed
   but the cause is still open, e.g. traffic failed over away from failing storage while a ticket on the
   storage is open); monitoring_only (no remediation; the team watched it clear);
-- follow_ups: open items, each with the role that owns it (from the fixed list) and the asset it
-  concerns."""
+- follow_ups: ONLY open items the record itself states (a ticket that was opened and not closed, an
+  incident-review finding, an action someone said they would take later), each with the role that
+  owns it (from the fixed list), the asset it concerns, and the entry ids that state it. Never add your
+  own recommendations."""
 
 OUTCOME_SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -393,6 +396,11 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
                 f"\n\n{base}", OUTCOME_SCHEMA, use_cache)
     for x in out["signals_at_recovery"] + out["follow_ups"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "outcome")
+    stated = [f for f in out["follow_ups"] if f["evidence"]]
+    for f in out["follow_ups"]:
+        if not f["evidence"]:
+            w["problems"].append(f"follow-up dropped: no entry states it: {f['what']}")
+    out["follow_ups"] = stated
     out["recovered_at"] = _hms(out["recovered_at"])
     w["outcome"] = out
     w["status"], w["stage"], w["finished_at"] = "done", "done", now()
@@ -433,6 +441,31 @@ def annotated(w: dict) -> dict:
                 return ph["type"]
         return "resolution"
 
+    record_text = " ".join(f"{e['who']} {e['text']}" for e in w["entries"]).lower()
+
+    generic = {"with", "that", "this", "from", "decided", "chose", "declined", "not", "payments", "payments-api",
+               "payments-db", "service", "services", "database", "calling", "alert", "incident", "team",
+               # verbs: a decision is matched to a step by what it is about, not by the action word
+               "restart", "restarted", "raise", "raised", "roll", "rollback", "fail", "failover", "page", "paged",
+               "kill", "killed", "end", "ended", "bump", "increase", "it", "size"}
+
+    def _words(t: str) -> set[str]:
+        return {x for x in re.findall(r"[a-z][a-z\-]{3,}", (t or "").lower())} - generic
+
+    # A decision not to act that no step claimed goes to the runbook step whose text shares its subject.
+    claimed = {n for r in w["steps"] for n in r["actions"]}
+    for a in actions:
+        if a["n"] in claimed or not re.match(r"(decided|chose|declined) not to|did not", (a["verb"] or "").lower()):
+            continue
+        subject = _words(f"{a['verb']} {a['object']}")
+        # A decision not to act most likely concerns a step the team did not carry out as written.
+        not_done = {"skipped", "done_differently", "not_applicable", "checked_not_needed"}
+        ranked = sorted(w["steps"], key=lambda r: (-len(subject & _words(f"{r['title']} {r['text']}")),
+                                                   r["verdict"] not in not_done))
+        best = ranked[0] if ranked else None
+        if best and subject & _words(f"{best['title']} {best['text']}"):
+            best["actions"] = sorted(set(best["actions"]) | {a["n"]})
+
     # 4 and 5: steps in time order, actions beneath, new steps, untouched steps at the end.
     covered, steps = set(), []
     for r in w["steps"]:
@@ -459,30 +492,34 @@ def annotated(w: dict) -> dict:
             else:
                 groups.setdefault(phase_of(a["at"]), []).append(a)
         for ph, acts in groups.items():
-            steps.append({"label": "investigation", "runbook_step": None, "name": f"Investigation ({ph})",
+            span = acts[0]["at"][:5] + (f"–{acts[-1]['at'][:5]}" if acts[-1]["at"][:5] != acts[0]["at"][:5] else "")
+            steps.append({"label": "investigation", "runbook_step": None, "name": f"Investigation, {span}",
                           "runbook_says": None, "at": acts[0]["at"], "judgement": None,
                           "actions": [act(a) for a in acts], "corrections": [], "evidence": [], "checks": []})
     touched = sorted([s for s in steps if s["at"]], key=lambda s: s["at"])
     untouched = [dict(s, not_used=True) for s in steps if not s["at"]]
     ordered = [dict(s, order=i) for i, s in enumerate(touched + untouched, start=1)]
 
-    # 3: the asset registry: what the incident involves, with what the catalog records.
+    # 3: the asset registry: only assets the record names, with what the catalog records.
     names = [a["ci"] for a in rc.get("assets", [])]
     assets = []
     for a in rc.get("assets", []):
+        tail = a["ci"].lower().split("-")[-1]
+        if a["ci"].lower() not in record_text and not (len(tail) > 3 and re.search(rf"\b{re.escape(tail)}\b", record_text)):
+            continue
         info = cat.get(a["ci"])
         assets.append({"ci": a["ci"], "type": info["type"] if info else a["type"],
                        "catalog_role": info["catalog_role"] if info else None,
                        "owner": info["owner"] if info else None, "in_catalog": bool(info)})
     for name, info in cat.items():
-        if name not in names and any(name == x["object"] or name in x["object"] for x in actions):
+        if name not in names and name.lower() in record_text and any(name in x["object"] for x in actions):
             assets.append({"ci": name, "type": info["type"], "catalog_role": info["catalog_role"],
                            "owner": info["owner"], "in_catalog": True})
 
     out = w.get("outcome")
     fix_step = None
     if out and 1 <= out.get("fix_action", 0) <= len(actions):
-        fix_step = next((s["label"] + (f" ({s['name']})" if s["label"] != "new" else f": {s['name']}")
+        fix_step = next((f"step {s['order']} ({s['name']})"
                          for s in ordered if any(x["at"] == actions[out["fix_action"] - 1]["at"] and
                                                  x["verb"] == actions[out["fix_action"] - 1]["verb"]
                                                  for x in s["actions"])), None)

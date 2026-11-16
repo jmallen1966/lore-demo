@@ -249,6 +249,8 @@ rendered as a document, with a toggle to see the raw saved JSON.
      (role, owner).
    - **The CI id is the catalog name** for now; real CMDB ids will be mocked up when the demo data is
      enriched.
+   - **Only assets the incident's record names** are in the registry; the catalog's other entries are
+     not. Code checks every entry's name appears in the record.
    - **Assets the incident involves but the catalog does not list** (such as payments-db-standby) are
      in the registry, marked "not in the catalog": a CMDB gap worth recording.
    - **Corrections** (the catalog states a fact wrongly, such as ledger-db-2's role) are recorded where
@@ -289,10 +291,14 @@ rendered as a document, with a toggle to see the raw saved JSON.
      format, with their line of judgement and no actions, so every written step is accounted for.
    - **Actions the runbook does not cover are sorted by kind.** An action that **changes something**
      (an action on a system, a page, an approval asked for or given, a call such as a hold, a decision
-     not to act, a ticket) becomes a **new** step of its own: a candidate change to the runbook. **Routine
+     not to act, a ticket) becomes a **new** step of its own: a candidate change to the runbook. A
+     **decision not to act** belongs to the runbook step it concerns (deciding not to restart the pool
+     belongs to the pool step) and is a new step only when no runbook step concerns it (deciding not
+     to kill long queries). **Routine
      checks** and **housekeeping** (acknowledging the page, assigning roles, setting monitoring, closing
-     the incident) are not dropped: they are grouped into **one investigation step per phase** (triage,
-     diagnose, act, escalate, resolution), with each check and its result listed beneath as usual. The
+     the incident) are not dropped: they are grouped into **one investigation step per phase** (between
+     two of the team's recorded decisions), **labelled by its time** ("Investigation, 16:29") rather
+     than by a phase name, with each check and its result listed beneath as usual. The
      walk records them; whether a check repeated across incidents belongs in the runbook is the
      curator's decision.
 
@@ -304,12 +310,14 @@ rendered as a document, with a toggle to see the raw saved JSON.
 6. **Outcome.** How it ended, in the same terms as how it started.
    - **The signals at recovery,** mirroring the trigger: the same golden signals and their values once
      the incident was over (in INC-004, errors 8% → 0.3% at 17:41), each with its evidence.
-   - **The fix,** as a reference to the step that resolved it (INC-004: step 5, the failover at
-     17:33), not described a second time.
+   - **The fix,** as a reference to the step that resolved it, by its number in the list of steps (not
+     the runbook's number), not described a second time.
    - **Recovery time:** from the alert to recovery (INC-004: 81 minutes).
    - **Disposition:** resolved, mitigated or monitoring only, as defined above.
-   - **Follow-ups:** open items, each with the role that owns it and the CI it concerns (INC-004: the
-     storage ticket · SRE on call · payments-db).
+   - **Follow-ups:** open items **the record states** (a ticket opened, a review finding), each with the
+     role that owns it and the CI it concerns (INC-004: the storage ticket · SRE on call · payments-db).
+     Each must cite an entry that states it; anything else is the model's own recommendation and is
+     dropped.
 
 7. **Runbook issues.** Findings about the procedure itself, as defined above, each pointing to the
    steps involved (INC-004: step 4 also matches a degraded primary; step 5 lacks the treasury
