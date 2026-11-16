@@ -19,7 +19,7 @@ import yaml
 
 from .. import config, llm, vocab
 from ..seed import ts
-from .extractor import incident_sources
+from ..store import get_store
 
 OUTCOMES = ["followed", "followed_with_condition", "followed_late", "partially_followed", "checked_not_needed",
             "not_applicable", "done_unneeded", "undetermined", "skipped", "done_differently"]
@@ -63,25 +63,52 @@ def runbook_steps(text: str) -> dict:
 
 
 # ------------------------------------------------------------------ 2. the information, with ids (code)
+# DESIGN.md, "The agents never see the answer key": the walk reads incident data only, through this loader.
+# It never opens decisions.json (the harness's decision points, expected actions and judge's notes) and keeps
+# only the incident's id, title, times and service from meta.json (not its summary).
+INCIDENT_FILES = ("meta.json", "alert.json", "timeline.json", "chat.jsonl", "telemetry.json", "runbook.md",
+                  "catalog.json")
+META_FIELDS = ("id", "title", "start", "end", "service")
+
+
+def record_sources(incident_id: str, store: Any = None) -> dict[str, Any]:
+    """Everything the walk may read about one incident: incident data, nothing about how it was made."""
+    store = store or get_store()
+    meta = store.read_json(incident_id, "meta.json")
+    return {
+        "meta": {k: meta.get(k) for k in META_FIELDS},
+        "working": meta.get("split", "working") == "working",   # a gate only; never shown to the model
+        "alert": store.read_json(incident_id, "alert.json"),
+        "timeline": store.read_json(incident_id, "timeline.json"),
+        "chat": store.read_jsonl(incident_id, "chat.jsonl"),
+        "telemetry": store.read_json(incident_id, "telemetry.json"),
+        "runbook": store.read_text(incident_id, "runbook.md"),
+        "catalog": store.read_json(incident_id, "catalog.json"),
+    }
+
 
 def entries(src: dict[str, Any]) -> list[dict]:
-    items = [{"at": src["alert"]["at"], "source": "alert", "who": "pool-monitor",
+    items = [{"at": src["alert"]["at"], "source": "alert", "who": src["alert"].get("source", ""),
               "text": f"{src['alert']['title']}. {src['alert']['details']}"}]
     items += [{"at": e["at"], "source": "timeline", "who": "", "text": e["text"]} for e in src["timeline"]]
     items += [{"at": e["at"], "source": "chat", "who": f"{e['author']} ({e['role']})", "text": e["text"]}
               for e in src["chat"]]
     for name, rows in src["telemetry"].items():
         items += [{"at": e["at"], "source": "telemetry", "who": name, "text": e["text"]} for e in rows]
-    for d in src["decisions"]:
-        target = f" {d['target']}" if d["target"] else ""
-        items.append({"at": d["decided_at"], "source": "decision", "who": "team record",
-                      "text": f"{d['type']} decision: {d['action']}{target}"})
-        if d["review"]:
-            items.append({"at": d["decided_at"], "source": "review", "who": "incident review", "text": d["review"]})
-    items.sort(key=lambda e: (ts(e["at"]), ["alert", "timeline", "telemetry", "chat", "decision", "review"].index(e["source"])))
+    items.sort(key=lambda e: (ts(e["at"]), ["alert", "timeline", "telemetry", "chat"].index(e["source"])))
     for i, e in enumerate(items, start=1):
         e["id"] = f"E-{i:03d}"
     return items
+
+
+def walk_input(src: dict[str, Any]) -> tuple[dict, list[dict], str]:
+    """The runbook steps, the numbered record entries, and the text every call of the walk reads first."""
+    rb = runbook_steps(src["runbook"])
+    items = entries(src)
+    rb_text = "\n".join(f"{s['n']}. {s['title']}. {s['text']}" for s in rb["steps"])
+    base = (f"RUNBOOK ({rb['version']}):\n{rb_text}\n\nSERVICE CATALOG:\n{json.dumps(src['catalog'], indent=1)}\n\n"
+            f"THE RECORD OF {src['meta']['id']} ({src['meta']['title']}):\n{stream_text(items)}")
+    return rb, items, base
 
 
 def stream_text(items: list[dict]) -> str:
@@ -374,12 +401,11 @@ def first_clause(text: str) -> str:
     return ", ".join(keep).rstrip(".")
 
 
-def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
+def settle(w: dict, rc: dict) -> None:
     """Rules the model is not trusted with: a check sits under the step whose condition it decides; each
     action belongs to exactly one step; a step that did not
     apply keeps only its checks; a step that changed nothing was skipped, not done differently; the
-    condition keeps its first clause; incident-review findings mark the step that owns the decision a
-    mistake."""
+    condition keeps its first clause."""
     actions = {a["n"]: a for a in rc["actions"]}
     steps = w["steps"]
     # 0. Checks are placed by the reconstruct pass, which sees the whole runbook at once: under the step whose
@@ -449,25 +475,6 @@ def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
     for r in steps:
         if r.get("condition"):
             r["condition"] = first_clause(r["condition"])
-    # 3. Incident-review findings, applied by code.
-    for d in src["decisions"]:
-        if not d.get("review"):
-            continue
-        at = d["decided_at"][11:16]
-        owner = next((r for r in steps for n in r["actions"] if actions[n]["at"][:5] == at), None)
-        if owner is None:
-            w["problems"].append(f"review finding not placed on a step: {d['review']}")
-            continue
-        review_id = next((e["id"] for e in items if e["source"] == "review" and e["text"] == d["review"]), None)
-        owner["deliberate"] = "mistake"
-        owner["condition"] = ""
-        if "late" in d["review"].lower():
-            owner["verdict"] = "followed_late"
-        elif owner["verdict"] not in DEVIATIONS:
-            owner["verdict"] = "done_differently"
-        owner["why"] = d["review"]
-        owner["why_evidence"] = [review_id] if review_id else []
-        owner["checks"].append("set by code from the incident review")
     # 6. A step followed with an added condition shows the runbook is missing that condition.
     for r in steps:
         if r["verdict"] == "followed_with_condition" and not r.get("runbook_issue"):
@@ -483,17 +490,13 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     """A walk. With a variant (e.g. "cheap") it uses that variant's models and is kept apart: saved under
     walks/variants/ on the VM only, never to the lake, and never over the real walk."""
     models = models_for(variant)
-    src = incident_sources(incident_id)
-    if src["meta"]["split"] != "working":
+    src = record_sources(incident_id)
+    if not src["working"]:
         raise RuntimeError(f"{incident_id} is held back; walks read only the working set")
-    rb = runbook_steps(src["runbook"])
-    items = entries(src)
+    rb, items, base = walk_input(src)
     known = {e["id"] for e in items}
-    record = stream_text(items)
     names_in_record = _squash(" ".join(f"{e['who']} {e['text']}" for e in items)).lower()
-    phases = [{"type": d["type"], "until": d["decided_at"][11:19]}
-              for d in sorted(src["decisions"], key=lambda d: d["decided_at"])]
-    w = {"format": FORMAT, "variant": variant, "models": models, "phases": phases, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
+    w = {"format": FORMAT, "variant": variant, "models": models, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
          "live": not use_cache, "effort": effort(), "prompts": prompt_hashes(), "started_at": now(), "finished_at": None, "status": "running",
          "stage": "reconstructing", "runbook": rb, "entries": items, "recon": None, "steps": [], "outcome": None,
          "problems": [], "calls": 0, "seconds": None}
@@ -503,9 +506,6 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     lock = threading.Lock()
     usage: list = []
     w["usage"] = usage
-    rb_text = "\n".join(f"{s['n']}. {s['title']}. {s['text']}" for s in rb["steps"])
-    base = (f"RUNBOOK ({rb['version']}):\n{rb_text}\n\nSERVICE CATALOG:\n{json.dumps(src['catalog'], indent=1)}\n\n"
-            f"THE RECORD OF {incident_id} ({src['meta']['title']}):\n{record}")
 
     # Reconstruct: trigger, roles, assets, corrections, actions. It also writes the prompt cache.
     rc = _call("reconstruct", "YOUR TASK:\n" + prompt("reconstruct"), base, RECONSTRUCT_SCHEMA, use_cache, usage, lock,
@@ -599,7 +599,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     check(rb["steps"][0])
     with ThreadPoolExecutor(max_workers=max(1, len(rb["steps"]) - 1)) as pool:
         list(pool.map(check, rb["steps"][1:]))
-    settle(w, rc, items, src)
+    settle(w, rc)
     w["stage"] = "outcome"
     _save(w)
 
@@ -667,7 +667,7 @@ def annotated(w: dict) -> dict:
     actions = rc.get("actions", [])
     src_catalog = None
     try:
-        src_catalog = incident_sources(w["incident"])["catalog"]
+        src_catalog = record_sources(w["incident"])["catalog"]
     except Exception:
         src_catalog = {}
     cat = _catalog_index(src_catalog)
@@ -679,11 +679,11 @@ def annotated(w: dict) -> dict:
                 "actor": {"role": a["actor_role"], "name": a["actor_name"] or None},
                 "verb": a["verb"], "object": a["object"], "result": a["result"], "evidence": _ev(a["evidence"], by_id)}
 
+    # A phase runs up to each of the team's own actions that change something or decide not to.
+    bounds = sorted(a["at"] for a in actions if a.get("kind", "change") in ("change", "no_action"))
+
     def phase_of(at: str) -> str:
-        for ph in w.get("phases", []):
-            if at <= ph["until"]:
-                return ph["type"]
-        return "resolution"
+        return str(next((i for i, b in enumerate(bounds) if at <= b), len(bounds)))
 
     record_text = " ".join(f"{e['who']} {e['text']}" for e in w["entries"]).lower()
 

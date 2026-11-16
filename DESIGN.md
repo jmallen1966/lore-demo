@@ -63,6 +63,29 @@ output against: an answer key, used only for scoring and never shown to the extr
    whether "when it applies" and "why" are right. People also read and judge the output directly.
 2. **When the data is enriched,** each new rule is written into the answer key as its evidence is added
    to the incidents and interviews, so nothing is in the data that the key does not list.
+3. **The agents never see the answer key, enforced by code, not by care (decided).** The walk's agents
+   work from incident data only: the alert, the timeline, the chat, the telemetry, the incident's id,
+   title, times and service, the runbook, the catalog and the team file. They never read the answer key:
+   - `decisions.json`: the test harness's decision points, its expected actions and the judge's notes;
+   - the cause;
+   - the telemetry facts the records were generated from;
+   - the summary in `meta.json`;
+   - the planted items and key messages in `seed/incidents.yaml`.
+
+   **How it's enforced:**
+   - **The walk reads incident data through its own loader,** which opens only the incident-data files.
+     A guard test fails if the loader opens `decisions.json`, or if any answer-key value appears in the
+     text the walk sends to the model.
+   - **No "team record" decision entries.** Before this, the walk's record carried one per harness
+     decision ("act decision: ask_approval treasury-ops").
+   - **No "incident review" entries made from the judge's skip notes.** Those were the only source of
+     INC-004's "escalation was late". A finding the record itself does not show is not the walk's to
+     know. A real incident review, when the data has one, is incident data like the chat.
+   - **Scoring against the answer key is done last, by a separate scorer, on frozen walks.** While the
+     prompts and code are tuned, walks are judged on their own terms (does the cited entry support each
+     claim; are runs consistent), never against the expected outcomes.
+   - **The older screens** (Replay, Evaluate, Cards, Scorecard, Extractor v1) belong to the first build
+     and still read the key; they are not agents of this pipeline.
 
 **Scenario.** Keep the current one: database connections running out on a payments service, with its
 small world of four services, three databases and five teams.
@@ -303,9 +326,9 @@ There is no separate panel for the saved JSON.
    - **Two definitions are applied by code:** a step whose own actions change nothing (only decisions
      not to act, and checks) is **skipped**, not done differently; and the **condition keeps only its
      first clause**, since anything after it (a reason, the approval) has its own field.
-   - **Incident-review findings are applied by code,** not left to the model: a review entry about a
-     decision marks the step that owns that decision's action as a **mistake**, with the review as the
-     reason (and "followed late" when the review says it was late).
+   - **Incident-review findings are judged by the step check like any other entry,** from the record
+     (the code rule that applied them was removed with the answer key: its findings came from the
+     harness, and it matched "late" inside "latency").
    - **A check belongs to the step it serves:** the step whose condition it decides, or whose action
      it shows is safe to take (checking the standby before failing over). A check on what kind of database is
      saturated decides the read-replica and primary steps; a check on whether some service or job is
@@ -325,7 +348,8 @@ There is no separate panel for the saved JSON.
      to kill long queries). **Routine
      checks** and **housekeeping** (acknowledging the page, assigning roles, setting monitoring, closing
      the incident) are not dropped: they are grouped into **one investigation step per phase** (between
-     two of the team's recorded decisions), **labelled by its time** ("Investigation, 16:29") rather
+     two of the team's own actions that change something or decide not to: not the harness's decision
+     points, which are the answer key), **labelled by its time** ("Investigation, 16:29") rather
      than by a phase name, with each check and its result listed beneath as usual. The
      walk records them; whether a check repeated across incidents belongs in the runbook is the
      curator's decision.
