@@ -94,8 +94,9 @@ runbook. Every line of the record has an id (E-001 …). Cite ids for everything
 record does not show something, write "not in the record". Keep every text field short. Report:
 
 - trigger: the alert (name, source, when it fired, the condition it fired on, the asset it fired on) and
-  the four golden signals at the trigger (latency, traffic, errors, saturation). For each signal: the
-  concrete KPI the record has for this service, the asset, the baseline before the incident, the value
+  the four golden signals at the trigger (latency, traffic, errors, saturation). For each signal:
+  EXACTLY ONE concrete KPI the record has for this service (if it has several, the one closest to what
+  the alert or the customer sees; never two KPIs in one field, and the values must be for that KPI only), the asset, the baseline before the incident, the value
   at the trigger, the threshold if one is stated, and when it first moved. Then, in one line, which
   signal moved first (the lead indicator). What fired, never why.
 - roles: everyone who took part, as a register: the role (one of the fixed list), the team, and the name
@@ -364,6 +365,9 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     rc["trigger"]["alert"]["evidence"] = _valid(rc["trigger"]["alert"]["evidence"], known, w["problems"], "alert")
     for x in rc["trigger"]["signals"] + rc["roles"] + rc["contradictions"] + rc["actions"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "reconstruct")
+    for sig in rc["trigger"]["signals"]:
+        if re.search(r";|\(|\band\b", sig["kpi"]):
+            w["problems"].append(f"signal {sig['signal']}: the KPI looks like more than one: {sig['kpi']}")
     for a in rc["actions"]:
         a["blast_radius_evidence"] = _valid(a["blast_radius_evidence"], known, w["problems"], "action risk")
         if a["blast_radius"] and not a["blast_radius_evidence"]:

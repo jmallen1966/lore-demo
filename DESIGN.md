@@ -219,7 +219,8 @@ There is no separate panel for the saved JSON.
    can be recognised as "like this one". It records what fired, never why; the cause belongs elsewhere.
    - **The alert:** its name, source, when it fired, the condition it fired on, and the asset.
    - **The golden signals at the trigger:** latency, traffic, errors and saturation, each filled with
-     the concrete KPI the record has for this service, with the asset, the baseline before the
+     **exactly one** concrete KPI the record has for this service (where the record has several, the one
+     closest to what the alert or the customer sees), so incidents can be compared signal by signal, with the asset, the baseline before the
      incident, the value at the trigger, the threshold if there is one, and when it first moved.
    - **What moved first:** the lead indicator, in one line (in INC-004, storage latency, three
      minutes before the alert).
@@ -397,6 +398,14 @@ Each increment is testable on its own, against the answer key.
 3. **Add the runbook writer.** Output: the digital runbook.
 4. **Add the briefer and the guardrail service,** then replay agents under test to show they act as
    the team would.
+
+## Gaps in the demo data, for when it is enriched
+
+- **Business impact.** Some incidents (INC-004) state none at all, so the blast radius can only say
+  "not in the record".
+- **Telemetry after recovery.** Latency and traffic stop being reported after the fix, so the outcome's
+  signals at recovery are often "not in the record".
+- **Identifiers** for people and CIs (see sections 2 and 3).
 
 ## Open questions
 
