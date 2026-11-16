@@ -152,8 +152,8 @@ oldest first, and sees each incident in full.
    misquoted.
 3. **Reconstruct what happened** (one model call), before judging any step:
    - **the situation:** what was failing, what the telemetry shows about each component, deploys,
-     error rates, and where the evidence contradicts the written records (the catalog says replica,
-     the telemetry shows writes). Corrections to the records come from here;
+     error rates, and where the evidence contradicts a fact in the written records (the catalog says
+     replica, the telemetry shows writes). Corrections to the records come from here;
    - **the action log:** every action the team took, with who, when and what.
 4. **Check each runbook step** (one model call per step, in order), against the situation and the
    action log, recording:
@@ -161,11 +161,14 @@ oldest first, and sees each incident in full.
    | Field | What it holds |
    | --- | --- |
    | Step | The runbook step, with what it says |
-   | Outcome | One of: **followed**; **followed late**; **checked, not needed** (the step's condition was looked at and did not hold); **not applicable**; **skipped**; **done differently** (a deviation) |
-   | What the team did | The action, when, and who |
+   | Outcome | One of: **followed**; **followed with an added condition** (the team did what the step says, but only after meeting a condition the runbook does not have, such as an approval); **followed late**; **checked, not needed** (the step's condition was looked at and did not hold); **not applicable**; **skipped**; **done differently** (a deviation) |
+   | What the team did | One sentence: the action, when, and who |
+   | Who | The people involved, by name as the record gives them; code checks every name appears in the record |
    | Why | The reason someone gave, from a cited entry; otherwise "not given" |
-   | Deliberate? | For a deviation, skip or late step: **deliberate** (someone gave a reason), **mistake** (an incident review says so) or **unclear** |
-   | Evidence | The entry ids that show it |
+   | Condition | For a deviation or an added condition: the circumstance that made the team act differently (for example "inside the settlement window, 16:00 to 17:30 Eastern"); otherwise empty |
+   | Required approval | Any approval or person the team waited for (for example "treasury-ops"); otherwise empty |
+   | Deliberate? | For a deviation, an added condition, a skip or a late step: **deliberate** (someone gave a reason), **mistake** (an incident review says so) or **unclear** |
+   | Evidence | The one to three entries that prove it, by id; no more |
 
    Code checks every answer: cited ids must exist; "followed" or "done differently" must cite an entry
    showing the action; a reason counts only if it is in a cited entry.
@@ -174,7 +177,8 @@ oldest first, and sees each incident in full.
    where new steps come from. A step judged in a way that contradicts the established situation is
    flagged.
 6. **Decisions and deviations, with attribution.** The four decisions (triage, diagnose, act,
-   escalate) with time, action and who called them, and every deviation with its evidence lines
+   escalate) with time, action and who called them, recorded as a person (named in the record), a
+   team, or unknown, with the evidence, and every deviation with its evidence lines
    (author, role, time, source) and whether it was deliberate, a mistake or unclear. Only deliberate
    deviations are evidence of team practice; a mistake is never turned into a rule.
 7. **Fix, outcome and disposition** (one model call): what resolved the incident, when and by whom;
@@ -206,9 +210,15 @@ decisions with who and when, each tagged with its runbook step or "not in the ru
 their attributed quotes inline, then the resolution); on the right, **the output exactly as saved**,
 rendered as a document, with a toggle to see the raw saved JSON.
 
-**Corrections to the records** are facts the walk shows the written sources have wrong, such as the
-catalog listing ledger-db-2 as a read replica when it is the primary. Each is linked to the step it
-affects (here, step 3 must not be applied).
+**Corrections to the records** are only facts the written sources state wrongly about the systems or
+the people, such as the catalog listing ledger-db-2 as a read replica when it is the primary. The
+team's judgement or practice is never a correction: it belongs in the step's outcome, condition and
+reason. What the record "says" must be quoted word for word from the catalog or the runbook, and code
+checks it; a correction whose quote is not in the record is dropped. Each correction is linked to the
+step it affects (here, step 3 must not be applied).
+
+**Brief by design.** Every finding is one sentence and cites at most three entries, because the output
+is read during live incidents and merged by the curator.
 
 For example, INC-004 walked against runbook v7: step 1 followed (SEV1 at 16:24); step 2 checked, not
 needed (no deploys); step 3 not applicable (payments-db is a primary); step 4 skipped, with a reason

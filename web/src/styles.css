@@ -251,3 +251,6 @@ tr.touched td { background: var(--accent-soft); }
 .says { color: var(--muted); font-style: italic; margin: 2px 0 4px; }
 .corrline { color: var(--mismatch); font-size: 13px; }
 .oitem { padding: 4px 0; border-bottom: 1px dotted var(--line); }
+.cond { font-size: 12.5px; color: var(--ink); margin-left: 6px; }
+.ostep.followed_with_condition { border-left-color: var(--accent); }
+.ob.followed_with_condition { color: var(--accent); border-color: var(--accent); }

@@ -5,6 +5,7 @@ import { ErrorNote, useData } from "../components";
 type Ev = { id: string; at: string; source: string; who: string; text: string };
 type OStep = { n: number; title: string; runbook_says: string; outcome: string | null; deliberate: string | null;
   what_happened: string | null; when: string | null; who: string | null; why: { text: string; quotes: Ev[] } | null;
+  condition: string | null; required_approval: string | null;
   evidence: Ev[]; corrections: { record: string; says: string; evidence_shows: string }[]; checks: string[] };
 type Output = {
   incident: string; title: string; runbook: { title: string; version: string }; walked_by: string; effort: string;
@@ -13,7 +14,8 @@ type Output = {
   action_log: { n: number; at: string; who: string; what: string; step: number | null; evidence: Ev[] }[];
   not_in_runbook: { at: string; who: string; what: string; evidence: Ev[] }[];
   corrections: { record: string; says: string; evidence_shows: string; affects_step: number | null; evidence: Ev[] }[];
-  decisions: { type: string; at: string; action: string; target: string; called_by: string; evidence: Ev[]; review: string | null }[];
+  decisions: { type: string; at: string; action: string; target: string; called_by: { kind: string; name: string | null };
+    evidence: Ev[]; review: string | null }[];
   outcome: { fix: string; at: string; by: string; worked: boolean; recovered_at: string; recovery_minutes: number;
     disposition: string; follow_ups: { what: string; evidence: Ev[] }[]; evidence: Ev[] } | null;
   flags: string[];
@@ -23,9 +25,14 @@ type Walk = { incident: string; status: string; stage?: string; running?: boolea
   output: Output | null; saved: boolean; saved_to: string };
 type List = { incidents: { id: string; title: string; date: string; status: string }[]; model: string; effort: string };
 
-const OUTCOME: Record<string, string> = { followed: "Followed", followed_late: "Followed late", checked_not_needed: "Checked, not needed",
+const OUTCOME: Record<string, string> = { followed: "Followed", followed_with_condition: "Followed, with an added condition", followed_late: "Followed late", checked_not_needed: "Checked, not needed",
   not_applicable: "Not applicable", skipped: "Skipped", done_differently: "Done differently" };
-const DEVIATION = new Set(["done_differently", "skipped", "followed_late"]);
+const DEVIATION = new Set(["done_differently", "skipped", "followed_late", "followed_with_condition"]);
+
+function calledBy(c: { kind: string; name: string | null }) {
+  if (c.kind === "unknown" || !c.name) return "not recorded";
+  return c.kind === "team" ? `${c.name} (team)` : c.name;
+}
 
 function Quote({ e }: { e: Ev }) {
   return <div className="quoteline"><span className="muted">{e.who || e.source}, {e.at}, {e.source} · {e.id}</span> “{e.text}”</div>;
@@ -127,7 +134,7 @@ function TheWalk({ o, running, focus, setFocus }: { o: Output | null; running: b
       return (
         <div key={k} className="wi decision">
           <span className="wt">{x.at}</span> <strong>Decision ({x.type}):</strong> <code>{x.action}{x.target ? ` ${x.target}` : ""}</code>
-          <span className="muted"> · called by {x.called_by || "not clear"}</span>
+          <span className="muted"> · called by {calledBy(x.called_by)}</span>
           {x.review && <div className="warn">Incident review: {x.review}</div>}
         </div>
       );
@@ -140,6 +147,8 @@ function TheWalk({ o, running, focus, setFocus }: { o: Output | null; running: b
         <span className="wt">{a.at}</span> <strong>{a.who}</strong>: {a.what}
         <span className={`steptag ${st ? "" : "none"}`}>{st ? `step ${st.n} · ${st.title}` : "not in the runbook"}</span>
         {dev && st && <div className="devnote"><span className={`dl ${st.deliberate}`}>{OUTCOME[st.outcome!]} · {st.deliberate}</span>
+          {st.condition && <span className="cond"> When: {st.condition}</span>}
+          {st.required_approval && <span className="cond"> · Needs: {st.required_approval}</span>}
           {st.why ? st.why.quotes.map((q) => <Quote key={q.id} e={q} />) : <span className="muted"> no reason given</span>}</div>}
       </div>
     );
@@ -179,6 +188,8 @@ function OutputDoc({ o, focus, setFocus }: { o: Output; focus: number | null; se
           </div>
           <div className="says">Runbook says: “{s.runbook_says}”</div>
           {s.what_happened && <div><strong>What happened:</strong> {s.what_happened}{s.when ? ` · ${s.when}` : ""}{s.who ? ` · ${s.who}` : ""}</div>}
+          {s.condition && <div><strong>Condition:</strong> {s.condition}</div>}
+          {s.required_approval && <div><strong>Required approval:</strong> {s.required_approval}</div>}
           {s.outcome && <div><strong>Why:</strong> {s.why ? s.why.text : <span className="muted">not given</span>}</div>}
           {s.why && s.why.quotes.map((q) => <Quote key={q.id} e={q} />)}
           {s.corrections.map((c, n) => <div key={n} className="corrline">Correction to the {c.record}: it says {c.says}; the evidence shows {c.evidence_shows}.</div>)}
@@ -194,7 +205,7 @@ function OutputDoc({ o, focus, setFocus }: { o: Output; focus: number | null; se
         o.corrections.map((c, n) => <div key={n} className="oitem">The {c.record} says {c.says}; the evidence shows {c.evidence_shows}{c.affects_step ? ` (affects step ${c.affects_step})` : ""}.
           {c.evidence.map((q) => <Quote key={q.id} e={q} />)}</div>)}
       <h3>Decisions</h3>
-      {o.decisions.map((x) => <div key={x.type} className="oitem"><strong>{x.type}</strong> {x.at}: <code>{x.action}{x.target ? ` ${x.target}` : ""}</code> · called by {x.called_by || "not clear"}
+      {o.decisions.map((x) => <div key={x.type} className="oitem"><strong>{x.type}</strong> {x.at}: <code>{x.action}{x.target ? ` ${x.target}` : ""}</code> · called by {calledBy(x.called_by)}
         {x.review && <div className="warn">Incident review: {x.review}</div>}</div>)}
       <h3>Fix and disposition</h3>
       {o.outcome ? (

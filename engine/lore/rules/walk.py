@@ -18,9 +18,12 @@ from .. import config, llm
 from ..seed import ts
 from .extractor import incident_sources
 
-OUTCOMES = ["followed", "followed_late", "checked_not_needed", "not_applicable", "skipped", "done_differently"]
+OUTCOMES = ["followed", "followed_with_condition", "followed_late", "checked_not_needed", "not_applicable", "skipped",
+            "done_differently"]
+DEVIATIONS = {"followed_with_condition", "followed_late", "skipped", "done_differently"}
 DELIBERATE = ["deliberate", "mistake", "unclear", "not_a_deviation"]
-NEEDS_EVIDENCE = {"followed", "followed_late", "done_differently"}
+NEEDS_EVIDENCE = {"followed", "followed_with_condition", "followed_late", "done_differently"}
+MAX_EVIDENCE = 3
 
 
 def effort() -> str:
@@ -87,13 +90,18 @@ the team followed its runbook. Every line of the record has an id (E-001 …). C
 never invent. Report:
 - the situation: what was failing, what the telemetry and chat show about each component involved,
   recent deploys, the payment error rate;
-- contradictions: places where the evidence contradicts a written record (the service catalog or the
-  runbook), saying what the record says, what the evidence shows, and which runbook step it affects
-  (0 if none);
+- contradictions: ONLY facts that a written record (the service catalog or the runbook) states wrongly
+  about the systems or the people, shown false by the evidence: for example the catalog giving a
+  database the wrong role, or a service the wrong owner. The team choosing to act differently from the
+  runbook is NOT a contradiction; leave that out. For each: "says" is the record's own words, copied
+  exactly (a phrase from the runbook text, or a fragment of the catalog JSON such as
+  "name": "x", "role": "y"); what the evidence shows; and which runbook step it affects (0 if none);
 - the action log: every action the team took on the systems or to involve people (paging, asking for
   approval, restarting, ending sessions, rolling back, failing over, opening tickets, declaring the
   incident), each with when, who and what. Not discussion, not checks that changed nothing;
-- who called each recorded team decision (the decision entries), from the chat around it."""
+- who called each recorded team decision (the decision entries), from the chat around it: a person
+  named in the record, a team, or unknown if the record does not say.
+Keep every text field to one short sentence."""
 
 SITUATION_SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -114,8 +122,11 @@ SITUATION_SCHEMA = {
                     "properties": {"at": {"type": "string"}, "who": {"type": "string"}, "what": {"type": "string"},
                                    "evidence": IDS}}},
         "decisions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                      "required": ["type", "who", "evidence"],
-                      "properties": {"type": {"type": "string"}, "who": {"type": "string"}, "evidence": IDS}}},
+                      "required": ["type", "called_by_kind", "called_by", "evidence"],
+                      "properties": {"type": {"type": "string"},
+                                     "called_by_kind": {"type": "string", "enum": ["person", "team", "unknown"]},
+                                     "called_by": {"type": "string"},
+                                     "evidence": IDS}}},
     },
 }
 
@@ -123,29 +134,42 @@ STEP_SYSTEM = """You check one step of the team's runbook against what the team 
 You get the step, the situation and the action log already reconstructed, and the record (every line has
 an id). Decide the outcome:
 - followed: the team did what the step says, when it applied;
+- followed_with_condition: the team did what the step says, but only after meeting a condition the
+  runbook does not have (an approval, a wait, a time window);
 - followed_late: did it, but late (say how late and cite the evidence);
 - checked_not_needed: the step's condition was looked at and did not hold;
 - not_applicable: the step's condition did not hold and nobody needed to check;
 - skipped: the condition held but the team did not do it;
 - done_differently: the condition held and the team did something else instead.
-Say what the team did, when and who; give the reason only if a cited entry states it (else empty);
-list the action-log numbers (1-based) this step accounts for; cite the entry ids that show it.
-For skipped, followed_late or done_differently, say whether it was deliberate (someone gave a reason),
-a mistake (an incident review says so) or unclear; otherwise not_a_deviation."""
+Be brief:
+- what: ONE sentence, at most 25 words: the action and, if it matters, when.
+- who: the people involved, by name exactly as the record gives them (e.g. "Ravi (SRE)"), comma
+  separated; a team name if no person is named; nobody else.
+- why: the reason only if a cited entry states it, in one sentence (else empty).
+- condition: for followed_with_condition, done_differently, skipped or followed_late, the circumstance
+  that made the team act differently, as specific as the record allows (times, services); else empty.
+- required_approval: any approval or person the team waited for (e.g. "treasury-ops"); else empty.
+- evidence: the one to three entry ids that best prove it. No more than three.
+List the action-log numbers (1-based) this step accounts for.
+For followed_with_condition, skipped, followed_late or done_differently, say whether it was deliberate
+(someone gave a reason), a mistake (an incident review says so) or unclear; otherwise not_a_deviation."""
 
 STEP_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["outcome", "what", "when", "who", "why", "why_evidence", "deliberate", "actions", "evidence"],
+    "required": ["outcome", "what", "when", "who", "why", "why_evidence", "condition", "required_approval",
+                 "deliberate", "actions", "evidence"],
     "properties": {
         "outcome": {"type": "string", "enum": OUTCOMES}, "what": {"type": "string"},
         "when": {"type": "string"}, "who": {"type": "string"},
         "why": {"type": "string"}, "why_evidence": IDS,
+        "condition": {"type": "string"}, "required_approval": {"type": "string"},
         "deliberate": {"type": "string", "enum": DELIBERATE},
         "actions": {"type": "array", "items": {"type": "integer"}}, "evidence": IDS,
     },
 }
 
-OUTCOME_SYSTEM = """You record how one past incident ended. You get the record (every line has an id), the situation,
+OUTCOME_SYSTEM = """You record how one past incident ended. Keep every text field to one short sentence and cite
+at most three entries per item. You get the record (every line has an id), the situation,
 the action log and how each runbook step was handled. Report the fix that resolved it (what, when, who),
 whether it worked, when the metrics recovered, the recovery time in minutes from the alert, the
 disposition, and any follow-ups (tickets, review findings, after-the-fact actions). Cite ids."""
@@ -178,6 +202,21 @@ def _call(kind: str, system: str, user: str, schema: dict, use_cache: bool = Tru
 
 
 # ------------------------------------------------------------------ the walk
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+STOPWORDS = {"the", "team", "on", "call", "sre", "dba", "not", "named", "none", "unknown", "and", "incident",
+             "commander", "support", "payments", "platform", "risk", "treasury", "ops", "record", "person", "engineer",
+             "senior", "database", "lead", "no", "individual", "in", "of", "who"}
+
+
+def _names(who: str) -> list[str]:
+    """Capitalised words in a 'who' field outside brackets: 'Ravi (SRE), Mei (SRE), Tom' -> Ravi, Mei, Tom."""
+    cleaned = re.sub(r"\([^)]*\)", "", who or "")
+    return [m for m in re.findall(r"\b[A-Z][a-z]+\b", cleaned) if m.lower() not in STOPWORDS]
+
 
 def _valid(ids: list[str], known: set[str], problems: list[str], where: str) -> list[str]:
     bad = [i for i in ids if i not in known]
@@ -217,13 +256,25 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     _save(w)
     t0, calls0 = time.monotonic(), llm.cap_status()["calls"]
     rb_text = "\n".join(f"{s['n']}. {s['title']}. {s['text']}" for s in rb["steps"])
+    names_in_record = _squash(" ".join(f"{e['who']} {e['text']}" for e in items)).lower()
     base = (f"RUNBOOK ({rb['version']}):\n{rb_text}\n\nSERVICE CATALOG:\n{json.dumps(src['catalog'], indent=1)}\n\n"
             f"THE RECORD OF {incident_id} ({src['meta']['title']}):\n{record}")
 
     # 3. reconstruct the situation and the action log
     sit = _call("situation", SITUATION_SYSTEM, base, SITUATION_SCHEMA, use_cache)
     for c in sit["components"] + sit["contradictions"] + sit["actions"] + sit["decisions"]:
-        c["evidence"] = _valid(c["evidence"], known, w["problems"], "situation")
+        c["evidence"] = _valid(c["evidence"], known, w["problems"], "situation")[:MAX_EVIDENCE]
+    # A correction must quote the record it corrects, word for word; otherwise it is dropped.
+    record_texts = {"runbook": _squash(src["runbook"]),
+                    "catalog": _squash(json.dumps(src["catalog"])) + " " + _squash(json.dumps(src["catalog"], indent=1))}
+    kept = []
+    for c in sit["contradictions"]:
+        said = _squash(c["says"]).strip('"').strip()
+        if said and said in record_texts.get(c["record"], ""):
+            kept.append(c)
+        else:
+            w["problems"].append(f"correction dropped: the {c['record']} does not say \"{c['says']}\"")
+    sit["contradictions"] = kept
     for i, a in enumerate(sit["actions"], start=1):
         a["n"] = i
     w["situation"] = sit
@@ -241,8 +292,8 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
                 f"THE ACTION LOG:\n{actions_text}\n\n{base}")
         r = _call(f"step{step['n']}", STEP_SYSTEM, user, STEP_SCHEMA, use_cache)
         r["n"], r["title"], r["text"] = step["n"], step["title"], step["text"]
-        r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")
-        r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")
+        r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")[:MAX_EVIDENCE]
+        r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")[:MAX_EVIDENCE]
         r["actions"] = [a for a in r["actions"] if 1 <= a <= len(sit["actions"])]
         r["checks"] = []
         if r["outcome"] in NEEDS_EVIDENCE and not r["evidence"]:
@@ -250,8 +301,12 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
         if r["why"] and not r["why_evidence"]:
             r["checks"].append("reason dropped: no cited entry states it")
             r["why"] = ""
-        if r["outcome"] not in ("skipped", "followed_late", "done_differently"):
+        if r["outcome"] not in DEVIATIONS:
             r["deliberate"] = "not_a_deviation"
+            r["condition"], r["required_approval"] = "", ""
+        unknown = [n for n in _names(r["who"]) if n.lower() not in names_in_record]
+        if unknown:
+            r["checks"].append(f"names not found in the record: {', '.join(unknown)}")
         w["steps"].append(r)
         w["stage"] = f"step {step['n'] + 1}" if step["n"] < len(rb["steps"]) else "reconcile"
         _save(w)
@@ -266,14 +321,29 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     w["reconcile"] = {"not_in_runbook": [a for a in sit["actions"] if a["n"] not in covered], "flagged": flagged}
 
     # 6. decisions with attribution (code: the recorded decisions, with who called them)
-    def _kind(t: str) -> str:
-        t = t.lower()
-        return next((k for k in ("triage", "diagnose", "act", "escalate") if k in t), t)
+    # Match each recorded decision to the model's attribution: by the decision entry it cites, then by
+    # the action it names, then by the decision point's name.
+    decision_entry = {e["text"].split(" decision:")[0]: e["id"] for e in items if e["source"] == "decision"}
 
-    who = {_kind(d["type"]): d for d in sit["decisions"]}
+    def _match(d: dict) -> dict:
+        eid = decision_entry.get(d["type"])
+        for cand in sit["decisions"]:
+            if eid and eid in cand["evidence"]:
+                return cand
+        for cand in sit["decisions"]:
+            t = cand["type"].lower()
+            if d["action"] in t and (not d["target"] or d["target"] in t):
+                return cand
+        for cand in sit["decisions"]:
+            if d["type"] in cand["type"].lower():
+                return cand
+        return {}
+
+    who = {d["type"]: _match(d) for d in src["decisions"]}
     w["decisions"] = [{"type": d["type"], "at": d["decided_at"], "action": d["action"], "target": d["target"],
-                       "who": who.get(d["type"], {}).get("who", ""),
-                       "evidence": who.get(d["type"], {}).get("evidence", []), "review": d["review"]}
+                       "called_by_kind": who[d["type"]].get("called_by_kind", "unknown"),
+                       "who": "" if who[d["type"]].get("called_by_kind") == "unknown" else who[d["type"]].get("called_by", ""),
+                       "evidence": who[d["type"]].get("evidence", []), "review": d["review"]}
                       for d in src["decisions"]]
     w["stage"] = "outcome"
     _save(w)
@@ -316,6 +386,8 @@ def annotated(w: dict) -> dict:
             "deliberate": r["deliberate"] if r else None,
             "what_happened": r["what"] if r else None, "when": r["when"] if r else None, "who": r["who"] if r else None,
             "why": ({"text": r["why"], "quotes": _ev(r["why_evidence"], by_id)} if r and r["why"] else None),
+            "condition": (r.get("condition") or None) if r else None,
+            "required_approval": (r.get("required_approval") or None) if r else None,
             "evidence": _ev(r["evidence"], by_id) if r else [],
             "corrections": [{"record": c["record"], "says": c["says"], "evidence_shows": c["evidence_shows"]}
                             for c in contradictions if c["affects_step"] == st["n"]],
@@ -338,7 +410,8 @@ def annotated(w: dict) -> dict:
                          "affects_step": c["affects_step"] or None, "evidence": _ev(c["evidence"], by_id)}
                         for c in contradictions],
         "decisions": [{"type": d["type"], "at": d["at"][11:19], "action": d["action"], "target": d["target"],
-                       "called_by": d["who"], "evidence": _ev(d["evidence"], by_id), "review": d["review"]}
+                       "called_by": {"kind": d.get("called_by_kind", "unknown"), "name": d["who"] or None},
+                       "evidence": _ev(d["evidence"], by_id), "review": d["review"]}
                       for d in (w.get("decisions") or [])],
         "outcome": ({"fix": out["fix"], "at": out["fix_at"], "by": out["fix_who"], "worked": out["worked"],
                      "recovered_at": out["recovered_at"], "recovery_minutes": out["recovery_minutes"],
