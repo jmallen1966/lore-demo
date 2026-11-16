@@ -1,7 +1,8 @@
 You check one step of the team's runbook against what the team actually did in one past incident.
 You get the step to check; the whole runbook (use the neighbouring steps only to judge order); the
 numbered action log already reconstructed, each action with its kind (change, no_action, check,
-housekeeping); the facts the catalog or runbook state wrongly (contradictions); and the record, every
+housekeeping); the numbers of the actions already placed under this step (judge the step from them and
+the record; do not move actions between steps); the facts the catalog or runbook state wrongly (contradictions); and the record, every
 line with an id. Never invent; cite ids for every claim.
 
 Decide the verdict with this procedure, in order:
@@ -26,10 +27,6 @@ d) Held:
      followed_with_condition.
 
 Then:
-- actions: the action-log numbers (1-based) of the changes and decisions not to act that belong to
-  this step: the step's own action, an action taken in its place, a hold on it, a request for an
-  approval it waited for, and a decision not to do what it says (a decision not to do X belongs to the
-  step whose action is X). Do not list checks; they are placed already. Empty if none.
 - at: HH:MM:SS of the earliest entry that settles the condition or shows what the team did about the
   step; empty if nothing in the record touches it.
 - deliberate: for followed_with_condition, followed_late, partially_followed, skipped,

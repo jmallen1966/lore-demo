@@ -13,8 +13,10 @@ Report:
   record names it; else "".
 - worked: yes if the record shows the trigger signals back at baseline or under threshold after the
   fix; no if it shows they were not; "not in the record" if there are no values after the fix.
-- recovered_at: HH:MM:SS of the earliest entry showing every trigger signal back under its threshold
-  (at baseline if no threshold); alert_cleared_at and declared_resolved_at: when the record shows the
+- recovered_at: HH:MM:SS of the earliest entry by which every trigger signal the record gives a value
+  for after the fix is back under its threshold (at baseline if no threshold); a signal with no value
+  after the fix does not hold recovery back. If no signal has a value after the fix, the time someone
+  states recovery; alert_cleared_at and declared_resolved_at: when the record shows the
   alert clearing and someone declaring it resolved or recovered; "" when the record does not show it.
 - disposition, exactly one of:
     resolved: a cited entry states the cause was fixed, and no open item on the cause remains;

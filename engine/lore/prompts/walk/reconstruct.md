@@ -41,9 +41,15 @@ which are copied exactly. Where times tie or are missing, order by entry id. Rep
       proposes or argues against that the team then does not take;
     check: looking at something to learn or rule something out;
     housekeeping: acknowledging a page, assigning roles, status updates, setting monitoring, closing.
-  For each check, decides_step: the number of the runbook step whose condition the check tests or whose
-  action it makes safe to take; if it serves more than one, the first; 0 if it serves none, and 0 for
-  every action that is not a check.
+  For each action, step: the number of the runbook step it belongs to, judged with the whole runbook
+  and the whole action log in view:
+    change: the step whose action it is, was done in place of, holds, or asks approval for (including
+      a follow-up on that request);
+    no_action: the step whose action it forgoes;
+    check: the step whose condition it tests or whose action it makes safe to take; if more than one,
+      the first;
+    housekeeping: 0.
+  0 if it belongs to no step.
   For each action, blast_radius: what the action could break, ONLY when someone in the record states that
   risk, with the ids that state it; otherwise empty. Put the risk only on the action that would cause it,
   never on an action that avoided or delayed it (a hold, a request for approval). Never infer a risk

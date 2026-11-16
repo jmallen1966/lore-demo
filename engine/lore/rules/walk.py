@@ -17,7 +17,7 @@ from typing import Any
 
 import yaml
 
-from .. import config, llm, vocab
+from .. import config, llm
 from ..seed import ts
 from ..store import get_store
 
@@ -206,14 +206,14 @@ RECONSTRUCT_SCHEMA = {
                                           "evidence_shows": {"type": "string"},
                                           "affects_step": {"type": "integer"}, "evidence": IDS}}},
         "actions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                    "required": ["at", "kind", "actor_role", "actor_name", "verb", "object", "result", "decides_step",
+                    "required": ["at", "kind", "actor_role", "actor_name", "verb", "object", "result", "step",
                                  "blast_radius", "blast_radius_evidence", "evidence"],
                     "properties": {"at": {"type": "string", "description": "HH:MM:SS"},
                                    "kind": {"type": "string", "enum": ["change", "no_action", "check", "housekeeping"]},
                                    "actor_role": {"type": "string", "enum": ROLES},
                                    "actor_name": {"type": "string"}, "verb": {"type": "string"},
                                    "object": {"type": "string"}, "result": {"type": "string"},
-                                   "decides_step": {"type": "integer"},
+                                   "step": {"type": "integer"},
                                    "blast_radius": {"type": "string"}, "blast_radius_evidence": IDS,
                                    "evidence": IDS}}},
         "failing": {"type": "string"},
@@ -223,11 +223,11 @@ RECONSTRUCT_SCHEMA = {
 
 STEP_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["verdict", "actions", "at", "deliberate", "condition", "required_approval", "why",
+    "required": ["verdict", "at", "deliberate", "condition", "required_approval", "why",
                  "why_evidence", "runbook_issue", "evidence"],
     "properties": {
         "verdict": {"type": "string", "enum": OUTCOMES},
-        "actions": {"type": "array", "items": {"type": "integer"}}, "at": {"type": "string"},
+        "at": {"type": "string"},
         "deliberate": {"type": "string", "enum": DELIBERATE},
         "condition": {"type": "string"}, "required_approval": {"type": "string"},
         "why": {"type": "string"}, "why_evidence": IDS, "runbook_issue": {"type": "string"}, "evidence": IDS,
@@ -372,22 +372,9 @@ def _catalog_index(catalog: dict) -> dict[str, dict]:
 
 # ------------------------------------------------------------------ settled by code after the step checks
 
-_GENERIC = {"with", "that", "this", "from", "decided", "chose", "declined", "not", "payments", "payments-api",
-            "payments-db", "service", "services", "database", "calling", "alert", "incident", "team", "the", "and"}
-
-
-def _words(t: str) -> set[str]:
-    return {x for x in re.findall(r"[a-z][a-z\-]{3,}", (t or "").lower())} - _GENERIC
-
-
 def _secs(t: str) -> int | None:
     m = re.match(r"(\d{2}):(\d{2}):(\d{2})", t or "")
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
-
-
-def _gap(step_at: str | None, action_at: str) -> int:
-    a, b = _secs(step_at or ""), _secs(action_at)
-    return abs(a - b) if a is not None and b is not None else 10 ** 6
 
 
 def first_clause(text: str) -> str:
@@ -402,40 +389,11 @@ def first_clause(text: str) -> str:
 
 
 def settle(w: dict, rc: dict) -> None:
-    """Rules the model is not trusted with: a check sits under the step whose condition it decides; each
-    action belongs to exactly one step; a step that did not
-    apply keeps only its checks; a step that changed nothing was skipped, not done differently; the
-    condition keeps its first clause."""
+    """Rules the model is not trusted with, applied after the step checks (each action already sits under the
+    one step the reconstruct pass named): a step that did not apply keeps only its checks; a step that changed
+    nothing was skipped, not done differently; the condition keeps its first clause."""
     actions = {a["n"]: a for a in rc["actions"]}
     steps = w["steps"]
-    # 0. Checks are placed by the reconstruct pass, which sees the whole runbook at once: under the step whose
-    #    condition the check decides, or with the investigation when it decides none.
-    by_n = {r["n"]: r for r in steps}
-    for n, a in actions.items():
-        if a.get("kind") != "check":
-            continue
-        home = by_n.get(a.get("decides_step") or 0)
-        for r in steps:
-            r["actions"] = [x for x in r["actions"] if x != n or r is home]
-        if home is not None and n not in home["actions"]:
-            home["actions"] = sorted(home["actions"] + [n])
-    # 1. One owner per action.
-    claims: dict[int, list[dict]] = {}
-    for r in steps:
-        for n in r["actions"]:
-            claims.setdefault(n, []).append(r)
-    for n, rs in claims.items():
-        if len(rs) == 1:
-            continue
-        a = actions[n]
-        subject = _words(f"{a['verb']} {a['object']}")
-        # Closest in time to the step's own moment first, then wording, then evidence.
-        owner = min(rs, key=lambda r: (_gap(r.get("at"), a["at"]),
-                                       -len(subject & _words(f"{r['title']} {r['text']}")),
-                                       -len(set(r["evidence"]) & set(a["evidence"])), r["n"]))
-        for r in rs:
-            if r is not owner:
-                r["actions"] = [x for x in r["actions"] if x != n]
     # 2. A step that did not apply keeps only its checks.
     for r in steps:
         if r["verdict"] in ("not_applicable", "checked_not_needed", "undetermined"):
@@ -443,17 +401,6 @@ def settle(w: dict, rc: dict) -> None:
             if len(kept) != len(r["actions"]):
                 r["checks"].append("actions that change something were moved out: this step did not apply")
             r["actions"] = kept
-    # 2b. An unclaimed action aimed at a team that a step's own actions already deal with (a follow-up ping
-    #     to treasury-ops) joins that step.
-    owned = {n for r in steps for n in r["actions"]}
-    for n, a in actions.items():
-        obj = vocab.normalize_target(a["object"])
-        if n in owned or a.get("kind") not in ("change", "no_action") or obj not in vocab.TEAMS:
-            continue
-        home = [r for r in steps if any(vocab.normalize_target(actions[m]["object"]) == obj for m in r["actions"])]
-        if home:
-            r = min(home, key=lambda r: _gap(r.get("at"), a["at"]))
-            r["actions"] = sorted(set(r["actions"]) | {n})
     # A step's time, once ownership is settled: when the team acted on it (its earliest change or decision not
     # to act), else its earliest check; a step nobody needed to check has no time.
     for r in steps:
@@ -559,7 +506,9 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
         f" (affects step {c['affects_step']}; {', '.join(c['evidence'])})" for c in rc["contradictions"]) or "none"
 
     def check(step: dict) -> dict:
+        placed = [a["n"] for a in rc["actions"] if a.get("step") == step["n"] and a.get("kind") != "housekeeping"]
         task = (f"YOUR TASK:\n{step_prompt}\n\nTHE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}"
+                f"\n\nTHE ACTIONS PLACED UNDER THIS STEP: {', '.join(map(str, placed)) or 'none'}"
                 f"\n\nWHAT WAS FAILING: {rc['failing']}\n\nCONTRADICTIONS:\n{contradictions_text}"
                 f"\n\nTHE ACTION LOG:\n{actions_text}")
         # Only the step checks share a prefix (the reply format is part of it), so only they use the cache.
@@ -569,7 +518,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
         with lock:
             r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")
             r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")
-        r["actions"] = sorted({a for a in r["actions"] if 1 <= a <= len(rc["actions"])})
+        r["actions"] = placed
         r["at"] = _hms(r["at"]) or (rc["actions"][r["actions"][0] - 1]["at"] if r["actions"] else "")
         r["checks"] = []
         if r["verdict"] in NEEDS_EVIDENCE and not r["evidence"]:
@@ -686,30 +635,6 @@ def annotated(w: dict) -> dict:
         return str(next((i for i, b in enumerate(bounds) if at <= b), len(bounds)))
 
     record_text = " ".join(f"{e['who']} {e['text']}" for e in w["entries"]).lower()
-
-    generic = {"with", "that", "this", "from", "decided", "chose", "declined", "not", "payments", "payments-api",
-               "payments-db", "service", "services", "database", "calling", "alert", "incident", "team",
-               # verbs: a decision is matched to a step by what it is about, not by the action word
-               "restart", "restarted", "raise", "raised", "roll", "rollback", "fail", "failover", "page", "paged",
-               "kill", "killed", "end", "ended", "bump", "increase", "it", "size"}
-
-    def _words(t: str) -> set[str]:
-        return {x for x in re.findall(r"[a-z][a-z\-]{3,}", (t or "").lower())} - generic
-
-    # A decision not to act that no step claimed goes to the runbook step whose text shares its subject.
-    claimed = {n for r in w["steps"] for n in r["actions"]}
-    for a in actions:
-        if a["n"] in claimed or a.get("kind") != "no_action":
-            continue
-        subject = _words(f"{a['verb']} {a['object']}")
-        # A decision not to act most likely concerns a step the team did not carry out as written.
-        not_done = {"skipped", "done_differently", "partially_followed", "not_applicable", "checked_not_needed",
-                    "undetermined"}
-        ranked = sorted(w["steps"], key=lambda r: (-len(subject & _words(f"{r['title']} {r['text']}")),
-                                                   r["verdict"] not in not_done))
-        best = ranked[0] if ranked else None
-        if best and subject & _words(f"{best['title']} {best['text']}"):
-            best["actions"] = sorted(set(best["actions"]) | {a["n"]})
 
     # 4 and 5: steps in time order, actions beneath, new steps, untouched steps at the end.
     covered, steps = set(), []

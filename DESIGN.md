@@ -317,10 +317,20 @@ There is no separate panel for the saved JSON.
    - **A decision not to act is a step at the moment it was made** (step 4 skipped at 16:26).
    - **Runbook steps never touched** (not applicable, never reached) close the same list, in the same
      format, with their line of judgement and no actions, so every written step is accounted for.
-   - **Each action belongs to exactly one step,** settled by code after the step checks: when two steps
-     claim it, it goes to the step closest to it in time, then the one whose wording it best matches,
-     then the one that cites it as evidence. An action no step claimed that is aimed at a team a step's
-     own actions already deal with (a follow-up ping to treasury-ops) joins that step. **A step that did not apply** (not applicable, or checked and not needed) **keeps only
+   - **Each action belongs to exactly one step, named by the reconstruct pass (decided),** which sees
+     the whole runbook and the whole action log at once:
+     - **A change** belongs to the step whose action it is, was done in place of, holds, or asks
+       approval for (a follow-up ping for that approval included).
+     - **A decision not to act** belongs to the step whose action it forgoes.
+     - **A check** belongs to the step it serves (below).
+     - **Housekeeping** belongs to no step.
+
+     The step checks no longer claim actions; they judge each step with its actions already placed.
+     This replaced six separate claims that could not see each other, and the code that settled them
+     (closest in time, then wording, then evidence; the follow-up-to-a-team rule; the fallback that
+     matched a decision not to act to a step by shared words). With the answer key gone, those claims
+     put INC-004's failover under the pool step. A change or decision not to act that belongs to no
+     step is a new step. **A step that did not apply** (not applicable, or checked and not needed) **keeps only
      its checks**; any change it claimed goes back to the pool and lands in the step that owns it, or
      becomes new.
    - **Two definitions are applied by code:** a step whose own actions change nothing (only decisions
@@ -366,8 +376,11 @@ There is no separate panel for the saved JSON.
      hold them, not described a second time; **failed attempts** (fixes tried that the record shows
      did not work); and **fixed by**, when automation or a team outside the action log ended it.
      **Worked:** yes, no, or not in the record (no values after the fix).
-   - **Recovery time:** **recovered at** is the earliest time the record shows every trigger signal
-     back under its threshold (or at baseline if none); **alert cleared at** and **declared resolved
+   - **Recovery time:** **recovered at** is the earliest time by which every trigger signal the record
+     gives a value for after the fix is back under its threshold (or at baseline if none); a signal the
+     record never shows again does not hold recovery back, and with none shown, it is when someone
+     states recovery (requiring every signal left INC-004 with no recovery time: its record shows only
+     the error rate after the failover); **alert cleared at** and **declared resolved
      at** when the record has them. The **minutes are computed by code** from the trigger (the alert,
      or the first report or declaration) to recovery, across midnight (INC-004: 81 minutes).
    - **Disposition:** resolved, mitigated, self-healed, monitoring only or ongoing, as defined above.
@@ -526,8 +539,8 @@ The review's changes, sorted:
 - **Later:**
   - **The step given as separate fields** (number, condition, action) needs the runbook parser fixed
     first.
-  - **One pass that names the step for every action, not only checks:** the step checks then only
-    judge, and the code tie-breaks go.
+  - **One pass that names the step for every action, not only checks:** done, see "Each action
+    belongs to exactly one step".
   - **Full timestamps** for incidents that cross midnight.
 - **Not taken:**
   - **The JSON schema in the prompt:** enforced from code.
