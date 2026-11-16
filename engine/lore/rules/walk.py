@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from .. import config, llm, vocab
 from ..seed import ts
 from .extractor import incident_sources
@@ -88,10 +90,6 @@ IDS = {"type": "array", "items": {"type": "string"}}
 
 # One system instruction shared by every call of a walk. The reply format is also part of the cached
 # prefix, so only calls with the same format (the six step checks) can share the cache.
-COMMON_SYSTEM = """You analyse one past incident for Lore, which builds the rules SRE teams follow from their own
-history. You get the team's runbook, the service catalog and the incident's record, in which every line
-has an id (E-001 ...). Cite ids for everything; never invent; when the record does not show something,
-write "not in the record". After the record comes your task for this call."""
 
 # List prices per million tokens: input, cache write (1.25x input), cache read, output.
 PRICES_BY_MODEL = {
@@ -115,54 +113,31 @@ def models_for(variant: str | None) -> dict[str, str]:
     if variant == "sonnet":
         return {"reconstruct": "claude-sonnet-5-5", "steps": "claude-sonnet-5-5", "outcome": "claude-sonnet-5-5"}
     return {k: config.env(f"LORE_WALK_MODEL_{k.upper()}", v) for k, v in DEFAULT_MODELS.items()}
-SIGNALS = ["latency", "traffic", "errors", "saturation"]
-ROLES = ["incident_commander", "sre_on_call", "sre", "senior_sre", "dba_on_call", "approver",
-         "communications_support", "automation", "other"]
+# ------------------------------------------------------------------ prompts and the team's lists
+# DESIGN.md, "Where the prompts and the team's lists live": the prompts are Markdown files, read fresh for
+# every walk (no restart after editing one); the team's lists are data in seed/team.yaml.
+PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts" / "walk"
+PROMPT_NAMES = ("common", "reconstruct", "step", "outcome")
+TEAM = yaml.safe_load((config.SEED_DIR / "team.yaml").read_text())
+SIGNALS, ROLES, ASSET_TYPES = TEAM["signals"], TEAM["roles"], TEAM["asset_types"]
+_PLACEHOLDERS = {"signals": ", ".join(SIGNALS), "roles": ", ".join(ROLES), "asset_types": ", ".join(ASSET_TYPES)}
 
-RECONSTRUCT_SYSTEM = """You reconstruct one past incident from its records, before anyone judges how the team followed its
-runbook. Every line of the record has an id (E-001 …). Cite ids for everything; never invent; when the
-record does not show something, write "not in the record". Keep every text field short. Report:
 
-- trigger: the alert (name, source, when it fired, the condition it fired on, the asset it fired on) and
-  the four golden signals at the trigger (latency, traffic, errors, saturation). For each signal:
-  EXACTLY ONE concrete KPI the record has for this service (if it has several, the one closest to what
-  the alert or the customer sees; never two KPIs in one field, and the values must be for that KPI only), the asset, the baseline before the incident, the value
-  at the trigger, the threshold if one is stated, and when it first moved. Then, in one line, which
-  signal moved first (the lead indicator). What fired, never why.
-- roles: everyone who took part, as a register: the role (one of the fixed list; sre_on_call is whoever
-  acknowledged the page), the team, and the name exactly as the record gives it. Include teams that acted with no person named (e.g. an approving
-  team) and automation (the monitor or bot that raised the alert).
-- assets: every configuration item the incident involves (services, databases, jobs), by the name the
-  catalog uses, with its type; include assets the catalog does not list (e.g. a standby).
-- contradictions: ONLY facts that the service catalog or the runbook states wrongly about the systems or
-  the people, shown false by the evidence (e.g. the catalog giving a database the wrong role). The team
-  choosing to act differently from the runbook is NOT a contradiction. "says" is the record's own words,
-  copied exactly; say what the evidence shows and which runbook step it affects (0 if none).
-- actions: everything the team did, in time order, as actor → verb → object → result: the actor's role
-  (from your register) and name as recorded ("" if not named); a short verb; the asset or team it was
-  done to; and the result in a few words from the record ("unknown" if the record does not show one).
-  Include: actions on the systems; paging and asking for approval; approvals given; explicit calls a
-  person made (e.g. "called a hold on the failover"); checks (e.g. checked the deploy history);
-  explicit decisions not to do something; declaring the incident; housekeeping. Not general
-  discussion. Give each a kind:
-    change: it changes something or commits the team: an action on a system, declaring the incident,
-      paging, asking for or giving an approval, a call such as a hold, a ticket;
-    no_action: an explicit decision NOT to do something (e.g. decided against raising the pool, decided
-      not to kill queries), however it is worded;
-    check: looking at something to learn or rule something out;
-    housekeeping: acknowledging a page, assigning roles, status updates, setting monitoring, closing.
-  For each check, decides_step: the number of the runbook step the check serves, by telling whether
-  that step's condition holds or whether its action is safe to take. A check on the kind of database
-  serves the read-replica and primary steps; a check on whether any service or job is holding or
-  leaking connections (its sessions, its call volume, its schedule) serves the step about services
-  leaking connections; checking the standby before failing over serves the failover step. 0 if it
-  serves no step, and 0 for every action that is not a check.
-  For each action, blast_radius: what the action could break if taken, ONLY when someone in the record
-  states that risk (e.g. "a failover now can strand in-flight settlements"), with the ids that state it;
-  otherwise empty. Put the risk only on the action that would cause it (the failover), never on actions
-  that avoided or delayed it (holding the failover, asking for approval). Never infer a risk nobody
-  stated.
-- failing: one sentence on what was failing (context for the step checks)."""
+def prompt_text(name: str) -> str:
+    """One prompt as written in its file, placeholders unfilled."""
+    return (PROMPTS_DIR / f"{name}.md").read_text().rstrip("\n")
+
+
+def prompt(name: str) -> str:
+    """One prompt with the team's lists filled in. An unknown placeholder raises."""
+    return re.sub(r"\{(\w+)\}", lambda m: _PLACEHOLDERS[m.group(1)], prompt_text(name))
+
+
+def prompt_hashes() -> dict[str, str]:
+    """A short hash of each prompt file, saved with every walk."""
+    return {n: llm.stable_hash(prompt_text(n))[:8] for n in PROMPT_NAMES}
+
+
 
 _SIGNAL = {"type": "object", "additionalProperties": False,
            "required": ["signal", "kpi", "ci", "baseline", "at_trigger", "threshold", "first_moved", "evidence"],
@@ -191,7 +166,7 @@ RECONSTRUCT_SCHEMA = {
         "assets": {"type": "array", "items": {"type": "object", "additionalProperties": False,
                    "required": ["ci", "type"],
                    "properties": {"ci": {"type": "string"},
-                                  "type": {"type": "string", "enum": ["service", "database", "job", "other"]}}}},
+                                  "type": {"type": "string", "enum": ASSET_TYPES}}}},
         "contradictions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
                            "required": ["record", "ci", "says", "evidence_shows", "affects_step", "evidence"],
                            "properties": {"record": {"type": "string", "enum": ["catalog", "runbook"]},
@@ -213,34 +188,6 @@ RECONSTRUCT_SCHEMA = {
     },
 }
 
-STEP_SYSTEM = """You check one step of the team's runbook against what the team actually did in one past incident.
-You get the step, the numbered action log already reconstructed, and the record (every line has an id).
-Decide the verdict:
-- followed: the team did what the step says, when it applied;
-- followed_with_condition: the team did what the step says, but only after meeting a condition the
-  runbook does not have (an approval, a wait, a time window);
-- followed_late: did it, but a cited entry (a person or an incident review) says it was late;
-- checked_not_needed: the step's condition was looked at and did not hold;
-- not_applicable: the step's condition did not hold and nobody needed to check;
-- skipped: the condition held, the team did not do it, and took no other action in its place;
-- done_differently: the condition held and the team took a different action in its place.
-Then:
-- actions: the action-log numbers (1-based) that belong to this step, including the checks that
-  decided whether it applied and any decision NOT to do what this step says (e.g. a decision not to
-  raise or restart a pool belongs to the pool step); empty if none.
-- at: when this step happened (HH:MM:SS of its first action or of the decision about it); empty if
-  nothing in the record touches it.
-- deliberate: for followed_with_condition, skipped, followed_late or done_differently: deliberate
-  (someone gave a reason), mistake (an incident review says so) or unclear; otherwise not_a_deviation.
-- condition: ONLY for a deliberate deviation, the circumstance under which the team acted differently,
-  a short phrase of at most 12 words (e.g. "inside the settlement window"); else empty.
-- required_approval: any approval the team waited for (e.g. "treasury-ops"); else empty.
-- why: the reason only if a cited entry states it, in one sentence; else empty. why_evidence: its ids.
-- runbook_issue: if this incident shows the step itself is wrong, out of order, or missing a condition,
-  one sentence stating only what the record shows; no further recommendation the record does not
-  support (e.g. do not add "and it should say how to get approval quickly" unless someone said so);
-  else empty. Judge the procedure, not the team.
-- evidence: the one to three entry ids that best prove the verdict."""
 
 STEP_SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -255,25 +202,6 @@ STEP_SCHEMA = {
     },
 }
 
-OUTCOME_SYSTEM = """You record how one past incident ended, in the same terms as how it started. Keep every text
-field short; cite at most three entries per item; write "not in the record" when the record does not
-show something. Report:
-- signals_at_recovery: the same golden signals as at the trigger (you get them), with their values once
-  the incident was over and when;
-- fix_action: the action-log number (1-based) of the action that resolved it;
-- worked, recovered_at (HH:MM:SS), recovery_minutes (from the alert to recovery);
-- disposition, exactly one of: resolved (the cause itself was fixed); mitigated (the impact was removed
-  but the cause is still open, e.g. traffic failed over away from failing storage while a ticket on the
-  storage is open); monitoring_only (no remediation; the team watched it clear);
-- impact (the incident's blast radius), from the record only: the assets that were hurt and how,
-  each with the signal that shows it (e.g. payment errors at 8% on payments-api); the business impact
-  the record states (e.g. customers seeing failed card payments), or "not in the record"; and the
-  assets the record shows were unaffected (spared). Never estimate counts of customers, transactions
-  or money.
-- follow_ups: ONLY open items the record itself states (a ticket that was opened and not closed, an
-  incident-review finding, an action someone said they would take later), each with the role that
-  owns it (from the fixed list), the asset it concerns, and the entry ids that state it. Never add your
-  own recommendations."""
 
 OUTCOME_SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -311,7 +239,7 @@ def _call(kind: str, task: str, base: str, schema: dict, use_cache: bool, usage:
           prompt_cache: bool = False, model: str | None = None) -> dict:
     """One call: the shared record (cached) first, then this call's task. Records its usage."""
     model = model or config.extractor_model()
-    key = llm.stable_hash({"v": 4, "kind": kind, "model": model, "effort": effort(), "system": COMMON_SYSTEM,
+    key = llm.stable_hash({"v": 4, "kind": kind, "model": model, "effort": effort(), "system": prompt("common"),
                            "base": base, "task": task})
     hit = llm.cache_get("walk", key) if use_cache else None
     if hit:
@@ -320,7 +248,7 @@ def _call(kind: str, task: str, base: str, schema: dict, use_cache: bool, usage:
             usage.append({"kind": kind, "model": model, "from_reply_cache": True, "input": 0, "cache_write": 0,
                           "cache_read": 0, "output": 0, "seconds": 0})
         return hit
-    out, u = llm.json_call_cached(COMMON_SYSTEM, base, task, schema, max_tokens=16000, effort=effort(), model=model,
+    out, u = llm.json_call_cached(prompt("common"), base, task, schema, max_tokens=16000, effort=effort(), model=model,
                                   cache=prompt_cache)
     llm.cache_put("walk", key, out)
     with lock:
@@ -532,7 +460,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     phases = [{"type": d["type"], "until": d["decided_at"][11:19]}
               for d in sorted(src["decisions"], key=lambda d: d["decided_at"])]
     w = {"format": 2, "variant": variant, "models": models, "phases": phases, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
-         "live": not use_cache, "effort": effort(), "started_at": now(), "finished_at": None, "status": "running",
+         "live": not use_cache, "effort": effort(), "prompts": prompt_hashes(), "started_at": now(), "finished_at": None, "status": "running",
          "stage": "reconstructing", "runbook": rb, "entries": items, "recon": None, "steps": [], "outcome": None,
          "problems": [], "calls": 0, "seconds": None}
     _save(w)
@@ -546,7 +474,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
             f"THE RECORD OF {incident_id} ({src['meta']['title']}):\n{record}")
 
     # Reconstruct: trigger, roles, assets, corrections, actions. It also writes the prompt cache.
-    rc = _call("reconstruct", "YOUR TASK:\n" + RECONSTRUCT_SYSTEM, base, RECONSTRUCT_SCHEMA, use_cache, usage, lock,
+    rc = _call("reconstruct", "YOUR TASK:\n" + prompt("reconstruct"), base, RECONSTRUCT_SCHEMA, use_cache, usage, lock,
                model=models["reconstruct"])
     rc["trigger"]["alert"]["evidence"] = _valid(rc["trigger"]["alert"]["evidence"], known, w["problems"], "alert")
     for x in rc["trigger"]["signals"] + rc["roles"] + rc["contradictions"] + rc["actions"]:
@@ -591,8 +519,10 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     w["stage"] = f"checking the {len(rb['steps'])} runbook steps"
     _save(w)
 
+    step_prompt = prompt("step")
+
     def check(step: dict) -> dict:
-        task = (f"YOUR TASK:\n{STEP_SYSTEM}\n\nTHE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}"
+        task = (f"YOUR TASK:\n{step_prompt}\n\nTHE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}"
                 f"\n\nWHAT WAS FAILING: {rc['failing']}\n\nTHE ACTION LOG:\n{actions_text}")
         # Only the step checks share a prefix (the reply format is part of it), so only they use the cache.
         r = _call(f"step{step['n']}", task, base, STEP_SCHEMA, use_cache, usage, lock, prompt_cache=True,
@@ -637,7 +567,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
 
     # Outcome.
     trig = json.dumps(rc["trigger"]["signals"], indent=1)
-    out = _call("outcome", f"YOUR TASK:\n{OUTCOME_SYSTEM}\n\nTHE SIGNALS AT THE TRIGGER:\n{trig}\n\nTHE ACTION LOG:\n"
+    out = _call("outcome", f"YOUR TASK:\n{prompt('outcome')}\n\nTHE SIGNALS AT THE TRIGGER:\n{trig}\n\nTHE ACTION LOG:\n"
                 f"{actions_text}", base, OUTCOME_SCHEMA, use_cache, usage, lock, model=models["outcome"])
     for x in out["signals_at_recovery"] + out["follow_ups"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "outcome")
@@ -798,7 +728,7 @@ def annotated(w: dict) -> dict:
         "format": 2,
         "incident": w["incident"], "title": w.get("title"),
         "runbook": {"title": w["runbook"]["title"], "version": w["runbook"]["version"]},
-        "walked_by": w.get("models") or w.get("model"), "effort": w.get("effort"), "walked_at": w.get("finished_at") or w.get("started_at"),
+        "walked_by": w.get("models") or w.get("model"), "effort": w.get("effort"), "prompts": w.get("prompts"), "walked_at": w.get("finished_at") or w.get("started_at"),
         "status": "proposed" if w.get("status") == "done" else w.get("status"),
         "trigger": ({"alert": {**trigger["alert"], "at": _hms(trigger["alert"]["at"]),
                                "evidence": _ev(trigger["alert"]["evidence"], by_id)},

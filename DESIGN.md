@@ -392,6 +392,25 @@ resolved.
 The extractor stays per incident. Merging the walks into one picture per step, with patterns and
 boundaries, is the curator's job.
 
+#### Where the prompts and the team's lists live (decided)
+
+- **The prompts are Markdown files,** one per call, in `engine/lore/prompts/walk/` (`common.md`,
+  `reconstruct.md`, `step.md`, `outcome.md`). They are prose: read, edited and reviewed as documents, and
+  a diff shows only the wording that changed. Not YAML, which is poor for long prose.
+- **The team's own lists are data, in a per-team YAML file** (`seed/team.yaml`): the roles, the
+  signals and the asset types. The prompts name them by placeholder (`{signals}`) and the walk fills
+  them in at run time, and the reply schemas take their allowed values from the same file. Pointing the
+  walk at another team means another `team.yaml`, not an edit to a prompt or to code.
+- **The reply schemas and the code rules stay in code:** a schema is a contract with the code that
+  reads the reply, so changing a field means changing code anyway.
+- **Every walk records which prompts made it:** a short hash of each prompt file is saved with the
+  walk, so two walks can be compared knowing whether the prompts changed between them. The reply cache
+  is keyed on the prompt text, so editing a prompt forces fresh calls.
+- **Two tests guard them:** every placeholder in a prompt is filled; and a lint lists words from the
+  test incidents (payments, treasury, failover, settlement, ...) that appear in a prompt, so that
+  domain knowledge comes from the runbook, the catalog and the team file, never from the prompt. The
+  lint is expected to fail until the prompts are tuned; it then has to pass.
+
 ### The bar for a rule
 
 The curator sorts what it finds across the walks into three levels, and always say which test was
