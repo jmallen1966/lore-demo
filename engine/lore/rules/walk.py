@@ -115,7 +115,9 @@ record does not show something, write "not in the record". Keep every text field
   explicit decisions not to do something; declaring the incident; housekeeping. Not general
   discussion. Give each a kind:
     change: it changes something or commits the team: an action on a system, declaring the incident,
-      paging, asking for or giving an approval, a call such as a hold, a decision not to act, a ticket;
+      paging, asking for or giving an approval, a call such as a hold, a ticket;
+    no_action: an explicit decision NOT to do something (e.g. decided against raising the pool, decided
+      not to kill queries), however it is worded;
     check: looking at something to learn or rule something out;
     housekeeping: acknowledging a page, assigning roles, status updates, setting monitoring, closing.
 - failing: one sentence on what was failing (context for the step checks)."""
@@ -157,7 +159,7 @@ RECONSTRUCT_SCHEMA = {
         "actions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
                     "required": ["at", "kind", "actor_role", "actor_name", "verb", "object", "result", "evidence"],
                     "properties": {"at": {"type": "string", "description": "HH:MM:SS"},
-                                   "kind": {"type": "string", "enum": ["change", "check", "housekeeping"]},
+                                   "kind": {"type": "string", "enum": ["change", "no_action", "check", "housekeeping"]},
                                    "actor_role": {"type": "string", "enum": ROLES},
                                    "actor_name": {"type": "string"}, "verb": {"type": "string"},
                                    "object": {"type": "string"}, "result": {"type": "string"},
@@ -190,7 +192,9 @@ Then:
 - required_approval: any approval the team waited for (e.g. "treasury-ops"); else empty.
 - why: the reason only if a cited entry states it, in one sentence; else empty. why_evidence: its ids.
 - runbook_issue: if this incident shows the step itself is wrong, out of order, or missing a condition,
-  one sentence; else empty. Judge the procedure, not the team.
+  one sentence stating only what the record shows; no further recommendation the record does not
+  support (e.g. do not add "and it should say how to get approval quickly" unless someone said so);
+  else empty. Judge the procedure, not the team.
 - evidence: the one to three entry ids that best prove the verdict."""
 
 STEP_SCHEMA = {
@@ -455,7 +459,7 @@ def annotated(w: dict) -> dict:
     # A decision not to act that no step claimed goes to the runbook step whose text shares its subject.
     claimed = {n for r in w["steps"] for n in r["actions"]}
     for a in actions:
-        if a["n"] in claimed or not re.match(r"(decided|chose|declined) not to|did not", (a["verb"] or "").lower()):
+        if a["n"] in claimed or a.get("kind") != "no_action":
             continue
         subject = _words(f"{a['verb']} {a['object']}")
         # A decision not to act most likely concerns a step the team did not carry out as written.
@@ -485,7 +489,7 @@ def annotated(w: dict) -> dict:
         for a in actions:
             if a["n"] in covered:
                 continue
-            if a.get("kind", "change") == "change":
+            if a.get("kind", "change") in ("change", "no_action"):
                 steps.append({"label": "new", "runbook_step": None, "name": f"{a['verb']} {a['object']}".strip(),
                               "runbook_says": None, "at": a["at"], "judgement": None, "actions": [act(a)],
                               "corrections": [], "evidence": [], "checks": []})

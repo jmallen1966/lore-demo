@@ -209,10 +209,9 @@ That is eight model calls per incident.
 The output is saved **in the lake, beside the incident it came from**
 (`s3://lore-demo/walks/<incident>.json`), so the record and its interpretation live together.
 
-**On screen** the walk has two panels: in the centre, **the walk** in time order (phases, actions and
-decisions with who and when, each tagged with its runbook step or "not in the runbook", deviations with
-their attributed quotes inline, then the resolution); on the right, **the output exactly as saved**,
-rendered as a document, with a toggle to see the raw saved JSON.
+**On screen** the walk takes the full screen: the output's sections rendered in order (trigger, roles,
+assets, steps with their actions, outcome, runbook issues), with where it is saved shown in the header.
+There is no separate panel for the saved JSON.
 
 **The output's sections** (agreed: 1 to 7).
 
@@ -292,7 +291,8 @@ rendered as a document, with a toggle to see the raw saved JSON.
    - **Actions the runbook does not cover are sorted by kind.** An action that **changes something**
      (an action on a system, a page, an approval asked for or given, a call such as a hold, a decision
      not to act, a ticket) becomes a **new** step of its own: a candidate change to the runbook. A
-     **decision not to act** belongs to the runbook step it concerns (deciding not to restart the pool
+     **decision not to act** is its own kind of action (alongside change, check and housekeeping), so it
+     is recognised by its label, not by its wording; it belongs to the runbook step it concerns (deciding not to restart the pool
      belongs to the pool step) and is a new step only when no runbook step concerns it (deciding not
      to kill long queries). **Routine
      checks** and **housekeeping** (acknowledging the page, assigning roles, setting monitoring, closing
@@ -331,7 +331,8 @@ checks it; a correction whose quote is not in the record is dropped. Each correc
 step it affects (here, step 3 must not be applied).
 
 **Runbook issues** are findings about the procedure itself: a step that is wrong, in the wrong order,
-or missing a condition. For example, a degraded primary is still a primary, so steps 4 and 5 both
+or missing a condition. They state only what the record shows about the step, never a further
+recommendation the record does not support. For example, a degraded primary is still a primary, so steps 4 and 5 both
 apply, and step 4 (raise the pool) would make things worse. Each issue is one sentence, linked to the
 steps involved, with its evidence. They are kept apart from corrections, which are only about facts.
 

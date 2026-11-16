@@ -95,17 +95,12 @@ export default function WalkScreen() {
       {!inc && <p className="lede">Choose an incident to walk. The page starts clear, so nothing from a previous incident is on screen.</p>}
       {d?.old_format && <div className="notice">This walk was saved in the earlier format. Delete it and walk it again to see it in the new sections.</div>}
       {d && !d.old_format && (
-        <div className="walk2">
-          <div className="walkcol">
-            {!o || !o.trigger ? <div className="muted">{running ? "Reconstructing the trigger, roles, assets and actions…" : "Not walked yet."}</div>
-              : <Document o={o} running={running} stage={d.stage} />}
+        <div className="walkfull">
+          <div className="muted" style={{ marginBottom: 6 }}>
+            {d.saved ? <>Saved to <code>{d.saved_to}</code></> : running ? "Not saved yet: building as the walk runs" : "Not saved"}
           </div>
-          <div className="outpanel">
-            <div className="outhead">
-              <div><strong>The output, as saved</strong> {d.saved ? <>· <code>{d.saved_to}</code></> : <span className="muted">· not saved yet{running ? ": building as the walk runs" : ""}</span>}</div>
-            </div>
-            {o ? <pre className="json">{JSON.stringify(o, null, 2)}</pre> : <div className="muted" style={{ padding: 12 }}>Nothing yet.</div>}
-          </div>
+          {!o || !o.trigger ? <div className="muted">{running ? "Reconstructing the trigger, roles, assets and actions…" : "Not walked yet."}</div>
+            : <Document o={o} running={running} stage={d.stage} />}
         </div>
       )}
     </>
