@@ -120,6 +120,11 @@ record does not show something, write "not in the record". Keep every text field
       not to kill queries), however it is worded;
     check: looking at something to learn or rule something out;
     housekeeping: acknowledging a page, assigning roles, status updates, setting monitoring, closing.
+  For each action, blast_radius: what the action could break if taken, ONLY when someone in the record
+  states that risk (e.g. "a failover now can strand in-flight settlements"), with the ids that state it;
+  otherwise empty. Put the risk only on the action that would cause it (the failover), never on actions
+  that avoided or delayed it (holding the failover, asking for approval). Never infer a risk nobody
+  stated.
 - failing: one sentence on what was failing (context for the step checks)."""
 
 _SIGNAL = {"type": "object", "additionalProperties": False,
@@ -157,12 +162,14 @@ RECONSTRUCT_SCHEMA = {
                                           "evidence_shows": {"type": "string"},
                                           "affects_step": {"type": "integer"}, "evidence": IDS}}},
         "actions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                    "required": ["at", "kind", "actor_role", "actor_name", "verb", "object", "result", "evidence"],
+                    "required": ["at", "kind", "actor_role", "actor_name", "verb", "object", "result", "blast_radius",
+                                 "blast_radius_evidence", "evidence"],
                     "properties": {"at": {"type": "string", "description": "HH:MM:SS"},
                                    "kind": {"type": "string", "enum": ["change", "no_action", "check", "housekeeping"]},
                                    "actor_role": {"type": "string", "enum": ROLES},
                                    "actor_name": {"type": "string"}, "verb": {"type": "string"},
                                    "object": {"type": "string"}, "result": {"type": "string"},
+                                   "blast_radius": {"type": "string"}, "blast_radius_evidence": IDS,
                                    "evidence": IDS}}},
         "failing": {"type": "string"},
     },
@@ -220,6 +227,11 @@ show something. Report:
 - disposition, exactly one of: resolved (the cause itself was fixed); mitigated (the impact was removed
   but the cause is still open, e.g. traffic failed over away from failing storage while a ticket on the
   storage is open); monitoring_only (no remediation; the team watched it clear);
+- impact (the incident's blast radius), from the record only: the assets that were hurt and how,
+  each with the signal that shows it (e.g. payment errors at 8% on payments-api); the business impact
+  the record states (e.g. customers seeing failed card payments), or "not in the record"; and the
+  assets the record shows were unaffected (spared). Never estimate counts of customers, transactions
+  or money.
 - follow_ups: ONLY open items the record itself states (a ticket that was opened and not closed, an
   incident-review finding, an action someone said they would take later), each with the role that
   owns it (from the fixed list), the asset it concerns, and the entry ids that state it. Never add your
@@ -227,9 +239,20 @@ show something. Report:
 
 OUTCOME_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["signals_at_recovery", "fix_action", "worked", "recovered_at", "recovery_minutes", "disposition",
-                 "follow_ups"],
+    "required": ["impact", "signals_at_recovery", "fix_action", "worked", "recovered_at", "recovery_minutes",
+                 "disposition", "follow_ups"],
     "properties": {
+        "impact": {"type": "object", "additionalProperties": False,
+                   "required": ["hurt", "business", "business_evidence", "spared"],
+                   "properties": {
+                       "hurt": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                "required": ["ci", "how", "evidence"],
+                                "properties": {"ci": {"type": "string"}, "how": {"type": "string"}, "evidence": IDS}}},
+                       "business": {"type": "string"}, "business_evidence": IDS,
+                       "spared": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                  "required": ["ci", "evidence"],
+                                  "properties": {"ci": {"type": "string"}, "evidence": IDS}}}}},
+
         "signals_at_recovery": {"type": "array", "items": {"type": "object", "additionalProperties": False,
                                 "required": ["signal", "kpi", "ci", "value", "at", "evidence"],
                                 "properties": {"signal": {"type": "string", "enum": SIGNALS}, "kpi": {"type": "string"},
@@ -248,7 +271,7 @@ OUTCOME_SCHEMA = {
 
 def _call(kind: str, system: str, user: str, schema: dict, use_cache: bool = True) -> dict:
     model = config.extractor_model()
-    key = llm.stable_hash({"v": 2, "kind": kind, "model": model, "effort": effort(), "system": system, "user": user})
+    key = llm.stable_hash({"v": 3, "kind": kind, "model": model, "effort": effort(), "system": system, "user": user})
     hit = llm.cache_get("walk", key) if use_cache else None
     if hit:
         llm.note_cache_hit()
@@ -341,6 +364,11 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     rc["trigger"]["alert"]["evidence"] = _valid(rc["trigger"]["alert"]["evidence"], known, w["problems"], "alert")
     for x in rc["trigger"]["signals"] + rc["roles"] + rc["contradictions"] + rc["actions"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "reconstruct")
+    for a in rc["actions"]:
+        a["blast_radius_evidence"] = _valid(a["blast_radius_evidence"], known, w["problems"], "action risk")
+        if a["blast_radius"] and not a["blast_radius_evidence"]:
+            w["problems"].append(f"action risk dropped: no entry states it: {a['blast_radius']}")
+            a["blast_radius"] = ""
     for i, a in enumerate(rc["actions"], start=1):
         a["n"], a["at"] = i, _hms(a["at"])
     rc["actions"].sort(key=lambda a: a["at"])
@@ -406,6 +434,13 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
             w["problems"].append(f"follow-up dropped: no entry states it: {f['what']}")
     out["follow_ups"] = stated
     out["recovered_at"] = _hms(out["recovered_at"])
+    imp = out["impact"]
+    for x in imp["hurt"] + imp["spared"]:
+        x["evidence"] = _valid(x["evidence"], known, w["problems"], "impact")
+    imp["business_evidence"] = _valid(imp["business_evidence"], known, w["problems"], "impact")
+    imp["hurt"] = [x for x in imp["hurt"] if x["evidence"]]
+    imp["spared"] = [x for x in imp["spared"] if x["evidence"]]
+
     w["outcome"] = out
     w["status"], w["stage"], w["finished_at"] = "done", "done", now()
     w["seconds"] = round(time.monotonic() - t0, 1)
@@ -435,7 +470,9 @@ def annotated(w: dict) -> dict:
     cat = _catalog_index(src_catalog)
 
     def act(a: dict) -> dict:
-        return {"at": a["at"], "kind": a.get("kind", "change"),
+        risk = ({"risk": a["blast_radius"], "evidence": _ev(a.get("blast_radius_evidence", []), by_id)}
+                if a.get("blast_radius") else None)
+        return {"at": a["at"], "kind": a.get("kind", "change"), "blast_radius": risk,
                 "actor": {"role": a["actor_role"], "name": a["actor_name"] or None},
                 "verb": a["verb"], "object": a["object"], "result": a["result"], "evidence": _ev(a["evidence"], by_id)}
 
@@ -528,6 +565,21 @@ def annotated(w: dict) -> dict:
                                                  x["verb"] == actions[out["fix_action"] - 1]["verb"]
                                                  for x in s["actions"])), None)
     trigger = rc.get("trigger")
+    imp = (out or {}).get("impact")
+    blast = None
+    if imp:
+        start = _hms(trigger["alert"]["at"]) if trigger else ""
+        end = out["recovered_at"] if out else ""
+        minutes = None
+        if start and end:
+            sh, sm, ss = (int(x) for x in start.split(":"))
+            eh, em, es = (int(x) for x in end.split(":"))
+            minutes = round(((eh * 3600 + em * 60 + es) - (sh * 3600 + sm * 60 + ss)) / 60)
+        blast = {"hurt": [{"ci": x["ci"], "how": x["how"], "evidence": _ev(x["evidence"], by_id)} for x in imp["hurt"]],
+                 "business": imp["business"] or "not in the record",
+                 "business_evidence": _ev(imp["business_evidence"], by_id),
+                 "duration": {"from": start or None, "to": end or None, "minutes": minutes},
+                 "spared": [{"ci": x["ci"], "evidence": _ev(x["evidence"], by_id)} for x in imp["spared"]]}
     return {
         "format": 2,
         "incident": w["incident"], "title": w.get("title"),
@@ -538,6 +590,7 @@ def annotated(w: dict) -> dict:
                                "evidence": _ev(trigger["alert"]["evidence"], by_id)},
                      "signals": [{**s, "evidence": _ev(s["evidence"], by_id)} for s in trigger["signals"]],
                      "lead": trigger["lead"]} if trigger else None),
+        "blast_radius": blast,
         "roles": [{"role": r["role"], "team": r["team"], "name": r["name"] or None, "identifier": "not available"}
                   for r in rc.get("roles", [])],
         "assets": assets,

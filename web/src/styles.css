@@ -264,3 +264,4 @@ table.acts { margin: 6px 0; }
 .ostep.investigation { border-left-color: var(--line); background: #fbfbfb; }
 .walkfull { max-width: 1400px; }
 .walkfull .outdoc { padding: 0; }
+.risk { color: var(--mismatch); font-size: 12px; margin-top: 2px; }

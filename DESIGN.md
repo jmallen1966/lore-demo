@@ -213,7 +213,7 @@ The output is saved **in the lake, beside the incident it came from**
 assets, steps with their actions, outcome, runbook issues), with where it is saved shown in the header.
 There is no separate panel for the saved JSON.
 
-**The output's sections** (agreed: 1 to 7).
+**The output's sections** (agreed: 1 to 8).
 
 1. **Trigger.** What told the team something was wrong: the incident's signature, so a later incident
    can be recognised as "like this one". It records what fired, never why; the cause belongs elsewhere.
@@ -322,6 +322,18 @@ There is no separate panel for the saved JSON.
 7. **Runbook issues.** Findings about the procedure itself, as defined above, each pointing to the
    steps involved (INC-004: step 4 also matches a degraded primary; step 5 lacks the treasury
    condition).
+
+8. **Blast radius**, in two parts, both from the record only:
+   - **The incident's blast radius**, a short section placed after the trigger as its mirror: what was
+     hurt and how (assets impacted, with the signal that shows it, such as payment errors at 8% on
+     payments-api), the business impact the record states (customers seeing failed card payments), how
+     long the impact lasted (from the alert to recovery), and what was spared (assets the record shows
+     unaffected, such as the read replica). Counts the record does not give (customers, transactions,
+     money) are "not in the record", never estimated.
+   - **An action's blast radius**, an optional field on an action: what the action could break if taken,
+     filled only when someone in the record states the risk (Priya: a failover now "can strand
+     in-flight settlements"), never inferred. It is the reason a step needs an approval or a guardrail,
+     and what a briefing will use to explain that reason to an agent.
 
 **Corrections to the records** are only facts the written sources state wrongly about the systems or
 the people, such as the catalog listing ledger-db-2 as a read replica when it is the primary. The

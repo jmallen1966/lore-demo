@@ -3,7 +3,8 @@ import { post } from "../api";
 import { ErrorNote, useData } from "../components";
 
 type Ev = { id: string; at: string; source: string; who: string; text: string };
-type Action = { at: string; actor: { role: string; name: string | null }; verb: string; object: string; result: string; evidence: Ev[] };
+type Action = { at: string; kind?: string; actor: { role: string; name: string | null }; verb: string; object: string; result: string;
+  blast_radius: { risk: string; evidence: Ev[] } | null; evidence: Ev[] };
 type Step = {
   order: number; label: string; runbook_step: number | null; name: string; runbook_says: string | null; at: string | null;
   not_used?: boolean;
@@ -19,6 +20,8 @@ type Output = {
   format: number; incident: string; title: string; runbook: { title: string; version: string }; walked_by: string; effort: string;
   walked_at: string; status: string;
   trigger: { alert: { name: string; source: string; at: string; condition: string; ci: string; evidence: Ev[] }; signals: Signal[]; lead: string } | null;
+  blast_radius: { hurt: { ci: string; how: string; evidence: Ev[] }[]; business: string; business_evidence: Ev[];
+    duration: { from: string | null; to: string | null; minutes: number | null }; spared: { ci: string; evidence: Ev[] }[] } | null;
   roles: { role: string; team: string; name: string | null; identifier: string }[];
   assets: { ci: string; type: string; catalog_role: string | null; owner: string | null; in_catalog: boolean }[];
   steps: Step[];
@@ -132,6 +135,15 @@ function Document({ o, running, stage }: { o: Output; running: boolean; stage?: 
         <div><strong>Moved first:</strong> {o.trigger.lead}</div>
       </>}
 
+      <h3>Blast radius of the incident</h3>
+      {o.blast_radius ? <>
+        <table className="small"><thead><tr><th>Hurt</th><th>How</th></tr></thead>
+          <tbody>{o.blast_radius.hurt.map((h, n) => <tr key={n}><td><code>{h.ci}</code></td><td>{h.how}</td></tr>)}</tbody></table>
+        <div><strong>Business impact:</strong> {o.blast_radius.business}</div>
+        <div><strong>For:</strong> {o.blast_radius.duration.minutes !== null ? `${o.blast_radius.duration.minutes} minutes (${o.blast_radius.duration.from} to ${o.blast_radius.duration.to})` : "not known yet"}</div>
+        <div><strong>Spared:</strong> {o.blast_radius.spared.length ? o.blast_radius.spared.map((x) => x.ci).join(", ") : "none recorded"}</div>
+      </> : <div className="muted">Not yet.</div>}
+
       <h3>2. Roles</h3>
       <table className="small"><thead><tr><th>Role</th><th>Team</th><th>Filled by</th><th>Identifier</th></tr></thead>
         <tbody>{o.roles.map((r, n) => <tr key={n}><td>{role(r.role)}</td><td>{r.team}</td><td>{r.name || <span className="muted">no person named</span>}</td><td className="muted">{r.identifier}</td></tr>)}</tbody></table>
@@ -161,7 +173,8 @@ function Document({ o, running, stage }: { o: Output; running: boolean; stage?: 
           {s.actions.length > 0 && (
             <table className="small acts"><thead><tr><th>At</th><th>Actor</th><th>Verb</th><th>Object</th><th>Result</th></tr></thead>
               <tbody>{s.actions.map((a, n) => (
-                <tr key={n}><td>{a.at}</td><td>{role(a.actor.role)}{a.actor.name ? ` (${a.actor.name})` : ""}</td><td>{a.verb}</td><td>{a.object}</td><td>{a.result}</td></tr>
+                <tr key={n}><td>{a.at}</td><td>{role(a.actor.role)}{a.actor.name ? ` (${a.actor.name})` : ""}</td><td>{a.verb}</td><td>{a.object}</td>
+                  <td>{a.result}{a.blast_radius && <div className="risk">Blast radius: {a.blast_radius.risk}{a.blast_radius.evidence[0] ? ` (${a.blast_radius.evidence[0].who}, ${a.blast_radius.evidence[0].at})` : ""}</div>}</td></tr>
               ))}</tbody></table>
           )}
           {s.corrections.map((c, n) => <div key={n} className="corrline">Correction to the {c.record} for <code>{c.ci}</code>: it says {c.says}; the evidence shows {c.evidence_shows}.</div>)}
