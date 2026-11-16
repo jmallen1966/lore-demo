@@ -102,14 +102,19 @@ PRICES_BY_MODEL = {
 PRICES = PRICES_BY_MODEL["claude-opus-5-5"]
 
 
+DEFAULT_MODELS = {"reconstruct": "claude-sonnet-5-5", "steps": "claude-haiku-5-5", "outcome": "claude-sonnet-5-5"}
+
+
 def models_for(variant: str | None) -> dict[str, str]:
-    """Which model runs each part of a walk. The default is Opus throughout."""
-    if variant == "cheap":
-        return {"reconstruct": "claude-sonnet-5-5", "steps": "claude-haiku-5-5", "outcome": "claude-sonnet-5-5"}
+    """Which model runs each part of a walk. Decided: Sonnet 5.5 for reconstruct and outcome, Haiku 5.5 for
+    the step checks (DESIGN.md, "Which model does what"). Overridable with LORE_WALK_MODEL_RECONSTRUCT,
+    LORE_WALK_MODEL_STEPS and LORE_WALK_MODEL_OUTCOME. Variants exist for side-by-side tests."""
+    if variant == "opus":
+        m = "claude-opus-5-5"
+        return {"reconstruct": m, "steps": m, "outcome": m}
     if variant == "sonnet":
         return {"reconstruct": "claude-sonnet-5-5", "steps": "claude-sonnet-5-5", "outcome": "claude-sonnet-5-5"}
-    m = config.extractor_model()
-    return {"reconstruct": m, "steps": m, "outcome": m}
+    return {k: config.env(f"LORE_WALK_MODEL_{k.upper()}", v) for k, v in DEFAULT_MODELS.items()}
 SIGNALS = ["latency", "traffic", "errors", "saturation"]
 ROLES = ["incident_commander", "sre_on_call", "sre", "senior_sre", "dba_on_call", "approver",
          "communications_support", "automation", "other"]
@@ -667,7 +672,7 @@ def annotated(w: dict) -> dict:
         "format": 2,
         "incident": w["incident"], "title": w.get("title"),
         "runbook": {"title": w["runbook"]["title"], "version": w["runbook"]["version"]},
-        "walked_by": w.get("model"), "effort": w.get("effort"), "walked_at": w.get("finished_at") or w.get("started_at"),
+        "walked_by": w.get("models") or w.get("model"), "effort": w.get("effort"), "walked_at": w.get("finished_at") or w.get("started_at"),
         "status": "proposed" if w.get("status") == "done" else w.get("status"),
         "trigger": ({"alert": {**trigger["alert"], "at": _hms(trigger["alert"]["at"]),
                                "evidence": _ev(trigger["alert"]["evidence"], by_id)},

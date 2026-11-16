@@ -17,7 +17,7 @@ type Step = {
 type Signal = { signal: string; kpi: string; ci: string; baseline?: string; at_trigger?: string; threshold?: string;
   first_moved?: string; value?: string; at?: string; evidence: Ev[] };
 type Output = {
-  format: number; incident: string; title: string; runbook: { title: string; version: string }; walked_by: string; effort: string;
+  format: number; incident: string; title: string; runbook: { title: string; version: string }; walked_by: string | Record<string, string>; effort: string;
   walked_at: string; status: string;
   trigger: { alert: { name: string; source: string; at: string; condition: string; ci: string; evidence: Ev[] }; signals: Signal[]; lead: string } | null;
   blast_radius: { hurt: { ci: string; how: string; evidence: Ev[] }[]; business: string; business_evidence: Ev[];
@@ -147,7 +147,7 @@ function SignalsTable({ rows, recovery }: { rows: Signal[]; recovery?: boolean }
 function Document({ o, running, stage }: { o: Output; running: boolean; stage?: string }) {
   return (
     <div className="outdoc">
-      <div className="muted">{o.incident} · {o.title} · {o.runbook.title} · walked by {o.walked_by} (effort {o.effort}) · status <strong>{o.status}</strong></div>
+      <div className="muted">{o.incident} · {o.title} · {o.runbook.title} · walked by {typeof o.walked_by === "string" ? o.walked_by : Object.entries(o.walked_by).map(([k, v]) => `${k}: ${v}`).join(", ")} (effort {o.effort}) · status <strong>{o.status}</strong></div>
 
       <h3>1. Trigger</h3>
       {o.trigger && <>

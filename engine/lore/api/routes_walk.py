@@ -24,7 +24,9 @@ def walk_list() -> dict:
         w = walk.load(inc)
         rows.append({"id": inc, "title": meta["title"], "date": meta["start"][:10],
                      "status": w["status"] if w else "not walked", "running": inc in _running})
-    return {"incidents": rows, "model": walk.config.extractor_model(), "effort": walk.effort()}
+    m = walk.models_for(None)
+    return {"incidents": rows, "model": f"{m['reconstruct']} (reconstruct, outcome) · {m['steps']} (step checks)",
+            "effort": walk.effort()}
 
 
 @app.get("/api/walk/{incident_id}")

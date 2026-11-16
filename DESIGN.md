@@ -415,7 +415,7 @@ outcome. They all read the same record, so the walk is built to pay for it once:
    cache, output tokens (thinking included) and time; with the walk's totals and estimated cost shown
    on screen.
 
-**Which model does what** (proposed; pending the comparison below):
+**Which model does what** (decided after the comparison below):
 
 - **Walks are built by cheaper models:** Claude Sonnet 5.5 for the reconstruct and outcome passes, Claude
   Haiku 5.5 for the six step checks. All the code checks stay (ids, word-for-word quotes, names in the
@@ -430,6 +430,13 @@ outcome. They all read the same record, so the walk is built to pay for it once:
   field by field, with the Opus walks: step verdicts, deliberate or mistake, conditions, approvals,
   quoted reasons, the action chain, new steps, corrections, runbook issues, follow-ups, blast radius,
   outcome, cost and time. Switch only if they match on what matters.
+- **Result.** After tightening three definitions, Sonnet 5.5 + Haiku 5.5 matched Opus on everything that
+  becomes a rule (the step 5 verdict, condition, approval and quoted reason; step 1; the SRE on call;
+  runbook issues; outcome) at $0.07 to $0.08 and about 34 seconds a walk, against about $0.33 and 80
+  seconds on Opus. Known gaps: a thinner action chain (the reconstruct pass leaves out some intermediate
+  actions) and an occasional skipped / done-differently disagreement. Sonnet for the step checks cost
+  more and matched no better. **Decision: walks use Sonnet 5.5 for reconstruct and outcome and Haiku
+  5.5 for the step checks; Opus is used in consolidation.**
 
 ## Gaps in the demo data, for when it is enriched
 
