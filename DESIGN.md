@@ -214,6 +214,99 @@ decisions with who and when, each tagged with its runbook step or "not in the ru
 their attributed quotes inline, then the resolution); on the right, **the output exactly as saved**,
 rendered as a document, with a toggle to see the raw saved JSON.
 
+**The output's sections** (agreed: 1 to 7).
+
+1. **Trigger.** What told the team something was wrong: the incident's signature, so a later incident
+   can be recognised as "like this one". It records what fired, never why; the cause belongs elsewhere.
+   - **The alert:** its name, source, when it fired, the condition it fired on, and the asset.
+   - **The golden signals at the trigger:** latency, traffic, errors and saturation, each filled with
+     the concrete KPI the record has for this service, with the asset, the baseline before the
+     incident, the value at the trigger, the threshold if there is one, and when it first moved.
+   - **What moved first:** the lead indicator, in one line (in INC-004, storage latency, three
+     minutes before the alert).
+   - Every value cites its evidence line. What the record does not show is written as "not in the
+     record", never estimated.
+
+   For now the signals are the four golden signals. Later they may go beyond them (service-specific
+   KPIs), but not in this exercise.
+
+2. **Roles.** Who took part, in what capacity. The section is a plain register: role, team, who filled
+   it (as the record gives the name), and an identifier. It does not repeat what anyone did; each
+   action in the walk names the role that carried it out, and that is where the role is used.
+   - **Rules attach to roles, not people.** People are recorded per incident.
+   - **A fixed list of roles,** so they line up across incidents: incident commander, SRE on call,
+     SRE, senior SRE, DBA on call, approver, communications or support, automation, and "other" with
+     a description.
+   - **Teams with no named person** (treasury-ops approved, nobody named) **and automation** (the alert)
+     are included.
+   - **Identifier:** the record has none yet, so it is "not available". Identifiers will be mocked up
+     when the demo data is enriched.
+
+3. **Assets (CIs).** Like roles, a plain registry, used by reference: each action and step in the walk
+   names the CI it acts on or concerns, and that is where the asset is used. The registry does not say
+   what happened to an asset.
+   - **Each entry:** the CI id, its type (service, database, job), and what the catalog records for it
+     (role, owner).
+   - **The CI id is the catalog name** for now; real CMDB ids will be mocked up when the demo data is
+     enriched.
+   - **Assets the incident involves but the catalog does not list** (such as payments-db-standby) are
+     in the registry, marked "not in the catalog": a CMDB gap worth recording.
+   - **Corrections** (the catalog states a fact wrongly, such as ledger-db-2's role) are recorded where
+     the walk shows the evidence, referencing the CI, not in the registry.
+
+4. **Steps: actions in nouns and verbs.** Each step is a list of actions, and each action is
+   **actor → verb → object → result**:
+   - **actor:** the role from the roles registry (a person, a team or a system), with the person's
+     name as recorded where there is one;
+   - **verb:** what was done;
+   - **object:** the CI or team it was done to, from the registries;
+   - **result:** what happened, in a few words, from the record.
+
+   Above each step's actions sits **one line of judgement**: the verdict (followed, followed with an
+   added condition, late, skipped, done differently, not applicable, checked and not needed),
+   deliberate / mistake / unclear, the condition, the approval, and the reason as an attributed quote.
+   For example: *followed with an added condition · deliberate · inside the settlement window · needs
+   treasury-ops · Priya: "No failover until treasury ops says so."* A step that was not carried out
+   has its line of judgement and no actions.
+
+   Example, INC-004 step 5:
+
+   | Actor | Verb | Object | Result |
+   | --- | --- | --- | --- |
+   | SRE (not recorded) | requested approval | treasury-ops | approved at 17:32 |
+   | Approver (treasury-ops) | approved | failover of payments-db | failover released |
+   | SRE on call (Ravi) | failed over | payments-db → payments-db-standby | errors 8% → 0.3% by 17:41 |
+
+5. **Steps in the order they happened.** The steps form one list, in time order, and each step carries
+   its own actions directly beneath it: the step, its line of judgement, then its actor → verb → object →
+   result actions. There is no separate summary of steps and no separate list of actions.
+   - **Each step is labelled** with its runbook step number, or **"new"** for a step the runbook does not
+     have (with a short name from the extractor).
+   - **A step is placed by when it started.** A step that spans time (the failover, 16:32 to 17:33)
+     stays one step, at its start.
+   - **A decision not to act is a step at the moment it was made** (step 4 skipped at 16:26).
+   - **Runbook steps never touched** (not applicable, never reached) close the same list, in the same
+     format, with their line of judgement and no actions, so every written step is accounted for.
+
+   INC-004 as it ran: recent deploy (step 2, 16:21) · triage (step 1, 16:24) · primary, skipped (step 4,
+   16:26) · degraded primary, followed with an added condition (step 5, 16:32 to 17:33) · ticket to the
+   storage provider (new, 16:49) · escalation, late (step 6, 16:50) · then read replica, not applicable
+   (step 3, never touched).
+
+6. **Outcome.** How it ended, in the same terms as how it started.
+   - **The signals at recovery,** mirroring the trigger: the same golden signals and their values once
+     the incident was over (in INC-004, errors 8% → 0.3% at 17:41), each with its evidence.
+   - **The fix,** as a reference to the step that resolved it (INC-004: step 5, the failover at
+     17:33), not described a second time.
+   - **Recovery time:** from the alert to recovery (INC-004: 81 minutes).
+   - **Disposition:** resolved, mitigated or monitoring only, as defined above.
+   - **Follow-ups:** open items, each with the role that owns it and the CI it concerns (INC-004: the
+     storage ticket · SRE on call · payments-db).
+
+7. **Runbook issues.** Findings about the procedure itself, as defined above, each pointing to the
+   steps involved (INC-004: step 4 also matches a degraded primary; step 5 lacks the treasury
+   condition).
+
 **Corrections to the records** are only facts the written sources state wrongly about the systems or
 the people, such as the catalog listing ledger-db-2 as a read replica when it is the primary. The
 team's judgement or practice is never a correction: it belongs in the step's outcome, condition and

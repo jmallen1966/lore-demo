@@ -255,3 +255,9 @@ tr.touched td { background: var(--accent-soft); }
 .ostep.followed_with_condition { border-left-color: var(--accent); }
 .ob.followed_with_condition { color: var(--accent); border-color: var(--accent); }
 .issueline { color: var(--partial); font-size: 13px; font-weight: 600; }
+.judgement { margin: 4px 0; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 13.5px; }
+table.small th, table.small td { padding: 3px 8px; font-size: 12.5px; }
+table.acts { margin: 6px 0; }
+.ostep.new { border-left-color: var(--partial); }
+.ostep.notused { opacity: 0.75; }
+.walkcol .outdoc { padding: 0; }

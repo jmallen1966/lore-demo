@@ -35,12 +35,16 @@ def walk_get(incident_id: str) -> dict:
     with _lock:
         err = _running.get(incident_id) if incident_id in _running and _running[incident_id] != "running" else None
     if w is None:
-        src = extractor.incident_sources(incident_id)
-        return {"incident": incident_id, "status": "not walked", "runbook": walk.runbook_steps(src["runbook"]),
-                "entries": walk.entries(src), "steps": [], "error": err, "output": None, "saved": False,
+        return {"incident": incident_id, "status": "not walked", "error": err, "output": None, "saved": False,
                 "saved_to": walk.output_location(incident_id)}
+    if w.get("format") != 2:   # saved before the seven-section output; walk it again to see it
+        return {"incident": incident_id, "status": w.get("status"), "old_format": True, "running": incident_id in _running,
+                "error": err, "output": None, "saved": False, "saved_to": walk.output_location(incident_id)}
     saved = walk.load_output(incident_id) if w.get("status") == "done" else None
-    return {**w, "running": incident_id in _running, "error": err,
+    if saved and saved.get("format") != 2:
+        saved = None
+    return {"incident": incident_id, "status": w["status"], "stage": w.get("stage"), "running": incident_id in _running,
+            "error": err, "seconds": w.get("seconds"), "calls": w.get("calls"), "live": w.get("live"),
             "output": saved or walk.annotated(w), "saved": saved is not None,
             "saved_to": walk.output_location(incident_id)}
 

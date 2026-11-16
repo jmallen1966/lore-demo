@@ -1,9 +1,10 @@
-"""The runbook walk (DESIGN.md, "The extractor: walking the runbook").
+"""The runbook walk (DESIGN.md, "The extractor: walking the runbook" and "The output's sections").
 
-One incident, seven steps: pick up the runbook (code); gather the information with an id on every
-entry (code); reconstruct the situation and the action log (1 call); check each runbook step (1 call
-each); reconcile actions against steps (code); decisions and deviations with attribution; fix, outcome
-and disposition (1 call). The walk is saved after every step so the screen can follow it live.
+One incident: pick up the runbook (code); gather the record with an id on every entry (code);
+reconstruct the trigger, roles, assets, corrections and actions (1 call); check each runbook step (1 call
+each); the outcome (1 call). The output has seven sections: trigger, roles, assets, steps in time order
+with actor -> verb -> object -> result actions beneath each, outcome, runbook issues. The walk is saved
+after every stage so the screen can follow it live.
 """
 from __future__ import annotations
 
@@ -84,125 +85,158 @@ def stream_text(items: list[dict]) -> str:
 # ------------------------------------------------------------------ model calls
 
 IDS = {"type": "array", "items": {"type": "string"}}
+SIGNALS = ["latency", "traffic", "errors", "saturation"]
+ROLES = ["incident_commander", "sre_on_call", "sre", "senior_sre", "dba_on_call", "approver",
+         "communications_support", "automation", "other"]
 
-SITUATION_SYSTEM = """You reconstruct what happened in one past incident, from its records, before anyone judges how
-the team followed its runbook. Every line of the record has an id (E-001 …). Cite ids for everything;
-never invent. Report:
-- the situation: what was failing, what the telemetry and chat show about each component involved,
-  recent deploys, the payment error rate;
-- contradictions: ONLY facts that a written record (the service catalog or the runbook) states wrongly
-  about the systems or the people, shown false by the evidence: for example the catalog giving a
-  database the wrong role, or a service the wrong owner. The team choosing to act differently from the
-  runbook is NOT a contradiction; leave that out. For each: "says" is the record's own words, copied
-  exactly (a phrase from the runbook text, or a fragment of the catalog JSON such as
-  "name": "x", "role": "y"); what the evidence shows; and which runbook step it affects (0 if none);
-- the action log: every action the team took on the systems or to involve people (paging, asking for
-  approval, restarting, ending sessions, rolling back, failing over, opening tickets, declaring the
-  incident), each with when, who and what. Not discussion, not checks that changed nothing;
-- who called each recorded team decision (the decision entries), from the chat around it: a person
-  named in the record, a team, or unknown if the record does not say.
-Keep every text field to one short sentence."""
+RECONSTRUCT_SYSTEM = """You reconstruct one past incident from its records, before anyone judges how the team followed its
+runbook. Every line of the record has an id (E-001 …). Cite ids for everything; never invent; when the
+record does not show something, write "not in the record". Keep every text field short. Report:
 
-SITUATION_SCHEMA = {
+- trigger: the alert (name, source, when it fired, the condition it fired on, the asset it fired on) and
+  the four golden signals at the trigger (latency, traffic, errors, saturation). For each signal: the
+  concrete KPI the record has for this service, the asset, the baseline before the incident, the value
+  at the trigger, the threshold if one is stated, and when it first moved. Then, in one line, which
+  signal moved first (the lead indicator). What fired, never why.
+- roles: everyone who took part, as a register: the role (one of the fixed list), the team, and the name
+  exactly as the record gives it. Include teams that acted with no person named (e.g. an approving
+  team) and automation (the monitor or bot that raised the alert).
+- assets: every configuration item the incident involves (services, databases, jobs), by the name the
+  catalog uses, with its type; include assets the catalog does not list (e.g. a standby).
+- contradictions: ONLY facts that the service catalog or the runbook states wrongly about the systems or
+  the people, shown false by the evidence (e.g. the catalog giving a database the wrong role). The team
+  choosing to act differently from the runbook is NOT a contradiction. "says" is the record's own words,
+  copied exactly; say what the evidence shows and which runbook step it affects (0 if none).
+- actions: everything the team did, in time order, as actor → verb → object → result: the actor's role
+  (from your register) and name as recorded ("" if not named); a short verb; the asset or team it was
+  done to; and the result in a few words from the record ("unknown" if the record does not show one).
+  Include: actions on the systems; paging and asking for approval; approvals given; explicit calls a
+  person made (e.g. "called a hold on the failover"); checks that decided whether a runbook step
+  applied (e.g. checked the deploy history); explicit decisions not to do something; declaring the
+  incident. Not general discussion.
+- failing: one sentence on what was failing (context for the step checks)."""
+
+_SIGNAL = {"type": "object", "additionalProperties": False,
+           "required": ["signal", "kpi", "ci", "baseline", "at_trigger", "threshold", "first_moved", "evidence"],
+           "properties": {"signal": {"type": "string", "enum": SIGNALS}, "kpi": {"type": "string"},
+                          "ci": {"type": "string"}, "baseline": {"type": "string"},
+                          "at_trigger": {"type": "string"}, "threshold": {"type": "string"},
+                          "first_moved": {"type": "string"}, "evidence": IDS}}
+
+RECONSTRUCT_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["failing", "components", "deploys", "error_rate", "contradictions", "actions", "decisions"],
+    "required": ["trigger", "roles", "assets", "contradictions", "actions", "failing"],
     "properties": {
-        "failing": {"type": "string"},
-        "components": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                       "required": ["name", "observed", "evidence"],
-                       "properties": {"name": {"type": "string"}, "observed": {"type": "string"}, "evidence": IDS}}},
-        "deploys": {"type": "string"}, "error_rate": {"type": "string"},
+        "trigger": {"type": "object", "additionalProperties": False, "required": ["alert", "signals", "lead"],
+                    "properties": {
+                        "alert": {"type": "object", "additionalProperties": False,
+                                  "required": ["name", "source", "at", "condition", "ci", "evidence"],
+                                  "properties": {"name": {"type": "string"}, "source": {"type": "string"},
+                                                 "at": {"type": "string"}, "condition": {"type": "string"},
+                                                 "ci": {"type": "string"}, "evidence": IDS}},
+                        "signals": {"type": "array", "items": _SIGNAL},
+                        "lead": {"type": "string"}}},
+        "roles": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                  "required": ["role", "team", "name", "evidence"],
+                  "properties": {"role": {"type": "string", "enum": ROLES}, "team": {"type": "string"},
+                                 "name": {"type": "string"}, "evidence": IDS}}},
+        "assets": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                   "required": ["ci", "type"],
+                   "properties": {"ci": {"type": "string"},
+                                  "type": {"type": "string", "enum": ["service", "database", "job", "other"]}}}},
         "contradictions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                           "required": ["record", "says", "evidence_shows", "affects_step", "evidence"],
+                           "required": ["record", "ci", "says", "evidence_shows", "affects_step", "evidence"],
                            "properties": {"record": {"type": "string", "enum": ["catalog", "runbook"]},
-                                          "says": {"type": "string"}, "evidence_shows": {"type": "string"},
+                                          "ci": {"type": "string"}, "says": {"type": "string"},
+                                          "evidence_shows": {"type": "string"},
                                           "affects_step": {"type": "integer"}, "evidence": IDS}}},
         "actions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                    "required": ["at", "who", "what", "evidence"],
-                    "properties": {"at": {"type": "string"}, "who": {"type": "string"}, "what": {"type": "string"},
+                    "required": ["at", "actor_role", "actor_name", "verb", "object", "result", "evidence"],
+                    "properties": {"at": {"type": "string", "description": "HH:MM:SS"},
+                                   "actor_role": {"type": "string", "enum": ROLES},
+                                   "actor_name": {"type": "string"}, "verb": {"type": "string"},
+                                   "object": {"type": "string"}, "result": {"type": "string"},
                                    "evidence": IDS}}},
-        "decisions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                      "required": ["type", "called_by_kind", "called_by", "evidence"],
-                      "properties": {"type": {"type": "string"},
-                                     "called_by_kind": {"type": "string", "enum": ["person", "team", "unknown"]},
-                                     "called_by": {"type": "string"},
-                                     "evidence": IDS}}},
+        "failing": {"type": "string"},
     },
 }
 
 STEP_SYSTEM = """You check one step of the team's runbook against what the team actually did in one past incident.
-You get the step, the situation and the action log already reconstructed, and the record (every line has
-an id). Decide the outcome:
+You get the step, the numbered action log already reconstructed, and the record (every line has an id).
+Decide the verdict:
 - followed: the team did what the step says, when it applied;
 - followed_with_condition: the team did what the step says, but only after meeting a condition the
   runbook does not have (an approval, a wait, a time window);
-- followed_late: did it, but late (say how late and cite the evidence);
+- followed_late: did it, but late;
 - checked_not_needed: the step's condition was looked at and did not hold;
 - not_applicable: the step's condition did not hold and nobody needed to check;
 - skipped: the condition held but the team did not do it;
 - done_differently: the condition held and the team did something else instead.
-Be brief:
-- what: ONE sentence, at most 25 words: the action and, if it matters, when.
-- who: the people involved, by name exactly as the record gives them (e.g. "Ravi (SRE)"), comma
-  separated; a team name if no person is named; nobody else.
-- why: the reason only if a cited entry states it, in one sentence (else empty).
-- condition: ONLY when the deviation is deliberate (someone gave a reason), the
-  circumstance under which the team acted differently, as a short phrase of at most 12 words, e.g.
-  "inside the settlement window" or "the primary is degraded, not overloaded". Never what happened,
-  when it happened, or why: those go in what, when and why. Else empty.
-- required_approval: any approval or person the team waited for (e.g. "treasury-ops"); else empty.
-- evidence: the one to three entry ids that best prove it. No more than three.
-- runbook_issue: if this incident shows the step itself is wrong, in the wrong order relative to
-  another step, or missing a condition, say so in one sentence (e.g. "Step 4 also matches a degraded
-  primary, where raising the pool makes things worse; it should apply only when the primary is
-  healthy."); else empty. Judge the procedure, not the team.
-List the action-log numbers (1-based) this step accounts for.
-For followed_with_condition, skipped, followed_late or done_differently, say whether it was deliberate
-(someone gave a reason), a mistake (an incident review says so) or unclear; otherwise not_a_deviation."""
+Then:
+- actions: the action-log numbers (1-based) that belong to this step, including checks and decisions
+  not to act; empty if none.
+- at: when this step happened (HH:MM:SS of its first action or of the decision about it); empty if
+  nothing in the record touches it.
+- deliberate: for followed_with_condition, skipped, followed_late or done_differently: deliberate
+  (someone gave a reason), mistake (an incident review says so) or unclear; otherwise not_a_deviation.
+- condition: ONLY for a deliberate deviation, the circumstance under which the team acted differently,
+  a short phrase of at most 12 words (e.g. "inside the settlement window"); else empty.
+- required_approval: any approval the team waited for (e.g. "treasury-ops"); else empty.
+- why: the reason only if a cited entry states it, in one sentence; else empty. why_evidence: its ids.
+- runbook_issue: if this incident shows the step itself is wrong, out of order, or missing a condition,
+  one sentence; else empty. Judge the procedure, not the team.
+- evidence: the one to three entry ids that best prove the verdict."""
 
 STEP_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["outcome", "what", "when", "who", "why", "why_evidence", "condition", "required_approval",
-                 "runbook_issue", "deliberate", "actions", "evidence"],
+    "required": ["verdict", "actions", "at", "deliberate", "condition", "required_approval", "why",
+                 "why_evidence", "runbook_issue", "evidence"],
     "properties": {
-        "outcome": {"type": "string", "enum": OUTCOMES}, "what": {"type": "string"},
-        "when": {"type": "string"}, "who": {"type": "string"},
-        "why": {"type": "string"}, "why_evidence": IDS,
-        "condition": {"type": "string"}, "required_approval": {"type": "string"},
-        "runbook_issue": {"type": "string"},
+        "verdict": {"type": "string", "enum": OUTCOMES},
+        "actions": {"type": "array", "items": {"type": "integer"}}, "at": {"type": "string"},
         "deliberate": {"type": "string", "enum": DELIBERATE},
-        "actions": {"type": "array", "items": {"type": "integer"}}, "evidence": IDS,
+        "condition": {"type": "string"}, "required_approval": {"type": "string"},
+        "why": {"type": "string"}, "why_evidence": IDS, "runbook_issue": {"type": "string"}, "evidence": IDS,
     },
 }
 
-OUTCOME_SYSTEM = """You record how one past incident ended. Keep every text field to one short sentence and cite
-at most three entries per item. The disposition is exactly one of:
-- resolved: the cause itself was fixed;
-- mitigated: the impact was removed but the cause is still open (for example traffic was failed over
-  away from failing storage while a ticket on the storage is still open);
-- monitoring_only: the team took no remediation and watched it clear. You get the record (every line has an id), the situation,
-the action log and how each runbook step was handled. Report the fix that resolved it (what, when, who),
-whether it worked, when the metrics recovered, the recovery time in minutes from the alert, the
-disposition, and any follow-ups (tickets, review findings, after-the-fact actions). Cite ids."""
+OUTCOME_SYSTEM = """You record how one past incident ended, in the same terms as how it started. Keep every text
+field short; cite at most three entries per item; write "not in the record" when the record does not
+show something. Report:
+- signals_at_recovery: the same golden signals as at the trigger (you get them), with their values once
+  the incident was over and when;
+- fix_action: the action-log number (1-based) of the action that resolved it;
+- worked, recovered_at (HH:MM:SS), recovery_minutes (from the alert to recovery);
+- disposition, exactly one of: resolved (the cause itself was fixed); mitigated (the impact was removed
+  but the cause is still open, e.g. traffic failed over away from failing storage while a ticket on the
+  storage is open); monitoring_only (no remediation; the team watched it clear);
+- follow_ups: open items, each with the role that owns it (from the fixed list) and the asset it
+  concerns."""
 
 OUTCOME_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["fix", "fix_at", "fix_who", "worked", "recovered_at", "recovery_minutes", "disposition",
-                 "follow_ups", "evidence"],
+    "required": ["signals_at_recovery", "fix_action", "worked", "recovered_at", "recovery_minutes", "disposition",
+                 "follow_ups"],
     "properties": {
-        "fix": {"type": "string"}, "fix_at": {"type": "string"}, "fix_who": {"type": "string"},
-        "worked": {"type": "boolean"}, "recovered_at": {"type": "string"}, "recovery_minutes": {"type": "integer"},
+        "signals_at_recovery": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                "required": ["signal", "kpi", "ci", "value", "at", "evidence"],
+                                "properties": {"signal": {"type": "string", "enum": SIGNALS}, "kpi": {"type": "string"},
+                                               "ci": {"type": "string"}, "value": {"type": "string"},
+                                               "at": {"type": "string"}, "evidence": IDS}}},
+        "fix_action": {"type": "integer"}, "worked": {"type": "boolean"},
+        "recovered_at": {"type": "string"}, "recovery_minutes": {"type": "integer"},
         "disposition": {"type": "string", "enum": ["resolved", "mitigated", "monitoring_only"]},
         "follow_ups": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                       "required": ["what", "evidence"], "properties": {"what": {"type": "string"}, "evidence": IDS}}},
-        "evidence": IDS,
+                       "required": ["what", "owner_role", "ci", "evidence"],
+                       "properties": {"what": {"type": "string"}, "owner_role": {"type": "string", "enum": ROLES},
+                                      "ci": {"type": "string"}, "evidence": IDS}}},
     },
 }
 
 
 def _call(kind: str, system: str, user: str, schema: dict, use_cache: bool = True) -> dict:
     model = config.extractor_model()
-    key = llm.stable_hash({"v": 1, "kind": kind, "model": model, "effort": effort(), "system": system, "user": user})
+    key = llm.stable_hash({"v": 2, "kind": kind, "model": model, "effort": effort(), "system": system, "user": user})
     hit = llm.cache_get("walk", key) if use_cache else None
     if hit:
         llm.note_cache_hit()
@@ -212,7 +246,7 @@ def _call(kind: str, system: str, user: str, schema: dict, use_cache: bool = Tru
     return out
 
 
-# ------------------------------------------------------------------ the walk
+# ------------------------------------------------------------------ helpers
 
 def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
@@ -224,7 +258,7 @@ STOPWORDS = {"the", "team", "on", "call", "sre", "dba", "not", "named", "none", 
 
 
 def _names(who: str) -> list[str]:
-    """Capitalised words in a 'who' field outside brackets: 'Ravi (SRE), Mei (SRE), Tom' -> Ravi, Mei, Tom."""
+    """Capitalised words in a name field outside brackets: 'Ravi (SRE), Mei (SRE), Tom' -> Ravi, Mei, Tom."""
     cleaned = re.sub(r"\([^)]*\)", "", who or "")
     return [m for m in re.findall(r"\b[A-Z][a-z]+\b", cleaned) if m.lower() not in STOPWORDS]
 
@@ -233,7 +267,12 @@ def _valid(ids: list[str], known: set[str], problems: list[str], where: str) -> 
     bad = [i for i in ids if i not in known]
     if bad:
         problems.append(f"{where}: cited ids that do not exist: {', '.join(bad)}")
-    return [i for i in ids if i in known]
+    return [i for i in ids if i in known][:MAX_EVIDENCE]
+
+
+def _hms(t: str) -> str:
+    m = re.search(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", t or "")
+    return f"{int(m.group(1)):02d}:{m.group(2)}:{m.group(3) or '00'}" if m else ""
 
 
 def path(incident_id: str) -> Path:
@@ -252,6 +291,18 @@ def _save(w: dict) -> None:
     tmp.replace(path(w["incident"]))
 
 
+def _catalog_index(catalog: dict) -> dict[str, dict]:
+    idx = {}
+    for s in catalog.get("services", []):
+        idx[s["name"]] = {"type": "job" if s.get("role") == "scheduled_job" else "service",
+                          "catalog_role": s.get("role"), "owner": s.get("owner")}
+    for d in catalog.get("databases", []):
+        idx[d["name"]] = {"type": "database", "catalog_role": d.get("role"), "owner": d.get("owner")}
+    return idx
+
+
+# ------------------------------------------------------------------ the walk
+
 def walk(incident_id: str, use_cache: bool = True) -> dict:
     src = incident_sources(incident_id)
     if src["meta"]["split"] != "working":
@@ -260,130 +311,82 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     items = entries(src)
     known = {e["id"] for e in items}
     record = stream_text(items)
-    w = {"incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(), "live": not use_cache,
-         "effort": effort(), "started_at": now(), "finished_at": None, "status": "running", "stage": "situation",
-         "runbook": rb, "entries": items, "situation": None, "steps": [], "reconcile": None,
-         "decisions": None, "outcome": None, "problems": [], "calls": 0, "seconds": None}
+    names_in_record = _squash(" ".join(f"{e['who']} {e['text']}" for e in items)).lower()
+    w = {"format": 2, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
+         "live": not use_cache, "effort": effort(), "started_at": now(), "finished_at": None, "status": "running",
+         "stage": "reconstructing", "runbook": rb, "entries": items, "recon": None, "steps": [], "outcome": None,
+         "problems": [], "calls": 0, "seconds": None}
     _save(w)
     t0, calls0 = time.monotonic(), llm.cap_status()["calls"]
     rb_text = "\n".join(f"{s['n']}. {s['title']}. {s['text']}" for s in rb["steps"])
-    names_in_record = _squash(" ".join(f"{e['who']} {e['text']}" for e in items)).lower()
     base = (f"RUNBOOK ({rb['version']}):\n{rb_text}\n\nSERVICE CATALOG:\n{json.dumps(src['catalog'], indent=1)}\n\n"
             f"THE RECORD OF {incident_id} ({src['meta']['title']}):\n{record}")
 
-    # 3. reconstruct the situation and the action log
-    sit = _call("situation", SITUATION_SYSTEM, base, SITUATION_SCHEMA, use_cache)
-    for c in sit["components"] + sit["contradictions"] + sit["actions"] + sit["decisions"]:
-        c["evidence"] = _valid(c["evidence"], known, w["problems"], "situation")[:MAX_EVIDENCE]
-    # A correction must quote the record it corrects, word for word; otherwise it is dropped.
+    # Reconstruct: trigger, roles, assets, corrections, actions.
+    rc = _call("reconstruct", RECONSTRUCT_SYSTEM, base, RECONSTRUCT_SCHEMA, use_cache)
+    rc["trigger"]["alert"]["evidence"] = _valid(rc["trigger"]["alert"]["evidence"], known, w["problems"], "alert")
+    for x in rc["trigger"]["signals"] + rc["roles"] + rc["contradictions"] + rc["actions"]:
+        x["evidence"] = _valid(x["evidence"], known, w["problems"], "reconstruct")
+    for i, a in enumerate(rc["actions"], start=1):
+        a["n"], a["at"] = i, _hms(a["at"])
+    rc["actions"].sort(key=lambda a: a["at"])
+    renumber = {a["n"]: i for i, a in enumerate(rc["actions"], start=1)}
+    for a in rc["actions"]:
+        a["n"] = renumber[a["n"]]
     record_texts = {"runbook": _squash(src["runbook"]),
                     "catalog": _squash(json.dumps(src["catalog"])) + " " + _squash(json.dumps(src["catalog"], indent=1))}
     kept = []
-    for c in sit["contradictions"]:
+    for c in rc["contradictions"]:
         said = _squash(c["says"]).strip('"').strip()
         if said and said in record_texts.get(c["record"], ""):
             kept.append(c)
         else:
             w["problems"].append(f"correction dropped: the {c['record']} does not say \"{c['says']}\"")
-    sit["contradictions"] = kept
-    for i, a in enumerate(sit["actions"], start=1):
-        a["n"] = i
-    w["situation"] = sit
+    rc["contradictions"] = kept
+    for r in rc["roles"]:
+        unknown = [n for n in _names(r["name"]) if n.lower() not in names_in_record]
+        if unknown:
+            w["problems"].append(f"role {r['role']}: names not found in the record: {', '.join(unknown)}")
+    w["recon"] = rc
     w["stage"] = "step 1"
     _save(w)
 
-    actions_text = "\n".join(f"{a['n']}. {a['at']} {a['who']}: {a['what']} ({', '.join(a['evidence'])})"
-                             for a in sit["actions"])
-    sit_text = json.dumps({k: sit[k] for k in ("failing", "components", "deploys", "error_rate", "contradictions")},
-                          indent=1)
+    actions_text = "\n".join(f"{a['n']}. {a['at']} {a['actor_role']} {a['actor_name']}: {a['verb']} {a['object']} "
+                             f"-> {a['result']} ({', '.join(a['evidence'])})" for a in rc["actions"])
 
-    # 4. check each runbook step
+    # Check each runbook step.
     for step in rb["steps"]:
-        user = (f"THE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}\n\nTHE SITUATION:\n{sit_text}\n\n"
-                f"THE ACTION LOG:\n{actions_text}\n\n{base}")
+        user = (f"THE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}\n\nWHAT WAS FAILING: {rc['failing']}"
+                f"\n\nTHE ACTION LOG:\n{actions_text}\n\n{base}")
         r = _call(f"step{step['n']}", STEP_SYSTEM, user, STEP_SCHEMA, use_cache)
         r["n"], r["title"], r["text"] = step["n"], step["title"], step["text"]
-        r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")[:MAX_EVIDENCE]
-        r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")[:MAX_EVIDENCE]
-        r["actions"] = [a for a in r["actions"] if 1 <= a <= len(sit["actions"])]
+        r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")
+        r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")
+        r["actions"] = sorted({a for a in r["actions"] if 1 <= a <= len(rc["actions"])})
+        r["at"] = _hms(r["at"]) or (rc["actions"][r["actions"][0] - 1]["at"] if r["actions"] else "")
         r["checks"] = []
-        if r["outcome"] in NEEDS_EVIDENCE and not r["evidence"]:
+        if r["verdict"] in NEEDS_EVIDENCE and not r["evidence"]:
             r["checks"].append("no evidence cited for an action the team is said to have taken")
         if r["why"] and not r["why_evidence"]:
             r["checks"].append("reason dropped: no cited entry states it")
             r["why"] = ""
-        if r["outcome"] not in DEVIATIONS:
-            r["deliberate"] = "not_a_deviation"
-            r["condition"], r["required_approval"] = "", ""
+        if r["verdict"] not in DEVIATIONS:
+            r["deliberate"], r["condition"], r["required_approval"] = "not_a_deviation", "", ""
         if r["deliberate"] != "deliberate":
-            r["condition"] = ""     # a mistake or an unclear deviation had no circumstance that justified it
+            r["condition"] = ""
         if len((r.get("condition") or "").split()) > 15:
             r["checks"].append("condition is longer than a short phrase")
-        unknown = [n for n in _names(r["who"]) if n.lower() not in names_in_record]
-        if unknown:
-            r["checks"].append(f"names not found in the record: {', '.join(unknown)}")
         w["steps"].append(r)
-        w["stage"] = f"step {step['n'] + 1}" if step["n"] < len(rb["steps"]) else "reconcile"
+        w["stage"] = f"step {step['n'] + 1}" if step["n"] < len(rb["steps"]) else "outcome"
         _save(w)
 
-    # 5. reconcile actions against steps (code)
-    covered = {a for s in w["steps"] for a in s["actions"]}
-    flagged = []
-    for c in sit["contradictions"]:
-        st = next((s for s in w["steps"] if s["n"] == c["affects_step"]), None)
-        if st and st["outcome"] == "followed":
-            flagged.append(f"step {st['n']} is judged followed, but the record it relies on is contradicted: {c['says']}")
-    w["reconcile"] = {"not_in_runbook": [a for a in sit["actions"] if a["n"] not in covered], "flagged": flagged}
-
-    # 6. decisions with attribution (code: the recorded decisions, with who called them)
-    # Match each recorded decision to the model's attribution: by the decision entry it cites, then by
-    # the action it names, then by the decision point's name.
-    decision_entry = {e["text"].split(" decision:")[0]: e["id"] for e in items if e["source"] == "decision"}
-
-    def _match(d: dict) -> dict:
-        eid = decision_entry.get(d["type"])
-        for cand in sit["decisions"]:
-            if eid and eid in cand["evidence"]:
-                return cand
-        for cand in sit["decisions"]:
-            t = cand["type"].lower()
-            if d["action"] in t and (not d["target"] or d["target"] in t):
-                return cand
-        for cand in sit["decisions"]:
-            if d["type"] in cand["type"].lower():
-                return cand
-        return {}
-
-    who = {d["type"]: _match(d) for d in src["decisions"]}
-    # Attribution is explicit: who called each decision, and who carried it out (from the action log).
-    def _who(text: str) -> tuple[str, str]:
-        t = (text or "").strip()
-        if t.lower() in ("", "unknown", "not recorded", "none"):
-            return "unknown", ""
-        return ("person" if _names(t) else "team"), t
-
-    carried = {}
-    for d in src["decisions"]:
-        act = next((a for a in sit["actions"] if a["at"][:5] == d["decided_at"][11:16]), None)
-        carried[d["type"]] = (_who(act["who"]) + (act["evidence"],)) if act else ("unknown", "", [])
-    w["decisions"] = [{"type": d["type"], "at": d["decided_at"], "action": d["action"], "target": d["target"],
-                       "called_by_kind": who[d["type"]].get("called_by_kind", "unknown"),
-                       "who": "" if who[d["type"]].get("called_by_kind", "unknown") == "unknown" else who[d["type"]].get("called_by", ""),
-                       "carried_kind": carried[d["type"]][0], "carried_by": carried[d["type"]][1],
-                       "evidence": who[d["type"]].get("evidence", []) + [i for i in carried[d["type"]][2]
-                                                                         if i not in who[d["type"]].get("evidence", [])],
-                       "review": d["review"]}
-                      for d in src["decisions"]]
-    w["stage"] = "outcome"
-    _save(w)
-
-    # 7. fix, outcome and disposition
-    steps_text = "\n".join(f"step {s['n']} ({s['title']}): {s['outcome']}: {s['what']}" for s in w["steps"])
-    out = _call("outcome", OUTCOME_SYSTEM, f"THE SITUATION:\n{sit_text}\n\nTHE ACTION LOG:\n{actions_text}\n\n"
-                f"THE STEPS:\n{steps_text}\n\n{base}", OUTCOME_SCHEMA, use_cache)
-    out["evidence"] = _valid(out["evidence"], known, w["problems"], "outcome")
-    for f in out["follow_ups"]:
-        f["evidence"] = _valid(f["evidence"], known, w["problems"], "follow-up")
+    # Outcome.
+    trig = json.dumps(rc["trigger"]["signals"], indent=1)
+    out = _call("outcome", OUTCOME_SYSTEM, f"THE SIGNALS AT THE TRIGGER:\n{trig}\n\nTHE ACTION LOG:\n{actions_text}"
+                f"\n\n{base}", OUTCOME_SCHEMA, use_cache)
+    for x in out["signals_at_recovery"] + out["follow_ups"]:
+        x["evidence"] = _valid(x["evidence"], known, w["problems"], "outcome")
+    out["recovered_at"] = _hms(out["recovered_at"])
     w["outcome"] = out
     w["status"], w["stage"], w["finished_at"] = "done", "done", now()
     w["seconds"] = round(time.monotonic() - t0, 1)
@@ -393,7 +396,7 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     return w
 
 
-# ------------------------------------------------------------------ the output: the annotated runbook
+# ------------------------------------------------------------------ the output: seven sections
 
 def _ev(ids: list[str], by_id: dict[str, dict]) -> list[dict]:
     return [{"id": i, "at": by_id[i]["at"][11:19], "source": by_id[i]["source"], "who": by_id[i]["who"],
@@ -401,57 +404,92 @@ def _ev(ids: list[str], by_id: dict[str, dict]) -> list[dict]:
 
 
 def annotated(w: dict) -> dict:
-    """The self-contained output of a walk, built from the working file (partial while it runs)."""
+    """The self-contained output of a walk (partial while it runs), in the seven agreed sections."""
     by_id = {e["id"]: e for e in w["entries"]}
-    sit = w.get("situation") or {}
-    contradictions = sit.get("contradictions", [])
-    step_of = {a: s["n"] for s in w["steps"] for a in s.get("actions", [])}
-    steps = []
-    for st in w["runbook"]["steps"]:
-        r = next((x for x in w["steps"] if x["n"] == st["n"]), None)
-        steps.append({
-            "n": st["n"], "title": st["title"], "runbook_says": st["text"],
-            "outcome": r["outcome"] if r else None,
-            "deliberate": r["deliberate"] if r else None,
-            "what_happened": r["what"] if r else None, "when": r["when"] if r else None, "who": r["who"] if r else None,
-            "why": ({"text": r["why"], "quotes": _ev(r["why_evidence"], by_id)} if r and r["why"] else None),
-            "condition": (r.get("condition") or None) if r else None,
-            "required_approval": (r.get("required_approval") or None) if r else None,
-            "runbook_issue": (r.get("runbook_issue") or None) if r else None,
-            "evidence": _ev(r["evidence"], by_id) if r else [],
-            "corrections": [{"record": c["record"], "says": c["says"], "evidence_shows": c["evidence_shows"]}
-                            for c in contradictions if c["affects_step"] == st["n"]],
-            "checks": r["checks"] if r else [],
-        })
-    rec = w.get("reconcile") or {}
+    rc = w.get("recon") or {}
+    actions = rc.get("actions", [])
+    src_catalog = None
+    try:
+        src_catalog = incident_sources(w["incident"])["catalog"]
+    except Exception:
+        src_catalog = {}
+    cat = _catalog_index(src_catalog)
+
+    def act(a: dict) -> dict:
+        return {"at": a["at"], "actor": {"role": a["actor_role"], "name": a["actor_name"] or None},
+                "verb": a["verb"], "object": a["object"], "result": a["result"], "evidence": _ev(a["evidence"], by_id)}
+
+    # 4 and 5: steps in time order, actions beneath, new steps, untouched steps at the end.
+    covered, steps = set(), []
+    for r in w["steps"]:
+        covered |= set(r["actions"])
+        judgement = {"verdict": r["verdict"], "deliberate": r["deliberate"], "condition": r["condition"] or None,
+                     "required_approval": r["required_approval"] or None,
+                     "why": ({"text": r["why"], "quotes": _ev(r["why_evidence"], by_id)} if r["why"] else None)}
+        steps.append({"label": f"step {r['n']}", "runbook_step": r["n"], "name": r["title"], "runbook_says": r["text"],
+                      "at": r["at"] or None, "judgement": judgement,
+                      "actions": [act(actions[n - 1]) for n in r["actions"]],
+                      "corrections": [{"ci": c["ci"], "record": c["record"], "says": c["says"],
+                                       "evidence_shows": c["evidence_shows"], "evidence": _ev(c["evidence"], by_id)}
+                                      for c in rc.get("contradictions", []) if c["affects_step"] == r["n"]],
+                      "evidence": _ev(r["evidence"], by_id), "checks": r["checks"]})
+    if w.get("status") == "done":
+        for a in actions:
+            if a["n"] not in covered:
+                steps.append({"label": "new", "runbook_step": None, "name": f"{a['verb']} {a['object']}".strip(),
+                              "runbook_says": None, "at": a["at"], "judgement": None, "actions": [act(a)],
+                              "corrections": [], "evidence": [], "checks": []})
+    touched = sorted([s for s in steps if s["at"]], key=lambda s: s["at"])
+    untouched = [dict(s, not_used=True) for s in steps if not s["at"]]
+    ordered = [dict(s, order=i) for i, s in enumerate(touched + untouched, start=1)]
+
+    # 3: the asset registry: what the incident involves, with what the catalog records.
+    names = [a["ci"] for a in rc.get("assets", [])]
+    assets = []
+    for a in rc.get("assets", []):
+        info = cat.get(a["ci"])
+        assets.append({"ci": a["ci"], "type": info["type"] if info else a["type"],
+                       "catalog_role": info["catalog_role"] if info else None,
+                       "owner": info["owner"] if info else None, "in_catalog": bool(info)})
+    for name, info in cat.items():
+        if name not in names and any(name == x["object"] or name in x["object"] for x in actions):
+            assets.append({"ci": name, "type": info["type"], "catalog_role": info["catalog_role"],
+                           "owner": info["owner"], "in_catalog": True})
+
     out = w.get("outcome")
+    fix_step = None
+    if out and 1 <= out.get("fix_action", 0) <= len(actions):
+        fix_step = next((s["label"] + (f" ({s['name']})" if s["label"] != "new" else f": {s['name']}")
+                         for s in ordered if any(x["at"] == actions[out["fix_action"] - 1]["at"] and
+                                                 x["verb"] == actions[out["fix_action"] - 1]["verb"]
+                                                 for x in s["actions"])), None)
+    trigger = rc.get("trigger")
     return {
+        "format": 2,
         "incident": w["incident"], "title": w.get("title"),
         "runbook": {"title": w["runbook"]["title"], "version": w["runbook"]["version"]},
         "walked_by": w.get("model"), "effort": w.get("effort"), "walked_at": w.get("finished_at") or w.get("started_at"),
         "status": "proposed" if w.get("status") == "done" else w.get("status"),
-        "situation": {k: sit.get(k) for k in ("failing", "error_rate", "deploys")} if sit else None,
-        "steps": steps,
-        "action_log": [{"n": a["n"], "at": a["at"], "who": a["who"], "what": a["what"], "step": step_of.get(a["n"]),
-                        "evidence": _ev(a["evidence"], by_id)} for a in sit.get("actions", [])],
-        "not_in_runbook": [{"at": a["at"], "who": a["who"], "what": a["what"], "evidence": _ev(a["evidence"], by_id)}
-                           for a in rec.get("not_in_runbook", [])],
-        "corrections": [{"record": c["record"], "says": c["says"], "evidence_shows": c["evidence_shows"],
-                         "affects_step": c["affects_step"] or None, "evidence": _ev(c["evidence"], by_id)}
-                        for c in contradictions],
-        "runbook_issues": [{"steps": [x["n"]], "issue": x["runbook_issue"], "evidence": _ev(x["evidence"], by_id)}
-                           for x in w["steps"] if x.get("runbook_issue")],
-        "decisions": [{"type": d["type"], "at": d["at"][11:19], "action": d["action"], "target": d["target"],
-                       "called_by": {"kind": d.get("called_by_kind", "unknown"), "name": d["who"] or None},
-                       "carried_out_by": {"kind": d.get("carried_kind", "unknown"), "name": d.get("carried_by") or None},
-                       "evidence": _ev(d["evidence"], by_id), "review": d["review"]}
-                      for d in (w.get("decisions") or [])],
-        "outcome": ({"fix": out["fix"], "at": out["fix_at"], "by": out["fix_who"], "worked": out["worked"],
-                     "recovered_at": out["recovered_at"], "recovery_minutes": out["recovery_minutes"],
-                     "disposition": out["disposition"],
-                     "follow_ups": [{"what": f["what"], "evidence": _ev(f["evidence"], by_id)} for f in out["follow_ups"]],
-                     "evidence": _ev(out["evidence"], by_id)} if out else None),
-        "flags": rec.get("flagged", []) + w.get("problems", []),
+        "trigger": ({"alert": {**trigger["alert"], "at": _hms(trigger["alert"]["at"]),
+                               "evidence": _ev(trigger["alert"]["evidence"], by_id)},
+                     "signals": [{**s, "evidence": _ev(s["evidence"], by_id)} for s in trigger["signals"]],
+                     "lead": trigger["lead"]} if trigger else None),
+        "roles": [{"role": r["role"], "team": r["team"], "name": r["name"] or None, "identifier": "not available"}
+                  for r in rc.get("roles", [])],
+        "assets": assets,
+        "steps": ordered,
+        "outcome": ({"signals_at_recovery": [{**s, "evidence": _ev(s["evidence"], by_id)} for s in out["signals_at_recovery"]],
+                     "fix_step": fix_step, "worked": out["worked"], "recovered_at": out["recovered_at"],
+                     "recovery_minutes": out["recovery_minutes"], "disposition": out["disposition"],
+                     "follow_ups": [{"what": f["what"], "owner_role": f["owner_role"], "ci": f["ci"],
+                                     "evidence": _ev(f["evidence"], by_id)} for f in out["follow_ups"]]}
+                    if out else None),
+        "runbook_issues": [{"steps": [r["n"]], "issue": r["runbook_issue"], "evidence": _ev(r["evidence"], by_id)}
+                           for r in w["steps"] if r.get("runbook_issue")],
+        "corrections_unplaced": [{"ci": c["ci"], "record": c["record"], "says": c["says"],
+                                  "evidence_shows": c["evidence_shows"], "evidence": _ev(c["evidence"], by_id)}
+                                 for c in rc.get("contradictions", []) if not c["affects_step"]],
+        "flags": [c for s in w["steps"] for c in (f"step {s['n']}: {x}" for x in s["checks"])] + w.get("problems", []),
     }
 
 
