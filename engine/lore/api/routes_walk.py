@@ -1,0 +1,68 @@
+"""The runbook walk, live: start a walk for one incident and follow it step by step."""
+from __future__ import annotations
+
+import threading
+
+from fastapi import Depends, HTTPException
+
+from .. import llm
+from ..rules import extractor, walk
+from ..store import get_store
+from .app import app, require_passcode
+
+_running: dict[str, str] = {}
+_lock = threading.Lock()
+
+
+@app.get("/api/walk")
+def walk_list() -> dict:
+    store = get_store()
+    rows = []
+    for inc in extractor.working_incidents():
+        meta = store.read_json(inc, "meta.json")
+        w = walk.load(inc)
+        rows.append({"id": inc, "title": meta["title"], "date": meta["start"][:10],
+                     "status": w["status"] if w else "not walked", "running": inc in _running})
+    return {"incidents": rows, "model": walk.config.extractor_model(), "effort": walk.effort()}
+
+
+@app.get("/api/walk/{incident_id}")
+def walk_get(incident_id: str) -> dict:
+    if incident_id not in extractor.working_incidents():
+        raise HTTPException(404, "Walks read only working-set incidents.")
+    w = walk.load(incident_id)
+    with _lock:
+        err = _running.get(incident_id) if incident_id in _running and _running[incident_id] != "running" else None
+    if w is None:
+        src = extractor.incident_sources(incident_id)
+        return {"incident": incident_id, "status": "not walked", "runbook": walk.runbook_steps(src["runbook"]),
+                "entries": walk.entries(src), "steps": [], "error": err}
+    return {**w, "running": incident_id in _running, "error": err}
+
+
+@app.post("/api/walk/{incident_id}/run", dependencies=[Depends(require_passcode)])
+def walk_run(incident_id: str) -> dict:
+    if incident_id not in extractor.working_incidents():
+        raise HTTPException(404, "Walks read only working-set incidents.")
+    if llm.cap_status()["reached"]:
+        raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
+    with _lock:
+        if _running.get(incident_id) == "running":
+            return {"started": False, "running": True}
+        _running[incident_id] = "running"
+
+    def work():
+        try:
+            walk.walk(incident_id)
+            with _lock:
+                _running.pop(incident_id, None)
+        except Exception as e:  # shown on screen
+            w = walk.load(incident_id)
+            if w:
+                w["status"], w["stage"] = "error", f"stopped: {type(e).__name__}: {e}"
+                walk._save(w)
+            with _lock:
+                _running.pop(incident_id, None)
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"started": True}

@@ -193,3 +193,33 @@ tr.touched td { background: var(--accent-soft); }
 .obsrow { padding: 4px 0; border-bottom: 1px dotted var(--line); }
 .obsrow.promoted { color: var(--faint); }
 .modal.wide { width: min(1100px, 100%); }
+
+/* Runbook walk */
+.walk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 44%); gap: 18px; align-items: start; }
+.wrow { padding: 6px 8px; border: 1px solid transparent; cursor: pointer; }
+.wrow:hover { background: var(--panel); }
+.wrow.sel { border-color: var(--accent); background: var(--accent-soft); }
+.wrow.step { border-left: 4px solid var(--line); margin-bottom: 6px; }
+.wrow.step.followed, .wrow.step.checked_not_needed, .wrow.step.not_applicable { border-left-color: var(--match); }
+.wrow.step.followed_late, .wrow.step.skipped { border-left-color: var(--partial); }
+.wrow.step.done_differently { border-left-color: var(--accent); }
+.wrow.step.now { border-left-color: var(--accent); background: #faf5ff; }
+.wrow.step.pending { color: var(--faint); }
+.shead { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ob { font-size: 12px; font-weight: 600; border: 1px solid var(--line); padding: 0 6px; }
+.ob.done_differently { color: var(--accent); border-color: var(--accent); }
+.ob.followed_late, .ob.skipped { color: var(--partial); border-color: var(--partial); }
+.ob.followed, .ob.checked_not_needed, .ob.not_applicable { color: var(--match); border-color: var(--match); }
+.dl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 5px; }
+.dl.deliberate { background: var(--accent-soft); color: var(--accent); }
+.dl.mistake { background: #fff0f0; color: var(--mismatch); }
+.dl.unclear { background: #f2f2f2; color: var(--muted); }
+.res { margin-top: 4px; }
+.small { font-size: 12px; }
+.warn { color: var(--partial); font-size: 12.5px; }
+.wrow.corr { border-left: 4px solid var(--mismatch); margin-top: 6px; }
+.rec { padding: 3px 10px; border-bottom: 1px dotted #eee; }
+.rec .t { color: var(--faint); font-variant-numeric: tabular-nums; }
+.rec .who { color: var(--muted); }
+.rec.hl { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.srctag.alert, .srctag.decision, .srctag.review { color: var(--accent); }

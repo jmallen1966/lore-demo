@@ -197,6 +197,7 @@ EVAL_JOB = EvalJob()
 
 from . import routes_cards  # noqa: E402,F401  (cards, evaluate, limits, scorecard)
 from . import routes_extract  # noqa: E402,F401  (the extractor, live)
+from . import routes_walk  # noqa: E402,F401  (the runbook walk, live)
 
 
 # ------------------------------------------------------------------ the built interface

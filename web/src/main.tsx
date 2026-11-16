@@ -9,6 +9,7 @@ import Evaluate from "./screens/Evaluate";
 import Limits from "./screens/Limits";
 import Scorecard from "./screens/Scorecard";
 import Extractor from "./screens/Extractor";
+import WalkScreen from "./screens/Walk";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
@@ -24,6 +25,7 @@ export function go(path: string) {
 }
 
 const MENU: [string, string][] = [
+  ["walk", "Runbook walk"],
   ["extractor", "Extractor"],
   ["incidents", "Incidents"],
   ["replay", "Replay"],
@@ -51,6 +53,7 @@ function App() {
     case "limits": body = <Limits />; break;
     case "scorecard": body = <Scorecard />; break;
     case "extractor": body = <Extractor />; break;
+    case "walk": body = <WalkScreen />; break;
     default: body = <Incidents />;
   }
   return (

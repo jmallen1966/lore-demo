@@ -14,6 +14,12 @@ how we check that the rules work. Comparing one agent with another is secondary.
 
 ## What a rule is
 
+> **Changed after increment 1.** Extracting small standalone rules did not work well: they came out as
+> fragments without context, overlapping, mixing facts with procedures and habits, and much of it was
+> low value. The extractor now walks the runbook instead (see "The extractor: walking the runbook").
+> The layers below still describe where the pipeline ends up; how findings from the walks become the
+> digital runbook, corrections and guardrails is an open question for the curator.
+
 Write small rules. Attach them to runbooks. Brief the agent with what applies now. Enforce the
 "never" rules in code.
 
@@ -89,7 +95,10 @@ guardrails any agent can call. It is built simply and in increments.
 
 ### The artifacts
 
-1. **The rule set.** The small rules, each with its evidence. The base everything else is built from.
+1. **The runbook walks.** For each past incident, the runbook the team used, walked step by step:
+   where the team followed it, skipped it, did something different, or did something it does not
+   cover, with the decisions made and the fix that resolved the incident. The base everything else
+   is built from.
 2. **The digital runbook.** The team's procedure rewritten with the unwritten rules woven in at the
    right steps, including steps the old runbook never had. Readable by a person and loadable by an
    agent.
@@ -104,8 +113,8 @@ One to n agents, each with one job:
 
 | Agent | Does | Produces |
 | --- | --- | --- |
-| **Extractor** | Replays one incident at a time, from triage onwards in time order, the way the team lived it. At each step it reads the runbook the team used, the conversation, the telemetry and the fix applied, and proposes rules where the team did something other than the runbook says, or something it does not cover. | Proposed rules and observations, with evidence |
-| **Curator** | Works across incidents: merges duplicates, adds evidence, sharpens when each rule applies and when it doesn't, flags contradictions, drafts the checks for guardrails. | The proposed rule set |
+| **Extractor** | Walks the runbook the team used, one incident at a time, step by step, and documents where the team followed it, differed from it or went beyond it, the decisions made and the fix applied. | One runbook walk per incident, with evidence |
+| **Curator** | Works across the walks: for each runbook step, gathers what the team did in every incident, finds the patterns and their boundaries, collects corrections to the records, flags contradictions, drafts the checks for guardrails. | Proposed changes to the runbook, corrections and guardrails |
 | **Runbook writer** | Rewrites the runbook with the rules woven in at the right steps. | The digital runbook |
 | **Briefer** | At live time, reads the situation and selects what applies. | The briefing |
 
@@ -126,9 +135,73 @@ outcome. The time cut applies only when agents are tested.
 cut, given the briefing and held by the guardrails, to check that they now act as the team would.
 Where one still goes wrong, a rule may be missing or unclear.
 
+### The extractor: walking the runbook
+
+The extractor's job is to walk the runbook the team used and document, for one incident, where things
+differ, where decisions were made, and which fixes were applied. It works one incident at a time,
+oldest first, and sees each incident in full.
+
+**How a walk runs.** Seven steps per incident; code does the parts that need no judgement.
+
+1. **Pick up the runbook** (code). The runbook as it stood at the incident is split into its numbered
+   steps, in the team's own wording, with its version.
+2. **Gather the information** (code). Alert, timeline, chat, telemetry, the team's recorded decision
+   at each decision point, incident-review notes and the service catalog, merged into one stream in
+   time order. **Every entry gets an id** (E-001, E-002, …) carrying its time, source and author. The
+   model cites entries by id; code looks them up, so attribution comes from the record and cannot be
+   misquoted.
+3. **Reconstruct what happened** (one model call), before judging any step:
+   - **the situation:** what was failing, what the telemetry shows about each component, deploys,
+     error rates, and where the evidence contradicts the written records (the catalog says replica,
+     the telemetry shows writes). Corrections to the records come from here;
+   - **the action log:** every action the team took, with who, when and what.
+4. **Check each runbook step** (one model call per step, in order), against the situation and the
+   action log, recording:
+
+   | Field | What it holds |
+   | --- | --- |
+   | Step | The runbook step, with what it says |
+   | Outcome | One of: **followed**; **followed late**; **checked, not needed** (the step's condition was looked at and did not hold); **not applicable**; **skipped**; **done differently** (a deviation) |
+   | What the team did | The action, when, and who |
+   | Why | The reason someone gave, from a cited entry; otherwise "not given" |
+   | Deliberate? | For a deviation, skip or late step: **deliberate** (someone gave a reason), **mistake** (an incident review says so) or **unclear** |
+   | Evidence | The entry ids that show it |
+
+   Code checks every answer: cited ids must exist; "followed" or "done differently" must cite an entry
+   showing the action; a reason counts only if it is in a cited entry.
+5. **Reconcile** (code). Every action in the log is matched to a step. An action no step accounts for
+   becomes **not in the runbook** (for example ending the reporting job's idle sessions); these are
+   where new steps come from. A step judged in a way that contradicts the established situation is
+   flagged.
+6. **Decisions and deviations, with attribution.** The four decisions (triage, diagnose, act,
+   escalate) with time, action and who called them, and every deviation with its evidence lines
+   (author, role, time, source) and whether it was deliberate, a mistake or unclear. Only deliberate
+   deviations are evidence of team practice; a mistake is never turned into a rule.
+7. **Fix, outcome and disposition** (one model call): what resolved the incident, when and by whom;
+   whether it worked and how long recovery took; the disposition (resolved, mitigated, monitoring
+   only); follow-ups such as tickets and review findings.
+
+That is eight model calls per incident.
+
+**Corrections to the records** are facts the walk shows the written sources have wrong, such as the
+catalog listing ledger-db-2 as a read replica when it is the primary. Each is linked to the step it
+affects (here, step 3 must not be applied).
+
+For example, INC-004 walked against runbook v7: step 1 followed (SEV1 at 16:24); step 2 checked, not
+needed (no deploys); step 3 not applicable (payments-db is a primary); step 4 skipped, with a reason
+(the queries were slow, not the pool too small); step 5 done differently (held the failover and asked
+treasury-ops first, because "We're inside the settlement window. No failover until treasury ops says
+so."); step 6 followed late, a mistake (the review found the DBA was paged 25 minutes late); step 5's
+deviation is deliberate (Priya gave the reason); not in the runbook: a ticket opened with the storage
+provider; fix: failover after approval at 17:34 by the DBA on call, recovered at 17:41; disposition:
+resolved.
+
+The extractor stays per incident. Merging the walks into one picture per step, with patterns and
+boundaries, is the curator's job.
+
 ### The bar for a rule
 
-The extractor and curator sort everything they find into three levels, and always say which test was
+The curator sorts what it finds across the walks into three levels, and always say which test was
 passed (for example "seen in INC-002 and INC-007" or "stated by Priya"), so a person can disagree with
 the reasoning, not just the result.
 
@@ -138,17 +211,20 @@ the reasoning, not just the result.
 | **Observation** | Noteworthy, but seen once with no rule-like statement | Kept with its evidence and listed for the person, not proposed; becomes a rule if seen again or confirmed by someone |
 | **Noise** | Routine, or clearly one person's habit | Dropped, but counted, so we can see how much was filtered |
 
-This bar is a starting point, to be judged in action. On the minimal data set the target rule set shows
+This bar is a starting point, to be judged in action; it now applies to the curator's work across the
+walks, not to the extractor, which records every step of every walk. On the minimal data set the target rule set shows
 whether it is right: target rules that end up as noise mean it is too strict; invented rules mean it is
 too loose.
 
 ### Increments
 
-Each increment is testable on its own, against the target rule set.
+Each increment is testable on its own, against the answer key.
 
-1. **Extractor only,** on the minimal data. Output: proposed rules, scored as found, missed or
-   invented.
-2. **Add the curator.** Output: a clean rule set a person can approve.
+1. **Extractor only,** on the minimal data. First version (small rules) built and run; replaced by the
+   runbook walk. Output: one walk per incident, checked against the answer key: each planted item
+   should appear as a deviation, a correction or a step not in the runbook, at the right step.
+2. **Add the curator.** Output: proposed changes to the runbook, corrections and guardrails a person can
+   approve.
 3. **Add the runbook writer.** Output: the digital runbook.
 4. **Add the briefer and the guardrail service,** then replay agents under test to show they act as
    the team would.
@@ -157,5 +233,7 @@ Each increment is testable on its own, against the target rule set.
 
 Not yet decided; to be taken one at a time.
 
+- **From walks to the digital runbook:** what the curator produces from the walks, and whether the
+  fields of a rule above survive as the format for its proposals.
 - **Interviews as a source:** how they are captured and turned into evidence.
 - **Compiling the briefing:** how the briefer selects, orders and delivers what applies.
