@@ -411,6 +411,51 @@ boundaries, is the curator's job.
   domain knowledge comes from the runbook, the catalog and the team file, never from the prompt. The
   lint is expected to fail until the prompts are tuned; it then has to pass.
 
+#### Tuning the reconstruct prompt (decided, from an independent review)
+
+The review's changes, sorted:
+
+- **Wording only, made now in `reconstruct.md`:**
+  - **Generic:** no examples from the test incidents. A check serves the step whose condition it tests
+    or whose action it makes safe to take. A trigger that is not one alert is still a trigger: several
+    alerts (the first one), a customer report, or a person or team declaring it (they are the source).
+    "This service" is the service the alert fired on.
+  - **Conflicts resolved:** a hold or deferral that commits the team to wait is a change; a decision
+    to forgo an action is no_action, including an action someone proposes or argues against that the
+    team then does not take (without that, the first generic run lost every decision not to act: in the
+    record they are arguments, "wouldn't help, db is the bottleneck", not stated decisions).
+  - **Ambiguity removed:**
+    - The KPI tie-break is: the KPI the alert fired on, then the one closest to the customer, then any
+      other.
+    - "First moved" is the first entry whose recorded value departs from the recorded baseline.
+    - The lead indicator says "tied" or "unknown" when it is.
+    - "failing" states symptoms only, no cause.
+    - A contradiction needs observed evidence (system output, logs, metrics); a person asserting it
+      counts only if the record shows it confirmed.
+    - The register has one row per person per role, and with several acknowledgements the SRE on call
+      is the first to acknowledge.
+    - "says" is copied exactly; an action's result is paraphrased in at most 8 words; other text fields
+      are at most 12 words.
+    - "not in the record" for a missing fact, "unknown" only for an action result not shown.
+    - Tied or missing times are ordered by entry id.
+  - **Gaps filled:** the role list is named by placeholder (`{roles}`, like `{signals}`); a signal the
+    record has nothing for is left out instead of filled.
+- **Schema changes, a later step (each touches code and the screen):**
+  - decides_step as a list. A check may then sit under more than one step: checks change nothing, so
+    "one owner per action" applies to the other kinds.
+  - A risks_stated list for risks stated about an action that was never taken.
+  - Evidence ids on assets.
+  - A list of triggers instead of one alert.
+  - Signals per service when several are affected.
+- **Not taken:**
+  - **The output schema written into the prompt:** structured outputs already enforce it from code,
+    and two copies would drift.
+  - **An "incident context" section:** fitted hints by another door.
+  - **Worked examples from other domains:** they steer the model somewhere else instead. Definitions,
+    with at most a short generic example.
+  - **Line ids on the runbook and catalog:** not needed until a correction cites a catalog field.
+  - **A 12-word limit on quotes:** a quote is copied exactly.
+
 ### The bar for a rule
 
 The curator sorts what it finds across the walks into three levels, and always say which test was
