@@ -289,5 +289,100 @@ def walk(incident_id: str) -> dict:
     w["status"], w["stage"], w["finished_at"] = "done", "done", now()
     w["seconds"] = round(time.monotonic() - t0, 1)
     w["calls"] = llm.cap_status()["calls"] - calls0
+    w["saved_to"] = save_output(annotated(w))
     _save(w)
     return w
+
+
+# ------------------------------------------------------------------ the output: the annotated runbook
+
+def _ev(ids: list[str], by_id: dict[str, dict]) -> list[dict]:
+    return [{"id": i, "at": by_id[i]["at"][11:19], "source": by_id[i]["source"], "who": by_id[i]["who"],
+             "text": by_id[i]["text"]} for i in ids if i in by_id]
+
+
+def annotated(w: dict) -> dict:
+    """The self-contained output of a walk, built from the working file (partial while it runs)."""
+    by_id = {e["id"]: e for e in w["entries"]}
+    sit = w.get("situation") or {}
+    contradictions = sit.get("contradictions", [])
+    step_of = {a: s["n"] for s in w["steps"] for a in s.get("actions", [])}
+    steps = []
+    for st in w["runbook"]["steps"]:
+        r = next((x for x in w["steps"] if x["n"] == st["n"]), None)
+        steps.append({
+            "n": st["n"], "title": st["title"], "runbook_says": st["text"],
+            "outcome": r["outcome"] if r else None,
+            "deliberate": r["deliberate"] if r else None,
+            "what_happened": r["what"] if r else None, "when": r["when"] if r else None, "who": r["who"] if r else None,
+            "why": ({"text": r["why"], "quotes": _ev(r["why_evidence"], by_id)} if r and r["why"] else None),
+            "evidence": _ev(r["evidence"], by_id) if r else [],
+            "corrections": [{"record": c["record"], "says": c["says"], "evidence_shows": c["evidence_shows"]}
+                            for c in contradictions if c["affects_step"] == st["n"]],
+            "checks": r["checks"] if r else [],
+        })
+    rec = w.get("reconcile") or {}
+    out = w.get("outcome")
+    return {
+        "incident": w["incident"], "title": w.get("title"),
+        "runbook": {"title": w["runbook"]["title"], "version": w["runbook"]["version"]},
+        "walked_by": w.get("model"), "effort": w.get("effort"), "walked_at": w.get("finished_at") or w.get("started_at"),
+        "status": "proposed" if w.get("status") == "done" else w.get("status"),
+        "situation": {k: sit.get(k) for k in ("failing", "error_rate", "deploys")} if sit else None,
+        "steps": steps,
+        "action_log": [{"n": a["n"], "at": a["at"], "who": a["who"], "what": a["what"], "step": step_of.get(a["n"]),
+                        "evidence": _ev(a["evidence"], by_id)} for a in sit.get("actions", [])],
+        "not_in_runbook": [{"at": a["at"], "who": a["who"], "what": a["what"], "evidence": _ev(a["evidence"], by_id)}
+                           for a in rec.get("not_in_runbook", [])],
+        "corrections": [{"record": c["record"], "says": c["says"], "evidence_shows": c["evidence_shows"],
+                         "affects_step": c["affects_step"] or None, "evidence": _ev(c["evidence"], by_id)}
+                        for c in contradictions],
+        "decisions": [{"type": d["type"], "at": d["at"][11:19], "action": d["action"], "target": d["target"],
+                       "called_by": d["who"], "evidence": _ev(d["evidence"], by_id), "review": d["review"]}
+                      for d in (w.get("decisions") or [])],
+        "outcome": ({"fix": out["fix"], "at": out["fix_at"], "by": out["fix_who"], "worked": out["worked"],
+                     "recovered_at": out["recovered_at"], "recovery_minutes": out["recovery_minutes"],
+                     "disposition": out["disposition"],
+                     "follow_ups": [{"what": f["what"], "evidence": _ev(f["evidence"], by_id)} for f in out["follow_ups"]],
+                     "evidence": _ev(out["evidence"], by_id)} if out else None),
+        "flags": rec.get("flagged", []) + w.get("problems", []),
+    }
+
+
+def _lake():
+    from ..store import get_store
+    st = get_store()
+    return st if st.name == "s3" else None
+
+
+def output_location(incident_id: str) -> str:
+    st = _lake()
+    if st:
+        return f"s3://{st.bucket}/{st.prefix}walks/{incident_id}.json"
+    return str(config.STATE_DIR / "extraction" / "annotated" / f"{incident_id}.json")
+
+
+def save_output(doc: dict) -> str:
+    body = json.dumps(doc, indent=1)
+    st = _lake()
+    if st:
+        st.ensure_bucket()
+        st.s3.put_object(Bucket=st.bucket, Key=f"{st.prefix}walks/{doc['incident']}.json", Body=body.encode(),
+                         ContentType="application/json")
+    else:
+        p = Path(output_location(doc["incident"]))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body)
+    return output_location(doc["incident"])
+
+
+def load_output(incident_id: str) -> dict | None:
+    st = _lake()
+    if st:
+        try:
+            body = st.s3.get_object(Bucket=st.bucket, Key=f"{st.prefix}walks/{incident_id}.json")["Body"].read()
+        except st.s3.exceptions.NoSuchKey:
+            return None
+        return json.loads(body)
+    p = Path(output_location(incident_id))
+    return json.loads(p.read_text()) if p.exists() else None

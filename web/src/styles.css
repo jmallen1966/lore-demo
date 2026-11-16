@@ -223,3 +223,31 @@ tr.touched td { background: var(--accent-soft); }
 .rec .who { color: var(--muted); }
 .rec.hl { background: var(--accent-soft); border-left: 3px solid var(--accent); }
 .srctag.alert, .srctag.decision, .srctag.review { color: var(--accent); }
+
+/* Runbook walk, two panels */
+.walk2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 48%); gap: 18px; align-items: start; }
+.walkcol .wphase { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 10px 0 14px; }
+.wi { padding: 5px 8px; margin: 3px 0; }
+.wi .wt { color: var(--faint); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.wi.action { cursor: pointer; border: 1px solid transparent; }
+.wi.action:hover { background: var(--panel); }
+.wi.action.dev { border-left: 3px solid var(--accent); }
+.wi.action.sel { border-color: var(--accent); background: var(--accent-soft); }
+.wi.decision { background: #f4f4f4; }
+.steptag { margin-left: 8px; font-size: 11px; border: 1px solid var(--line); padding: 0 5px; color: var(--muted); white-space: nowrap; }
+.steptag.none { border-color: var(--partial); color: var(--partial); }
+.devnote { margin-top: 4px; }
+.quoteline { font-size: 13px; padding: 2px 8px; border-left: 3px solid var(--accent); margin: 3px 0; background: #fff; }
+.outpanel { border: 1px solid var(--ink); position: sticky; top: 56px; max-height: calc(100vh - 70px); overflow: auto; }
+.outhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
+.outdoc { padding: 8px 12px 16px; }
+.outdoc h3 { margin-top: 14px; }
+.ostep { border-left: 4px solid var(--line); padding: 6px 8px; margin-bottom: 8px; cursor: pointer; }
+.ostep.followed, .ostep.checked_not_needed, .ostep.not_applicable { border-left-color: var(--match); }
+.ostep.followed_late, .ostep.skipped { border-left-color: var(--partial); }
+.ostep.done_differently { border-left-color: var(--accent); }
+.ostep.pending { color: var(--faint); }
+.ostep.sel { background: var(--accent-soft); }
+.says { color: var(--muted); font-style: italic; margin: 2px 0 4px; }
+.corrline { color: var(--mismatch); font-size: 13px; }
+.oitem { padding: 4px 0; border-bottom: 1px dotted var(--line); }

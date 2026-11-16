@@ -183,6 +183,29 @@ oldest first, and sees each incident in full.
 
 That is eight model calls per incident.
 
+**The output: the annotated runbook for one incident.** A walk produces two files:
+
+- **A working file** (local, on the VM): the record with its entry ids, the reconstruction and the
+  model replies. Kept for debugging and re-runs; not shown by default.
+- **The output**, which is what is saved, what the screen shows, and what the curator reads. It stands
+  on its own: every piece of evidence is resolved to its words, author, role, time and source, with
+  the entry id kept for traceability. It holds:
+  - the incident, the runbook and version walked, the model, when, and status **proposed**;
+  - every runbook step in order: what the runbook says, the outcome, deliberate / mistake / unclear,
+    what happened (who and when), why (the attributed quote, or "not given"), the evidence, and any
+    corrections affecting the step;
+  - the action log in time order, each action with who, when and the step it belongs to (or none);
+  - not in the runbook; corrections to the records; the decisions with who called them;
+  - the fix, whether it worked, recovery time, disposition and follow-ups.
+
+The output is saved **in the lake, beside the incident it came from**
+(`s3://lore-demo/walks/<incident>.json`), so the record and its interpretation live together.
+
+**On screen** the walk has two panels: in the centre, **the walk** in time order (phases, actions and
+decisions with who and when, each tagged with its runbook step or "not in the runbook", deviations with
+their attributed quotes inline, then the resolution); on the right, **the output exactly as saved**,
+rendered as a document, with a toggle to see the raw saved JSON.
+
 **Corrections to the records** are facts the walk shows the written sources have wrong, such as the
 catalog listing ledger-db-2 as a read replica when it is the primary. Each is linked to the step it
 affects (here, step 3 must not be applied).
