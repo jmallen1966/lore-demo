@@ -290,6 +290,14 @@ There is no separate panel for the saved JSON.
    - **A decision not to act is a step at the moment it was made** (step 4 skipped at 16:26).
    - **Runbook steps never touched** (not applicable, never reached) close the same list, in the same
      format, with their line of judgement and no actions, so every written step is accounted for.
+   - **Each action belongs to exactly one step,** settled by code after the step checks: when two steps
+     claim it, it goes to the one that cites it as evidence, otherwise to the step whose wording it
+     best matches. **A step that did not apply** (not applicable, or checked and not needed) **keeps only
+     its checks**; any change it claimed goes back to the pool and lands in the step that owns it, or
+     becomes new.
+   - **Incident-review findings are applied by code,** not left to the model: a review entry about a
+     decision marks the step that owns that decision's action as a **mistake**, with the review as the
+     reason (and "followed late" when the review says it was late).
    - **Actions the runbook does not cover are sorted by kind.** An action that **changes something**
      (an action on a system, a page, an approval asked for or given, a call such as a hold, a decision
      not to act, a ticket) becomes a **new** step of its own: a candidate change to the runbook. A

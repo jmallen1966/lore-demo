@@ -390,6 +390,67 @@ def _catalog_index(catalog: dict) -> dict[str, dict]:
     return idx
 
 
+# ------------------------------------------------------------------ settled by code after the step checks
+
+_GENERIC = {"with", "that", "this", "from", "decided", "chose", "declined", "not", "payments", "payments-api",
+            "payments-db", "service", "services", "database", "calling", "alert", "incident", "team", "the", "and"}
+
+
+def _words(t: str) -> set[str]:
+    return {x for x in re.findall(r"[a-z][a-z\-]{3,}", (t or "").lower())} - _GENERIC
+
+
+def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
+    """Three rules the model is not trusted with: each action belongs to exactly one step; a step that did
+    not apply keeps only its checks; incident-review findings mark the step that owns the decision a
+    mistake."""
+    actions = {a["n"]: a for a in rc["actions"]}
+    steps = w["steps"]
+    # 1. One owner per action.
+    claims: dict[int, list[dict]] = {}
+    for r in steps:
+        for n in r["actions"]:
+            claims.setdefault(n, []).append(r)
+    for n, rs in claims.items():
+        if len(rs) == 1:
+            continue
+        a = actions[n]
+        by_evidence = [r for r in rs if set(r["evidence"]) & set(a["evidence"])]
+        pool = by_evidence or rs
+        subject = _words(f"{a['verb']} {a['object']}")
+        owner = max(pool, key=lambda r: (len(subject & _words(f"{r['title']} {r['text']}")),
+                                         r["verdict"] in DEVIATIONS, -r["n"]))
+        for r in rs:
+            if r is not owner:
+                r["actions"] = [x for x in r["actions"] if x != n]
+    # 2. A step that did not apply keeps only its checks.
+    for r in steps:
+        if r["verdict"] in ("not_applicable", "checked_not_needed"):
+            kept = [n for n in r["actions"] if actions[n].get("kind") == "check"]
+            if len(kept) != len(r["actions"]):
+                r["checks"].append("actions that change something were moved out: this step did not apply")
+            r["actions"] = kept
+    # 3. Incident-review findings, applied by code.
+    for d in src["decisions"]:
+        if not d.get("review"):
+            continue
+        at = d["decided_at"][11:16]
+        owner = next((r for r in steps for n in r["actions"] if actions[n]["at"][:5] == at), None)
+        if owner is None:
+            w["problems"].append(f"review finding not placed on a step: {d['review']}")
+            continue
+        review_id = next((e["id"] for e in items if e["source"] == "review" and e["text"] == d["review"]), None)
+        owner["deliberate"] = "mistake"
+        owner["condition"] = ""
+        if "late" in d["review"].lower():
+            owner["verdict"] = "followed_late"
+        elif owner["verdict"] not in DEVIATIONS:
+            owner["verdict"] = "done_differently"
+        owner["why"] = d["review"]
+        owner["why_evidence"] = [review_id] if review_id else []
+        owner["checks"].append("set by code from the incident review")
+
+
 # ------------------------------------------------------------------ the walk
 
 def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -> dict:
@@ -506,6 +567,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     check(rb["steps"][0])
     with ThreadPoolExecutor(max_workers=max(1, len(rb["steps"]) - 1)) as pool:
         list(pool.map(check, rb["steps"][1:]))
+    settle(w, rc, items, src)
     w["stage"] = "outcome"
     _save(w)
 
