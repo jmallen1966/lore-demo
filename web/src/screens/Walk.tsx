@@ -33,12 +33,13 @@ function Quote({ e }: { e: Ev }) {
 
 export default function WalkScreen() {
   const list = useData<List>("/api/walk");
-  const [inc, setInc] = useState("INC-004");
-  const w = useData<Walk>(`/api/walk/${inc}`);
+  const [inc, setInc] = useState("");   // the page opens clear; nothing is shown until an incident is chosen
+  const w = useData<Walk>(inc ? `/api/walk/${inc}` : null, [inc]);
   const [focus, setFocus] = useState<number | null>(null);
   const [raw, setRaw] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const running = !!w.data?.running || w.data?.status === "running";
+  const shown = inc && w.data?.incident === inc ? w.data : null;
+  const running = !!shown && (!!shown.running || shown.status === "running");
 
   useEffect(() => {
     if (!running) return;
@@ -56,7 +57,7 @@ export default function WalkScreen() {
     setErr(null);
     try { await post(`/api/walk/${inc}/run`); w.reload(); list.reload(); } catch (e) { setErr(e); }
   };
-  const d = w.data;
+  const d = shown;
   const o = d?.output || null;
 
   return (
@@ -64,14 +65,18 @@ export default function WalkScreen() {
       <h1>Runbook walk</h1>
       <div className="controls">
         <select value={inc} onChange={(e) => setInc(e.target.value)}>
+          <option value="">Choose an incident…</option>
           {(list.data?.incidents || []).map((i) => <option key={i.id} value={i.id}>{i.id} · {i.date} · {i.title} ({i.status})</option>)}
         </select>
-        <button className="btn primary" disabled={running} onClick={start}>{running ? "Walking…" : d?.status === "done" ? "Walk it again" : "Walk it"}</button>
+        <button className="btn primary" disabled={!inc || running} onClick={start}>{running ? "Walking…" : d?.status === "done" ? "Walk it again" : "Walk it"}</button>
+        <button className="btn" disabled={!inc || running} onClick={() => setInc("")}
+          title="Clear the page. Saved walks are kept.">Clear</button>
         <span className="tag accent">{list.data?.model} · effort {list.data?.effort}</span>
         {d && <span className="muted">{running ? `Now: ${d.stage}` : d.status === "done" ? `Done in ${d.seconds}s, ${d.calls} model calls` : d.status === "error" ? d.stage : "Not walked yet"}</span>}
       </div>
-      <ErrorNote error={w.error || err} />
-      {d && (
+      <ErrorNote error={inc ? w.error || err : err} />
+      {!inc && <p className="lede">Choose an incident to walk. The page starts clear, so nothing from a previous incident is on screen.</p>}
+      {inc && d && d.incident === inc && (
         <div className="walk2">
           <TheWalk o={o} running={running} focus={focus} setFocus={setFocus} />
           <div className="outpanel">
