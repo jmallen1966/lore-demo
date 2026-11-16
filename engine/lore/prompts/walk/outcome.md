@@ -20,6 +20,7 @@ Report:
   for after the fix is back under its threshold (at baseline if no threshold) and stays there until the
   record's next value; a signal with no value after the fix does not hold recovery back. If no signal
   has a value after the fix, the time someone states recovery. "" if neither.
+- recovered_evidence: the ids that show recovery at that time; [] if recovered_at is "".
 - alert_cleared_at: HH:MM:SS when the record shows the alert clearing; else "".
 - declared_resolved_at: HH:MM:SS when someone declares it resolved or recovered; else "".
 - disposition, exactly one of:
@@ -33,6 +34,8 @@ Report:
     ongoing: the record ends with the impact still present.
   If automation alone ended the impact, self_healed, whatever it did; resolved and mitigated are for
   incidents people remediated.
+- disposition_evidence: the ids that decide the disposition (for resolved, the entry stating the cause
+  was fixed; for mitigated, the entry showing the cause still open).
 - impact (the incident's blast radius), from the record only:
     hurt: the assets whose recorded signal departed from its recorded baseline, each with the signal
       and value that show it, and breached: yes if that value crossed the stated threshold, no if

@@ -188,7 +188,7 @@ oldest first, and sees each incident in full.
    | What the team did | One sentence: the action, when, and who |
    | Who | The people involved, by name as the record gives them; code checks every name appears in the record |
    | Why | The reason someone gave, from a cited entry; otherwise "not given" |
-   | Condition | For a **deliberate** deviation or added condition only (never repeating the approval, which has its own field; code removes it): the circumstance under which the team acted differently, as a short phrase (for example "inside the settlement window"). Never what happened, when it happened or why; those have their own fields. Otherwise empty |
+   | Condition | For a **deliberate** deviation or added condition only: the state of things the team waited out or worked around, starting "while", "until" or "during" (for example "while inside the settlement window"). Never the approval, never the reasoning; those have their own fields. Code keeps it only if it starts that way. Otherwise empty |
    | Required approval | The team or person whose approval the team waited for, as the record names them, whatever the verdict; otherwise empty |
    | Deliberate? | For every verdict that departs from the runbook (added condition, late, partial, skipped, done differently, done though not needed), in this order: **mistake** (an incident review, or the person responsible, says it was an error), **deliberate** (a cited entry gives a reason), **unclear**. A reason is given exactly when it is deliberate or a mistake |
    | Evidence | The one to three entries that prove it, by id; no more |
@@ -334,8 +334,8 @@ There is no separate panel for the saved JSON.
      its checks**; any change it claimed goes back to the pool and lands in the step that owns it, or
      becomes new.
    - **Two definitions are applied by code:** a step whose own actions change nothing (only decisions
-     not to act, and checks) is **skipped**, not done differently; and the **condition keeps only its
-     first clause**, since anything after it (a reason, the approval) has its own field.
+     not to act, and checks) is **skipped**, not done differently; and the **condition is kept only if it
+     is a state** (starting "while", "until" or "during").
    - **Incident-review findings are judged by the step check like any other entry,** from the record
      (the code rule that applied them was removed with the answer key: its findings came from the
      harness, and it matched "late" inside "latency").

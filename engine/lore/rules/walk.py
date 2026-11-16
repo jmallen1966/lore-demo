@@ -221,24 +221,73 @@ RECONSTRUCT_SCHEMA = {
 }
 
 
+# The step check reports facts; code decides the verdict from them (decide_verdict).
+GATES = ["approval", "wait", "hold", "time_window", "none"]
 STEP_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["verdict", "at", "deliberate", "condition", "required_approval", "why",
-                 "why_evidence", "runbook_issue", "evidence"],
+    "required": ["parts", "late_ids", "gate", "reason_ids", "mistake_ids", "why", "condition", "required_approval",
+                 "runbook_issue", "not_here", "belongs_here", "evidence"],
     "properties": {
-        "verdict": {"type": "string", "enum": OUTCOMES},
-        "at": {"type": "string"},
-        "deliberate": {"type": "string", "enum": DELIBERATE},
+        "parts": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                  "required": ["part", "condition", "checked", "action", "evidence"],
+                  "properties": {"part": {"type": "string"},
+                                 "condition": {"type": "string", "enum": ["held", "did_not_hold", "unknown", "none"]},
+                                 "checked": {"type": "string", "enum": ["yes", "no"]},
+                                 "action": {"type": "string", "enum": ["full", "part", "not_done", "differently"]},
+                                 "evidence": IDS}}},
+        "late_ids": IDS, "gate": {"type": "string", "enum": GATES},
+        "reason_ids": IDS, "mistake_ids": IDS, "why": {"type": "string"},
         "condition": {"type": "string"}, "required_approval": {"type": "string"},
-        "why": {"type": "string"}, "why_evidence": IDS, "runbook_issue": {"type": "string"}, "evidence": IDS,
+        "runbook_issue": {"type": "string"},
+        "not_here": {"type": "array", "items": {"type": "integer"}},
+        "belongs_here": {"type": "array", "items": {"type": "integer"}},
+        "evidence": IDS,
     },
 }
+DONE = {"followed", "followed_with_condition", "followed_late", "partially_followed"}
+
+
+def part_verdict(p: dict, late: bool, gated: bool) -> str:
+    """The verdict for one part of a step, from its facts (DESIGN.md, the step table's Outcome row)."""
+    cond, act = p["condition"], p["action"]
+    done = act in ("full", "part")
+    if cond == "did_not_hold":
+        if done:
+            return "done_unneeded"
+        return "checked_not_needed" if p["checked"] == "yes" else "not_applicable"
+    if cond == "unknown" and act == "not_done":
+        return "undetermined"
+    if act == "full":
+        return "followed_late" if late else "followed_with_condition" if gated else "followed"
+    if act == "part":
+        return "partially_followed"
+    if act == "differently":
+        return "done_differently"
+    return "skipped"
+
+
+def decide_verdict(parts: list[dict], late: bool, gated: bool) -> str:
+    """The step's verdict from its parts: the parts that held decide it; if none held, how they failed to."""
+    if not parts:
+        return "undetermined"
+    verdicts = [part_verdict(p, late, gated) for p in parts]
+    held = [v for p, v in zip(parts, verdicts)
+            if p["condition"] in ("held", "none") or (p["condition"] == "unknown" and v != "undetermined")]
+    if not held:
+        return next((v for v in ("done_unneeded", "checked_not_needed", "undetermined") if v in verdicts),
+                    "not_applicable")
+    if len(set(held)) == 1:
+        return held[0]
+    if any(v in DONE for v in held) and any(v not in DONE for v in held):
+        return "partially_followed"
+    return held[0]
 
 
 OUTCOME_SCHEMA = {
     "type": "object", "additionalProperties": False,
     "required": ["impact", "signals_at_recovery", "fix_actions", "failed_attempts", "fixed_by", "worked",
-                 "recovered_at", "alert_cleared_at", "declared_resolved_at", "disposition", "follow_ups"],
+                 "recovered_at", "recovered_evidence", "alert_cleared_at", "declared_resolved_at", "disposition",
+                 "disposition_evidence", "follow_ups"],
     "properties": {
         "impact": {"type": "object", "additionalProperties": False,
                    "required": ["hurt", "business", "business_evidence", "spared"],
@@ -260,9 +309,9 @@ OUTCOME_SCHEMA = {
         "fix_actions": {"type": "array", "items": {"type": "integer"}},
         "failed_attempts": {"type": "array", "items": {"type": "integer"}},
         "fixed_by": {"type": "string"}, "worked": {"type": "string", "enum": YES_NO},
-        "recovered_at": {"type": "string"}, "alert_cleared_at": {"type": "string"},
+        "recovered_at": {"type": "string"}, "recovered_evidence": IDS, "alert_cleared_at": {"type": "string"},
         "declared_resolved_at": {"type": "string"},
-        "disposition": {"type": "string", "enum": DISPOSITIONS},
+        "disposition": {"type": "string", "enum": DISPOSITIONS}, "disposition_evidence": IDS,
         "follow_ups": {"type": "array", "items": {"type": "object", "additionalProperties": False,
                        "required": ["what", "owner", "ci", "evidence"],
                        "properties": {"what": {"type": "string"}, "owner": {"type": "string"},
@@ -377,21 +426,10 @@ def _secs(t: str) -> int | None:
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
 
 
-def first_clause(text: str) -> str:
-    parts = re.split(r"\s*[,;:(]\s*|\s+because\s+|\s+so\s+", text.strip())
-    keep = [parts[0]]
-    for part in parts[1:]:
-        if part.lower().startswith("not "):
-            keep.append(part)
-        else:
-            break
-    return ", ".join(keep).rstrip(".")
-
-
 def settle(w: dict, rc: dict) -> None:
     """Rules the model is not trusted with, applied after the step checks (each action already sits under the
     one step the reconstruct pass named): a step that did not apply keeps only its checks; a step that changed
-    nothing was skipped, not done differently; the condition keeps its first clause."""
+    nothing was skipped, not done differently."""
     actions = {a["n"]: a for a in rc["actions"]}
     steps = w["steps"]
     # 2. A step that did not apply keeps only its checks.
@@ -417,11 +455,6 @@ def settle(w: dict, rc: dict) -> None:
                 not any(actions[n].get("kind") == "change" for n in r["actions"]):
             r["verdict"] = "skipped"
             r["checks"].append("set to skipped by code: no different action was taken")
-    # 5. The condition is a short circumstance: keep its first clause (and a "not ..." contrast that
-    #    belongs to it); a reason or the approval after it has its own field.
-    for r in steps:
-        if r.get("condition"):
-            r["condition"] = first_clause(r["condition"])
     # 6. A step followed with an added condition shows the runbook is missing that condition.
     for r in steps:
         if r["verdict"] == "followed_with_condition" and not r.get("runbook_issue"):
@@ -432,6 +465,21 @@ def settle(w: dict, rc: dict) -> None:
 
 
 # ------------------------------------------------------------------ the walk
+
+def owner_from_register(owner: str, rows: list[tuple[str, str]]) -> str:
+    """An owner as "role (name)" when it names exactly one register row (by name, or by a role only one row
+    has); otherwise as given (a team, or "not in the record")."""
+    text = (owner or "").strip()
+    low = text.lower()
+    by_name = [(r, n) for r, n in rows if n and re.search(rf"\b{re.escape(n.lower())}\b", low)]
+    if len(by_name) == 1:
+        return f"{by_name[0][0]} ({by_name[0][1]})"
+    by_role = [(r, n) for r, n in rows if r and r.lower() == low.split(" (")[0]]
+    if len(by_role) == 1:
+        r, n = by_role[0]
+        return f"{r} ({n})" if n else r
+    return text or "not in the record"
+
 
 def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -> dict:
     """A walk. With a variant (e.g. "cheap") it uses that variant's models and is kept apart: saved under
@@ -515,28 +563,45 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
         r = _call(f"step{step['n']}", task, base, STEP_SCHEMA, use_cache, usage, lock, prompt_cache=True,
                   model=models["steps"])
         r["n"], r["title"], r["text"] = step["n"], step["title"], step["text"]
+        where = f"step {step['n']}"
         with lock:
-            r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")
-            r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")
+            r["evidence"] = _valid(r["evidence"], known, w["problems"], where)
+            for k in ("late_ids", "reason_ids", "mistake_ids"):
+                r[k] = _valid(r[k], known, w["problems"], f"{where} {k}")
+            for part in r["parts"]:
+                part["evidence"] = _valid(part["evidence"], known, w["problems"], f"{where} part")
         r["actions"] = placed
-        r["at"] = _hms(r["at"]) or (rc["actions"][r["actions"][0] - 1]["at"] if r["actions"] else "")
         r["checks"] = []
+        # Code decides the verdict from the facts.
+        r["verdict"] = decide_verdict(r["parts"], bool(r["late_ids"]), r["gate"] != "none")
+        if r["verdict"] in DEVIATIONS:
+            r["deliberate"] = "mistake" if r["mistake_ids"] else "deliberate" if r["reason_ids"] else "unclear"
+        else:
+            r["deliberate"] = "not_a_deviation"
+        r["why_evidence"] = r["mistake_ids"] or r["reason_ids"] if r["deliberate"] in ("deliberate", "mistake") else []
+        if r["deliberate"] not in ("deliberate", "mistake"):
+            r["why"] = ""
+        elif not r["why"]:
+            r["checks"].append("no reason given in words, though entries give one")
+        # The condition is a state the team waited out or worked around, for a deliberate deviation only.
+        cond = (r.get("condition") or "").strip()
+        if r["deliberate"] != "deliberate":
+            cond = ""
+        elif cond and not re.match(r"(while|until|during)\b", cond, re.I):
+            r["checks"].append(f"condition dropped: not a state (while, until, during): {cond}")
+            cond = ""
+        r["condition"] = cond
         if r["verdict"] in NEEDS_EVIDENCE and not r["evidence"]:
             r["checks"].append("no evidence cited for an action the team is said to have taken")
-        if r["why"] and not r["why_evidence"]:
-            r["checks"].append("reason dropped: no cited entry states it")
-            r["why"] = ""
-        if r["verdict"] not in DEVIATIONS:
-            r["deliberate"], r["condition"] = "not_a_deviation", ""
-        if r["deliberate"] != "deliberate":
-            r["condition"] = ""
-        if r["condition"] and r["required_approval"]:
-            # The approval has its own field: drop any clause of the condition that repeats it.
-            ap = r["required_approval"].lower().split()[0]
-            parts = [x.strip() for x in re.split(r"[;,]", r["condition"]) if ap not in x.lower() and "approv" not in x.lower()]
-            r["condition"] = ", ".join(x for x in parts if x)
-        if len((r.get("condition") or "").split()) > 15:
-            r["checks"].append("condition is longer than a short phrase")
+        for n in r["not_here"]:
+            if n in placed:
+                r["checks"].append(f"action {n} may not belong under this step")
+        for n in r["belongs_here"]:
+            if n not in placed and 1 <= n <= len(rc["actions"]):
+                r["checks"].append(f"action {n} may belong under this step")
+        # The step's time, set by code: its earliest action (settle), else its earliest cited entry.
+        cited = [e["at"][11:19] for e in items if e["id"] in set(r["evidence"]) | {i for p in r["parts"] for i in p["evidence"]}]
+        r["at"] = min(cited) if cited and r["verdict"] not in ("not_applicable", "undetermined") else ""
         with lock:
             w["steps"].append(r)
             w["steps"].sort(key=lambda x: x["n"])
@@ -570,6 +635,14 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     out["follow_ups"] = stated
     for k in ("recovered_at", "alert_cleared_at", "declared_resolved_at"):
         out[k] = _hms(out[k])
+    for k in ("recovered_evidence", "disposition_evidence"):
+        out[k] = _valid(out[k], known, w["problems"], k.replace("_", " "))
+    if not out["disposition_evidence"]:
+        w["problems"].append(f"disposition {out['disposition']}: no entry cited for it")
+    # Follow-up owners, matched to the register and written as "role (name)".
+    rows = [(r["role"], r["name"]) for r in rc["roles"]]
+    for f in out["follow_ups"]:
+        f["owner"] = owner_from_register(f["owner"], rows)
     for k in ("fix_actions", "failed_attempts"):
         out[k] = sorted({n for n in out[k] if 1 <= n <= len(rc["actions"])})
     # The minutes are computed by code, from the trigger to recovery.
@@ -642,7 +715,11 @@ def annotated(w: dict) -> dict:
         covered |= set(r["actions"])
         judgement = {"verdict": r["verdict"], "deliberate": r["deliberate"], "condition": r["condition"] or None,
                      "required_approval": r["required_approval"] or None,
-                     "why": ({"text": r["why"], "quotes": _ev(r["why_evidence"], by_id)} if r["why"] else None)}
+                     "why": ({"text": r["why"], "quotes": _ev(r["why_evidence"], by_id)} if r["why"] else None),
+                     # The facts the step check reported, from which code decided the verdict.
+                     "facts": ({"parts": [{k: p[k] for k in ("part", "condition", "checked", "action")}
+                                          for p in r["parts"]],
+                                "gate": r["gate"], "late": bool(r.get("late_ids"))} if "parts" in r else None)}
         steps.append({"label": f"step {r['n']}", "runbook_step": r["n"], "name": r["title"], "runbook_says": r["text"],
                       "at": r["at"] or None, "judgement": judgement,
                       "actions": [act(actions[n - 1]) for n in r["actions"]],
@@ -730,6 +807,8 @@ def annotated(w: dict) -> dict:
                      "alert_cleared_at": out.get("alert_cleared_at") or None,
                      "declared_resolved_at": out.get("declared_resolved_at") or None,
                      "recovery_minutes": out["recovery_minutes"], "disposition": out["disposition"],
+                     "recovered_evidence": _ev(out.get("recovered_evidence", []), by_id),
+                     "disposition_evidence": _ev(out.get("disposition_evidence", []), by_id),
                      "follow_ups": [{"what": f["what"], "owner": f["owner"], "ci": f["ci"],
                                      "evidence": _ev(f["evidence"], by_id)} for f in out["follow_ups"]]}
                     if out else None),
