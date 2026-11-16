@@ -151,6 +151,12 @@ record does not show something, write "not in the record". Keep every text field
       not to kill queries), however it is worded;
     check: looking at something to learn or rule something out;
     housekeeping: acknowledging a page, assigning roles, status updates, setting monitoring, closing.
+  For each check, decides_step: the number of the runbook step the check serves, by telling whether
+  that step's condition holds or whether its action is safe to take. A check on the kind of database
+  serves the read-replica and primary steps; a check on whether any service or job is holding or
+  leaking connections (its sessions, its call volume, its schedule) serves the step about services
+  leaking connections; checking the standby before failing over serves the failover step. 0 if it
+  serves no step, and 0 for every action that is not a check.
   For each action, blast_radius: what the action could break if taken, ONLY when someone in the record
   states that risk (e.g. "a failover now can strand in-flight settlements"), with the ids that state it;
   otherwise empty. Put the risk only on the action that would cause it (the failover), never on actions
@@ -193,13 +199,14 @@ RECONSTRUCT_SCHEMA = {
                                           "evidence_shows": {"type": "string"},
                                           "affects_step": {"type": "integer"}, "evidence": IDS}}},
         "actions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                    "required": ["at", "kind", "actor_role", "actor_name", "verb", "object", "result", "blast_radius",
-                                 "blast_radius_evidence", "evidence"],
+                    "required": ["at", "kind", "actor_role", "actor_name", "verb", "object", "result", "decides_step",
+                                 "blast_radius", "blast_radius_evidence", "evidence"],
                     "properties": {"at": {"type": "string", "description": "HH:MM:SS"},
                                    "kind": {"type": "string", "enum": ["change", "no_action", "check", "housekeeping"]},
                                    "actor_role": {"type": "string", "enum": ROLES},
                                    "actor_name": {"type": "string"}, "verb": {"type": "string"},
                                    "object": {"type": "string"}, "result": {"type": "string"},
+                                   "decides_step": {"type": "integer"},
                                    "blast_radius": {"type": "string"}, "blast_radius_evidence": IDS,
                                    "evidence": IDS}}},
         "failing": {"type": "string"},
@@ -422,12 +429,24 @@ def first_clause(text: str) -> str:
 
 
 def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
-    """Rules the model is not trusted with: each action belongs to exactly one step; a step that did not
+    """Rules the model is not trusted with: a check sits under the step whose condition it decides; each
+    action belongs to exactly one step; a step that did not
     apply keeps only its checks; a step that changed nothing was skipped, not done differently; the
     condition keeps its first clause; incident-review findings mark the step that owns the decision a
     mistake."""
     actions = {a["n"]: a for a in rc["actions"]}
     steps = w["steps"]
+    # 0. Checks are placed by the reconstruct pass, which sees the whole runbook at once: under the step whose
+    #    condition the check decides, or with the investigation when it decides none.
+    by_n = {r["n"]: r for r in steps}
+    for n, a in actions.items():
+        if a.get("kind") != "check":
+            continue
+        home = by_n.get(a.get("decides_step") or 0)
+        for r in steps:
+            r["actions"] = [x for x in r["actions"] if x != n or r is home]
+        if home is not None and n not in home["actions"]:
+            home["actions"] = sorted(home["actions"] + [n])
     # 1. One owner per action.
     claims: dict[int, list[dict]] = {}
     for r in steps:

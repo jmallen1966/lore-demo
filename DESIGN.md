@@ -302,6 +302,16 @@ There is no separate panel for the saved JSON.
    - **Incident-review findings are applied by code,** not left to the model: a review entry about a
      decision marks the step that owns that decision's action as a **mistake**, with the review as the
      reason (and "followed late" when the review says it was late).
+   - **A check belongs to the step it serves:** the step whose condition it decides, or whose action
+     it shows is safe to take (checking the standby before failing over). A check on what kind of database is
+     saturated decides the read-replica and primary steps; a check on whether some service or job is
+     holding connections (reporting-job sessions, fraud-scoring volume, the recon-batch schedule)
+     decides escalation's "any service found to be leaking connections", so it sits under escalation,
+     not under the read replica because both mention a database. A check that decides no step's
+     condition is investigation. **The reconstruct pass decides this, not the step checks:** it sees the
+     whole runbook at once and names, for each check, the step it serves; code places
+     the check there. (Each step check sees only its own step, and on INC-004 and INC-009 they put the
+     same checks under escalation, read replica or investigation from one run to the next.)
    - **Actions the runbook does not cover are sorted by kind.** An action that **changes something**
      (an action on a system, a page, an approval asked for or given, a call such as a hold, a decision
      not to act, a ticket) becomes a **new** step of its own: a candidate change to the runbook. A
