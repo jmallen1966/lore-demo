@@ -583,7 +583,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     def norm(t: str) -> str:   # case and separators only: "reporting_job" names reporting-job
         return re.sub(r"[-_\s]+", " ", t.lower())
 
-    texts = {e["id"]: norm(e["text"]) for e in items}
+    texts = {e["id"]: norm(f"{e['who']} {e['text']}") for e in items}   # a telemetry entry's author is its asset
     kept = []
     for x in imp["spared"]:
         if any(norm(x["ci"]) in texts.get(i, "") for i in x["evidence"]):

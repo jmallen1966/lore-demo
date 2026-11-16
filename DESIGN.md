@@ -564,7 +564,8 @@ The review's changes, sorted:
     - hurt says whether the threshold was breached;
     - counts are copied only as the record states them;
     - spared means checked and normal, never just not mentioned. Code keeps a spared asset only if a
-      cited entry names it. (The first run listed catalog assets the INC-004 record never mentions.)
+      cited entry names it, in its text or as its author (a telemetry entry's author is the asset it
+      measures).
   - **A follow-up's owner** is a role, a team, or not in the record.
   - **No examples from the test incidents.**
 - **Not taken:**
