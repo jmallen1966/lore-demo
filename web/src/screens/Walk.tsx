@@ -40,7 +40,8 @@ type List = { incidents: { id: string; title: string; date: string; status: stri
 
 const VERDICT: Record<string, string> = { followed: "Followed", followed_with_condition: "Followed, with an added condition",
   followed_late: "Followed late", checked_not_needed: "Checked, not needed", not_applicable: "Not applicable",
-  skipped: "Skipped", done_differently: "Done differently" };
+  skipped: "Skipped", done_differently: "Done differently", partially_followed: "Partially followed",
+  done_unneeded: "Done, though not needed", undetermined: "Undetermined" };
 const ROLE: Record<string, string> = { incident_commander: "Incident commander", sre_on_call: "SRE on call", sre: "SRE",
   senior_sre: "Senior SRE", dba_on_call: "DBA on call", approver: "Approver", communications_support: "Communications / support",
   automation: "Automation", other: "Other" };

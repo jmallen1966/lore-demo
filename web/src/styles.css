@@ -201,14 +201,14 @@ tr.touched td { background: var(--accent-soft); }
 .wrow.sel { border-color: var(--accent); background: var(--accent-soft); }
 .wrow.step { border-left: 4px solid var(--line); margin-bottom: 6px; }
 .wrow.step.followed, .wrow.step.checked_not_needed, .wrow.step.not_applicable { border-left-color: var(--match); }
-.wrow.step.followed_late, .wrow.step.skipped { border-left-color: var(--partial); }
+.wrow.step.followed_late, .wrow.step.skipped, .wrow.step.partially_followed, .wrow.step.done_unneeded { border-left-color: var(--partial); }
 .wrow.step.done_differently { border-left-color: var(--accent); }
 .wrow.step.now { border-left-color: var(--accent); background: #faf5ff; }
 .wrow.step.pending { color: var(--faint); }
 .shead { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .ob { font-size: 12px; font-weight: 600; border: 1px solid var(--line); padding: 0 6px; }
 .ob.done_differently { color: var(--accent); border-color: var(--accent); }
-.ob.followed_late, .ob.skipped { color: var(--partial); border-color: var(--partial); }
+.ob.followed_late, .ob.skipped, .ob.partially_followed, .ob.done_unneeded { color: var(--partial); border-color: var(--partial); }
 .ob.followed, .ob.checked_not_needed, .ob.not_applicable { color: var(--match); border-color: var(--match); }
 .dl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 5px; }
 .dl.deliberate { background: var(--accent-soft); color: var(--accent); }
@@ -244,7 +244,7 @@ tr.touched td { background: var(--accent-soft); }
 .outdoc h3 { margin-top: 14px; }
 .ostep { border-left: 4px solid var(--line); padding: 6px 8px; margin-bottom: 8px; cursor: pointer; }
 .ostep.followed, .ostep.checked_not_needed, .ostep.not_applicable { border-left-color: var(--match); }
-.ostep.followed_late, .ostep.skipped { border-left-color: var(--partial); }
+.ostep.followed_late, .ostep.skipped, .ostep.partially_followed, .ostep.done_unneeded { border-left-color: var(--partial); }
 .ostep.done_differently { border-left-color: var(--accent); }
 .ostep.pending { color: var(--faint); }
 .ostep.sel { background: var(--accent-soft); }

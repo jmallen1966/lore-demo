@@ -161,13 +161,13 @@ oldest first, and sees each incident in full.
    | Field | What it holds |
    | --- | --- |
    | Step | The runbook step, with what it says |
-   | Outcome | One of: **followed**; **followed with an added condition** (the team did what the step says, but only after meeting a condition the runbook does not have, such as an approval); **followed late** (only when a person or an incident review says it was late); **checked, not needed** (the step's condition was looked at and did not hold); **not applicable**; **skipped** (not done, and nothing done in its place); **done differently** (a different action taken in its place) |
+   | Outcome | Decided by a procedure, condition first: the step's condition **held**, **did not hold** or is **unknown** from the record (a step with no condition held). Did not hold: **checked, not needed** (someone checked), **not applicable** (the record shows it false without a check), **done though not needed** (the team did the step's action anyway). Unknown: **undetermined** if the step was not done; if it was done, judged as if it held. Held: **followed late** (only when a cited entry says it was late), else **followed with an added condition** (done, but only after meeting a condition the runbook does not have: an approval, a wait, a hold, a time window), else **followed**; **partially followed** (the action done in part); **done differently** (a different change took its place); **skipped** (otherwise, including only holds or decisions not to act: those never count as an action in its place) |
    | What the team did | One sentence: the action, when, and who |
    | Who | The people involved, by name as the record gives them; code checks every name appears in the record |
    | Why | The reason someone gave, from a cited entry; otherwise "not given" |
    | Condition | For a **deliberate** deviation or added condition only (never repeating the approval, which has its own field; code removes it): the circumstance under which the team acted differently, as a short phrase (for example "inside the settlement window"). Never what happened, when it happened or why; those have their own fields. Otherwise empty |
-   | Required approval | Any approval or person the team waited for (for example "treasury-ops"); otherwise empty |
-   | Deliberate? | For a deviation, an added condition, a skip or a late step: **deliberate** (someone gave a reason), **mistake** (an incident review says so) or **unclear** |
+   | Required approval | The team or person whose approval the team waited for, as the record names them, whatever the verdict; otherwise empty |
+   | Deliberate? | For every verdict that departs from the runbook (added condition, late, partial, skipped, done differently, done though not needed), in this order: **mistake** (an incident review, or the person responsible, says it was an error), **deliberate** (a cited entry gives a reason), **unclear**. A reason is given exactly when it is deliberate or a mistake |
    | Evidence | The one to three entries that prove it, by id; no more |
 
    Code checks every answer: cited ids must exist; "followed" or "done differently" must cite an entry
@@ -455,6 +455,49 @@ The review's changes, sorted:
     with at most a short generic example.
   - **Line ids on the runbook and catalog:** not needed until a correction cites a catalog field.
   - **A 12-word limit on quotes:** a quote is copied exactly.
+
+#### Tuning the step prompt (decided, from an independent review)
+
+- **Made now:**
+  - **Generic:** no examples from the test incidents (pool, settlement window, treasury-ops); the
+    general rules they stood in for are stated instead.
+  - **The verdict is decided by a procedure,** condition status first (see the Outcome row of the
+    step table), with three new verdicts:
+    - **partially followed:** the step's action done in part. A step that gives alternatives ("declare
+      SEV2; SEV1 if ...") has one action, and doing the alternative that fits is doing it in full.
+      (Without this, the first run judged a correct SEV1 declaration as partial.)
+    - **done though not needed:** the condition did not hold but the team did the step anyway;
+    - **undetermined:** the record cannot settle the condition and the step was not done.
+  - **Field rules:**
+    - deliberate has a precedence: mistake, then deliberate, then unclear. A mistake also counts when
+      the person responsible says so, not only a review.
+    - The condition is the circumstance, never the approval.
+    - The approval is set whenever the team waited for one.
+    - runbook_issue is one of three findings (the step is wrong, out of order, or missing a
+      condition).
+    - The evidence includes the entry that settles the condition and the entry showing what the team
+      did.
+  - **Inputs:**
+    - The action log given to the step check now carries each action's kind.
+    - The stage-one contradictions are given too.
+    - The step check lists only the changes and decisions not to act that belong to it. Checks are
+      already placed by the reconstruct pass.
+    - A step's time, once ownership is settled, is when the team acted on it: its earliest change or
+      decision not to act, else its earliest check. A step nobody needed to check has no time and goes
+      last. (Its earliest check alone put a step before the action it was about.)
+  - **runbook_issue for a step followed with an added condition is set by code** when the model leaves
+    it empty: it follows from the verdict.
+- **Later:**
+  - **The step given as separate fields** (number, condition, action) needs the runbook parser fixed
+    first.
+  - **One pass that names the step for every action, not only checks:** the step checks then only
+    judge, and the code tie-breaks go.
+  - **Full timestamps** for incidents that cross midnight.
+- **Not taken:**
+  - **The JSON schema in the prompt:** enforced from code.
+  - **A worked example per verdict from other domains:** added only if a held-out test shows the
+    procedure misapplied.
+  - **"required_approval also set when late":** being late is not waiting for an approval.
 
 ### The bar for a rule
 

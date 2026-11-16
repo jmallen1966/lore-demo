@@ -21,11 +21,13 @@ from .. import config, llm, vocab
 from ..seed import ts
 from .extractor import incident_sources
 
-OUTCOMES = ["followed", "followed_with_condition", "followed_late", "checked_not_needed", "not_applicable", "skipped",
-            "done_differently"]
-DEVIATIONS = {"followed_with_condition", "followed_late", "skipped", "done_differently"}
+OUTCOMES = ["followed", "followed_with_condition", "followed_late", "partially_followed", "checked_not_needed",
+            "not_applicable", "done_unneeded", "undetermined", "skipped", "done_differently"]
+DEVIATIONS = {"followed_with_condition", "followed_late", "partially_followed", "skipped", "done_differently",
+              "done_unneeded"}
 DELIBERATE = ["deliberate", "mistake", "unclear", "not_a_deviation"]
-NEEDS_EVIDENCE = {"followed", "followed_with_condition", "followed_late", "done_differently"}
+NEEDS_EVIDENCE = {"followed", "followed_with_condition", "followed_late", "partially_followed", "done_differently",
+                  "done_unneeded"}
 MAX_EVIDENCE = 3
 
 
@@ -394,7 +396,7 @@ def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
                 r["actions"] = [x for x in r["actions"] if x != n]
     # 2. A step that did not apply keeps only its checks.
     for r in steps:
-        if r["verdict"] in ("not_applicable", "checked_not_needed"):
+        if r["verdict"] in ("not_applicable", "checked_not_needed", "undetermined"):
             kept = [n for n in r["actions"] if actions[n].get("kind") == "check"]
             if len(kept) != len(r["actions"]):
                 r["checks"].append("actions that change something were moved out: this step did not apply")
@@ -410,6 +412,15 @@ def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
         if home:
             r = min(home, key=lambda r: _gap(r.get("at"), a["at"]))
             r["actions"] = sorted(set(r["actions"]) | {n})
+    # A step's time, once ownership is settled: when the team acted on it (its earliest change or decision not
+    # to act), else its earliest check; a step nobody needed to check has no time.
+    for r in steps:
+        acted = [actions[n]["at"] for n in r["actions"] if actions[n].get("kind") in ("change", "no_action")]
+        checked = [actions[n]["at"] for n in r["actions"]]
+        if acted or checked:
+            r["at"] = min(acted or checked)
+        elif r["verdict"] in ("not_applicable", "undetermined"):
+            r["at"] = ""
     # 4. "Done differently" means a different action was taken: a step whose owned actions change nothing
     #    (only decisions not to act, and checks) was skipped.
     for r in steps:
@@ -441,6 +452,13 @@ def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
         owner["why"] = d["review"]
         owner["why_evidence"] = [review_id] if review_id else []
         owner["checks"].append("set by code from the incident review")
+    # 6. A step followed with an added condition shows the runbook is missing that condition.
+    for r in steps:
+        if r["verdict"] == "followed_with_condition" and not r.get("runbook_issue"):
+            what = r.get("condition") or (f"approval from {r['required_approval']}" if r.get("required_approval") else "")
+            r["runbook_issue"] = ("The runbook does not have the condition the team applied" +
+                                  (f": {what}." if what else "."))
+            r["checks"].append("runbook issue set by code from the verdict")
 
 
 # ------------------------------------------------------------------ the walk
@@ -511,7 +529,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     w["stage"] = "step 1"
     _save(w)
 
-    actions_text = "\n".join(f"{a['n']}. {a['at']} {a['actor_role']} {a['actor_name']}: {a['verb']} {a['object']} "
+    actions_text = "\n".join(f"{a['n']}. {a['at']} [{a.get('kind', 'change')}] {a['actor_role']} {a['actor_name']}: {a['verb']} {a['object']} "
                              f"-> {a['result']} ({', '.join(a['evidence'])})" for a in rc["actions"])
 
     # Check each runbook step, all six in parallel; each reads the cached record.
@@ -520,10 +538,14 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     _save(w)
 
     step_prompt = prompt("step")
+    contradictions_text = "\n".join(
+        f"- the {c['record']} says \"{c['says']}\" about {c['ci']}; the evidence shows {c['evidence_shows']}"
+        f" (affects step {c['affects_step']}; {', '.join(c['evidence'])})" for c in rc["contradictions"]) or "none"
 
     def check(step: dict) -> dict:
         task = (f"YOUR TASK:\n{step_prompt}\n\nTHE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}"
-                f"\n\nWHAT WAS FAILING: {rc['failing']}\n\nTHE ACTION LOG:\n{actions_text}")
+                f"\n\nWHAT WAS FAILING: {rc['failing']}\n\nCONTRADICTIONS:\n{contradictions_text}"
+                f"\n\nTHE ACTION LOG:\n{actions_text}")
         # Only the step checks share a prefix (the reply format is part of it), so only they use the cache.
         r = _call(f"step{step['n']}", task, base, STEP_SCHEMA, use_cache, usage, lock, prompt_cache=True,
                   model=models["steps"])
@@ -540,7 +562,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
             r["checks"].append("reason dropped: no cited entry states it")
             r["why"] = ""
         if r["verdict"] not in DEVIATIONS:
-            r["deliberate"], r["condition"], r["required_approval"] = "not_a_deviation", "", ""
+            r["deliberate"], r["condition"] = "not_a_deviation", ""
         if r["deliberate"] != "deliberate":
             r["condition"] = ""
         if r["condition"] and r["required_approval"]:
@@ -644,7 +666,8 @@ def annotated(w: dict) -> dict:
             continue
         subject = _words(f"{a['verb']} {a['object']}")
         # A decision not to act most likely concerns a step the team did not carry out as written.
-        not_done = {"skipped", "done_differently", "not_applicable", "checked_not_needed"}
+        not_done = {"skipped", "done_differently", "partially_followed", "not_applicable", "checked_not_needed",
+                    "undetermined"}
         ranked = sorted(w["steps"], key=lambda r: (-len(subject & _words(f"{r['title']} {r['text']}")),
                                                    r["verdict"] not in not_done))
         best = ranked[0] if ranked else None
