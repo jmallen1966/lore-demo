@@ -85,6 +85,16 @@ def stream_text(items: list[dict]) -> str:
 # ------------------------------------------------------------------ model calls
 
 IDS = {"type": "array", "items": {"type": "string"}}
+
+# One system instruction shared by every call of a walk. The reply format is also part of the cached
+# prefix, so only calls with the same format (the six step checks) can share the cache.
+COMMON_SYSTEM = """You analyse one past incident for Lore, which builds the rules SRE teams follow from their own
+history. You get the team's runbook, the service catalog and the incident's record, in which every line
+has an id (E-001 ...). Cite ids for everything; never invent; when the record does not show something,
+write "not in the record". After the record comes your task for this call."""
+
+# Opus 5.5 list prices per million tokens: input, cache write (1.25x), cache read, output.
+PRICES = {"input": 4.00, "cache_write": 5.00, "cache_read": 0.20, "output": 20.00}
 SIGNALS = ["latency", "traffic", "errors", "saturation"]
 ROLES = ["incident_commander", "sre_on_call", "sre", "senior_sre", "dba_on_call", "approver",
          "communications_support", "automation", "other"]
@@ -270,16 +280,34 @@ OUTCOME_SCHEMA = {
 }
 
 
-def _call(kind: str, system: str, user: str, schema: dict, use_cache: bool = True) -> dict:
+def _call(kind: str, task: str, base: str, schema: dict, use_cache: bool, usage: list, lock,
+          prompt_cache: bool = False) -> dict:
+    """One call: the shared record (cached) first, then this call's task. Records its usage."""
     model = config.extractor_model()
-    key = llm.stable_hash({"v": 3, "kind": kind, "model": model, "effort": effort(), "system": system, "user": user})
+    key = llm.stable_hash({"v": 4, "kind": kind, "model": model, "effort": effort(), "system": COMMON_SYSTEM,
+                           "base": base, "task": task})
     hit = llm.cache_get("walk", key) if use_cache else None
     if hit:
         llm.note_cache_hit()
+        with lock:
+            usage.append({"kind": kind, "from_reply_cache": True, "input": 0, "cache_write": 0, "cache_read": 0,
+                          "output": 0, "seconds": 0})
         return hit
-    out = llm.json_call(system, user, schema, max_tokens=16000, effort=effort(), model=model, stream=True)
+    out, u = llm.json_call_cached(COMMON_SYSTEM, base, task, schema, max_tokens=16000, effort=effort(), model=model,
+                                  cache=prompt_cache)
     llm.cache_put("walk", key, out)
+    with lock:
+        usage.append({"kind": kind, "from_reply_cache": False, **u})
     return out
+
+
+def usage_totals(usage: list) -> dict:
+    t = {k: sum(c[k] for c in usage) for k in ("input", "cache_write", "cache_read", "output")}
+    t["calls"] = sum(1 for c in usage if not c["from_reply_cache"])
+    t["cost_usd"] = round(sum(t[k] * PRICES[k] for k in PRICES) / 1_000_000, 4)
+    uncached = (t["input"] + t["cache_write"] + t["cache_read"]) * PRICES["input"] + t["output"] * PRICES["output"]
+    t["cost_without_caching_usd"] = round(uncached / 1_000_000, 4)
+    return t
 
 
 # ------------------------------------------------------------------ helpers
@@ -356,12 +384,16 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
          "problems": [], "calls": 0, "seconds": None}
     _save(w)
     t0, calls0 = time.monotonic(), llm.cap_status()["calls"]
+    import threading
+    lock = threading.Lock()
+    usage: list = []
+    w["usage"] = usage
     rb_text = "\n".join(f"{s['n']}. {s['title']}. {s['text']}" for s in rb["steps"])
     base = (f"RUNBOOK ({rb['version']}):\n{rb_text}\n\nSERVICE CATALOG:\n{json.dumps(src['catalog'], indent=1)}\n\n"
             f"THE RECORD OF {incident_id} ({src['meta']['title']}):\n{record}")
 
-    # Reconstruct: trigger, roles, assets, corrections, actions.
-    rc = _call("reconstruct", RECONSTRUCT_SYSTEM, base, RECONSTRUCT_SCHEMA, use_cache)
+    # Reconstruct: trigger, roles, assets, corrections, actions. It also writes the prompt cache.
+    rc = _call("reconstruct", "YOUR TASK:\n" + RECONSTRUCT_SYSTEM, base, RECONSTRUCT_SCHEMA, use_cache, usage, lock)
     rc["trigger"]["alert"]["evidence"] = _valid(rc["trigger"]["alert"]["evidence"], known, w["problems"], "alert")
     for x in rc["trigger"]["signals"] + rc["roles"] + rc["contradictions"] + rc["actions"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "reconstruct")
@@ -400,14 +432,20 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     actions_text = "\n".join(f"{a['n']}. {a['at']} {a['actor_role']} {a['actor_name']}: {a['verb']} {a['object']} "
                              f"-> {a['result']} ({', '.join(a['evidence'])})" for a in rc["actions"])
 
-    # Check each runbook step.
-    for step in rb["steps"]:
-        user = (f"THE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}\n\nWHAT WAS FAILING: {rc['failing']}"
-                f"\n\nTHE ACTION LOG:\n{actions_text}\n\n{base}")
-        r = _call(f"step{step['n']}", STEP_SYSTEM, user, STEP_SCHEMA, use_cache)
+    # Check each runbook step, all six in parallel; each reads the cached record.
+    from concurrent.futures import ThreadPoolExecutor
+    w["stage"] = f"checking the {len(rb['steps'])} runbook steps"
+    _save(w)
+
+    def check(step: dict) -> dict:
+        task = (f"YOUR TASK:\n{STEP_SYSTEM}\n\nTHE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}"
+                f"\n\nWHAT WAS FAILING: {rc['failing']}\n\nTHE ACTION LOG:\n{actions_text}")
+        # Only the step checks share a prefix (the reply format is part of it), so only they use the cache.
+        r = _call(f"step{step['n']}", task, base, STEP_SCHEMA, use_cache, usage, lock, prompt_cache=True)
         r["n"], r["title"], r["text"] = step["n"], step["title"], step["text"]
-        r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")
-        r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")
+        with lock:
+            r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")
+            r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")
         r["actions"] = sorted({a for a in r["actions"] if 1 <= a <= len(rc["actions"])})
         r["at"] = _hms(r["at"]) or (rc["actions"][r["actions"][0] - 1]["at"] if r["actions"] else "")
         r["checks"] = []
@@ -422,14 +460,24 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
             r["condition"] = ""
         if len((r.get("condition") or "").split()) > 15:
             r["checks"].append("condition is longer than a short phrase")
-        w["steps"].append(r)
-        w["stage"] = f"step {step['n'] + 1}" if step["n"] < len(rb["steps"]) else "outcome"
-        _save(w)
+        with lock:
+            w["steps"].append(r)
+            w["steps"].sort(key=lambda x: x["n"])
+            w["stage"] = f"checking the runbook steps ({len(w['steps'])} of {len(rb['steps'])} done)"
+            _save(w)
+        return r
+
+    # The first check writes the cache; the rest then run in parallel and read it.
+    check(rb["steps"][0])
+    with ThreadPoolExecutor(max_workers=max(1, len(rb["steps"]) - 1)) as pool:
+        list(pool.map(check, rb["steps"][1:]))
+    w["stage"] = "outcome"
+    _save(w)
 
     # Outcome.
     trig = json.dumps(rc["trigger"]["signals"], indent=1)
-    out = _call("outcome", OUTCOME_SYSTEM, f"THE SIGNALS AT THE TRIGGER:\n{trig}\n\nTHE ACTION LOG:\n{actions_text}"
-                f"\n\n{base}", OUTCOME_SCHEMA, use_cache)
+    out = _call("outcome", f"YOUR TASK:\n{OUTCOME_SYSTEM}\n\nTHE SIGNALS AT THE TRIGGER:\n{trig}\n\nTHE ACTION LOG:\n"
+                f"{actions_text}", base, OUTCOME_SCHEMA, use_cache, usage, lock)
     for x in out["signals_at_recovery"] + out["follow_ups"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "outcome")
     stated = [f for f in out["follow_ups"] if f["evidence"]]
@@ -449,6 +497,7 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     w["status"], w["stage"], w["finished_at"] = "done", "done", now()
     w["seconds"] = round(time.monotonic() - t0, 1)
     w["calls"] = llm.cap_status()["calls"] - calls0
+    w["usage_totals"] = usage_totals(usage)
     w["saved_to"] = save_output(annotated(w))
     _save(w)
     return w

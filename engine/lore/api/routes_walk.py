@@ -45,6 +45,7 @@ def walk_get(incident_id: str) -> dict:
         saved = None
     return {"incident": incident_id, "status": w["status"], "stage": w.get("stage"), "running": incident_id in _running,
             "error": err, "seconds": w.get("seconds"), "calls": w.get("calls"), "live": w.get("live"),
+            "usage": w.get("usage", []), "usage_totals": w.get("usage_totals"),
             "output": saved or walk.annotated(w), "saved": saved is not None,
             "saved_to": walk.output_location(incident_id)}
 

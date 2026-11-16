@@ -399,6 +399,24 @@ Each increment is testable on its own, against the answer key.
 4. **Add the briefer and the guardrail service,** then replay agents under test to show they act as
    the team would.
 
+## Using the model efficiently
+
+A walk makes eight model calls (Claude Opus 5.5, medium effort): reconstruct, six step checks and the
+outcome. They all read the same record, so the walk is built to pay for it once:
+
+1. **Prompt caching.** Every call starts with the same prefix: one shared system instruction, then the
+   runbook, the catalog and the numbered record, marked for caching. The task for that call (reconstruct,
+   check step N, outcome) and anything specific to it (the action log, the step) come after the cached
+   part. The reconstruct call writes the cache; the other seven read it at a fraction of the price.
+2. **The six step checks run in parallel.** They depend only on the reconstruct pass, not on each other.
+   The screen still fills in as each one finishes.
+3. **Every walk records its own use:** for each call, input tokens, tokens written to and read from the
+   cache, output tokens (thinking included) and time; with the walk's totals and estimated cost shown
+   on screen.
+
+Not decided yet: whether the step checks can run on a cheaper model (Claude Sonnet 5.5) without losing
+quality. To be tested side by side against a stable walk before any change.
+
 ## Gaps in the demo data, for when it is enriched
 
 - **Business impact.** Some incidents (INC-004) state none at all, so the blast radius can only say

@@ -31,7 +31,10 @@ type Output = {
   corrections_unplaced: { ci: string; record: string; says: string; evidence_shows: string }[];
   flags: string[];
 };
+type Usage = { input: number; cache_write: number; cache_read: number; output: number; calls: number; cost_usd: number; cost_without_caching_usd: number };
 type Walk = { incident: string; status: string; stage?: string; running?: boolean; seconds?: number | null; calls?: number;
+  usage?: { kind: string; from_reply_cache: boolean; input: number; cache_write: number; cache_read: number; output: number; seconds: number }[];
+  usage_totals?: Usage | null;
   old_format?: boolean; output: Output | null; saved: boolean; saved_to: string };
 type List = { incidents: { id: string; title: string; date: string; status: string }[]; model: string; effort: string };
 
@@ -102,11 +105,29 @@ export default function WalkScreen() {
           <div className="muted" style={{ marginBottom: 6 }}>
             {d.saved ? <>Saved to <code>{d.saved_to}</code></> : running ? "Not saved yet: building as the walk runs" : "Not saved"}
           </div>
+          {d.usage_totals && <UsageLine t={d.usage_totals} seconds={d.seconds} calls={d.usage || []} />}
           {!o || !o.trigger ? <div className="muted">{running ? "Reconstructing the trigger, roles, assets and actions…" : "Not walked yet."}</div>
             : <Document o={o} running={running} stage={d.stage} />}
         </div>
       )}
     </>
+  );
+}
+
+function UsageLine({ t, seconds, calls }: { t: Usage; seconds?: number | null; calls: NonNullable<Walk["usage"]> }) {
+  const fmt = (n: number) => n.toLocaleString();
+  const total = t.input + t.cache_write + t.cache_read;
+  return (
+    <details className="block usage">
+      <summary>
+        <strong>Model use:</strong> {t.calls} calls in {seconds}s · input {fmt(total)} tokens, of which {fmt(t.cache_read)} read from the cache
+        ({total ? Math.round((100 * t.cache_read) / total) : 0}%) · output {fmt(t.output)} · about <strong>${t.cost_usd.toFixed(2)}</strong>
+        <span className="muted"> (${t.cost_without_caching_usd.toFixed(2)} without caching)</span>
+      </summary>
+      <table className="small"><thead><tr><th>Call</th><th className="num">Input</th><th className="num">Cache write</th><th className="num">Cache read</th><th className="num">Output</th><th className="num">Seconds</th></tr></thead>
+        <tbody>{calls.map((c, n) => <tr key={n}><td>{c.kind}{c.from_reply_cache ? " (stored reply)" : ""}</td><td className="num">{fmt(c.input)}</td>
+          <td className="num">{fmt(c.cache_write)}</td><td className="num">{fmt(c.cache_read)}</td><td className="num">{fmt(c.output)}</td><td className="num">{c.seconds}</td></tr>)}</tbody></table>
+    </details>
   );
 }
 
