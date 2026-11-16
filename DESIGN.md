@@ -165,7 +165,7 @@ oldest first, and sees each incident in full.
    | What the team did | One sentence: the action, when, and who |
    | Who | The people involved, by name as the record gives them; code checks every name appears in the record |
    | Why | The reason someone gave, from a cited entry; otherwise "not given" |
-   | Condition | For a deviation or an added condition: only the circumstance under which the team acted differently, as a short phrase (for example "inside the settlement window"). Never what happened, when it happened or why; those have their own fields. Otherwise empty |
+   | Condition | For a **deliberate** deviation or added condition only: the circumstance under which the team acted differently, as a short phrase (for example "inside the settlement window"). Never what happened, when it happened or why; those have their own fields. Otherwise empty |
    | Required approval | Any approval or person the team waited for (for example "treasury-ops"); otherwise empty |
    | Deliberate? | For a deviation, an added condition, a skip or a late step: **deliberate** (someone gave a reason), **mistake** (an incident review says so) or **unclear** |
    | Evidence | The one to three entries that prove it, by id; no more |
@@ -182,8 +182,12 @@ oldest first, and sees each incident in full.
    (author, role, time, source) and whether it was deliberate, a mistake or unclear. Only deliberate
    deviations are evidence of team practice; a mistake is never turned into a rule.
 7. **Fix, outcome and disposition** (one model call): what resolved the incident, when and by whom;
-   whether it worked and how long recovery took; the disposition (resolved, mitigated, monitoring
-   only); follow-ups such as tickets and review findings.
+   whether it worked and how long recovery took; the disposition; follow-ups such as tickets and
+   review findings. The dispositions are defined, so they do not vary between walks:
+   - **resolved:** the cause was fixed;
+   - **mitigated:** the impact was removed but the cause is still open (for example a failover away
+     from failing storage, with a ticket open on the storage);
+   - **monitoring only:** the team took no remediation and watched it clear.
 
 That is eight model calls per incident.
 
@@ -222,9 +226,10 @@ or missing a condition. For example, a degraded primary is still a primary, so s
 apply, and step 4 (raise the pool) would make things worse. Each issue is one sentence, linked to the
 steps involved, with its evidence. They are kept apart from corrections, which are only about facts.
 
-**Attribution agrees.** The decisions and the action log describe the same acts, so they must name the
-same people: where a decision's caller is not recorded but the action log names who carried out the
-matching action, that is used, and the walk says so.
+**Attribution is explicit.** Calling a decision and carrying it out are different acts, so each
+decision records both: **called by** (who made the call, from the record) and **carried out by** (who
+did it, from the matching entry in the action log). Each is a person, a team or "not recorded". When
+they differ, both are shown; one is never filled in from the other.
 
 **Brief by design.** Every finding is one sentence and cites at most three entries, because the output
 is read during live incidents and merged by the curator.

@@ -15,7 +15,7 @@ type Output = {
   not_in_runbook: { at: string; who: string; what: string; evidence: Ev[] }[];
   corrections: { record: string; says: string; evidence_shows: string; affects_step: number | null; evidence: Ev[] }[];
   runbook_issues: { steps: number[]; issue: string; evidence: Ev[] }[];
-  decisions: { type: string; at: string; action: string; target: string; called_by: { kind: string; name: string | null; source?: string };
+  decisions: { type: string; at: string; action: string; target: string; called_by: { kind: string; name: string | null }; carried_out_by?: { kind: string; name: string | null };
     evidence: Ev[]; review: string | null }[];
   outcome: { fix: string; at: string; by: string; worked: boolean; recovered_at: string; recovery_minutes: number;
     disposition: string; follow_ups: { what: string; evidence: Ev[] }[]; evidence: Ev[] } | null;
@@ -30,10 +30,9 @@ const OUTCOME: Record<string, string> = { followed: "Followed", followed_with_co
   not_applicable: "Not applicable", skipped: "Skipped", done_differently: "Done differently" };
 const DEVIATION = new Set(["done_differently", "skipped", "followed_late", "followed_with_condition"]);
 
-function calledBy(c: { kind: string; name: string | null; source?: string }) {
-  if (c.kind === "unknown" || !c.name) return "not recorded";
-  const base = c.kind === "team" ? `${c.name} (team)` : c.name;
-  return c.source === "action log" ? `${base}, from the action log` : base;
+function calledBy(c: { kind: string; name: string | null } | undefined) {
+  if (!c || c.kind === "unknown" || !c.name) return "not recorded";
+  return c.kind === "team" ? `${c.name} (team)` : c.name;
 }
 
 function Quote({ e }: { e: Ev }) {
@@ -136,7 +135,7 @@ function TheWalk({ o, running, focus, setFocus }: { o: Output | null; running: b
       return (
         <div key={k} className="wi decision">
           <span className="wt">{x.at}</span> <strong>Decision ({x.type}):</strong> <code>{x.action}{x.target ? ` ${x.target}` : ""}</code>
-          <span className="muted"> · called by {calledBy(x.called_by)}</span>
+          <span className="muted"> · called by {calledBy(x.called_by)} · carried out by {calledBy(x.carried_out_by)}</span>
           {x.review && <div className="warn">Incident review: {x.review}</div>}
         </div>
       );
@@ -211,7 +210,7 @@ function OutputDoc({ o, focus, setFocus }: { o: Output; focus: number | null; se
       {(o.runbook_issues || []).length === 0 ? <div className="muted">None found.</div> :
         o.runbook_issues.map((x, n) => <div key={n} className="oitem">Step {x.steps.join(", ")}: {x.issue}{x.evidence.map((q) => <Quote key={q.id} e={q} />)}</div>)}
       <h3>Decisions</h3>
-      {o.decisions.map((x) => <div key={x.type} className="oitem"><strong>{x.type}</strong> {x.at}: <code>{x.action}{x.target ? ` ${x.target}` : ""}</code> · called by {calledBy(x.called_by)}
+      {o.decisions.map((x) => <div key={x.type} className="oitem"><strong>{x.type}</strong> {x.at}: <code>{x.action}{x.target ? ` ${x.target}` : ""}</code> · called by {calledBy(x.called_by)} · carried out by {calledBy(x.carried_out_by)}
         {x.review && <div className="warn">Incident review: {x.review}</div>}</div>)}
       <h3>Fix and disposition</h3>
       {o.outcome ? (
