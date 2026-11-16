@@ -93,8 +93,23 @@ history. You get the team's runbook, the service catalog and the incident's reco
 has an id (E-001 ...). Cite ids for everything; never invent; when the record does not show something,
 write "not in the record". After the record comes your task for this call."""
 
-# Opus 5.5 list prices per million tokens: input, cache write (1.25x), cache read, output.
-PRICES = {"input": 4.00, "cache_write": 5.00, "cache_read": 0.20, "output": 20.00}
+# List prices per million tokens: input, cache write (1.25x input), cache read, output.
+PRICES_BY_MODEL = {
+    "claude-opus-5-5": {"input": 4.00, "cache_write": 5.00, "cache_read": 0.20, "output": 20.00},
+    "claude-sonnet-5-5": {"input": 2.00, "cache_write": 2.50, "cache_read": 0.10, "output": 10.00},
+    "claude-haiku-5-5": {"input": 0.10, "cache_write": 0.125, "cache_read": 0.01, "output": 0.50},
+}
+PRICES = PRICES_BY_MODEL["claude-opus-5-5"]
+
+
+def models_for(variant: str | None) -> dict[str, str]:
+    """Which model runs each part of a walk. The default is Opus throughout."""
+    if variant == "cheap":
+        return {"reconstruct": "claude-sonnet-5-5", "steps": "claude-haiku-5-5", "outcome": "claude-sonnet-5-5"}
+    if variant == "sonnet":
+        return {"reconstruct": "claude-sonnet-5-5", "steps": "claude-sonnet-5-5", "outcome": "claude-sonnet-5-5"}
+    m = config.extractor_model()
+    return {"reconstruct": m, "steps": m, "outcome": m}
 SIGNALS = ["latency", "traffic", "errors", "saturation"]
 ROLES = ["incident_commander", "sre_on_call", "sre", "senior_sre", "dba_on_call", "approver",
          "communications_support", "automation", "other"]
@@ -109,8 +124,8 @@ record does not show something, write "not in the record". Keep every text field
   the alert or the customer sees; never two KPIs in one field, and the values must be for that KPI only), the asset, the baseline before the incident, the value
   at the trigger, the threshold if one is stated, and when it first moved. Then, in one line, which
   signal moved first (the lead indicator). What fired, never why.
-- roles: everyone who took part, as a register: the role (one of the fixed list), the team, and the name
-  exactly as the record gives it. Include teams that acted with no person named (e.g. an approving
+- roles: everyone who took part, as a register: the role (one of the fixed list; sre_on_call is whoever
+  acknowledged the page), the team, and the name exactly as the record gives it. Include teams that acted with no person named (e.g. an approving
   team) and automation (the monitor or bot that raised the alert).
 - assets: every configuration item the incident involves (services, databases, jobs), by the name the
   catalog uses, with its type; include assets the catalog does not list (e.g. a standby).
@@ -192,11 +207,11 @@ Decide the verdict:
 - followed: the team did what the step says, when it applied;
 - followed_with_condition: the team did what the step says, but only after meeting a condition the
   runbook does not have (an approval, a wait, a time window);
-- followed_late: did it, but late;
+- followed_late: did it, but a cited entry (a person or an incident review) says it was late;
 - checked_not_needed: the step's condition was looked at and did not hold;
 - not_applicable: the step's condition did not hold and nobody needed to check;
-- skipped: the condition held but the team did not do it;
-- done_differently: the condition held and the team did something else instead.
+- skipped: the condition held, the team did not do it, and took no other action in its place;
+- done_differently: the condition held and the team took a different action in its place.
 Then:
 - actions: the action-log numbers (1-based) that belong to this step, including the checks that
   decided whether it applied and any decision NOT to do what this step says (e.g. a decision not to
@@ -281,31 +296,35 @@ OUTCOME_SCHEMA = {
 
 
 def _call(kind: str, task: str, base: str, schema: dict, use_cache: bool, usage: list, lock,
-          prompt_cache: bool = False) -> dict:
+          prompt_cache: bool = False, model: str | None = None) -> dict:
     """One call: the shared record (cached) first, then this call's task. Records its usage."""
-    model = config.extractor_model()
+    model = model or config.extractor_model()
     key = llm.stable_hash({"v": 4, "kind": kind, "model": model, "effort": effort(), "system": COMMON_SYSTEM,
                            "base": base, "task": task})
     hit = llm.cache_get("walk", key) if use_cache else None
     if hit:
         llm.note_cache_hit()
         with lock:
-            usage.append({"kind": kind, "from_reply_cache": True, "input": 0, "cache_write": 0, "cache_read": 0,
-                          "output": 0, "seconds": 0})
+            usage.append({"kind": kind, "model": model, "from_reply_cache": True, "input": 0, "cache_write": 0,
+                          "cache_read": 0, "output": 0, "seconds": 0})
         return hit
     out, u = llm.json_call_cached(COMMON_SYSTEM, base, task, schema, max_tokens=16000, effort=effort(), model=model,
                                   cache=prompt_cache)
     llm.cache_put("walk", key, out)
     with lock:
-        usage.append({"kind": kind, "from_reply_cache": False, **u})
+        usage.append({"kind": kind, "model": model, "from_reply_cache": False, **u})
     return out
 
 
 def usage_totals(usage: list) -> dict:
     t = {k: sum(c[k] for c in usage) for k in ("input", "cache_write", "cache_read", "output")}
     t["calls"] = sum(1 for c in usage if not c["from_reply_cache"])
-    t["cost_usd"] = round(sum(t[k] * PRICES[k] for k in PRICES) / 1_000_000, 4)
-    uncached = (t["input"] + t["cache_write"] + t["cache_read"]) * PRICES["input"] + t["output"] * PRICES["output"]
+    cost = uncached = 0.0
+    for c in usage:
+        pr = PRICES_BY_MODEL.get(c.get("model") or "", PRICES)
+        cost += sum(c[k] * pr[k] for k in ("input", "cache_write", "cache_read", "output"))
+        uncached += (c["input"] + c["cache_write"] + c["cache_read"]) * pr["input"] + c["output"] * pr["output"]
+    t["cost_usd"] = round(cost / 1_000_000, 4)
     t["cost_without_caching_usd"] = round(uncached / 1_000_000, 4)
     return t
 
@@ -339,20 +358,21 @@ def _hms(t: str) -> str:
     return f"{int(m.group(1)):02d}:{m.group(2)}:{m.group(3) or '00'}" if m else ""
 
 
-def path(incident_id: str) -> Path:
-    return walks_dir() / f"{incident_id}.json"
+def path(incident_id: str, variant: str | None = None) -> Path:
+    return walks_dir() / (f"{incident_id}.json" if not variant else f"variants/{incident_id}.{variant}.json")
 
 
-def load(incident_id: str) -> dict | None:
-    p = path(incident_id)
+def load(incident_id: str, variant: str | None = None) -> dict | None:
+    p = path(incident_id, variant)
     return json.loads(p.read_text()) if p.exists() else None
 
 
 def _save(w: dict) -> None:
-    walks_dir().mkdir(parents=True, exist_ok=True)
-    tmp = path(w["incident"]).with_suffix(".tmp")
+    target = path(w["incident"], w.get("variant"))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".tmp")
     tmp.write_text(json.dumps(w, indent=1))
-    tmp.replace(path(w["incident"]))
+    tmp.replace(target)
 
 
 def _catalog_index(catalog: dict) -> dict[str, dict]:
@@ -367,7 +387,10 @@ def _catalog_index(catalog: dict) -> dict[str, dict]:
 
 # ------------------------------------------------------------------ the walk
 
-def walk(incident_id: str, use_cache: bool = True) -> dict:
+def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -> dict:
+    """A walk. With a variant (e.g. "cheap") it uses that variant's models and is kept apart: saved under
+    walks/variants/ on the VM only, never to the lake, and never over the real walk."""
+    models = models_for(variant)
     src = incident_sources(incident_id)
     if src["meta"]["split"] != "working":
         raise RuntimeError(f"{incident_id} is held back; walks read only the working set")
@@ -378,7 +401,7 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     names_in_record = _squash(" ".join(f"{e['who']} {e['text']}" for e in items)).lower()
     phases = [{"type": d["type"], "until": d["decided_at"][11:19]}
               for d in sorted(src["decisions"], key=lambda d: d["decided_at"])]
-    w = {"format": 2, "phases": phases, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
+    w = {"format": 2, "variant": variant, "models": models, "phases": phases, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
          "live": not use_cache, "effort": effort(), "started_at": now(), "finished_at": None, "status": "running",
          "stage": "reconstructing", "runbook": rb, "entries": items, "recon": None, "steps": [], "outcome": None,
          "problems": [], "calls": 0, "seconds": None}
@@ -393,7 +416,8 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
             f"THE RECORD OF {incident_id} ({src['meta']['title']}):\n{record}")
 
     # Reconstruct: trigger, roles, assets, corrections, actions. It also writes the prompt cache.
-    rc = _call("reconstruct", "YOUR TASK:\n" + RECONSTRUCT_SYSTEM, base, RECONSTRUCT_SCHEMA, use_cache, usage, lock)
+    rc = _call("reconstruct", "YOUR TASK:\n" + RECONSTRUCT_SYSTEM, base, RECONSTRUCT_SCHEMA, use_cache, usage, lock,
+               model=models["reconstruct"])
     rc["trigger"]["alert"]["evidence"] = _valid(rc["trigger"]["alert"]["evidence"], known, w["problems"], "alert")
     for x in rc["trigger"]["signals"] + rc["roles"] + rc["contradictions"] + rc["actions"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "reconstruct")
@@ -441,7 +465,8 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
         task = (f"YOUR TASK:\n{STEP_SYSTEM}\n\nTHE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}"
                 f"\n\nWHAT WAS FAILING: {rc['failing']}\n\nTHE ACTION LOG:\n{actions_text}")
         # Only the step checks share a prefix (the reply format is part of it), so only they use the cache.
-        r = _call(f"step{step['n']}", task, base, STEP_SCHEMA, use_cache, usage, lock, prompt_cache=True)
+        r = _call(f"step{step['n']}", task, base, STEP_SCHEMA, use_cache, usage, lock, prompt_cache=True,
+                  model=models["steps"])
         r["n"], r["title"], r["text"] = step["n"], step["title"], step["text"]
         with lock:
             r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")
@@ -458,6 +483,11 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
             r["deliberate"], r["condition"], r["required_approval"] = "not_a_deviation", "", ""
         if r["deliberate"] != "deliberate":
             r["condition"] = ""
+        if r["condition"] and r["required_approval"]:
+            # The approval has its own field: drop any clause of the condition that repeats it.
+            ap = r["required_approval"].lower().split()[0]
+            parts = [x.strip() for x in re.split(r"[;,]", r["condition"]) if ap not in x.lower() and "approv" not in x.lower()]
+            r["condition"] = ", ".join(x for x in parts if x)
         if len((r.get("condition") or "").split()) > 15:
             r["checks"].append("condition is longer than a short phrase")
         with lock:
@@ -477,7 +507,7 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     # Outcome.
     trig = json.dumps(rc["trigger"]["signals"], indent=1)
     out = _call("outcome", f"YOUR TASK:\n{OUTCOME_SYSTEM}\n\nTHE SIGNALS AT THE TRIGGER:\n{trig}\n\nTHE ACTION LOG:\n"
-                f"{actions_text}", base, OUTCOME_SCHEMA, use_cache, usage, lock)
+                f"{actions_text}", base, OUTCOME_SCHEMA, use_cache, usage, lock, model=models["outcome"])
     for x in out["signals_at_recovery"] + out["follow_ups"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "outcome")
     stated = [f for f in out["follow_ups"] if f["evidence"]]
@@ -498,7 +528,7 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
     w["seconds"] = round(time.monotonic() - t0, 1)
     w["calls"] = llm.cap_status()["calls"] - calls0
     w["usage_totals"] = usage_totals(usage)
-    w["saved_to"] = save_output(annotated(w))
+    w["saved_to"] = save_output(annotated(w)) if not variant else None
     _save(w)
     return w
 

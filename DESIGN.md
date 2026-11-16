@@ -161,11 +161,11 @@ oldest first, and sees each incident in full.
    | Field | What it holds |
    | --- | --- |
    | Step | The runbook step, with what it says |
-   | Outcome | One of: **followed**; **followed with an added condition** (the team did what the step says, but only after meeting a condition the runbook does not have, such as an approval); **followed late**; **checked, not needed** (the step's condition was looked at and did not hold); **not applicable**; **skipped**; **done differently** (a deviation) |
+   | Outcome | One of: **followed**; **followed with an added condition** (the team did what the step says, but only after meeting a condition the runbook does not have, such as an approval); **followed late** (only when a person or an incident review says it was late); **checked, not needed** (the step's condition was looked at and did not hold); **not applicable**; **skipped** (not done, and nothing done in its place); **done differently** (a different action taken in its place) |
    | What the team did | One sentence: the action, when, and who |
    | Who | The people involved, by name as the record gives them; code checks every name appears in the record |
    | Why | The reason someone gave, from a cited entry; otherwise "not given" |
-   | Condition | For a **deliberate** deviation or added condition only: the circumstance under which the team acted differently, as a short phrase (for example "inside the settlement window"). Never what happened, when it happened or why; those have their own fields. Otherwise empty |
+   | Condition | For a **deliberate** deviation or added condition only (never repeating the approval, which has its own field; code removes it): the circumstance under which the team acted differently, as a short phrase (for example "inside the settlement window"). Never what happened, when it happened or why; those have their own fields. Otherwise empty |
    | Required approval | Any approval or person the team waited for (for example "treasury-ops"); otherwise empty |
    | Deliberate? | For a deviation, an added condition, a skip or a late step: **deliberate** (someone gave a reason), **mistake** (an incident review says so) or **unclear** |
    | Evidence | The one to three entries that prove it, by id; no more |
@@ -234,7 +234,8 @@ There is no separate panel for the saved JSON.
    it (as the record gives the name), and an identifier. It does not repeat what anyone did; each
    action in the walk names the role that carried it out, and that is where the role is used.
    - **Rules attach to roles, not people.** People are recorded per incident.
-   - **A fixed list of roles,** so they line up across incidents: incident commander, SRE on call,
+   - **A fixed list of roles,** so they line up across incidents (the SRE on call is whoever
+     acknowledged the page): incident commander, SRE on call,
      SRE, senior SRE, DBA on call, approver, communications or support, automation, and "other" with
      a description.
    - **Teams with no named person** (treasury-ops approved, nobody named) **and automation** (the alert)
@@ -414,8 +415,21 @@ outcome. They all read the same record, so the walk is built to pay for it once:
    cache, output tokens (thinking included) and time; with the walk's totals and estimated cost shown
    on screen.
 
-Not decided yet: whether the step checks can run on a cheaper model (Claude Sonnet 5.5) without losing
-quality. To be tested side by side against a stable walk before any change.
+**Which model does what** (proposed; pending the comparison below):
+
+- **Walks are built by cheaper models:** Claude Sonnet 5.5 for the reconstruct and outcome passes, Claude
+  Haiku 5.5 for the six step checks. All the code checks stay (ids, word-for-word quotes, names in the
+  record). Walks are many and narrow, one per incident, so this is where volume cost is.
+- **Opus works in consolidation,** when the walks are merged into the virtual runbook: once per runbook,
+  across all its walks, where the judgement is hardest (merging conditions, finding boundaries,
+  contradictions, rule versus habit). It treats the walks as evidence to verify, not as facts: every
+  claim it turns into a rule must rest on quoted evidence, and it flags walks that disagree with the
+  rest so they can be re-walked. Its blind spot: an error a cheap walk makes the same way every time
+  shows no inconsistency to catch.
+- **The comparison that decides it:** walk INC-004 and INC-009 with the cheaper models and compare them,
+  field by field, with the Opus walks: step verdicts, deliberate or mistake, conditions, approvals,
+  quoted reasons, the action chain, new steps, corrections, runbook issues, follow-ups, blast radius,
+  outcome, cost and time. Switch only if they match on what matters.
 
 ## Gaps in the demo data, for when it is enriched
 
