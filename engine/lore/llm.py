@@ -92,10 +92,15 @@ def create(**kwargs: Any) -> Any:
     """
     kwargs.setdefault("model", config.model())
     kwargs.pop("temperature", None)
+    stream = kwargs.pop("stream_final", False)
     for attempt in range(3):
         _reserve_call()
         try:
-            resp = client().messages.create(**kwargs)
+            if stream:
+                with client().messages.stream(**kwargs) as st:
+                    resp = st.get_final_message()
+            else:
+                resp = client().messages.create(**kwargs)
         except (anthropic.RateLimitError, anthropic.InternalServerError, anthropic.APIConnectionError):
             # The SDK already retried with backoff; wait longer and try again.
             if attempt == 2:
@@ -112,9 +117,11 @@ def text_of(resp: Any) -> str:
 
 
 def json_call(system: str, user: str, schema: dict, max_tokens: int = 16000,
-              effort: str | None = None) -> dict:
+              effort: str | None = None, model: str | None = None, stream: bool = False) -> dict:
     """One call whose reply is JSON matching the schema (structured outputs)."""
     resp = create(
+        model=model or config.model(),
+        stream_final=stream,
         max_tokens=max_tokens,
         system=system,
         messages=[{"role": "user", "content": user}],
@@ -123,6 +130,8 @@ def json_call(system: str, user: str, schema: dict, max_tokens: int = 16000,
     )
     if resp.stop_reason == "refusal":
         raise RuntimeError("model refused the request")
+    if resp.stop_reason == "max_tokens":
+        raise RuntimeError(f"reply cut off at max_tokens={max_tokens}")
     return json.loads(text_of(resp))
 
 

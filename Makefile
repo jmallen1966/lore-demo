@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: test-lake upload-lake setup test generate validate baseline patterns precompute reset-demo serve web cleanup-managed demo-check ping
+.PHONY: extract test-lake upload-lake setup test generate validate baseline patterns precompute reset-demo serve web cleanup-managed demo-check ping
 
 setup:
 	test -d .venv || python3 -m venv .venv
@@ -50,3 +50,6 @@ cleanup-managed:
 
 upload-lake:
 	$(LORE) upload-lake
+
+extract:
+	$(LORE) extract

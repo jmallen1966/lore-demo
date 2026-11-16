@@ -42,6 +42,15 @@ def model() -> str:
     return env("LORE_MODEL", "claude-sonnet-5-5")
 
 
+def extractor_model() -> str:
+    """The rule-building agents do the heavy lifting, so they default to Opus."""
+    return env("LORE_EXTRACTOR_MODEL", "claude-opus-5-5")
+
+
+def extractor_effort() -> str:
+    return env("LORE_EXTRACTOR_EFFORT", "high")
+
+
 def effort() -> str:
     return env("LORE_EFFORT", "medium")
 

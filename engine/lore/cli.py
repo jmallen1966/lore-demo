@@ -183,7 +183,23 @@ def cmd_upload_lake(args: argparse.Namespace) -> int:
     return 1 if r["mismatched"] else 0
 
 
+def cmd_extract(args: argparse.Namespace) -> int:
+    from . import config, llm
+    from .rules import extractor, report, score
+    print(f"extractor: {config.extractor_model()} (effort {config.extractor_effort()}), working set in date order")
+    state = extractor.run(lambda m: print(m, flush=True))
+    sc = None if args.no_score else score.score(state)
+    out = config.ROOT / "EXTRACTION.md"
+    out.write_text(report.render(state, sc))
+    if sc:
+        print(f"answer key: found {sc['found']}/{sc['key_total']} as rules, {sc['as_observation']} as observations; applies right {sc['applies_correct']}; "
+              f"why right {sc['why_ok']}; extra rules {sc['extra']}")
+    print(f"wrote {out.name}; usage: {llm.cap_status()}")
+    return 0
+
+
 COMMANDS: dict[str, tuple] = {
+    "extract": (cmd_extract, "the extractor: build the proposed rule set from the working-set incidents"),
     "upload-lake": (cmd_upload_lake, "copy data/records/ into the RustFS (S3) lake"),
     "cleanup-managed": (cmd_cleanup_managed, "delete the Managed Agents sessions the demo created"),
     "precompute": (cmd_precompute, "baseline, judge, patterns, demo confirmations, evaluation"),
@@ -212,6 +228,8 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--condition", default="baseline", choices=["baseline", "limits_only", "with_cards"])
             sp.add_argument("--agent", help="vendor_a, vendor_b or both (default)")
             sp.add_argument("--ids", help="comma-separated incident ids")
+        if name == "extract":
+            sp.add_argument("--no-score", action="store_true", help="skip scoring against the answer key")
         if name == "cleanup-managed":
             sp.add_argument("--dry-run", action="store_true", help="list the sessions without deleting them")
         if name == "generate":

@@ -1,5 +1,8 @@
 # Lore demo: build brief for Claude Code
 
+> **Superseded by [DESIGN.md](DESIGN.md).** This brief describes the first build and is kept for
+> reference. Where the two disagree, DESIGN.md wins.
+
 Nov 10, 2026 · @Jason Allen
 
 ## Purpose
