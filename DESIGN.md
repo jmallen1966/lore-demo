@@ -291,8 +291,9 @@ There is no separate panel for the saved JSON.
    - **Runbook steps never touched** (not applicable, never reached) close the same list, in the same
      format, with their line of judgement and no actions, so every written step is accounted for.
    - **Each action belongs to exactly one step,** settled by code after the step checks: when two steps
-     claim it, it goes to the one that cites it as evidence, otherwise to the step whose wording it
-     best matches. **A step that did not apply** (not applicable, or checked and not needed) **keeps only
+     claim it, it goes to the step closest to it in time, then the one whose wording it best matches,
+     then the one that cites it as evidence. An action no step claimed that is aimed at a team a step's
+     own actions already deal with (a follow-up ping to treasury-ops) joins that step. **A step that did not apply** (not applicable, or checked and not needed) **keeps only
      its checks**; any change it claimed goes back to the pool and lands in the step that owns it, or
      becomes new.
    - **Two definitions are applied by code:** a step whose own actions change nothing (only decisions

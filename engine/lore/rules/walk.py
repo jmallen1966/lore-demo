@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .. import config, llm
+from .. import config, llm, vocab
 from ..seed import ts
 from .extractor import incident_sources
 
@@ -400,6 +400,16 @@ def _words(t: str) -> set[str]:
     return {x for x in re.findall(r"[a-z][a-z\-]{3,}", (t or "").lower())} - _GENERIC
 
 
+def _secs(t: str) -> int | None:
+    m = re.match(r"(\d{2}):(\d{2}):(\d{2})", t or "")
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
+
+
+def _gap(step_at: str | None, action_at: str) -> int:
+    a, b = _secs(step_at or ""), _secs(action_at)
+    return abs(a - b) if a is not None and b is not None else 10 ** 6
+
+
 def first_clause(text: str) -> str:
     parts = re.split(r"\s*[,;:(]\s*|\s+because\s+|\s+so\s+", text.strip())
     keep = [parts[0]]
@@ -427,11 +437,11 @@ def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
         if len(rs) == 1:
             continue
         a = actions[n]
-        by_evidence = [r for r in rs if set(r["evidence"]) & set(a["evidence"])]
-        pool = by_evidence or rs
         subject = _words(f"{a['verb']} {a['object']}")
-        owner = max(pool, key=lambda r: (len(subject & _words(f"{r['title']} {r['text']}")),
-                                         r["verdict"] in DEVIATIONS, -r["n"]))
+        # Closest in time to the step's own moment first, then wording, then evidence.
+        owner = min(rs, key=lambda r: (_gap(r.get("at"), a["at"]),
+                                       -len(subject & _words(f"{r['title']} {r['text']}")),
+                                       -len(set(r["evidence"]) & set(a["evidence"])), r["n"]))
         for r in rs:
             if r is not owner:
                 r["actions"] = [x for x in r["actions"] if x != n]
@@ -442,6 +452,17 @@ def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
             if len(kept) != len(r["actions"]):
                 r["checks"].append("actions that change something were moved out: this step did not apply")
             r["actions"] = kept
+    # 2b. An unclaimed action aimed at a team that a step's own actions already deal with (a follow-up ping
+    #     to treasury-ops) joins that step.
+    owned = {n for r in steps for n in r["actions"]}
+    for n, a in actions.items():
+        obj = vocab.normalize_target(a["object"])
+        if n in owned or a.get("kind") not in ("change", "no_action") or obj not in vocab.TEAMS:
+            continue
+        home = [r for r in steps if any(vocab.normalize_target(actions[m]["object"]) == obj for m in r["actions"])]
+        if home:
+            r = min(home, key=lambda r: _gap(r.get("at"), a["at"]))
+            r["actions"] = sorted(set(r["actions"]) | {n})
     # 4. "Done differently" means a different action was taken: a step whose owned actions change nothing
     #    (only decisions not to act, and checks) was skipped.
     for r in steps:
@@ -512,7 +533,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     for x in rc["trigger"]["signals"] + rc["roles"] + rc["contradictions"] + rc["actions"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "reconstruct")
     for sig in rc["trigger"]["signals"]:
-        if re.search(r";|\(|\band\b", sig["kpi"]):
+        if re.search(r";|\band\b|,", re.sub(r"\([^)]*\)", "", sig["kpi"])):
             w["problems"].append(f"signal {sig['signal']}: the KPI looks like more than one: {sig['kpi']}")
     for a in rc["actions"]:
         a["blast_radius_evidence"] = _valid(a["blast_radius_evidence"], known, w["problems"], "action risk")
