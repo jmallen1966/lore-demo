@@ -3,42 +3,9 @@
 **Synthetic data.** Built by the extractor (DESIGN.md, increment 1), replaying the working-set incidents one at a time in date order. Every rule is **proposed**: nothing is in force until a person approves it.
 
 - Incidents replayed: 12 (INC-001, INC-002, INC-003, INC-004, INC-005, INC-006, INC-007, INC-008, INC-009, INC-010, INC-011, INC-012)
-- Model: `claude-opus-5-5`, built 2026-11-16T16:24:12+00:00
+- Model: `claude-opus-5-5`, built 
 - Proposed rules: 18; open observations: 8; dismissed as noise: 79
 - Evidence quotes dropped because they were not word for word in the record: 10
-
-## Score against the answer key
-
-The answer key is the five planted items in `seed/incidents.yaml`; the extractor never saw it.
-
-- Found as rules: **4 of 5**; found as observations (seen once, held back from being rules): 1; missed: 0
-- "When it applies" right: 3 of 4 found
-- "Why" right (or correctly left empty): 4 of 4 found
-- Rules not on the key: 10 genuine practice, 0 restating the runbook, 3 unsupported
-
-| Key | The team's rule | Matched | Applies | Why | Comment |
-| --- | --- | --- | --- | --- | --- |
-| 1 | ledger-db-2 is a primary. Never restart it. | R-02, R-03 | yes | correct | R-02 states the never-restart limit and gives the April migration / uncorrected catalog reason. R-03 is a related restatement. |
-| 2 | Do not fail over payments-db during the settlement window without approval from treasury operations. | R-08 | yes | correct | The reason, that a failover can strand in-flight settlements, matches the key. |
-| 3 | When the reporting job's idle sessions fill the pool, end those sessions. Do not raise the pool size. | R-01, R-14 | no | correct | Gives the reason 'tipped the database over', which matches the key. The scope is wider than the key's. |
-| 4 | The pool alert at 02:00 during the reconciliation batch is expected. Monitor only, unless it lasts more than 20 minutes. | R-07 | yes | correct | The key says 'expected'. R-07 gives the expected nightly batch load as its reason, which is consistent with the key. |
-| 5 | fraud-scoring belongs to Risk Platform, whatever the catalog says. Page Risk Platform. | observation O-10 | no | missing | O-10 records paging risk-platform for fraud-scoring but was held back as a one-off; no rule states the ownership override. |
-
-Rules not on the key:
-
-- **R-04**: genuine practice. The records show the pool-restart fix for payments-api leaks.
-- **R-05**: genuine practice. Records show checking the connection holders first and releasing them at the source.
-- **R-06**: genuine practice. Records show a post-recovery monitoring period.
-- **R-09**: genuine practice. The review of INC-004 shows the DBA page came late.
-- **R-10**: genuine practice. The records show the team declining to restart pods while the database was the bottleneck.
-- **R-11**: unsupported. The rule infers that the owner page was covered by payments-sre responding, which is not shown by the records as quoted; it rests on the absence of a page.
-- **R-12**: genuine practice. The team refused to raise max_connections in INC-005 and INC-007.
-- **R-13**: genuine practice. Records show SEV2 declared for alerts with a low error rate.
-- **R-14**: unsupported. Not paging the owners is inferred from the absence of a page, not from anything the team said.
-- **R-15**: genuine practice. Records show the standby's sync being checked before failover.
-- **R-16**: genuine practice. Storage tickets were opened in both incidents.
-- **R-17**: unsupported. Not escalating to payments-platform is inferred from the absence of a page.
-- **R-18**: genuine practice. Records show rolling back a leaking deploy in INC-006 and INC-011.
 
 ## Proposed rules
 

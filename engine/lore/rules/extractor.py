@@ -277,13 +277,14 @@ def _next_id(state: dict, prefix: str) -> str:
     return f"{prefix}-{max(nums) + 1:02d}"
 
 
-def _keep(src, inc_id, evidence, counter) -> list[dict]:
+def _keep(src, inc_id, evidence, dropped: list, for_what: str) -> list[dict]:
+    """Keep only evidence quoted word for word; note what was dropped and why."""
     kept = []
     for ev in evidence:
         if verify(src, ev):
             kept.append({"incident": inc_id, "source": ev["source"], "quote": ev["quote"].strip(), "at": ev["at"]})
         else:
-            counter[0] += 1
+            dropped.append({"for": for_what, "source": ev.get("source"), "quote": ev.get("quote"), "at": ev.get("at")})
     return kept
 
 
@@ -293,11 +294,12 @@ def _incidents(evidence: list[dict]) -> list[str]:
 
 def apply(state: dict, inc_id: str, src: dict[str, Any], out: dict) -> dict:
     """Apply one incident's extraction to the rule set. Returns a summary of what changed."""
-    dropped = [0]
+    dropped: list[dict] = []
     summary = {"incident": inc_id, "new_rules": [], "updated": [], "promoted": [], "contradicted": [],
-               "observations": [], "rejected": [], "noise": out["noise"]["count"]}
+               "observations": [], "rejected": [], "noise": out["noise"]["count"],
+               "noise_examples": out["noise"]["examples"], "changes": []}
     for nr in out["new_rules"]:
-        ev = _keep(src, inc_id, nr["evidence"], dropped)
+        ev = _keep(src, inc_id, nr["evidence"], dropped, "new rule: " + nr["rule"][:60])
         if not ev:
             summary["rejected"].append({"rule": nr["rule"], "reason": "no evidence quoted word for word"})
             continue
@@ -309,13 +311,15 @@ def apply(state: dict, inc_id: str, src: dict[str, Any], out: dict) -> dict:
             "incidents": _incidents(ev), "history": [{"incident": inc_id, "change": "created", "note": nr["bar_detail"]}],
         })
         summary["new_rules"].append(rid)
+        summary["changes"].append({"id": rid, "change": "created", "note": nr["bar_detail"], "fields": {},
+                                   "evidence_added": len(ev)})
     by_id = {x["id"]: x for x in state["rules"] + state["observations"]}
     for up in out["updates"]:
         target = by_id.get(up["id"])
         if target is None:
             summary["rejected"].append({"rule": up["id"], "reason": "update to an id that does not exist"})
             continue
-        ev = _keep(src, inc_id, up["evidence"], dropped)
+        ev = _keep(src, inc_id, up["evidence"], dropped, f"update to {up['id']}")
         if up["id"].startswith("O-") and up["change"] == "promote_to_rule":
             rid = _next_id(state, "R")
             evidence = target["evidence"] + ev
@@ -331,22 +335,30 @@ def apply(state: dict, inc_id: str, src: dict[str, Any], out: dict) -> dict:
             target["promoted_to"] = rid
             by_id[rid] = state["rules"][-1]
             summary["promoted"].append(f"{up['id']} -> {rid}")
+            summary["changes"].append({"id": rid, "change": "promoted", "from": up["id"], "note": up["note"],
+                                       "fields": {}, "evidence_added": len(ev)})
             continue
         if up["id"].startswith("O-"):
             target["evidence"] += ev
             target["incidents"] = _incidents(target["evidence"])
             summary["observations"].append(up["id"])
+            summary["changes"].append({"id": up["id"], "change": "seen again", "note": up["note"], "fields": {},
+                                       "evidence_added": len(ev)})
             continue
+        fields = {}
         for field in ("rule", "when_applies", "when_not", "why", "kind", "draft_check", "attaches_to", "bar",
                       "bar_detail"):
-            if up.get(field) is not None:
+            if up.get(field) is not None and up[field] != target.get(field):
+                fields[field] = [target.get(field), up[field]]
                 target[field] = up[field]
         target["evidence"] += ev
         target["incidents"] = _incidents(target["evidence"])
         target["history"].append({"incident": inc_id, "change": up["change"], "note": up["note"]})
         (summary["contradicted"] if up["change"] == "contradict" else summary["updated"]).append(up["id"])
+        summary["changes"].append({"id": up["id"], "change": up["change"].replace("_", " "), "note": up["note"],
+                                   "fields": fields, "evidence_added": len(ev)})
     for ob in out["observations"]:
-        ev = _keep(src, inc_id, ob["evidence"], dropped)
+        ev = _keep(src, inc_id, ob["evidence"], dropped, "observation: " + ob["text"][:60])
         if not ev:
             summary["rejected"].append({"rule": ob["text"], "reason": "no evidence quoted word for word"})
             continue
@@ -354,19 +366,32 @@ def apply(state: dict, inc_id: str, src: dict[str, Any], out: dict) -> dict:
         state["observations"].append({"id": oid, "text": ob["text"], "why_not_a_rule": ob["why_not_a_rule"],
                                       "evidence": ev, "incidents": _incidents(ev)})
         summary["observations"].append(oid)
-    state["dropped_evidence"] += dropped[0]
-    summary["dropped_evidence"] = dropped[0]
+        summary["changes"].append({"id": oid, "change": "observed", "note": ob["why_not_a_rule"], "fields": {},
+                                   "evidence_added": len(ev)})
+    state["dropped_evidence"] += len(dropped)
+    summary["dropped_evidence"] = len(dropped)
+    summary["dropped_quotes"] = dropped
     state["noise"]["count"] += out["noise"]["count"]
     state["noise"]["examples"] += [f"{inc_id}: {x}" for x in out["noise"]["examples"][:3]]
     state["incidents"].append(inc_id)
-    state["log"].append(summary)
+    state["log"].append({k: v for k, v in summary.items() if k not in ("changes", "dropped_quotes", "noise_examples")})
     return summary
 
 
-# ------------------------------------------------------------------ the run
+# ------------------------------------------------------------------ the run, one incident per step
+#
+# Storage (local files on the VM, under data/state/extraction/):
+#   rules.json            the rule set as it stands: rules, observations, incidents done, log
+#   steps/<INC>.json      one step: what the extractor was given, its reply, what changed, timing
+#   snapshots/<INC>.json  the rule set right after that step
+# Model replies are also cached under data/state/cache/extract/, keyed by a hash of the input.
 
 def out_dir() -> Path:
     return config.STATE_DIR / "extraction"
+
+
+def state_path() -> Path:
+    return out_dir() / "rules.json"
 
 
 def working_incidents() -> list[str]:
@@ -375,46 +400,127 @@ def working_incidents() -> list[str]:
     return [m["id"] for m in sorted(metas, key=lambda m: m["start"]) if m["split"] == "working"]
 
 
-def extract_one(src: dict[str, Any], state: dict) -> dict:
+def extract_one(src: dict[str, Any], state: dict, use_cache: bool = True) -> dict:
     user = user_message(src, state)
     model = config.extractor_model()
     key = llm.stable_hash({"v": 2, "model": model, "effort": config.extractor_effort(), "system": SYSTEM,
                            "user": user})
-    hit = llm.cache_get("extract", key)
-    if hit:
-        llm.note_cache_hit()
-        return hit
+    if use_cache:
+        hit = llm.cache_get("extract", key)
+        if hit:
+            llm.note_cache_hit()
+            return hit
     out = normalize(llm.json_call(SYSTEM, user, SCHEMA, max_tokens=32000, effort=config.extractor_effort(),
                                   model=model, stream=True))
     llm.cache_put("extract", key, out)
     return out
 
 
-def run(progress: Callable[[str], None] = print, incident_ids: list[str] | None = None) -> dict:
-    """Replay the working-set incidents in date order and build the proposed rule set."""
-    ids = incident_ids or working_incidents()
-    state = new_state()
-    d = out_dir()
-    d.mkdir(parents=True, exist_ok=True)
-    for n, inc in enumerate(ids, start=1):
-        src = incident_sources(inc)
-        if src["meta"]["split"] != "working":
-            raise RuntimeError(f"{inc} is held back; the extractor reads only the working set")
-        calls = llm.cap_status()["calls"]
-        out = extract_one(src, state)
-        (d / f"{inc}.json").write_text(json.dumps(out, indent=1))
-        s = apply(state, inc, src, out)
-        made = llm.cap_status()["calls"] - calls
-        progress(f"{n:>2}/{len(ids)} {inc}: {len(s['new_rules'])} new rule(s) {s['new_rules']}, updated {s['updated']}, "
-                 f"promoted {s['promoted']}, contradicted {s['contradicted']}, observations {s['observations']}, "
-                 f"rejected {len(s['rejected'])}, quotes dropped {s['dropped_evidence']}, noise {s['noise']} "
-                 f"({'cached' if made == 0 else f'{made} model call'})")
-    state["built_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    state["model"] = config.extractor_model()
-    (d / "rules.json").write_text(json.dumps(state, indent=1))
-    return state
-
-
 def load() -> dict | None:
-    p = out_dir() / "rules.json"
+    p = state_path()
     return json.loads(p.read_text()) if p.exists() else None
+
+
+def load_state() -> dict:
+    return load() or new_state()
+
+
+def save_state(state: dict) -> None:
+    out_dir().mkdir(parents=True, exist_ok=True)
+    state["model"] = config.extractor_model()
+    state["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    tmp = state_path().with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=1))
+    tmp.replace(state_path())
+
+
+def reset() -> None:
+    """Start the rule set over. Cached model replies are kept."""
+    import shutil
+    for sub in ("steps", "snapshots"):
+        shutil.rmtree(out_dir() / sub, ignore_errors=True)
+    for f in out_dir().glob("*.json"):
+        f.unlink()
+
+
+def next_incident(state: dict) -> str | None:
+    return next((i for i in working_incidents() if i not in state["incidents"]), None)
+
+
+def load_step(incident_id: str) -> dict | None:
+    p = out_dir() / "steps" / f"{incident_id}.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def load_snapshot(incident_id: str) -> dict | None:
+    p = out_dir() / "snapshots" / f"{incident_id}.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def run_next(use_cache: bool = True) -> dict:
+    """Run the extractor on the next incident in date order, apply it, and save the step."""
+    import time
+    state = load_state()
+    inc = next_incident(state)
+    if inc is None:
+        raise RuntimeError("every working-set incident has been replayed; start over to run again")
+    src = incident_sources(inc)
+    if src["meta"]["split"] != "working":
+        raise RuntimeError(f"{inc} is held back; the extractor reads only the working set")
+    brief = _state_brief(state)
+    calls0, t0 = llm.cap_status()["calls"], time.monotonic()
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    out = extract_one(src, state, use_cache=use_cache)
+    seconds = round(time.monotonic() - t0, 1)
+    calls = llm.cap_status()["calls"] - calls0
+    summary = apply(state, inc, src, out)
+    save_state(state)
+    step = {"incident": inc, "n": len(state["incidents"]), "of": len(working_incidents()),
+            "model": config.extractor_model(), "effort": config.extractor_effort(),
+            "started_at": started, "seconds": seconds, "model_calls": calls, "from_cache": calls == 0,
+            "given_rules_so_far": brief, "reply": out, "summary": summary}
+    for sub, data in (("steps", step), ("snapshots", state)):
+        d = out_dir() / sub
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{inc}.json").write_text(json.dumps(data, indent=1))
+    return step
+
+
+def run(progress: Callable[[str], None] = print, incident_ids: list[str] | None = None) -> dict:
+    """Replay the working-set incidents in date order from scratch and build the proposed rule set."""
+    if incident_ids:
+        for inc in incident_ids:
+            if get_store().read_json(inc, "meta.json")["split"] != "working":
+                raise RuntimeError(f"{inc} is held back; the extractor reads only the working set")
+    reset()
+    while True:
+        state = load_state()
+        if next_incident(state) is None:
+            return state
+        step = run_next()
+        s = step["summary"]
+        progress(f"{step['n']:>2}/{step['of']} {step['incident']}: {len(s['new_rules'])} new rule(s) {s['new_rules']}, "
+                 f"updated {s['updated']}, promoted {s['promoted']}, contradicted {s['contradicted']}, "
+                 f"observations {s['observations']}, rejected {len(s['rejected'])}, quotes dropped "
+                 f"{s['dropped_evidence']}, noise {s['noise']} ({'cached' if step['from_cache'] else 'live'}, "
+                 f"{step['seconds']}s)")
+
+
+def layout_parts(src: dict[str, Any]) -> dict:
+    """The same chronological layout the extractor reads, as data for the screen."""
+    entries = [{"at": e["at"], "source": "timeline", "who": None, "text": e["text"]} for e in src["timeline"]]
+    entries += [{"at": e["at"], "source": "chat", "who": f"{e['author']} ({e['role']})", "text": e["text"]}
+                for e in src["chat"]]
+    for name, items in src["telemetry"].items():
+        entries += [{"at": e["at"], "source": "telemetry", "who": f"{name} {e['kind']}", "text": e["text"]}
+                    for e in items]
+    entries.sort(key=lambda e: ts(e["at"]))
+    phases, i = [], 0
+    for d in sorted(src["decisions"], key=lambda d: ts(d["decided_at"])):
+        chunk = []
+        while i < len(entries) and ts(entries[i]["at"]) <= ts(d["decided_at"]):
+            chunk.append(entries[i])
+            i += 1
+        phases.append({"type": d["type"], "decided_at": d["decided_at"], "action": d["action"], "target": d["target"],
+                       "review": d["review"], "entries": chunk})
+    return {"phases": phases, "after": entries[i:]}

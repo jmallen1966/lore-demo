@@ -29,7 +29,11 @@ case "${1:-start}" in
     fi
     ;;
   stop)
-    if running; then kill "$(cat "$PIDFILE")"; rm -f "$PIDFILE"; echo "stopped"; else echo "not running"; fi
+    if running; then
+      pid="$(cat "$PIDFILE")"; kill "$pid"
+      for _ in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done   # wait until it has exited
+      rm -f "$PIDFILE"; echo "stopped"
+    else echo "not running"; fi
     ;;
   status)
     if running; then echo "running (pid $(cat "$PIDFILE"))"; else echo "not running"; fi

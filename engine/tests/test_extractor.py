@@ -79,12 +79,14 @@ def test_apply_rules_observations_updates_and_promotion(src):
     assert state["observations"][0]["promoted_to"] == "R-02"
     assert s2["rejected"][0]["rule"] == "R-99"
     assert s2["dropped_evidence"] == 2   # the update to R-99 is rejected before its quotes are read
+    assert [d["quote"] for d in s2["dropped_quotes"]] == ["invented", "invented"]
+    assert s2["changes"][0]["fields"] == {"when_applies": ["a", "only on payments-db"]}
 
 
 def test_run_refuses_held_back_and_keeps_date_order(tmp_index, store, monkeypatch):  # noqa: F811
     set_store(store)
     try:
-        monkeypatch.setattr(extractor, "extract_one", lambda src, state: _out())
+        monkeypatch.setattr(extractor, "extract_one", lambda src, state, use_cache=True: _out())
         with pytest.raises(RuntimeError, match="held back"):
             extractor.run(lambda m: None, ["INC-001", "INC-013"])
         ids = extractor.working_incidents()
@@ -92,6 +94,12 @@ def test_run_refuses_held_back_and_keeps_date_order(tmp_index, store, monkeypatc
         state = extractor.run(lambda m: None)
         assert state["incidents"] == ids
         assert json.loads((extractor.out_dir() / "rules.json").read_text())["incidents"] == ids
+        assert extractor.load_step("INC-012")["n"] == 12 and extractor.load_snapshot("INC-001")["incidents"] == ["INC-001"]
+        with pytest.raises(RuntimeError, match="every working-set incident"):
+            extractor.run_next()
+        extractor.reset()
+        assert extractor.load() is None and extractor.load_step("INC-001") is None
+        assert extractor.run_next()["incident"] == "INC-001" and extractor.load_state()["incidents"] == ["INC-001"]
     finally:
         set_store(None)
 
