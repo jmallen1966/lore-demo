@@ -184,7 +184,7 @@ oldest first, and sees each incident in full.
    | Field | What it holds |
    | --- | --- |
    | Step | The runbook step, with what it says |
-   | Outcome | Decided by a procedure, condition first: the step's condition **held**, **did not hold** or is **unknown** from the record (a step with no condition held). Did not hold: **checked, not needed** (someone checked), **not applicable** (the record shows it false without a check), **done though not needed** (the team did the step's action anyway). Unknown: **undetermined** if the step was not done; if it was done, judged as if it held. Held: **followed late** (only when a cited entry says it was late), else **followed with an added condition** (done, but only after meeting a condition the runbook does not have: an approval, a wait, a hold, a time window), else **followed**; **partially followed** (the action done in part); **done differently** (a different change took its place); **skipped** (otherwise, including only holds or decisions not to act: those never count as an action in its place) |
+   | Outcome | Decided by code from the facts the step check reports (see "Second review of the prompts"), by a procedure, condition first: the step's condition **held**, **did not hold** or is **unknown** from the record (a step with no condition held). Did not hold: **checked, not needed** (someone checked), **not applicable** (the record shows it false without a check), **done though not needed** (the team did the step's action anyway). Unknown: **undetermined** if the step was not done; if it was done, judged as if it held. Held: **followed late** (only when a cited entry says it was late), else **followed with an added condition** (done, but only after meeting a condition the runbook does not have: an approval, a wait, a hold, a time window), else **followed**; **partially followed** (the action done in part); **done differently** (a different change took its place); **skipped** (otherwise, including only holds or decisions not to act: those never count as an action in its place) |
    | What the team did | One sentence: the action, when, and who |
    | Who | The people involved, by name as the record gives them; code checks every name appears in the record |
    | Why | The reason someone gave, from a cited entry; otherwise "not given" |
@@ -575,6 +575,80 @@ The review's changes, sorted:
     the later code fix.
   - **The JSON field names in the prompt:** enforced from code.
   - **Examples from several domains:** definitions instead.
+
+#### Second review of the prompts (decided)
+
+The reviewer read the review pack (`docs/review/walk-prompts-review-pack.md`) at the current prompt
+versions. It is done in two batches, wording first, so we can see what wording alone buys before code
+takes over the verdict.
+
+- **Batch 1, wording:**
+  - **The shared rules are stated once, in `common.md`:** cite ids, never invent, length, and the empty
+    values. "not in the record" goes in a text field; a field the task gives another empty value ("",
+    0, an empty list, a fixed option) takes that value. (Before, the system-level "not in the record"
+    rule collided with every schema's empty values.)
+  - **Reconstruct:**
+    - Each on-call role goes to the first person to acknowledge a page for that role.
+    - **A hold vs a decision not to act:** if the team means to take the action later in this incident
+      (after an approval, a time, a result), it is a hold, a change; if it decides not to take it in this
+      incident, it is a decision not to act. A hold is one action, by the person who called it.
+    - Actions automation took on a system are in the log (actor automation).
+    - Signals on the asset the trigger fired on, else the nearest asset that has a value.
+    - The baseline and "first moved" are defined.
+    - One action per thing done.
+    - Recording what happened or why (notes, cause, summary) is housekeeping; a ticket is a change only
+      when it assigns work.
+    - A step can hold several conditions, including one inside a clause; a check that settles any of
+      them belongs to that step.
+    - A catalog value is quoted as it appears in the JSON.
+    - The register's empty values; "signal", not "golden signal"; the asset is the ci field.
+  - **Step check:**
+    - Branch b) in the right order: done anyway, then checked, then not applicable.
+    - The step's action counts as done only if an action placed under the step does it.
+    - A step with alternatives is read first: its action is the alternative whose condition held.
+    - "deliberate" means an entry at or before the decision, by someone in the incident, says why.
+    - The condition is the state the team waited out or worked around, starting "while", "until" or
+      "during"; never the approval, never the reasoning (that is why).
+    - "The step is wrong" only with a contradiction whose step is this one.
+  - **Outcome:**
+    - "After the fix" is after the last fix action, else after the automation's action, else after the
+      trigger.
+    - Automation alone ending the impact is self-healed, whatever it did.
+    - "worked" follows the same signals as "recovered at".
+    - Signals at recovery are their first values at or after recovered at.
+    - The owner is "role (name)" from the register, else the team, else "not in the record".
+    - The three times are separate bullets, and recovered at holds until the next value.
+    - Text fields are 12 words or fewer.
+    - An action is in at most one of the fix and the failed attempts.
+- **Batch 2, schema and code:**
+  - **The verdict is decided by code from facts the step check reports.** The step check (Haiku) no
+    longer runs the a)–d) procedure. For each part of the step it reports:
+    - its condition: held, did not hold, unknown, or none;
+    - whether someone checked it;
+    - its action: done in full, in part, not done, or done differently.
+
+    For the step as a whole it reports: entries calling it late; the gate (approval, wait, hold, time
+    window, or none); the ids giving a reason; the ids calling it a mistake. Code applies the procedure.
+    Haiku is reliable at single facts and less so at nested procedures, and the procedure becomes code
+    that tests cover.
+  - **Steps with several parts** (an escalation step with two triggers):
+    - Each part is judged on its own.
+    - If no part held: done though not needed if any part was done anyway; else checked, not needed if
+      any was checked; else undetermined if any was unknown; else not applicable.
+    - If some parts held: their shared verdict; if some were done and some not, partially followed;
+      else the earliest part's verdict.
+  - **Code sets the step's time;** the step check no longer reports one.
+  - **Evidence for the outcome's decisions:** disposition and recovery each cite their entries.
+  - **The condition is kept only if it starts with "while", "until" or "during",** and only for a
+    deliberate deviation. This replaces trimming to the first clause and removing clauses that name
+    the approval.
+  - **Misplaced actions are flagged, not moved:** the step check lists actions under the step that do
+    not belong there and actions elsewhere that do.
+  - **Follow-up owners are matched to the register in code** and written as "role (name)".
+- **Deferred:** running each step check twice and sending disagreements to Sonnet. Measure the
+  variance after batch 2 first.
+- **Not taken:** merging actions with the same kind, verb and object within a minute. That is a wording
+  heuristic tuned to one duplicate; the hold rule fixes it at the source.
 
 ### The bar for a rule
 
