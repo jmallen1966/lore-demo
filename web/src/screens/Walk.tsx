@@ -5,7 +5,7 @@ import { ErrorNote, useData } from "../components";
 type Ev = { id: string; at: string; source: string; who: string; text: string };
 type OStep = { n: number; title: string; runbook_says: string; outcome: string | null; deliberate: string | null;
   what_happened: string | null; when: string | null; who: string | null; why: { text: string; quotes: Ev[] } | null;
-  condition: string | null; required_approval: string | null;
+  condition: string | null; required_approval: string | null; runbook_issue: string | null;
   evidence: Ev[]; corrections: { record: string; says: string; evidence_shows: string }[]; checks: string[] };
 type Output = {
   incident: string; title: string; runbook: { title: string; version: string }; walked_by: string; effort: string;
@@ -14,7 +14,8 @@ type Output = {
   action_log: { n: number; at: string; who: string; what: string; step: number | null; evidence: Ev[] }[];
   not_in_runbook: { at: string; who: string; what: string; evidence: Ev[] }[];
   corrections: { record: string; says: string; evidence_shows: string; affects_step: number | null; evidence: Ev[] }[];
-  decisions: { type: string; at: string; action: string; target: string; called_by: { kind: string; name: string | null };
+  runbook_issues: { steps: number[]; issue: string; evidence: Ev[] }[];
+  decisions: { type: string; at: string; action: string; target: string; called_by: { kind: string; name: string | null; source?: string };
     evidence: Ev[]; review: string | null }[];
   outcome: { fix: string; at: string; by: string; worked: boolean; recovered_at: string; recovery_minutes: number;
     disposition: string; follow_ups: { what: string; evidence: Ev[] }[]; evidence: Ev[] } | null;
@@ -29,9 +30,10 @@ const OUTCOME: Record<string, string> = { followed: "Followed", followed_with_co
   not_applicable: "Not applicable", skipped: "Skipped", done_differently: "Done differently" };
 const DEVIATION = new Set(["done_differently", "skipped", "followed_late", "followed_with_condition"]);
 
-function calledBy(c: { kind: string; name: string | null }) {
+function calledBy(c: { kind: string; name: string | null; source?: string }) {
   if (c.kind === "unknown" || !c.name) return "not recorded";
-  return c.kind === "team" ? `${c.name} (team)` : c.name;
+  const base = c.kind === "team" ? `${c.name} (team)` : c.name;
+  return c.source === "action log" ? `${base}, from the action log` : base;
 }
 
 function Quote({ e }: { e: Ev }) {
@@ -192,6 +194,7 @@ function OutputDoc({ o, focus, setFocus }: { o: Output; focus: number | null; se
           {s.required_approval && <div><strong>Required approval:</strong> {s.required_approval}</div>}
           {s.outcome && <div><strong>Why:</strong> {s.why ? s.why.text : <span className="muted">not given</span>}</div>}
           {s.why && s.why.quotes.map((q) => <Quote key={q.id} e={q} />)}
+          {s.runbook_issue && <div className="issueline">Runbook issue: {s.runbook_issue}</div>}
           {s.corrections.map((c, n) => <div key={n} className="corrline">Correction to the {c.record}: it says {c.says}; the evidence shows {c.evidence_shows}.</div>)}
           {s.evidence.length > 0 && <details><summary>Evidence ({s.evidence.length})</summary>{s.evidence.map((q) => <Quote key={q.id} e={q} />)}</details>}
           {s.checks.map((c, n) => <div key={n} className="warn">Check: {c}</div>)}
@@ -204,6 +207,9 @@ function OutputDoc({ o, focus, setFocus }: { o: Output; focus: number | null; se
       {o.corrections.length === 0 ? <div className="muted">None found.</div> :
         o.corrections.map((c, n) => <div key={n} className="oitem">The {c.record} says {c.says}; the evidence shows {c.evidence_shows}{c.affects_step ? ` (affects step ${c.affects_step})` : ""}.
           {c.evidence.map((q) => <Quote key={q.id} e={q} />)}</div>)}
+      <h3>Runbook issues</h3>
+      {(o.runbook_issues || []).length === 0 ? <div className="muted">None found.</div> :
+        o.runbook_issues.map((x, n) => <div key={n} className="oitem">Step {x.steps.join(", ")}: {x.issue}{x.evidence.map((q) => <Quote key={q.id} e={q} />)}</div>)}
       <h3>Decisions</h3>
       {o.decisions.map((x) => <div key={x.type} className="oitem"><strong>{x.type}</strong> {x.at}: <code>{x.action}{x.target ? ` ${x.target}` : ""}</code> · called by {calledBy(x.called_by)}
         {x.review && <div className="warn">Incident review: {x.review}</div>}</div>)}

@@ -146,10 +146,16 @@ Be brief:
 - who: the people involved, by name exactly as the record gives them (e.g. "Ravi (SRE)"), comma
   separated; a team name if no person is named; nobody else.
 - why: the reason only if a cited entry states it, in one sentence (else empty).
-- condition: for followed_with_condition, done_differently, skipped or followed_late, the circumstance
-  that made the team act differently, as specific as the record allows (times, services); else empty.
+- condition: for followed_with_condition, done_differently, skipped or followed_late, ONLY the
+  circumstance under which the team acted differently, as a short phrase of at most 12 words, e.g.
+  "inside the settlement window" or "the primary is degraded, not overloaded". Never what happened,
+  when it happened, or why: those go in what, when and why. Else empty.
 - required_approval: any approval or person the team waited for (e.g. "treasury-ops"); else empty.
 - evidence: the one to three entry ids that best prove it. No more than three.
+- runbook_issue: if this incident shows the step itself is wrong, in the wrong order relative to
+  another step, or missing a condition, say so in one sentence (e.g. "Step 4 also matches a degraded
+  primary, where raising the pool makes things worse; it should apply only when the primary is
+  healthy."); else empty. Judge the procedure, not the team.
 List the action-log numbers (1-based) this step accounts for.
 For followed_with_condition, skipped, followed_late or done_differently, say whether it was deliberate
 (someone gave a reason), a mistake (an incident review says so) or unclear; otherwise not_a_deviation."""
@@ -157,12 +163,13 @@ For followed_with_condition, skipped, followed_late or done_differently, say whe
 STEP_SCHEMA = {
     "type": "object", "additionalProperties": False,
     "required": ["outcome", "what", "when", "who", "why", "why_evidence", "condition", "required_approval",
-                 "deliberate", "actions", "evidence"],
+                 "runbook_issue", "deliberate", "actions", "evidence"],
     "properties": {
         "outcome": {"type": "string", "enum": OUTCOMES}, "what": {"type": "string"},
         "when": {"type": "string"}, "who": {"type": "string"},
         "why": {"type": "string"}, "why_evidence": IDS,
         "condition": {"type": "string"}, "required_approval": {"type": "string"},
+        "runbook_issue": {"type": "string"},
         "deliberate": {"type": "string", "enum": DELIBERATE},
         "actions": {"type": "array", "items": {"type": "integer"}}, "evidence": IDS,
     },
@@ -304,6 +311,8 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
         if r["outcome"] not in DEVIATIONS:
             r["deliberate"] = "not_a_deviation"
             r["condition"], r["required_approval"] = "", ""
+        if len((r.get("condition") or "").split()) > 15:
+            r["checks"].append("condition is longer than a short phrase")
         unknown = [n for n in _names(r["who"]) if n.lower() not in names_in_record]
         if unknown:
             r["checks"].append(f"names not found in the record: {', '.join(unknown)}")
@@ -340,10 +349,22 @@ def walk(incident_id: str, use_cache: bool = True) -> dict:
         return {}
 
     who = {d["type"]: _match(d) for d in src["decisions"]}
+    # Attribution agrees: a decision whose caller is not recorded takes who carried out the matching action.
+    for d in src["decisions"]:
+        m = who[d["type"]]
+        if m.get("called_by_kind", "unknown") != "unknown":
+            continue
+        act = next((a for a in sit["actions"] if a["at"][:5] == d["decided_at"][11:16]
+                    and (a["who"] or "").strip().lower() not in ("", "unknown", "not recorded", "none")), None)
+        if act:
+            names = _names(act["who"])
+            who[d["type"]] = {"called_by_kind": "person" if names else "team", "called_by": act["who"],
+                              "evidence": act["evidence"], "from_action_log": True}
     w["decisions"] = [{"type": d["type"], "at": d["decided_at"], "action": d["action"], "target": d["target"],
                        "called_by_kind": who[d["type"]].get("called_by_kind", "unknown"),
                        "who": "" if who[d["type"]].get("called_by_kind") == "unknown" else who[d["type"]].get("called_by", ""),
-                       "evidence": who[d["type"]].get("evidence", []), "review": d["review"]}
+                       "evidence": who[d["type"]].get("evidence", []), "review": d["review"],
+                       "from_action_log": who[d["type"]].get("from_action_log", False)}
                       for d in src["decisions"]]
     w["stage"] = "outcome"
     _save(w)
@@ -388,6 +409,7 @@ def annotated(w: dict) -> dict:
             "why": ({"text": r["why"], "quotes": _ev(r["why_evidence"], by_id)} if r and r["why"] else None),
             "condition": (r.get("condition") or None) if r else None,
             "required_approval": (r.get("required_approval") or None) if r else None,
+            "runbook_issue": (r.get("runbook_issue") or None) if r else None,
             "evidence": _ev(r["evidence"], by_id) if r else [],
             "corrections": [{"record": c["record"], "says": c["says"], "evidence_shows": c["evidence_shows"]}
                             for c in contradictions if c["affects_step"] == st["n"]],
@@ -409,8 +431,11 @@ def annotated(w: dict) -> dict:
         "corrections": [{"record": c["record"], "says": c["says"], "evidence_shows": c["evidence_shows"],
                          "affects_step": c["affects_step"] or None, "evidence": _ev(c["evidence"], by_id)}
                         for c in contradictions],
+        "runbook_issues": [{"steps": [x["n"]], "issue": x["runbook_issue"], "evidence": _ev(x["evidence"], by_id)}
+                           for x in w["steps"] if x.get("runbook_issue")],
         "decisions": [{"type": d["type"], "at": d["at"][11:19], "action": d["action"], "target": d["target"],
-                       "called_by": {"kind": d.get("called_by_kind", "unknown"), "name": d["who"] or None},
+                       "called_by": {"kind": d.get("called_by_kind", "unknown"), "name": d["who"] or None,
+                                     "source": "action log" if d.get("from_action_log") else "record"},
                        "evidence": _ev(d["evidence"], by_id), "review": d["review"]}
                       for d in (w.get("decisions") or [])],
         "outcome": ({"fix": out["fix"], "at": out["fix_at"], "by": out["fix_who"], "worked": out["worked"],

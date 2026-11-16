@@ -165,7 +165,7 @@ oldest first, and sees each incident in full.
    | What the team did | One sentence: the action, when, and who |
    | Who | The people involved, by name as the record gives them; code checks every name appears in the record |
    | Why | The reason someone gave, from a cited entry; otherwise "not given" |
-   | Condition | For a deviation or an added condition: the circumstance that made the team act differently (for example "inside the settlement window, 16:00 to 17:30 Eastern"); otherwise empty |
+   | Condition | For a deviation or an added condition: only the circumstance under which the team acted differently, as a short phrase (for example "inside the settlement window"). Never what happened, when it happened or why; those have their own fields. Otherwise empty |
    | Required approval | Any approval or person the team waited for (for example "treasury-ops"); otherwise empty |
    | Deliberate? | For a deviation, an added condition, a skip or a late step: **deliberate** (someone gave a reason), **mistake** (an incident review says so) or **unclear** |
    | Evidence | The one to three entries that prove it, by id; no more |
@@ -216,6 +216,15 @@ team's judgement or practice is never a correction: it belongs in the step's out
 reason. What the record "says" must be quoted word for word from the catalog or the runbook, and code
 checks it; a correction whose quote is not in the record is dropped. Each correction is linked to the
 step it affects (here, step 3 must not be applied).
+
+**Runbook issues** are findings about the procedure itself: a step that is wrong, in the wrong order,
+or missing a condition. For example, a degraded primary is still a primary, so steps 4 and 5 both
+apply, and step 4 (raise the pool) would make things worse. Each issue is one sentence, linked to the
+steps involved, with its evidence. They are kept apart from corrections, which are only about facts.
+
+**Attribution agrees.** The decisions and the action log describe the same acts, so they must name the
+same people: where a decision's caller is not recorded but the action log names who carried out the
+matching action, that is used, and the walk says so.
 
 **Brief by design.** Every finding is one sentence and cites at most three entries, because the output
 is read during live incidents and merged by the curator.
