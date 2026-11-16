@@ -20,13 +20,14 @@ type Output = {
   format: number; incident: string; title: string; runbook: { title: string; version: string }; walked_by: string | Record<string, string>; effort: string;
   walked_at: string; status: string;
   trigger: { alert: { name: string; source: string; at: string; condition: string; ci: string; evidence: Ev[] }; signals: Signal[]; lead: string } | null;
-  blast_radius: { hurt: { ci: string; how: string; evidence: Ev[] }[]; business: string; business_evidence: Ev[];
+  blast_radius: { hurt: { ci: string; how: string; breached?: string; evidence: Ev[] }[]; business: string; business_evidence: Ev[];
     duration: { from: string | null; to: string | null; minutes: number | null }; spared: { ci: string; evidence: Ev[] }[] } | null;
   roles: { role: string; team: string; name: string | null; identifier: string }[];
   assets: { ci: string; type: string; catalog_role: string | null; owner: string | null; in_catalog: boolean }[];
   steps: Step[];
-  outcome: { signals_at_recovery: Signal[]; fix_step: string | null; worked: boolean; recovered_at: string; recovery_minutes: number;
-    disposition: string; follow_ups: { what: string; owner_role: string; ci: string; evidence: Ev[] }[] } | null;
+  outcome: { signals_at_recovery: Signal[]; fix_steps: string[]; failed_attempts: { at: string; action: string; step: string | null }[];
+    fixed_by: string | null; worked: string; recovered_at: string; alert_cleared_at: string | null; declared_resolved_at: string | null;
+    recovery_minutes: number | null; disposition: string; follow_ups: { what: string; owner: string; ci: string; evidence: Ev[] }[] } | null;
   runbook_issues: { steps: number[]; issue: string; evidence: Ev[] }[];
   corrections_unplaced: { ci: string; record: string; says: string; evidence_shows: string }[];
   flags: string[];
@@ -160,7 +161,7 @@ function Document({ o, running, stage }: { o: Output; running: boolean; stage?: 
       <h3>Blast radius of the incident</h3>
       {o.blast_radius ? <>
         <table className="small"><thead><tr><th>Hurt</th><th>How</th></tr></thead>
-          <tbody>{o.blast_radius.hurt.map((h, n) => <tr key={n}><td><code>{h.ci}</code></td><td>{h.how}</td></tr>)}</tbody></table>
+          <tbody>{o.blast_radius.hurt.map((h, n) => <tr key={n}><td><code>{h.ci}</code></td><td>{h.how}{h.breached === "yes" ? " (threshold breached)" : h.breached === "no" ? " (under threshold)" : ""}</td></tr>)}</tbody></table>
         <div><strong>Business impact:</strong> {o.blast_radius.business}</div>
         <div><strong>For:</strong> {o.blast_radius.duration.minutes !== null ? `${o.blast_radius.duration.minutes} minutes (${o.blast_radius.duration.from} to ${o.blast_radius.duration.to})` : "not known yet"}</div>
         <div><strong>Spared:</strong> {o.blast_radius.spared.length ? o.blast_radius.spared.map((x) => x.ci).join(", ") : "none recorded"}</div>
@@ -209,8 +210,11 @@ function Document({ o, running, stage }: { o: Output; running: boolean; stage?: 
       <h3>6. Outcome</h3>
       {o.outcome ? <>
         <SignalsTable rows={o.outcome.signals_at_recovery} recovery />
-        <div><strong>Fix:</strong> {o.outcome.fix_step || "not identified"} · {o.outcome.worked ? "worked" : "did not work"} · recovered {o.outcome.recovered_at} ({o.outcome.recovery_minutes} min after the alert) · <strong>{o.outcome.disposition.replace(/_/g, " ")}</strong></div>
-        {o.outcome.follow_ups.map((f, n) => <div key={n}>Follow-up: {f.what} · owner {role(f.owner_role)} · <code>{f.ci}</code></div>)}
+        <div><strong>Fix:</strong> {o.outcome.fix_steps.length ? o.outcome.fix_steps.join(", ") : o.outcome.fixed_by ? `by ${o.outcome.fixed_by}` : "not identified"} · worked: {o.outcome.worked} · <strong>{o.outcome.disposition.replace(/_/g, " ")}</strong></div>
+        {o.outcome.failed_attempts.map((f, n) => <div key={n}>Tried and did not work: {f.at} {f.action}{f.step ? ` (${f.step})` : ""}</div>)}
+        <div><strong>Recovered:</strong> {o.outcome.recovered_at || "not in the record"}{o.outcome.recovery_minutes !== null ? ` (${o.outcome.recovery_minutes} min after the trigger)` : ""}
+          {o.outcome.alert_cleared_at && ` · alert cleared ${o.outcome.alert_cleared_at}`}{o.outcome.declared_resolved_at && ` · declared resolved ${o.outcome.declared_resolved_at}`}</div>
+        {o.outcome.follow_ups.map((f, n) => <div key={n}>Follow-up: {f.what} · owner {role(f.owner)} · <code>{f.ci}</code></div>)}
       </> : <div className="muted">Not yet.</div>}
 
       <h3>7. Runbook issues</h3>

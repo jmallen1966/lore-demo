@@ -184,10 +184,14 @@ oldest first, and sees each incident in full.
 7. **Fix, outcome and disposition** (one model call): what resolved the incident, when and by whom;
    whether it worked and how long recovery took; the disposition; follow-ups such as tickets and
    review findings. The dispositions are defined, so they do not vary between walks:
-   - **resolved:** the cause was fixed;
-   - **mitigated:** the impact was removed but the cause is still open (for example a failover away
-     from failing storage, with a ticket open on the storage);
-   - **monitoring only:** the team took no remediation and watched it clear.
+   - **resolved:** a cited entry states the cause was fixed, and no open item on the cause remains;
+   - **mitigated:** the impact was removed but the record shows the cause still open (an open ticket, a
+     review finding, a statement that it remains or may recur). A rollback, restart, scale-up or
+     failover is mitigated unless the record says the cause was fixed;
+   - **self-healed:** the impact ended through automation, with no remediation by the team, and the
+     record shows the automation acted;
+   - **monitoring only:** no remediation by people or automation; the team watched it clear;
+   - **ongoing:** the record ends with the impact still present.
 
 That is eight model calls per incident.
 
@@ -334,12 +338,20 @@ There is no separate panel for the saved JSON.
 6. **Outcome.** How it ended, in the same terms as how it started.
    - **The signals at recovery,** mirroring the trigger: the same golden signals and their values once
      the incident was over (in INC-004, errors 8% → 0.3% at 17:41), each with its evidence.
-   - **The fix,** as a reference to the step that resolved it, by its number in the list of steps (not
-     the runbook's number), not described a second time.
-   - **Recovery time:** from the alert to recovery (INC-004: 81 minutes).
-   - **Disposition:** resolved, mitigated or monitoring only, as defined above.
-   - **Follow-ups:** open items **the record states** (a ticket opened, a review finding), each with the
-     role that owns it and the CI it concerns (INC-004: the storage ticket · SRE on call · payments-db).
+   - **The fix,** as the actions that ended the impact (several are allowed), shown as the steps that
+     hold them, not described a second time; **failed attempts** (fixes tried that the record shows
+     did not work); and **fixed by**, when automation or a team outside the action log ended it.
+     **Worked:** yes, no, or not in the record (no values after the fix).
+   - **Recovery time:** **recovered at** is the earliest time the record shows every trigger signal
+     back under its threshold (or at baseline if none); **alert cleared at** and **declared resolved
+     at** when the record has them. The **minutes are computed by code** from the trigger (the alert,
+     or the first report or declaration) to recovery, across midnight (INC-004: 81 minutes).
+   - **Disposition:** resolved, mitigated, self-healed, monitoring only or ongoing, as defined above.
+   - **Follow-ups:** open items **the record states** (a ticket opened and not shown closed, a review
+     finding, a stated intent to act later), each with its owner (a role from the register, else a
+     team as the record names it, else not in the record) and the CI it concerns, or none for a
+     process item (INC-004: the storage ticket · SRE on call · payments-db). A runbook issue is not a
+     follow-up unless the record states it as an open item.
      Each must cite an entry that states it; anything else is the model's own recommendation and is
      dropped.
 
@@ -387,7 +399,7 @@ treasury-ops first, because "We're inside the settlement window. No failover unt
 so."); step 6 followed late, a mistake (the review found the DBA was paged 25 minutes late); step 5's
 deviation is deliberate (Priya gave the reason); not in the runbook: a ticket opened with the storage
 provider; fix: failover after approval at 17:34 by the DBA on call, recovered at 17:41; disposition:
-resolved.
+mitigated (the storage ticket is still open).
 
 The extractor stays per incident. Merging the walks into one picture per step, with patterns and
 boundaries, is the curator's job.
@@ -409,7 +421,7 @@ boundaries, is the curator's job.
 - **Two tests guard them:** every placeholder in a prompt is filled; and a lint lists words from the
   test incidents (payments, treasury, failover, settlement, ...) that appear in a prompt, so that
   domain knowledge comes from the runbook, the catalog and the team file, never from the prompt. The
-  lint is expected to fail until the prompts are tuned; it then has to pass.
+  lint passes since the three prompts were tuned, and has to keep passing.
 
 #### Tuning the reconstruct prompt (decided, from an independent review)
 
@@ -498,6 +510,33 @@ The review's changes, sorted:
   - **A worked example per verdict from other domains:** added only if a held-out test shows the
     procedure misapplied.
   - **"required_approval also set when late":** being late is not waiting for an approval.
+
+#### Tuning the outcome prompt (decided, from an independent review)
+
+- **Made now:**
+  - **Inputs stated:** the record, the action log with kinds, the trigger signals (KPI, asset,
+    baseline, threshold), the role register and asset list, and the step verdicts (context only).
+  - **Signals at recovery** reuse the KPI and asset chosen at the trigger; they are not picked again.
+  - **The fix is a list,** with failed attempts and fixed by.
+  - **Worked** is yes, no or not in the record.
+  - **Recovered at, alert cleared at, declared resolved at** are defined; the minutes are computed by
+    code.
+  - **Two more dispositions:** self-healed and ongoing. "Mitigated" is the default for a rollback,
+    restart, scale-up or failover. This also settles the INC-004 contradiction: it is mitigated.
+  - **Impact:**
+    - hurt says whether the threshold was breached;
+    - counts are copied only as the record states them;
+    - spared means checked and normal, never just not mentioned. Code keeps a spared asset only if a
+      cited entry names it. (The first run listed catalog assets the INC-004 record never mentions.)
+  - **A follow-up's owner** is a role, a team, or not in the record.
+  - **No examples from the test incidents.**
+- **Not taken:**
+  - **null for empty typed fields:** the reply format allows few nullable fields, so empty strings
+    stand in, as elsewhere.
+  - **Dates and time zones in the times:** the walk uses clock times throughout; full timestamps are
+    the later code fix.
+  - **The JSON field names in the prompt:** enforced from code.
+  - **Examples from several domains:** definitions instead.
 
 ### The bar for a rule
 

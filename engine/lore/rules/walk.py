@@ -26,6 +26,9 @@ OUTCOMES = ["followed", "followed_with_condition", "followed_late", "partially_f
 DEVIATIONS = {"followed_with_condition", "followed_late", "partially_followed", "skipped", "done_differently",
               "done_unneeded"}
 DELIBERATE = ["deliberate", "mistake", "unclear", "not_a_deviation"]
+YES_NO = ["yes", "no", "not in the record"]
+DISPOSITIONS = ["resolved", "mitigated", "self_healed", "monitoring_only", "ongoing"]
+FORMAT = 3   # the output's format; a walk saved in another format is walked again
 NEEDS_EVIDENCE = {"followed", "followed_with_condition", "followed_late", "partially_followed", "done_differently",
                   "done_unneeded"}
 MAX_EVIDENCE = 3
@@ -207,15 +210,16 @@ STEP_SCHEMA = {
 
 OUTCOME_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["impact", "signals_at_recovery", "fix_action", "worked", "recovered_at", "recovery_minutes",
-                 "disposition", "follow_ups"],
+    "required": ["impact", "signals_at_recovery", "fix_actions", "failed_attempts", "fixed_by", "worked",
+                 "recovered_at", "alert_cleared_at", "declared_resolved_at", "disposition", "follow_ups"],
     "properties": {
         "impact": {"type": "object", "additionalProperties": False,
                    "required": ["hurt", "business", "business_evidence", "spared"],
                    "properties": {
                        "hurt": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                                "required": ["ci", "how", "evidence"],
-                                "properties": {"ci": {"type": "string"}, "how": {"type": "string"}, "evidence": IDS}}},
+                                "required": ["ci", "how", "breached", "evidence"],
+                                "properties": {"ci": {"type": "string"}, "how": {"type": "string"},
+                                               "breached": {"type": "string", "enum": YES_NO}, "evidence": IDS}}},
                        "business": {"type": "string"}, "business_evidence": IDS,
                        "spared": {"type": "array", "items": {"type": "object", "additionalProperties": False,
                                   "required": ["ci", "evidence"],
@@ -226,12 +230,15 @@ OUTCOME_SCHEMA = {
                                 "properties": {"signal": {"type": "string", "enum": SIGNALS}, "kpi": {"type": "string"},
                                                "ci": {"type": "string"}, "value": {"type": "string"},
                                                "at": {"type": "string"}, "evidence": IDS}}},
-        "fix_action": {"type": "integer"}, "worked": {"type": "boolean"},
-        "recovered_at": {"type": "string"}, "recovery_minutes": {"type": "integer"},
-        "disposition": {"type": "string", "enum": ["resolved", "mitigated", "monitoring_only"]},
+        "fix_actions": {"type": "array", "items": {"type": "integer"}},
+        "failed_attempts": {"type": "array", "items": {"type": "integer"}},
+        "fixed_by": {"type": "string"}, "worked": {"type": "string", "enum": YES_NO},
+        "recovered_at": {"type": "string"}, "alert_cleared_at": {"type": "string"},
+        "declared_resolved_at": {"type": "string"},
+        "disposition": {"type": "string", "enum": DISPOSITIONS},
         "follow_ups": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                       "required": ["what", "owner_role", "ci", "evidence"],
-                       "properties": {"what": {"type": "string"}, "owner_role": {"type": "string", "enum": ROLES},
+                       "required": ["what", "owner", "ci", "evidence"],
+                       "properties": {"what": {"type": "string"}, "owner": {"type": "string"},
                                       "ci": {"type": "string"}, "evidence": IDS}}},
     },
 }
@@ -298,6 +305,15 @@ def _valid(ids: list[str], known: set[str], problems: list[str], where: str) -> 
 def _hms(t: str) -> str:
     m = re.search(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", t or "")
     return f"{int(m.group(1)):02d}:{m.group(2)}:{m.group(3) or '00'}" if m else ""
+
+
+def _minutes(start: str, end: str) -> int | None:
+    """Whole minutes between two clock times, across midnight (the walk uses clock times throughout)."""
+    a, b = _hms(start), _hms(end)
+    if not a or not b:
+        return None
+    diff = _secs(b) - _secs(a)
+    return round((diff + 86400 if diff < 0 else diff) / 60)
 
 
 def path(incident_id: str, variant: str | None = None) -> Path:
@@ -477,7 +493,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     names_in_record = _squash(" ".join(f"{e['who']} {e['text']}" for e in items)).lower()
     phases = [{"type": d["type"], "until": d["decided_at"][11:19]}
               for d in sorted(src["decisions"], key=lambda d: d["decided_at"])]
-    w = {"format": 2, "variant": variant, "models": models, "phases": phases, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
+    w = {"format": FORMAT, "variant": variant, "models": models, "phases": phases, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
          "live": not use_cache, "effort": effort(), "prompts": prompt_hashes(), "started_at": now(), "finished_at": None, "status": "running",
          "stage": "reconstructing", "runbook": rb, "entries": items, "recon": None, "steps": [], "outcome": None,
          "problems": [], "calls": 0, "seconds": None}
@@ -589,8 +605,13 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
 
     # Outcome.
     trig = json.dumps(rc["trigger"]["signals"], indent=1)
-    out = _call("outcome", f"YOUR TASK:\n{prompt('outcome')}\n\nTHE SIGNALS AT THE TRIGGER:\n{trig}\n\nTHE ACTION LOG:\n"
-                f"{actions_text}", base, OUTCOME_SCHEMA, use_cache, usage, lock, model=models["outcome"])
+    register = "\n".join(f"- {r['role']}: {r['name'] or 'no name'} ({r['team']})" for r in rc["roles"]) or "none"
+    asset_list = "\n".join(f"- {a['ci']} ({a['type']})" for a in rc["assets"]) or "none"
+    verdicts = "\n".join(f"- step {r['n']} ({r['title']}): {r['verdict']}" for r in w["steps"])
+    out = _call("outcome", f"YOUR TASK:\n{prompt('outcome')}\n\nTHE SIGNALS AT THE TRIGGER:\n{trig}"
+                f"\n\nTHE ROLE REGISTER:\n{register}\n\nTHE ASSETS:\n{asset_list}"
+                f"\n\nTHE STEP VERDICTS (context only):\n{verdicts}\n\nTHE ACTION LOG:\n{actions_text}",
+                base, OUTCOME_SCHEMA, use_cache, usage, lock, model=models["outcome"])
     for x in out["signals_at_recovery"] + out["follow_ups"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "outcome")
     stated = [f for f in out["follow_ups"] if f["evidence"]]
@@ -598,13 +619,29 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
         if not f["evidence"]:
             w["problems"].append(f"follow-up dropped: no entry states it: {f['what']}")
     out["follow_ups"] = stated
-    out["recovered_at"] = _hms(out["recovered_at"])
+    for k in ("recovered_at", "alert_cleared_at", "declared_resolved_at"):
+        out[k] = _hms(out[k])
+    for k in ("fix_actions", "failed_attempts"):
+        out[k] = sorted({n for n in out[k] if 1 <= n <= len(rc["actions"])})
+    # The minutes are computed by code, from the trigger to recovery.
+    out["recovery_minutes"] = _minutes(rc["trigger"]["alert"]["at"], out["recovered_at"])
     imp = out["impact"]
     for x in imp["hurt"] + imp["spared"]:
         x["evidence"] = _valid(x["evidence"], known, w["problems"], "impact")
     imp["business_evidence"] = _valid(imp["business_evidence"], known, w["problems"], "impact")
     imp["hurt"] = [x for x in imp["hurt"] if x["evidence"]]
-    imp["spared"] = [x for x in imp["spared"] if x["evidence"]]
+    # Spared means the record shows the asset checked and normal: a cited entry must name it.
+    def norm(t: str) -> str:   # case and separators only: "reporting_job" names reporting-job
+        return re.sub(r"[-_\s]+", " ", t.lower())
+
+    texts = {e["id"]: norm(e["text"]) for e in items}
+    kept = []
+    for x in imp["spared"]:
+        if any(norm(x["ci"]) in texts.get(i, "") for i in x["evidence"]):
+            kept.append(x)
+        else:
+            w["problems"].append(f"spared asset dropped: no cited entry names it: {x['ci']}")
+    imp["spared"] = kept
 
     w["outcome"] = out
     w["status"], w["stage"], w["finished_at"] = "done", "done", now()
@@ -725,30 +762,30 @@ def annotated(w: dict) -> dict:
                            "owner": info["owner"], "in_catalog": True})
 
     out = w.get("outcome")
-    fix_step = None
-    if out and 1 <= out.get("fix_action", 0) <= len(actions):
-        fix_step = next((f"step {s['order']} ({s['name']})"
-                         for s in ordered if any(x["at"] == actions[out["fix_action"] - 1]["at"] and
-                                                 x["verb"] == actions[out["fix_action"] - 1]["verb"]
-                                                 for x in s["actions"])), None)
+
+    def step_of(n: int) -> str | None:
+        a = actions[n - 1]
+        return next((f"step {s['order']} ({s['name']})" for s in ordered
+                     if any(x["at"] == a["at"] and x["verb"] == a["verb"] for x in s["actions"])), None)
+
+    fix_steps = list(dict.fromkeys(x for x in (step_of(n) for n in (out or {}).get("fix_actions", [])) if x))
+    failed = [{"at": actions[n - 1]["at"], "action": f"{actions[n - 1]['verb']} {actions[n - 1]['object']}",
+               "step": step_of(n)} for n in (out or {}).get("failed_attempts", [])]
     trigger = rc.get("trigger")
     imp = (out or {}).get("impact")
     blast = None
     if imp:
         start = _hms(trigger["alert"]["at"]) if trigger else ""
         end = out["recovered_at"] if out else ""
-        minutes = None
-        if start and end:
-            sh, sm, ss = (int(x) for x in start.split(":"))
-            eh, em, es = (int(x) for x in end.split(":"))
-            minutes = round(((eh * 3600 + em * 60 + es) - (sh * 3600 + sm * 60 + ss)) / 60)
-        blast = {"hurt": [{"ci": x["ci"], "how": x["how"], "evidence": _ev(x["evidence"], by_id)} for x in imp["hurt"]],
+        minutes = _minutes(start, end)
+        blast = {"hurt": [{"ci": x["ci"], "how": x["how"], "breached": x.get("breached"),
+                           "evidence": _ev(x["evidence"], by_id)} for x in imp["hurt"]],
                  "business": imp["business"] or "not in the record",
                  "business_evidence": _ev(imp["business_evidence"], by_id),
                  "duration": {"from": start or None, "to": end or None, "minutes": minutes},
                  "spared": [{"ci": x["ci"], "evidence": _ev(x["evidence"], by_id)} for x in imp["spared"]]}
     return {
-        "format": 2,
+        "format": FORMAT,
         "incident": w["incident"], "title": w.get("title"),
         "runbook": {"title": w["runbook"]["title"], "version": w["runbook"]["version"]},
         "walked_by": w.get("models") or w.get("model"), "effort": w.get("effort"), "prompts": w.get("prompts"), "walked_at": w.get("finished_at") or w.get("started_at"),
@@ -763,9 +800,12 @@ def annotated(w: dict) -> dict:
         "assets": assets,
         "steps": ordered,
         "outcome": ({"signals_at_recovery": [{**s, "evidence": _ev(s["evidence"], by_id)} for s in out["signals_at_recovery"]],
-                     "fix_step": fix_step, "worked": out["worked"], "recovered_at": out["recovered_at"],
+                     "fix_steps": fix_steps, "failed_attempts": failed, "fixed_by": out.get("fixed_by") or None,
+                     "worked": out["worked"], "recovered_at": out["recovered_at"],
+                     "alert_cleared_at": out.get("alert_cleared_at") or None,
+                     "declared_resolved_at": out.get("declared_resolved_at") or None,
                      "recovery_minutes": out["recovery_minutes"], "disposition": out["disposition"],
-                     "follow_ups": [{"what": f["what"], "owner_role": f["owner_role"], "ci": f["ci"],
+                     "follow_ups": [{"what": f["what"], "owner": f["owner"], "ci": f["ci"],
                                      "evidence": _ev(f["evidence"], by_id)} for f in out["follow_ups"]]}
                     if out else None),
         "runbook_issues": [{"steps": [r["n"]], "issue": r["runbook_issue"], "evidence": _ev(r["evidence"], by_id)}

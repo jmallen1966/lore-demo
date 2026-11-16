@@ -39,11 +39,11 @@ def walk_get(incident_id: str) -> dict:
     if w is None:
         return {"incident": incident_id, "status": "not walked", "error": err, "output": None, "saved": False,
                 "saved_to": walk.output_location(incident_id)}
-    if w.get("format") != 2:   # saved before the seven-section output; walk it again to see it
+    if w.get("format") != walk.FORMAT:   # saved before the seven-section output; walk it again to see it
         return {"incident": incident_id, "status": w.get("status"), "old_format": True, "running": incident_id in _running,
                 "error": err, "output": None, "saved": False, "saved_to": walk.output_location(incident_id)}
     saved = walk.load_output(incident_id) if w.get("status") == "done" else None
-    if saved and saved.get("format") != 2:
+    if saved and saved.get("format") != walk.FORMAT:
         saved = None
     return {"incident": incident_id, "status": w["status"], "stage": w.get("stage"), "running": incident_id in _running,
             "error": err, "seconds": w.get("seconds"), "calls": w.get("calls"), "live": w.get("live"),

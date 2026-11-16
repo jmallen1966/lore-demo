@@ -34,6 +34,5 @@ def _leaks() -> dict[str, list[str]]:
     return found
 
 
-@pytest.mark.xfail(strict=True, reason="prompts not yet tuned; remove this mark once the lint passes")
 def test_prompts_carry_no_words_from_the_test_incidents():
     assert _leaks() == {}
