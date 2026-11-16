@@ -400,9 +400,21 @@ def _words(t: str) -> set[str]:
     return {x for x in re.findall(r"[a-z][a-z\-]{3,}", (t or "").lower())} - _GENERIC
 
 
+def first_clause(text: str) -> str:
+    parts = re.split(r"\s*[,;:(]\s*|\s+because\s+|\s+so\s+", text.strip())
+    keep = [parts[0]]
+    for part in parts[1:]:
+        if part.lower().startswith("not "):
+            keep.append(part)
+        else:
+            break
+    return ", ".join(keep).rstrip(".")
+
+
 def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
-    """Three rules the model is not trusted with: each action belongs to exactly one step; a step that did
-    not apply keeps only its checks; incident-review findings mark the step that owns the decision a
+    """Rules the model is not trusted with: each action belongs to exactly one step; a step that did not
+    apply keeps only its checks; a step that changed nothing was skipped, not done differently; the
+    condition keeps its first clause; incident-review findings mark the step that owns the decision a
     mistake."""
     actions = {a["n"]: a for a in rc["actions"]}
     steps = w["steps"]
@@ -430,6 +442,18 @@ def settle(w: dict, rc: dict, items: list[dict], src: dict) -> None:
             if len(kept) != len(r["actions"]):
                 r["checks"].append("actions that change something were moved out: this step did not apply")
             r["actions"] = kept
+    # 4. "Done differently" means a different action was taken: a step whose owned actions change nothing
+    #    (only decisions not to act, and checks) was skipped.
+    for r in steps:
+        if r["verdict"] == "done_differently" and r["actions"] and \
+                not any(actions[n].get("kind") == "change" for n in r["actions"]):
+            r["verdict"] = "skipped"
+            r["checks"].append("set to skipped by code: no different action was taken")
+    # 5. The condition is a short circumstance: keep its first clause (and a "not ..." contrast that
+    #    belongs to it); a reason or the approval after it has its own field.
+    for r in steps:
+        if r.get("condition"):
+            r["condition"] = first_clause(r["condition"])
     # 3. Incident-review findings, applied by code.
     for d in src["decisions"]:
         if not d.get("review"):

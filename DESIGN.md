@@ -295,6 +295,9 @@ There is no separate panel for the saved JSON.
      best matches. **A step that did not apply** (not applicable, or checked and not needed) **keeps only
      its checks**; any change it claimed goes back to the pool and lands in the step that owns it, or
      becomes new.
+   - **Two definitions are applied by code:** a step whose own actions change nothing (only decisions
+     not to act, and checks) is **skipped**, not done differently; and the **condition keeps only its
+     first clause**, since anything after it (a reason, the approval) has its own field.
    - **Incident-review findings are applied by code,** not left to the model: a review entry about a
      decision marks the step that owns that decision's action as a **mistake**, with the review as the
      reason (and "followed late" when the review says it was late).
