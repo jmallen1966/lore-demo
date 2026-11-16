@@ -165,10 +165,10 @@ OUTCOME_SCHEMA = {
 }
 
 
-def _call(kind: str, system: str, user: str, schema: dict) -> dict:
+def _call(kind: str, system: str, user: str, schema: dict, use_cache: bool = True) -> dict:
     model = config.extractor_model()
     key = llm.stable_hash({"v": 1, "kind": kind, "model": model, "effort": effort(), "system": system, "user": user})
-    hit = llm.cache_get("walk", key)
+    hit = llm.cache_get("walk", key) if use_cache else None
     if hit:
         llm.note_cache_hit()
         return hit
@@ -202,7 +202,7 @@ def _save(w: dict) -> None:
     tmp.replace(path(w["incident"]))
 
 
-def walk(incident_id: str) -> dict:
+def walk(incident_id: str, use_cache: bool = True) -> dict:
     src = incident_sources(incident_id)
     if src["meta"]["split"] != "working":
         raise RuntimeError(f"{incident_id} is held back; walks read only the working set")
@@ -210,7 +210,7 @@ def walk(incident_id: str) -> dict:
     items = entries(src)
     known = {e["id"] for e in items}
     record = stream_text(items)
-    w = {"incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
+    w = {"incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(), "live": not use_cache,
          "effort": effort(), "started_at": now(), "finished_at": None, "status": "running", "stage": "situation",
          "runbook": rb, "entries": items, "situation": None, "steps": [], "reconcile": None,
          "decisions": None, "outcome": None, "problems": [], "calls": 0, "seconds": None}
@@ -221,7 +221,7 @@ def walk(incident_id: str) -> dict:
             f"THE RECORD OF {incident_id} ({src['meta']['title']}):\n{record}")
 
     # 3. reconstruct the situation and the action log
-    sit = _call("situation", SITUATION_SYSTEM, base, SITUATION_SCHEMA)
+    sit = _call("situation", SITUATION_SYSTEM, base, SITUATION_SCHEMA, use_cache)
     for c in sit["components"] + sit["contradictions"] + sit["actions"] + sit["decisions"]:
         c["evidence"] = _valid(c["evidence"], known, w["problems"], "situation")
     for i, a in enumerate(sit["actions"], start=1):
@@ -239,7 +239,7 @@ def walk(incident_id: str) -> dict:
     for step in rb["steps"]:
         user = (f"THE STEP TO CHECK: {step['n']}. {step['title']}. {step['text']}\n\nTHE SITUATION:\n{sit_text}\n\n"
                 f"THE ACTION LOG:\n{actions_text}\n\n{base}")
-        r = _call(f"step{step['n']}", STEP_SYSTEM, user, STEP_SCHEMA)
+        r = _call(f"step{step['n']}", STEP_SYSTEM, user, STEP_SCHEMA, use_cache)
         r["n"], r["title"], r["text"] = step["n"], step["title"], step["text"]
         r["evidence"] = _valid(r["evidence"], known, w["problems"], f"step {step['n']}")
         r["why_evidence"] = _valid(r["why_evidence"], known, w["problems"], f"step {step['n']} reason")
@@ -281,7 +281,7 @@ def walk(incident_id: str) -> dict:
     # 7. fix, outcome and disposition
     steps_text = "\n".join(f"step {s['n']} ({s['title']}): {s['outcome']}: {s['what']}" for s in w["steps"])
     out = _call("outcome", OUTCOME_SYSTEM, f"THE SITUATION:\n{sit_text}\n\nTHE ACTION LOG:\n{actions_text}\n\n"
-                f"THE STEPS:\n{steps_text}\n\n{base}", OUTCOME_SCHEMA)
+                f"THE STEPS:\n{steps_text}\n\n{base}", OUTCOME_SCHEMA, use_cache)
     out["evidence"] = _valid(out["evidence"], known, w["problems"], "outcome")
     for f in out["follow_ups"]:
         f["evidence"] = _valid(f["evidence"], known, w["problems"], "follow-up")
@@ -386,3 +386,28 @@ def load_output(incident_id: str) -> dict | None:
         return json.loads(body)
     p = Path(output_location(incident_id))
     return json.loads(p.read_text()) if p.exists() else None
+
+
+def clear(incident_id: str) -> dict:
+    """Delete one incident's walk: the working file on the VM and the saved output in the lake.
+    Cached model replies are kept; a live walk ignores them anyway."""
+    removed = []
+    p = path(incident_id)
+    if p.exists():
+        p.unlink()
+        removed.append(str(p.relative_to(config.ROOT)))
+    st = _lake()
+    if st:
+        key = f"{st.prefix}walks/{incident_id}.json"
+        try:
+            st.s3.head_object(Bucket=st.bucket, Key=key)
+            st.s3.delete_object(Bucket=st.bucket, Key=key)
+            removed.append(f"s3://{st.bucket}/{key}")
+        except Exception:
+            pass
+    else:
+        q = Path(output_location(incident_id))
+        if q.exists():
+            q.unlink()
+            removed.append(str(q))
+    return {"incident": incident_id, "removed": removed}

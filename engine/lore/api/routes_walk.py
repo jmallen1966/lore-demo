@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 
 from fastapi import Depends, HTTPException
+from pydantic import BaseModel
 
 from .. import llm
 from ..rules import extractor, walk
@@ -44,8 +45,29 @@ def walk_get(incident_id: str) -> dict:
             "saved_to": walk.output_location(incident_id)}
 
 
+class RunWalk(BaseModel):
+    live: bool = True
+
+
+@app.post("/api/walk/clear-all", dependencies=[Depends(require_passcode)])
+def walk_clear_all() -> dict:
+    if _running:
+        raise HTTPException(409, "A walk is running; wait for it to finish.")
+    return {"cleared": [walk.clear(i) for i in extractor.working_incidents()]}
+
+
+@app.post("/api/walk/{incident_id}/clear", dependencies=[Depends(require_passcode)])
+def walk_clear(incident_id: str) -> dict:
+    if incident_id not in extractor.working_incidents():
+        raise HTTPException(404, "Walks read only working-set incidents.")
+    if incident_id in _running:
+        raise HTTPException(409, "This walk is running; wait for it to finish.")
+    return walk.clear(incident_id)
+
+
 @app.post("/api/walk/{incident_id}/run", dependencies=[Depends(require_passcode)])
-def walk_run(incident_id: str) -> dict:
+def walk_run(incident_id: str, body: RunWalk | None = None) -> dict:
+    live = True if body is None else body.live
     if incident_id not in extractor.working_incidents():
         raise HTTPException(404, "Walks read only working-set incidents.")
     if llm.cap_status()["reached"]:
@@ -57,7 +79,7 @@ def walk_run(incident_id: str) -> dict:
 
     def work():
         try:
-            walk.walk(incident_id)
+            walk.walk(incident_id, use_cache=not live)
             with _lock:
                 _running.pop(incident_id, None)
         except Exception as e:  # shown on screen

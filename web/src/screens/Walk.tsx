@@ -55,7 +55,17 @@ export default function WalkScreen() {
 
   const start = async () => {
     setErr(null);
-    try { await post(`/api/walk/${inc}/run`); w.reload(); list.reload(); } catch (e) { setErr(e); }
+    try { await post(`/api/walk/${inc}/run`, { live: true }); w.reload(); list.reload(); } catch (e) { setErr(e); }
+  };
+  const deleteOne = async () => {
+    if (!confirm(`Delete the saved walk for ${inc}? This removes its output from the lake and its working file. The next walk starts from nothing.`)) return;
+    setErr(null);
+    try { await post(`/api/walk/${inc}/clear`); w.reload(); list.reload(); } catch (e) { setErr(e); }
+  };
+  const deleteAll = async () => {
+    if (!confirm("Delete the saved walks for every incident? This removes all walk outputs from the lake and all working files.")) return;
+    setErr(null);
+    try { await post("/api/walk/clear-all"); setInc(""); list.reload(); } catch (e) { setErr(e); }
   };
   const d = shown;
   const o = d?.output || null;
@@ -68,9 +78,12 @@ export default function WalkScreen() {
           <option value="">Choose an incident…</option>
           {(list.data?.incidents || []).map((i) => <option key={i.id} value={i.id}>{i.id} · {i.date} · {i.title} ({i.status})</option>)}
         </select>
-        <button className="btn primary" disabled={!inc || running} onClick={start}>{running ? "Walking…" : d?.status === "done" ? "Walk it again" : "Walk it"}</button>
+        <button className="btn primary" disabled={!inc || running} onClick={start}>{running ? "Walking…" : "Walk it live"}</button>
         <button className="btn" disabled={!inc || running} onClick={() => setInc("")}
-          title="Clear the page. Saved walks are kept.">Clear</button>
+          title="Clear the page. Saved walks are kept.">Clear the page</button>
+        <button className="btn" disabled={!inc || running || !d || d.status === "not walked"} onClick={deleteOne}
+          title="Delete this incident's saved walk, so it can be walked fresh">Delete this walk</button>
+        <button className="btn" disabled={running} onClick={deleteAll}>Delete all walks</button>
         <span className="tag accent">{list.data?.model} · effort {list.data?.effort}</span>
         {d && <span className="muted">{running ? `Now: ${d.stage}` : d.status === "done" ? `Done in ${d.seconds}s, ${d.calls} model calls` : d.status === "error" ? d.stage : "Not walked yet"}</span>}
       </div>
