@@ -3,22 +3,23 @@
 FalkorDB returns each incident's nearest neighbours once; code forms the groups for any likeness instantly
 (incidents at least that alike are linked, linked incidents form a group). Each group is labelled with a
 summarized trigger statement (a model, cached per set of members; a group of one uses its own statement). Only
-the group a person chooses is saved: the lake keeps it (groups/v<n>.json, with the current choice in
-groups/current.json) and the graph mirrors it (an IncidentType node, MEMBER_OF links).
+the groups a person chooses are saved, each in its own folder (groups/<group-id>/group.json, where its brief and
+later steps' work also live) with its vector, the centroid of its members' vectors; the graph mirrors each
+(an IncidentType node with the vector, MEMBER_OF and SIMILAR_TO links).
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import config, graph, llm
+from . import config, embed, graph, llm
 from .sources import lake
 
-CHOICES = "groups/"                  # every saved choice, numbered: groups/v<n>.json
-CHOICE = "groups/current.json"       # the current choice
+GROUPS = "groups/"                   # one folder per saved group: groups/<group-id>/
 PROMPT = Path(__file__).resolve().parent / "prompts" / "types" / "summary.md"
 SUMMARY_SCHEMA = {"type": "object", "additionalProperties": False,
                   "properties": {"label": {"type": "string"}, "sentence": {"type": "string"}},
@@ -146,27 +147,83 @@ def groups(threshold: float, with_summaries: bool = False) -> list[dict]:
     return sorted(out, key=lambda g: (-g["count"], numbers.index(g["members"][0])))
 
 
-def chosen() -> dict | None:
-    body = lake.get(CHOICE)
+def group_id(members: list[str]) -> str:
+    """A group's id comes from its members: the same members are always the same group."""
+    return f"G{_key(members)}"
+
+
+def folder(gid: str) -> str:
+    return f"{GROUPS}{gid}/"
+
+
+def key(gid: str, name: str = "group.json") -> str:
+    return f"{folder(gid)}{name}"
+
+
+def saved(gid: str) -> dict | None:
+    body = lake.get(key(gid))
     return json.loads(body) if body else None
 
 
+def saved_groups() -> list[dict]:
+    """Every saved group, newest first, without its vector values."""
+    out = []
+    for k in lake.keys(GROUPS):
+        if k.endswith("/group.json"):
+            g = json.loads(lake.get(k) or "{}")
+            if g:
+                out.append({**g, "vector": {x: y for x, y in (g.get("vector") or {}).items() if x != "values"}})
+    return sorted(out, key=lambda g: g.get("chosen_at") or "", reverse=True)
+
+
+def centroid(members: list[str]) -> dict | None:
+    """The group's vector: the average of its members' trigger-signature vectors, normalized to unit length,
+    so it sits in the same space as its incidents. Members without a vector are left out (and named)."""
+    from . import ingest   # ingest does not import this module; kept local all the same
+    vecs, used = [], []
+    for m in members:
+        v = (json.loads(lake.get(ingest.key(m)) or "{}").get("vector") or {})
+        if v.get("values"):
+            vecs.append(v["values"])
+            used.append(m)
+    if not vecs:
+        return None
+    mean = [sum(col) / len(vecs) for col in zip(*vecs)]
+    norm = math.sqrt(sum(x * x for x in mean)) or 1.0
+    return {"model": embed.model_name(), "dimension": len(mean), "of": "the members' trigger-signature vectors",
+            "members": used, "values": [round(x / norm, 7) for x in mean]}
+
+
+def _mirror(rec: dict) -> None:
+    graph.get().write_group({"id": rec["id"], "name": rec["label"], "members": rec["members"],
+                             "folder": folder(rec["id"]), "vector": (rec.get("vector") or {}).get("values")},
+                            [(l["a"], l["b"], l["similarity"]) for l in rec["links"]])
+
+
+def reindex() -> dict:
+    """Rewrite every saved group's node and links in the graph from the lake."""
+    done = []
+    for g in saved_groups():
+        _mirror(saved(g["id"]))
+        done.append(g["id"])
+    return {"groups": done}
+
+
 def choose(threshold: float, members: list[str], selected: list[str] | None = None) -> dict:
-    """Save the group a person chose and the incidents ticked to summarize, and mirror the group in the graph."""
+    """Save the group a person chose, with the incidents ticked to summarize and its vector, in its own folder,
+    and mirror it in the graph."""
     match = next((g for g in groups(threshold, with_summaries=True) if sorted(g["members"]) == sorted(members)), None)
     if match is None:
         raise ValueError("that group no longer exists at this likeness; regroup and choose again")
     picked = [m for m in match["members"] if m in set(selected if selected is not None else match["members"])]
     if not picked:
         raise ValueError("tick at least one incident to summarize")
-    prev = chosen()
-    rec = {"id": f"G{match['key']}", "selected": picked, "label": match["label"], "summary": match["sentence"], "members": match["members"],
-           "count": match["count"],
-           "threshold": threshold, "links": match["links"], "model": summary_model(),
-           "chosen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "version": (prev or {}).get("version", 0) + 1}
-    lake.put(f"{CHOICES}v{rec['version']}.json", json.dumps(rec, indent=1) + "\n")
-    lake.put(CHOICE, json.dumps(rec, indent=1) + "\n")
-    graph.get().write_types([{"id": rec["id"], "name": rec["label"], "members": rec["members"]}],
-                            [(l["a"], l["b"], l["similarity"]) for l in rec["links"]])
+    gid = group_id(match["members"])
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rec = {"id": gid, "folder": folder(gid), "label": match["label"], "sentence": match["sentence"],
+           "members": match["members"], "count": match["count"], "selected": picked, "threshold": threshold,
+           "links": match["links"], "model": summary_model(), "saved_at": (saved(gid) or {}).get("saved_at", now),
+           "chosen_at": now, "vector": centroid(match["members"])}
+    lake.put(key(gid), json.dumps(rec, indent=1) + "\n")
+    _mirror(rec)
     return rec

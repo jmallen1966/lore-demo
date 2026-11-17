@@ -13,12 +13,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import config, ingest, llm
+from . import config, incident_types, ingest, llm
 from .sources import lake
 
 PROMPTS = Path(__file__).resolve().parent / "prompts" / "summarize"
-BRIEFS = "briefs/"                 # every brief, numbered: briefs/v<n>.json
-BRIEF = "briefs/current.json"      # the current brief
+BRIEF = "brief.json"               # in the group's folder; every earlier brief kept as brief.v<n>.json
 TEXT_SCHEMA = {"type": "object", "additionalProperties": False,
                "properties": {"text": {"type": "string"}}, "required": ["text"]}
 # Each record kind, as the prompts name it, and the file it is kept in. Never a product name in a prompt.
@@ -132,13 +131,14 @@ def write_brief(summaries: list[dict], progress=None) -> tuple[str, int]:
     return merged, len(batches)
 
 
-def current_brief() -> dict | None:
-    body = lake.get(BRIEF)
+def brief(gid: str) -> dict | None:
+    """The group's current brief, kept in its folder."""
+    body = lake.get(incident_types.key(gid, BRIEF))
     return json.loads(body) if body else None
 
 
 def run(group: dict, progress=None) -> dict:
-    """Summarize the group's selected incidents, then write its brief."""
+    """Summarize the group's selected incidents that lack a summary, then write its brief into its folder."""
     numbers = group["selected"]
     done = {"n": 0}
 
@@ -154,14 +154,15 @@ def run(group: dict, progress=None) -> dict:
     if progress:
         progress("writing the brief")
     text, batches = write_brief(sums, progress)
-    prev = current_brief()
+    prev = brief(group["id"])
     rec = {"group": group["id"], "label": group.get("label"), "incidents": numbers, "brief": text,
            "batches": batches, "model": model(),
            "prompts": {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")},
            "summaries": {s["incident"]: s["stamp"] for s in sums},
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "version": (prev or {}).get("version", 0) + 1}
-    lake.put(f"{BRIEFS}v{rec['version']}.json", json.dumps(rec, indent=1) + "\n")
-    lake.put(BRIEF, json.dumps(rec, indent=1) + "\n")
+    body = json.dumps(rec, indent=1) + "\n"
+    lake.put(incident_types.key(group["id"], f"brief.v{rec['version']}.json"), body)
+    lake.put(incident_types.key(group["id"], BRIEF), body)
     return {"brief_version": rec["version"], "summarized": [s["incident"] for s in sums if not s.get("reused")],
             "reused": [s["incident"] for s in sums if s.get("reused")], "batches": batches}

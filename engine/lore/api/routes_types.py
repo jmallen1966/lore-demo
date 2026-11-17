@@ -1,5 +1,5 @@
 """The incident types page: groups of incidents that started alike at a chosen likeness, their summaries, and the
-group chosen for the next steps."""
+groups saved for the next steps."""
 from __future__ import annotations
 
 import json
@@ -33,14 +33,18 @@ def _incidents() -> dict:
 @app.get("/api/types")
 def types_get(threshold: float | None = None) -> dict:
     g = _graph_status()
-    chosen = incident_types.chosen()
-    t = threshold if threshold is not None else (chosen or {}).get("threshold", incident_types.default_threshold())
+    saved = incident_types.saved_groups()
+    t = threshold if threshold is not None else (saved[0]["threshold"] if saved else incident_types.default_threshold())
     try:
         groups = incident_types.groups(t) if g["reachable"] else []
     except Exception as e:
         g = {**g, "reachable": False, "error": f"{type(e).__name__}: {e}"[:200]}
         groups = []
-    return {"threshold": t, "groups": groups, "chosen": chosen, "graph": g, "incidents": _incidents()}
+    by_id = {s["id"]: s for s in saved}
+    for x in groups:   # a group saved earlier carries its id and what it was summarized with
+        x["id"] = incident_types.group_id(x["members"])
+        x["saved"] = {k: by_id[x["id"]][k] for k in ("selected", "chosen_at", "threshold")} if x["id"] in by_id else None
+    return {"threshold": t, "groups": groups, "saved": len(saved), "graph": g, "incidents": _incidents()}
 
 
 class At(BaseModel):
@@ -81,6 +85,6 @@ def types_choose(body: Choose) -> dict:
 @app.post("/api/types/rebuild-index", dependencies=[Depends(require_passcode)])
 def types_rebuild_index() -> dict:
     try:
-        return ingest.rebuild_index()
+        return {**ingest.rebuild_index(), **incident_types.reindex()}
     except Exception as e:
         raise HTTPException(503, f"Could not rebuild the index: {type(e).__name__}: {e}"[:300])

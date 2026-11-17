@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from .. import summarize
 from .app import app
 
-_job: dict = {"running": False, "stage": None, "result": None, "error": None}
+_job: dict = {"running": False, "group": None, "stage": None, "result": None, "error": None}
 _lock = threading.Lock()
 
 
@@ -17,7 +17,7 @@ def start(group: dict) -> dict:
     with _lock:
         if _job["running"]:
             return {"started": False, "running": True}
-        _job.update(running=True, stage="starting", result=None, error=None)
+        _job.update(running=True, group=group["id"], stage="starting", result=None, error=None)
 
     def work():
         try:
@@ -32,8 +32,9 @@ def start(group: dict) -> dict:
 
 
 @app.get("/api/summarize")
-def summarize_get() -> dict:
-    return {"job": dict(_job), "brief": summarize.current_brief(), "model": summarize.model()}
+def summarize_get(group: str | None = None) -> dict:
+    """The summary run, and the brief of a saved group when one is named."""
+    return {"job": dict(_job), "brief": summarize.brief(group) if group else None, "model": summarize.model()}
 
 
 @app.get("/api/summarize/incident/{number}")

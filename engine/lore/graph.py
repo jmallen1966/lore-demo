@@ -3,7 +3,9 @@
 FalkorDB (lore-coldstart's graph and vector store, port 6380), graph `lore_demo`. The lake is the record of
 truth; this is an index built from it. An `Incident` node per ingested incident, keyed by ticket number, with its
 lake location, opened time, short description, trigger statement and vector on a cosine vector index (384
-dimensions). Incident types add `IncidentType` nodes, `MEMBER_OF` and `SIMILAR_TO` links.
+dimensions). Each saved group adds an `IncidentType` node, keyed by its group id, with its lake location and its
+vector (the centroid of its members, on a second cosine index in the same space), `MEMBER_OF` links from its
+members and `SIMILAR_TO` links between them.
 
 A small interface with two implementations: FalkorDB, and an in-memory stand-in for tests (LORE_GRAPH_FAKE=1).
 """
@@ -15,6 +17,7 @@ import threading
 from . import config, embed
 
 LABEL = "Incident"
+GROUP = "IncidentType"
 
 
 def name() -> str:
@@ -33,12 +36,13 @@ class FalkorGraph:
     def _q(self, cypher: str, params: dict | None = None):
         with self._lock:
             if not self._ready:
-                try:
-                    self.g.query(f"CREATE VECTOR INDEX FOR (i:{LABEL}) ON (i.vector) "
-                                 f"OPTIONS {{dimension:{embed.DIMENSION}, similarityFunction:'cosine'}}")
-                except Exception as e:   # already there
-                    if "already" not in str(e).lower():
-                        raise
+                for lab in (LABEL, GROUP):
+                    try:
+                        self.g.query(f"CREATE VECTOR INDEX FOR (n:{lab}) ON (n.vector) "
+                                     f"OPTIONS {{dimension:{embed.DIMENSION}, similarityFunction:'cosine'}}")
+                    except Exception as e:   # already there
+                        if "already" not in str(e).lower():
+                            raise
                 self._ready = True
         return self.g.query(cypher, params or {})
 
@@ -71,19 +75,27 @@ class FalkorGraph:
     def clear_incidents(self) -> None:
         self._q(f"MATCH (i:{LABEL}) DETACH DELETE i")
 
-    def write_types(self, types: list[dict], links: list[tuple[str, str, float]]) -> None:
-        """Replace the incident types and the similarity links that explain them."""
-        self._q("MATCH (t:IncidentType) DETACH DELETE t")
-        self._q(f"MATCH (:{LABEL})-[s:SIMILAR_TO]-(:{LABEL}) DELETE s")
+    def write_group(self, t: dict, links: list[tuple[str, str, float]]) -> None:
+        """Create or update one saved group's node, its vector and its links; other groups are left alone."""
+        self._q(f"MERGE (t:{GROUP} {{id:$id}}) SET t.name=$name, t.count=$count, t.folder=$folder",
+                {"id": t["id"], "name": t["name"], "count": len(t["members"]), "folder": t["folder"]})
+        if t.get("vector"):
+            self._q(f"MATCH (t:{GROUP} {{id:$id}}) SET t.vector=vecf32($v)",
+                    {"id": t["id"], "v": [float(x) for x in t["vector"]]})
+        self._q(f"MATCH (:{LABEL})-[r:MEMBER_OF]->(:{GROUP} {{id:$id}}) DELETE r", {"id": t["id"]})
+        for m in t["members"]:
+            self._q(f"MATCH (i:{LABEL} {{number:$m}}), (t:{GROUP} {{id:$id}}) CREATE (i)-[:MEMBER_OF]->(t)",
+                    {"m": m, "id": t["id"]})
+        self._q(f"MATCH (a:{LABEL})-[s:SIMILAR_TO]-(b:{LABEL}) WHERE a.number IN $ms AND b.number IN $ms DELETE s",
+                {"ms": t["members"]})
         for a, b, score in links:
             self._q(f"MATCH (a:{LABEL} {{number:$a}}), (b:{LABEL} {{number:$b}}) CREATE (a)-[:SIMILAR_TO {{score:$s}}]->(b)",
                     {"a": a, "b": b, "s": score})
-        for t in types:
-            self._q("CREATE (:IncidentType {id:$id, name:$name, count:$count})",
-                    {"id": t["id"], "name": t["name"], "count": len(t["members"])})
-            for m in t["members"]:
-                self._q(f"MATCH (i:{LABEL} {{number:$m}}), (t:IncidentType {{id:$id}}) CREATE (i)-[:MEMBER_OF]->(t)",
-                        {"m": m, "id": t["id"]})
+
+    def groups(self) -> list[dict]:
+        rows = self._q(f"MATCH (t:{GROUP}) OPTIONAL MATCH (i:{LABEL})-[:MEMBER_OF]->(t) "
+                       "RETURN t.id, t.name, t.folder, t.vector IS NOT NULL, collect(i.number)")
+        return [dict(zip(("id", "name", "folder", "has_vector", "members"), r)) for r in rows.result_set]
 
 
 class MemoryGraph:
@@ -91,7 +103,7 @@ class MemoryGraph:
 
     def __init__(self):
         self.inc: dict[str, dict] = {}
-        self.types: list[dict] = []
+        self.types: dict[str, dict] = {}
         self.links: list[tuple[str, str, float]] = []
 
     def upsert(self, n: dict) -> None:
@@ -120,9 +132,14 @@ class MemoryGraph:
         self.inc.clear()
         self.links = []
 
-    def write_types(self, types: list[dict], links: list[tuple[str, str, float]]) -> None:
-        self.types = [dict(t) for t in types]
-        self.links = list(links)
+    def write_group(self, t: dict, links: list[tuple[str, str, float]]) -> None:
+        ms = set(t["members"])
+        self.types[t["id"]] = dict(t)
+        self.links = [x for x in self.links if not (x[0] in ms and x[1] in ms)] + list(links)
+
+    def groups(self) -> list[dict]:
+        return [{"id": t["id"], "name": t["name"], "folder": t["folder"], "has_vector": bool(t.get("vector")),
+                 "members": [m for m in t["members"] if m in self.inc]} for t in self.types.values()]
 
 
 _graph = None

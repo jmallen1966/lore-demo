@@ -9,19 +9,19 @@ import { ErrorNote } from "../components";
 type Link = { a: string; b: string; similarity: number };
 type Group = { key: string; members: string[]; count: number; typical: string; scores: Record<string, number | null>;
   label: string; sentence: string; summarized: boolean;
-  links: Link[]; closest: number | null };
-type Chosen = { id: string; label?: string; summary: string; members: string[]; count: number; threshold: number; chosen_at: string };
+  links: Link[]; closest: number | null;
+  id: string; saved: { selected: string[]; chosen_at: string; threshold: number } | null };
 type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; signature: string | null;
   summarized: boolean;
   folder: string };
-type Data = { threshold: number; groups: Group[]; chosen: Chosen | null; incidents: Record<string, Inc>;
+type Data = { threshold: number; groups: Group[]; saved: number; incidents: Record<string, Inc>;
   graph: { reachable: boolean; indexed?: number; error?: string; name: string } };
 
 const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
 type Brief = { group: string; label: string | null; incidents: string[]; brief: string; batches: number; model: string;
   made_at: string; version: number };
-type SumJob = { running: boolean; stage: string | null; error: string | null;
+type SumJob = { running: boolean; group: string | null; stage: string | null; error: string | null;
   result: { summarized: string[]; reused: string[]; batches: number } | null };
 
 // A small Markdown reader for summaries and briefs: headings, bullet lists, bold, paragraphs.
@@ -42,7 +42,6 @@ function Md({ text }: { text: string }) {
   flush();
   return <div className="md">{out}</div>;
 }
-const same = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 export default function TypesScreen() {
   const [data, setData] = useState<Data | null>(null);
@@ -55,7 +54,15 @@ export default function TypesScreen() {
   const [note, setNote] = useState<string | null>(null);
   const [sum, setSum] = useState<{ job: SumJob; brief: Brief | null } | null>(null);
   const [open, setOpen] = useState<Record<string, string | null>>({});
-  const loadSum = async () => { try { setSum(await get("/api/summarize")); } catch (e) { setErr(e); } };
+  // The brief shown is the selected group's own, read from its folder.
+  const gid = useRef("");
+  const loadSum = async () => {
+    const id = gid.current;
+    try {
+      const r = await get<{ job: SumJob; brief: Brief | null }>(`/api/summarize${id ? `?group=${id}` : ""}`);
+      if (id === gid.current) setSum(r);
+    } catch (e) { setErr(e); }
+  };
   useEffect(() => { loadSum(); }, []);
   useEffect(() => {
     if (!sum?.job.running) return;
@@ -103,11 +110,13 @@ export default function TypesScreen() {
   useEffect(() => {
     if (data && selected && !data.groups.find((g) => g.key === selected)) setSelected("");
   }, [data, selected]);
-  // Picking a group ticks all its incidents.
+  // Picking a group ticks all its incidents, or those it was last summarized with if it was saved, and shows its brief.
   useEffect(() => {
     const grp = data?.groups.find((g) => g.key === selected);
-    setTicked(new Set(grp ? grp.members : []));
+    setTicked(new Set(grp ? (grp.saved?.selected ?? grp.members) : []));
     setNote(null);
+    gid.current = grp?.id || "";
+    loadSum();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
   const tick = (m: string) => setTicked((p) => { const q = new Set(p); if (q.has(m)) q.delete(m); else q.add(m); return q; });
@@ -115,7 +124,7 @@ export default function TypesScreen() {
   const group = data?.groups.find((g) => g.key === selected);
   const g = data?.graph;
   const total = Object.keys(data?.incidents || {}).length;
-  const isChosen = !!(group && data?.chosen && same(group.members, data.chosen.members) && data.chosen.threshold === data.threshold);
+  const mine = !!(group && sum?.job.group === group.id);   // the summary run is this group's
 
   const choose = async () => {
     if (!group || !data) return;
@@ -186,10 +195,11 @@ export default function TypesScreen() {
                   <button className="btn primary" disabled={!!busy || !group.summarized || !ticked.size || !!sum?.job.running} onClick={choose}
                     title={group.summarized ? "Save the group and the ticked incidents, then summarize them" : "Waiting for the group's summary"}>
                     {busy === "choose" ? "Saving…" : `Summarize selected (${ticked.size})`}</button>
-                  {isChosen && <span className="chosen">Saved {when(data.chosen!.chosen_at)}</span>}
+                  {group.saved && <span className="chosen">Saved {when(group.saved.chosen_at)}</span>}
                   {note && <span className="muted">{note}</span>}
-                  {sum?.job.running && <span className="notice inline">{sum.job.stage}…</span>}
-                  {sum?.job.error && <span className="warn">{sum.job.error}</span>}
+                  {mine && sum?.job.running && <span className="notice inline">{sum.job.stage}…</span>}
+                  {!mine && sum?.job.running && <span className="muted">another group is being summarized</span>}
+                  {mine && sum?.job.error && <span className="warn">{sum.job.error}</span>}
                 </div>
               </th></tr>
               <tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th>

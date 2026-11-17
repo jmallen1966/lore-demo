@@ -193,7 +193,7 @@ def test_an_unreachable_graph_never_stops_the_pull_and_is_caught_up(local_lake, 
     assert all(t["indexed"] for t in ingest.tickets())
 
 
-def test_groups_follow_the_likeness_and_only_the_chosen_group_is_saved(local_lake, monkeypatch):
+def test_groups_follow_the_likeness_and_only_chosen_groups_are_saved_each_in_its_folder(local_lake, monkeypatch):
     _stub(monkeypatch)
     monkeypatch.setattr(incident_types, "summarize", lambda statements: {"label": f"label of {len(statements)}",
                                                                          "sentence": f"sentence of {len(statements)}"})
@@ -211,13 +211,16 @@ def test_groups_follow_the_likeness_and_only_the_chosen_group_is_saved(local_lak
     assert tight[0]["scores"]["INC0010001"] == tight[0]["scores"]["INC0010002"] > 0.9 and tight[1]["scores"] == {"INC0010003": None}
     assert [x["count"] for x in incident_types.groups(0.0)] == [3]                                        # broader
     assert incident_types.groups(0.8, with_summaries=True)[0]["label"] == "label of 2"
-    assert lake.get(incident_types.CHOICE) is None                                   # exploring saves nothing
+    assert lake.keys(incident_types.GROUPS) == []                                   # exploring saves nothing
     rec = incident_types.choose(0.8, ["INC0010002", "INC0010001"])
-    assert rec["members"] == ["INC0010001", "INC0010002"] and (rec["label"], rec["summary"]) == ("label of 2", "sentence of 2")
-    assert incident_types.chosen()["version"] == 1 and lake.get("groups/v1.json")
-    assert g.types[0]["members"] == ["INC0010001", "INC0010002"] and rec["selected"] == ["INC0010001", "INC0010002"]
+    gid = incident_types.group_id(["INC0010001", "INC0010002"])
+    assert rec["id"] == gid and lake.get(f"groups/{gid}/group.json")                # its own folder
+    assert rec["members"] == ["INC0010001", "INC0010002"] and (rec["label"], rec["sentence"]) == ("label of 2", "sentence of 2")
+    assert g.types[gid]["members"] == ["INC0010001", "INC0010002"] and rec["selected"] == ["INC0010001", "INC0010002"]
     part = incident_types.choose(0.8, ["INC0010001", "INC0010002"], ["INC0010002"])
-    assert part["selected"] == ["INC0010002"] and part["version"] == 2
+    assert part["selected"] == ["INC0010002"] and part["saved_at"] == rec["saved_at"]   # the same group, updated
+    one = incident_types.choose(0.8, ["INC0010003"])                                  # a second group: both kept
+    assert {x["id"] for x in incident_types.saved_groups()} == {gid, one["id"]} and set(g.types) == {gid, one["id"]}
     with pytest.raises(ValueError):
         incident_types.choose(0.8, ["INC0010001", "INC0010002"], [])                 # nothing ticked
     with pytest.raises(ValueError):
@@ -259,3 +262,15 @@ def test_a_failed_summary_never_stops_the_pull_and_is_retried(local_lake, monkey
     _stub(monkeypatch)
     r = ingest.pull("servicenow", "2026-09-01")
     assert r["updated"] == ["INC0010014"] and summarize.summary("INC0010014")
+
+
+def test_a_saved_group_is_vectorized_as_the_centroid_of_its_members(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002"])
+    members = ["INC0010001", "INC0010002"]
+    vecs = [json.loads(lake.get(ingest.key(m)))["vector"]["values"] for m in members]
+    v = incident_types.centroid(members)
+    mean = [(a + b) / 2 for a, b in zip(*vecs)]
+    assert v["dimension"] == 384 and v["members"] == members
+    assert embed.cosine(v["values"], mean) > 0.9999 and abs(sum(x * x for x in v["values"]) - 1) < 1e-4   # unit length
+    assert incident_types.centroid(["INC0099999"]) is None                          # no vectors, no centroid
