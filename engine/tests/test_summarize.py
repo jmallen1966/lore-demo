@@ -22,13 +22,13 @@ def pulled(tmp_path, monkeypatch):
     monkeypatch.setattr(ingest, "_trigger", lambda opening: {
         "problem": "p", "fired": "f", "observed": "", "asset_kind": "a database", "signals": ["saturation"],
         "early_symptoms": ""})
-    ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])
     calls = []
 
     def fake(system, task, kind):
         calls.append((kind, task))
         return f"{kind} text {len(calls)}"
     monkeypatch.setattr(summarize, "_call", fake)
+    ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])   # summarizes each
     yield calls
     set_store(None)
 
@@ -43,8 +43,10 @@ def test_records_are_handed_over_by_kind_without_lore_fields_or_product_names_in
 
 def test_summaries_are_stored_and_reused_until_the_records_change(pulled):
     calls = pulled
+    assert [k for k, _ in calls] == ["incident"] * 3                     # made at ingest
+    lake.delete(ingest.key("INC0010002", "summary.json"))                # one missing: Summarize selected makes it
     r = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
-    assert r["summarized"] == ["INC0010001", "INC0010002"] and r["batches"] == 1
+    assert r["summarized"] == ["INC0010002"] and r["reused"] == ["INC0010001"] and r["batches"] == 1
     assert summarize.summary("INC0010001")["summary"].startswith("incident text")
     assert summarize.current_brief()["incidents"] == ["INC0010001", "INC0010002"] and lake.get("briefs/v1.json")
     n = len(calls)

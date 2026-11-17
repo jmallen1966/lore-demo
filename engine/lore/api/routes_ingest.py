@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from .. import ingest, llm
 from .app import app, require_passcode
 
-_job: dict = {"running": False, "done": 0, "total": 0, "result": None, "error": None}
+_job: dict = {"running": False, "stage": None, "done": 0, "total": 0, "result": None, "error": None}
 _lock = threading.Lock()
 
 
@@ -48,8 +48,8 @@ def ingest_pull(body: Pull) -> dict:
             return {"started": False, "running": True}
         _job.update(running=True, done=0, total=len(body.numbers or []), result=None, error=None)
 
-    def progress(done: int, total: int) -> None:
-        _job.update(done=done, total=total)
+    def progress(done: int, total: int, stage: str = "pulling") -> None:
+        _job.update(done=done, total=total, stage=stage)
 
     def work():
         try:

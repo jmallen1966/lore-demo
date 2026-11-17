@@ -101,7 +101,7 @@ works from the lake.
 | Incident summary | `incidents/<number>/summary.json` | The first pass: the incident's summary as structured prose |
 | Group brief | `briefs/current.json`, `briefs/v<n>.json` | The second pass: the brief for the runbook writer |
 
-1. **Pull, fingerprint and link, one step (code, and one model call per ticket).**
+1. **Pull, fingerprint, link and summarize, one step (code, and model calls per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
      source's tickets opened since that date with the incidents zone and lists each as **new** (not
      there yet), **updated** (its last-updated time in the source, `sys_updated_on`, later than the copy
@@ -128,6 +128,11 @@ works from the lake.
      `pagerduty_incident` id, and the Slack channel from the PagerDuty incident. A link that cannot be
      followed does not stop the pull; it is recorded in the manifest and shown in the batch. Re-pulling an
      updated ticket fetches its linked records again.
+   - Last in the same pass, each incident is **summarized** from the four records just gathered (the first
+     pass of step 3): an incident's summary depends only on its own records, never on the group it later
+     joins, so it is made once, at ingest, and kept in the incident's folder. It is redone only when the
+     records, the prompt or the model change. A summary that fails does not stop the pull; the incident is
+     shown without one and summarized on the next pull.
    - The fingerprint is redone only when the ticket's opening fields, the prompt, the models or the way the
      signature is made change (Find tickets then shows the ticket as updated);
      a ticket whose fingerprint fails is still pulled, marked without one, and retried on the next pull.
@@ -165,11 +170,14 @@ works from the lake.
    brief is the prework for the runbook writer: everything it needs to write the procedure as practised,
    losing nothing. The headings and rules, and the three reviews they came from, are in
    `docs/review/summary-and-brief-proposal.md`.
-   - **Code does plumbing only.** It hands each selected incident's records to the first pass, labelled by
+   - **Summarize selected writes the group's brief** from the selected incidents' summaries, so it takes
+     about a minute whatever the group (up to batching).
+   - **Code does plumbing only.** It hands each incident's records to the first pass, labelled by
      kind (monitoring, ticket, paging, chat, never a product name); hands the summaries to the second
      pass; splits a group too large to read at once into fixed-size batches in stored order; and stores
      the results. No code-computed counts, order, timing, clustering or assembly.
-   - **First pass, per incident (Claude Sonnet 5.5):** structured prose under twelve headings (records;
+   - **First pass, per incident (Claude Sonnet 5.5), made at ingest** (step 1); Summarize selected only
+     summarizes an incident that has no summary yet. Structured prose under twelve headings (records;
      how it started; who and what was affected; severity and communication; who responded; timing,
      conditions and context; what happened, in order, as one interleaved spine of checks, actions, waits,
      decisions and monitoring changes; decisions and why; what was needed, with commands quoted exactly and

@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from lore import config, embed, graph, incident_types, ingest
+from lore import config, embed, graph, incident_types, ingest, summarize
 from lore.sources import itsi, lake, pagerduty, servicenow, slack
 from lore.store import set_store
 from lore.store.local import LocalStore
@@ -21,7 +21,7 @@ def local_lake(tmp_path, monkeypatch):
     set_store(None)
 
 
-def _stub(monkeypatch, fail=()):
+def _stub(monkeypatch, fail=(), summary_fail=()):
     calls = []
 
     def fake_trigger(opening):
@@ -33,6 +33,12 @@ def _stub(monkeypatch, fail=()):
                 "signals": ["saturation"], "early_symptoms": ""}
     monkeypatch.setattr(ingest, "_trigger", fake_trigger)
     monkeypatch.setenv("LORE_EMBED_FAKE", "1")
+
+    def fake_summary(system, task, kind):
+        if any(f"INCIDENT {n}\n" in task for n in summary_fail):
+            raise RuntimeError("model down")
+        return "## How it started\nsummary text"
+    monkeypatch.setattr(summarize, "_call", fake_summary)
     return calls
 
 
@@ -95,7 +101,7 @@ def test_the_statement_is_assembled_the_same_way_every_time():
 def test_clear_empties_the_zone_and_the_batch_never_the_source(local_lake, monkeypatch):
     _stub(monkeypatch)
     ingest.pull("servicenow", "2026-10-01")
-    assert ingest.clear() == {"removed": 10}            # 2 incidents, 5 files each
+    assert ingest.clear() == {"removed": 12}            # 2 incidents, 6 files each
     assert lake.keys(ingest.INCIDENTS) == [] and ingest.tickets() == [] and len(lake.keys(servicenow.PREFIX)) == 18
 
 
@@ -135,7 +141,7 @@ def test_each_record_is_stamped_with_its_data_date_by_its_writer(local_lake, mon
     assert lake.data_date(ingest.key("INC0010004", "manifest.json")) is None      # ingest's own record
     listing = lake.list_dir("incidents/INC0010004/")
     assert [f["key"].rsplit("/", 1)[-1] for f in listing["files"]] == \
-        ["itsi.json", "manifest.json", "pagerduty.json", "slack.json", "ticket.json"]   # no metadata files listed
+        ["itsi.json", "manifest.json", "pagerduty.json", "slack.json", "summary.json", "ticket.json"]   # no metadata files
     assert {f["key"].rsplit("/", 1)[-1]: f["data_date"] for f in listing["files"]}["ticket.json"] == ticket["opened_at"]
 
 
@@ -232,3 +238,24 @@ def test_the_vector_is_built_from_the_signature_and_a_new_recipe_is_offered_agai
 def test_the_signature_drops_numbers_and_keeps_kinds():
     t = {"problem": "Pool 96% saturated", "asset_kind": "An application service", "signals": ["saturation"]}
     assert ingest.signature(t) == "pool saturated · an application service · saturation"
+
+
+def test_the_pull_summarizes_each_incident_it_brings(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    r = ingest.pull("servicenow", "2026-09-01")
+    assert r["unsummarized"] == []
+    for n in r["new"]:
+        s = summarize.summary(n)
+        assert s["incident"] == n and s["summary"].startswith("## How it started")
+    assert all(t["summarized"] for t in ingest.tickets())
+
+
+def test_a_failed_summary_never_stops_the_pull_and_is_retried(local_lake, monkeypatch):
+    _stub(monkeypatch, summary_fail=("INC0010014",))
+    r = ingest.pull("servicenow", "2026-09-01")
+    assert "INC0010014" in r["new"] and r["unsummarized"][0].startswith("INC0010014")
+    assert summarize.summary("INC0010014") is None and json.loads(lake.get(ingest.key("INC0010014")))["vector"]
+    assert {t["number"]: t["status"] for t in ingest.find("servicenow", "2026-09-01")}["INC0010014"] == "updated"
+    _stub(monkeypatch)
+    r = ingest.pull("servicenow", "2026-09-01")
+    assert r["updated"] == ["INC0010014"] and summarize.summary("INC0010014")

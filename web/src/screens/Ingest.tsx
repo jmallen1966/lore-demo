@@ -7,11 +7,11 @@ import { ErrorNote, useData } from "../components";
 
 type Source = { id: string; label: string; from: string; to: string; tickets: number };
 type Ticket = { number: string; opened_at?: string; short_description?: string; cmdb_ci?: string; priority?: string;
-  state?: string; statement?: string | null; key: string; folder: string; holds: string[]; missing: string[] };
+  state?: string; statement?: string | null; key: string; folder: string; holds: string[]; missing: string[]; summarized?: boolean };
 type Stage = { id: string; label: string; built: boolean };
 type PullResult = { from: string; new: string[]; updated: string[]; unchanged: string[]; not_selected: string[];
-  failed: string[]; unlinked: string[]; unindexed: string[] };
-type Job = { running: boolean; done: number; total: number; error: string | null; result: PullResult | null };
+  failed: string[]; unlinked: string[]; unindexed: string[]; unsummarized?: string[] };
+type Job = { running: boolean; stage?: string | null; done: number; total: number; error: string | null; result: PullResult | null };
 type Data = { sources: Source[]; batch: { pulled_at: string | null; from: string | null; numbers: string[] };
   tickets: Ticket[]; stages: Stage[]; job: Job };
 const LABEL: Record<string, string> = { ticket: "ticket", itsi: "episode", pagerduty: "page", slack: "channel" };
@@ -85,6 +85,9 @@ export default function IngestScreen() {
           <li><strong>Fingerprint how it started.</strong> Each incident gets a short description of what fired and what was seen
             first, with no names, cause or fix, turned into a vector. Incidents that began the same way end up close together,
             ready to be grouped into incident types.</li>
+          <li><strong>Summarize the incident.</strong> A model reads all of the incident's records and writes what happened, in
+            order: who responded, what they checked and did, the decisions and their reasons, and how it ended, citing the record
+            behind each point. It is kept with the incident and is the raw material for the group brief.</li>
         </ul>
       </div>
       <ErrorNote error={d.error || err} />
@@ -133,12 +136,13 @@ export default function IngestScreen() {
                   <td><span className={`fstat ${t.status}`}>{t.status}</span></td>
                 </tr>))}</tbody></table>
           </div>}
-          {job?.running && <div className="notice">Pulling… {job.done} of {job.total}</div>}
+          {job?.running && <div className="notice">{job.stage === "summarizing" ? "Summarizing" : "Pulling"}… {job.done} of {job.total}</div>}
           {res && !job?.running && <div className="notice">Pulled {res.new.length + res.updated.length}: {res.new.length} new,
             {" "}{res.updated.length} updated. Not selected {res.not_selected.length}; unchanged {res.unchanged.length}.
             {res.failed.length > 0 && <> No fingerprint for {res.failed.length} (retried on the next pull): {res.failed.join("; ")}</>}
             {res.unlinked.length > 0 && <> Links not followed: {res.unlinked.join("; ")}</>}
-            {res.unindexed.length > 0 && <> Not in the graph index yet (caught up on the next pull): {res.unindexed.join("; ")}</>}</div>}
+            {res.unindexed.length > 0 && <> Not in the graph index yet (caught up on the next pull): {res.unindexed.join("; ")}</>}
+            {(res.unsummarized?.length ?? 0) > 0 && <> Not summarized (retried on the next pull): {res.unsummarized!.join("; ")}</>}</div>}
           {job?.error && <div className="notice error">{job.error}</div>}
         </div>
       </div>
@@ -149,7 +153,7 @@ export default function IngestScreen() {
         <a href="#/lake?prefix=incidents%2F">Machine Data Lake</a></div>}
       {tickets.length === 0 ? <p className="muted">No batch yet. Find tickets and pull the ones you want.</p> : (
         <table className="small">
-          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Trigger statement</th></tr></thead>
+          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Trigger statement</th><th>Summary</th></tr></thead>
           <tbody>{tickets.map((t) => (
             <tr key={t.number}>
               <td><a href={`#/lake?prefix=${encodeURIComponent(t.folder)}&key=${encodeURIComponent(t.key)}`}
@@ -159,6 +163,10 @@ export default function IngestScreen() {
               <td className="holds">{t.holds.map((h) => <span key={h} className="zone in">{LABEL[h] || h}</span>)}
                 {t.missing.map((h) => <span key={h} className="zone miss" title="link could not be followed">{LABEL[h] || h}</span>)}</td>
               <td className="stmt">{t.statement || <span className="warn">no fingerprint</span>}</td>
+              <td>{t.summarized
+                ? <a href={`#/lake?prefix=${encodeURIComponent(t.folder)}&key=${encodeURIComponent(t.folder + "summary.json")}`}
+                    title="Open the incident summary in the Machine Data Lake">summary</a>
+                : <span className="warn">not summarized</span>}</td>
             </tr>
           ))}</tbody>
         </table>
