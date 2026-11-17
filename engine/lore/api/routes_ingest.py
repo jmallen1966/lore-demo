@@ -68,3 +68,22 @@ def ingest_clear() -> dict:
         raise HTTPException(409, "A pull is running; wait for it to finish.")
     _job.update(result=None, error=None)
     return ingest.clear()
+
+
+@app.get("/api/ingest/incidents")
+def ingest_incidents() -> dict:
+    return {"incidents": ingest.ingested()}
+
+
+class Remove(BaseModel):
+    numbers: list[str]
+
+
+@app.post("/api/ingest/remove", dependencies=[Depends(require_passcode)])
+def ingest_remove(body: Remove) -> dict:
+    if _job["running"]:
+        raise HTTPException(409, "A pull is running; wait for it to finish.")
+    try:
+        return ingest.remove(body.numbers)
+    except ValueError as e:
+        raise HTTPException(400, str(e))

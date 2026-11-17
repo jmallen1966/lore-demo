@@ -25,6 +25,8 @@ export default function IngestScreen() {
   const [err, setErr] = useState<unknown>(null);
   const [found, setFound] = useState<Found[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [owned, setOwned] = useState<{ number: string; opened_at: string; short_description: string }[] | null>(null);
+  const [doomed, setDoomed] = useState<Set<string>>(new Set());
   const src = d.data?.sources.find((s) => s.id === source);
   const job = d.data?.job;
   useEffect(() => { if (src && !from) setFrom(src.from); }, [src, from]);
@@ -54,10 +56,16 @@ export default function IngestScreen() {
       d.reload();
     } catch (e) { setErr(e); }
   };
-  const clear = async () => {
-    if (!confirm("Clear every ingested ticket so the pull can be replayed? The source is not touched.")) return;
+  const openRemove = async () => {
     setErr(null);
-    try { await post("/api/ingest/clear"); setFound(null); d.reload(); } catch (e) { setErr(e); }
+    try { const r = await get<{ incidents: NonNullable<typeof owned> }>("/api/ingest/incidents"); setOwned(r.incidents); setDoomed(new Set()); }
+    catch (e) { setErr(e); }
+  };
+  const toggleDoomed = (n: string) => setDoomed((p) => { const q = new Set(p); if (q.has(n)) q.delete(n); else q.add(n); return q; });
+  const removeSelected = async () => {
+    if (!confirm(`Remove ${doomed.size} incident${doomed.size === 1 ? "" : "s"} and all their records? The source is not touched, so they can be pulled again.`)) return;
+    setErr(null);
+    try { await post("/api/ingest/remove", { numbers: [...doomed] }); await openRemove(); d.reload(); } catch (e) { setErr(e); }
   };
 
   const tickets = d.data?.tickets || [];
@@ -91,8 +99,24 @@ export default function IngestScreen() {
             </select>
             <label>Opened from</label><input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setFound(null); }} />
             <button className="btn primary" disabled={busy || !from || !!job?.running} onClick={findTickets}>{busy ? "Finding…" : "Find tickets"}</button>
-            <button className="btn" disabled={!!job?.running || !d.data?.batch.pulled_at} onClick={clear}>Clear</button>
+            <button className="btn" disabled={!!job?.running} onClick={() => (owned ? setOwned(null) : openRemove())}>
+              {owned ? "Close remove" : "Remove incidents"}</button>
           </div>
+          {owned && <div className="found">
+            <div className="controls">
+              <span className="muted">{owned.length} ingested incidents</span>
+              <button className="btn small" disabled={!owned.length} onClick={() => setDoomed(new Set(owned.map((t) => t.number)))}>Select all</button>
+              <button className="btn small" disabled={!doomed.size} onClick={() => setDoomed(new Set())}>Deselect all</button>
+              <button className="btn danger" disabled={!!job?.running || !doomed.size} onClick={removeSelected}>Remove selected ({doomed.size})</button>
+            </div>
+            {owned.length === 0 ? <div className="muted">Nothing ingested.</div> :
+              <table className="small"><thead><tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th></tr></thead>
+                <tbody>{owned.map((t) => (
+                  <tr key={t.number}>
+                    <td><input type="checkbox" checked={doomed.has(t.number)} onChange={() => toggleDoomed(t.number)} /></td>
+                    <td>{t.number}</td><td>{t.opened_at?.slice(0, 16).replace("T", " ")}</td><td>{t.short_description}</td>
+                  </tr>))}</tbody></table>}
+          </div>}
           {found && <div className="found">
             <div className="controls">
               <span className="muted">{found.length} tickets: {found.filter((t) => t.status === "new").length} new,

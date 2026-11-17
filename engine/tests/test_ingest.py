@@ -134,3 +134,24 @@ def test_each_record_is_stamped_with_its_data_date_by_its_writer(local_lake, mon
     assert [f["key"].rsplit("/", 1)[-1] for f in listing["files"]] == \
         ["itsi.json", "manifest.json", "pagerduty.json", "slack.json", "ticket.json"]   # no metadata files listed
     assert {f["key"].rsplit("/", 1)[-1]: f["data_date"] for f in listing["files"]}["ticket.json"] == ticket["opened_at"]
+
+
+def test_remove_deletes_chosen_incidents_whole_and_updates_the_batch(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-09-20")                      # INC0010016, 17, 18
+    assert [r["number"] for r in ingest.ingested()] == ["INC0010016", "INC0010017", "INC0010018"]
+    assert ingest.remove(["INC0010017"]) == {"removed": ["INC0010017"]}
+    assert lake.keys("incidents/INC0010017/") == []
+    assert [r["number"] for r in ingest.ingested()] == ["INC0010016", "INC0010018"]
+    assert ingest.batch()["numbers"] == ["INC0010016", "INC0010018"]
+    assert len(lake.keys(servicenow.PREFIX)) == 18                # the source is untouched
+    assert {t["number"]: t["status"] for t in ingest.find("servicenow", "2026-09-20")}["INC0010017"] == "new"
+    with pytest.raises(ValueError):
+        ingest.remove(["../sources"])
+
+
+def test_removing_every_incident_of_the_batch_forgets_it(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-10-01")                      # INC0010017, 18
+    ingest.remove(["INC0010017", "INC0010018"])
+    assert ingest.batch() == {"pulled_at": None, "from": None, "numbers": []} and ingest.ingested() == []

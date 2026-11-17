@@ -268,3 +268,37 @@ def clear() -> dict:
     for k in keys:
         lake.delete(k)
     return {"removed": len([k for k in keys if k != BATCH])}
+
+
+# ------------------------------------------------------------------ removing chosen incidents
+
+def ingested() -> list[dict]:
+    """Every incident in the incidents zone, oldest first."""
+    numbers = sorted({k[len(INCIDENTS):].split("/", 1)[0] for k in lake.keys(INCIDENTS) if "/" in k[len(INCIDENTS):]})
+    rows = []
+    for n in numbers:
+        rec = json.loads(lake.get(key(n)) or "{}")
+        rows.append({"number": n, "opened_at": rec.get("opened_at"), "short_description": rec.get("short_description")})
+    return sorted(rows, key=lambda r: r.get("opened_at") or "")
+
+
+def remove(numbers: list[str]) -> dict:
+    """Delete the chosen incidents whole (every record in their folder) and drop them from the batch. The source is
+    never touched, so a removed incident can be pulled again."""
+    removed = []
+    for n in numbers:
+        if "/" in n or ".." in n or not n:
+            raise ValueError(f"bad incident number {n!r}")
+        ks = lake.keys(f"{INCIDENTS}{n}/")
+        for k in ks:
+            lake.delete(k)
+        if ks:
+            removed.append(n)
+    b = batch()
+    if b["pulled_at"] and set(b["numbers"]) & set(removed):
+        b["numbers"] = [n for n in b["numbers"] if n not in removed]
+        if b["numbers"]:
+            lake.put(BATCH, json.dumps(b, indent=1))
+        else:   # nothing left of the last pull: forget it
+            lake.delete(BATCH)
+    return {"removed": removed}

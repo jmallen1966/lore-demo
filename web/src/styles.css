@@ -368,3 +368,5 @@ tr.dim td { color: var(--muted); }
 .lsize { text-align: right; }
 .ldate { font-size: 12px; white-space: nowrap; }
 .lake { grid-template-columns: minmax(420px, 42%) 1fr; }
+.btn.danger { border-color: var(--mismatch); color: var(--mismatch); }
+.btn.danger:disabled { opacity: 0.5; }

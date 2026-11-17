@@ -124,7 +124,10 @@ works from the lake.
    - The tickets pulled are the **batch**: the panel lists the batch with its statements and what each
      incident's folder holds (kept by the
      server, so a reload does not lose it); everything already ingested is browsed in the Machine Data
-     Lake. One **Clear** button empties the incidents zone so the stage can be replayed.
+     Lake. **Remove incidents** lists every ingested incident with checkboxes (select or deselect all) and
+     deletes the chosen ones whole (their folder, and their place in the batch; the batch is forgotten once
+     none of it is left), after a confirmation. The source is never touched, so a removed incident can be
+     pulled again. The Machine Data Lake explorer stays read-only.
 2. **Incident types (code, then one model call per type).**
    - Code clusters the vectors by cosine similarity, deterministically, set for **coarse** types: one
      per kind of problem. Variations within a type (a different alert, a different asset) become the
