@@ -118,8 +118,7 @@ export default function IngestScreen() {
             <button className="btn primary" disabled={!!job?.running || inZone("landing") === 0} onClick={vectorize}>
               {job?.running ? `Vectorizing… ${job.done} of ${job.total}` : "Vectorize"}</button>
             <button className="btn" disabled={!!job?.running || inZone("vector") === 0} onClick={() => clear("vector")}>Clear vector</button>
-            <span className="muted">Each ticket in landing gets a trigger statement ({d.data?.models.trigger}) from its opening fields
-              only, then its vector ({d.data?.models.embed}), and moves to the vector zone. Tickets already vectorized are skipped.</span>
+            <span className="muted">Captures how each incident started, as a fingerprint that similar incidents will share.</span>
           </div>
           {job?.result && !job.running && <div className="notice">Vectorized {job.result.vectorized.length}, unchanged {job.result.unchanged.length}
             {job.result.failed.length > 0 && <>, failed {job.result.failed.length}: {job.result.failed.join("; ")}</>}.</div>}
