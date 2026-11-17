@@ -73,7 +73,16 @@ class FalkorGraph:
                 for r in rows.result_set]
 
     def clear_incidents(self) -> None:
+        """Delete every incident node and drop the incident vector index, so a rebuild starts with a clean index
+        (deleted nodes otherwise leave entries in it). The index is recreated on the next query."""
         self._q(f"MATCH (i:{LABEL}) DETACH DELETE i")
+        with self._lock:
+            try:
+                self.g.query(f"DROP VECTOR INDEX FOR (i:{LABEL}) ON (i.vector)")
+            except Exception as e:   # not there
+                if "not" not in str(e).lower() and "unable" not in str(e).lower():
+                    raise
+            self._ready = False
 
     def write_group(self, t: dict, links: list[tuple[str, str, float]]) -> None:
         """Create or update one saved group's node, its vector and its links; other groups are left alone."""

@@ -214,11 +214,15 @@ def test_groups_follow_the_likeness_and_only_chosen_groups_are_saved_each_in_its
     assert lake.keys(incident_types.GROUPS) == []                                   # exploring saves nothing
     rec = incident_types.choose(0.8, ["INC0010002", "INC0010001"])
     gid = incident_types.group_id(["INC0010001", "INC0010002"])
-    assert rec["id"] == gid and lake.get(f"groups/{gid}/group.json")                # its own folder
+    assert len(gid) == 8 and rec["id"] == gid and rec["name"] == f"label-of-2-{gid}"   # English plus its id
+    assert lake.get(f"groups/label-of-2-{gid}/group.json") and incident_types.folder(gid) == rec["folder"]
     assert rec["members"] == ["INC0010001", "INC0010002"] and (rec["label"], rec["sentence"]) == ("label of 2", "sentence of 2")
     assert g.types[gid]["members"] == ["INC0010001", "INC0010002"] and rec["selected"] == ["INC0010001", "INC0010002"]
     part = incident_types.choose(0.8, ["INC0010001", "INC0010002"], ["INC0010002"])
     assert part["selected"] == ["INC0010002"] and part["saved_at"] == rec["saved_at"]   # the same group, updated
+    monkeypatch.setattr(incident_types, "summarize", lambda statements: {"label": "a new label", "sentence": "s"})
+    again = incident_types.choose(0.8, ["INC0010001", "INC0010002"])
+    assert again["folder"] == rec["folder"] and again["label"] == "a new label"         # never renamed
     one = incident_types.choose(0.8, ["INC0010003"])                                  # a second group: both kept
     assert {x["id"] for x in incident_types.saved_groups()} == {gid, one["id"]} and set(g.types) == {gid, one["id"]}
     with pytest.raises(ValueError):
@@ -274,3 +278,8 @@ def test_a_saved_group_is_vectorized_as_the_centroid_of_its_members(local_lake, 
     assert v["dimension"] == 384 and v["members"] == members
     assert embed.cosine(v["values"], mean) > 0.9999 and abs(sum(x * x for x in v["values"]) - 1) < 1e-4   # unit length
     assert incident_types.centroid(["INC0099999"]) is None                          # no vectors, no centroid
+
+
+def test_a_group_folder_name_is_its_label_in_plain_words():
+    assert incident_types.slug("Database connection-pool exhaustion (P2)!") == "database-connection-pool-exhaustion-p2"
+    assert len(incident_types.slug("word " * 40)) <= 60 and incident_types.slug("") == "group"

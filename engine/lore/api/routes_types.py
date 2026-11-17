@@ -43,7 +43,7 @@ def types_get(threshold: float | None = None) -> dict:
     by_id = {s["id"]: s for s in saved}
     for x in groups:   # a group saved earlier carries its id and what it was summarized with
         x["id"] = incident_types.group_id(x["members"])
-        x["saved"] = {k: by_id[x["id"]][k] for k in ("selected", "chosen_at", "threshold")} if x["id"] in by_id else None
+        x["saved"] = {k: by_id[x["id"]].get(k) for k in ("name", "folder", "selected", "chosen_at", "threshold")} if x["id"] in by_id else None
     return {"threshold": t, "groups": groups, "saved": len(saved), "graph": g, "incidents": _incidents()}
 
 

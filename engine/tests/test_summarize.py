@@ -29,6 +29,8 @@ def pulled(tmp_path, monkeypatch):
         return f"{kind} text {len(calls)}"
     monkeypatch.setattr(summarize, "_call", fake)
     ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])   # summarizes each
+    for gid in ("G1", "G2"):                       # saved groups to brief, in their own folders
+        lake.put(f"groups/test-group-{gid}/group.json", json.dumps({"id": gid}))
     yield calls
     set_store(None)
 
@@ -48,11 +50,11 @@ def test_summaries_are_stored_and_reused_until_the_records_change(pulled):
     r = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
     assert r["summarized"] == ["INC0010002"] and r["reused"] == ["INC0010001"] and r["batches"] == 1
     assert summarize.summary("INC0010001")["summary"].startswith("incident text")
-    assert summarize.brief("G1")["incidents"] == ["INC0010001", "INC0010002"] and lake.get("groups/G1/brief.v1.json")
+    assert summarize.brief("G1")["incidents"] == ["INC0010001", "INC0010002"] and lake.get("groups/test-group-G1/brief.v1.json")
     n = len(calls)
     r2 = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
     assert r2["reused"] == ["INC0010001", "INC0010002"] and len(calls) == n + 1   # only the brief again
-    assert summarize.brief("G1")["version"] == 2 and lake.get("groups/G1/brief.v2.json")
+    assert summarize.brief("G1")["version"] == 2 and lake.get("groups/test-group-G1/brief.v2.json")
     summarize.run({"id": "G2", "label": "M", "selected": ["INC0010003"]})            # another group: its own brief
     assert summarize.brief("G2")["incidents"] == ["INC0010003"] and summarize.brief("G1")["version"] == 2
 

@@ -10,7 +10,7 @@ type Link = { a: string; b: string; similarity: number };
 type Group = { key: string; members: string[]; count: number; typical: string; scores: Record<string, number | null>;
   label: string; sentence: string; summarized: boolean;
   links: Link[]; closest: number | null;
-  id: string; saved: { selected: string[]; chosen_at: string; threshold: number } | null };
+  id: string; saved: { name: string; folder: string; selected: string[]; chosen_at: string; threshold: number } | null };
 type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; signature: string | null;
   summarized: boolean;
   folder: string };
@@ -195,7 +195,9 @@ export default function TypesScreen() {
                   <button className="btn primary" disabled={!!busy || !group.summarized || !ticked.size || !!sum?.job.running} onClick={choose}
                     title={group.summarized ? "Save the group and the ticked incidents, then summarize them" : "Waiting for the group's summary"}>
                     {busy === "choose" ? "Saving…" : `Summarize selected (${ticked.size})`}</button>
-                  {group.saved && <span className="chosen">Saved {when(group.saved.chosen_at)}</span>}
+                  {group.saved && <span className="chosen">Saved {when(group.saved.chosen_at)} as{" "}
+                    <a href={`#/lake?prefix=${encodeURIComponent(group.saved.folder)}`} title="Open the group's folder in the Machine Data Lake">
+                      {group.saved.name}</a></span>}
                   {note && <span className="muted">{note}</span>}
                   {mine && sum?.job.running && <span className="notice inline">{sum.job.stage}…</span>}
                   {!mine && sum?.job.running && <span className="muted">another group is being summarized</span>}

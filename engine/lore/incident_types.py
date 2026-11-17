@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,7 +20,7 @@ from pathlib import Path
 from . import config, embed, graph, llm
 from .sources import lake
 
-GROUPS = "groups/"                   # one folder per saved group: groups/<group-id>/
+GROUPS = "groups/"                   # one folder per saved group: groups/<name>-<id>/
 PROMPT = Path(__file__).resolve().parent / "prompts" / "types" / "summary.md"
 SUMMARY_SCHEMA = {"type": "object", "additionalProperties": False,
                   "properties": {"label": {"type": "string"}, "sentence": {"type": "string"}},
@@ -50,7 +51,9 @@ def similarities() -> dict:
             return _links_cache[state]
     pairs: dict[tuple[str, str], float] = {}
     for n in nodes:
-        for m, sim in g.neighbours(n, min(NEIGHBOURS, max(1, len(nodes) - 1))):
+        # Always the full count: the index can keep entries for deleted or rewritten nodes, which take up
+        # places in the answer, so asking for exactly "everyone else" can come back short.
+        for m, sim in g.neighbours(n, NEIGHBOURS):
             if m in nodes:
                 p = tuple(sorted((n, m)))
                 pairs[p] = max(sim, pairs.get(p, -1.0))
@@ -149,19 +152,43 @@ def groups(threshold: float, with_summaries: bool = False) -> list[dict]:
 
 def group_id(members: list[str]) -> str:
     """A group's id comes from its members: the same members are always the same group."""
-    return f"G{_key(members)}"
+    return _key(members)[:8]
 
 
-def folder(gid: str) -> str:
-    return f"{GROUPS}{gid}/"
+def slug(label: str) -> str:
+    """A label in lowercase words joined by hyphens, cut at a word to at most 60 characters."""
+    words = re.sub(r"[^a-z0-9]+", " ", label.lower()).split()
+    out = ""
+    for w in words:
+        if len(out) + len(w) + 1 > 60:
+            break
+        out = f"{out}-{w}" if out else w
+    return out or "group"
+
+
+def folder_name(gid: str, label: str) -> str:
+    return f"{slug(label)}-{gid}"
+
+
+def folder(gid: str) -> str | None:
+    """The saved group's folder, found by its id (its English part is never relied on)."""
+    for k in lake.keys(GROUPS):
+        name = k[len(GROUPS):].split("/", 1)[0]
+        if name.endswith(f"-{gid}") or name == gid:
+            return f"{GROUPS}{name}/"
+    return None
 
 
 def key(gid: str, name: str = "group.json") -> str:
-    return f"{folder(gid)}{name}"
+    f = folder(gid)
+    if f is None:
+        raise ValueError(f"no saved group {gid}")
+    return f"{f}{name}"
 
 
 def saved(gid: str) -> dict | None:
-    body = lake.get(key(gid))
+    f = folder(gid)
+    body = lake.get(f"{f}group.json") if f else None
     return json.loads(body) if body else None
 
 
@@ -196,7 +223,7 @@ def centroid(members: list[str]) -> dict | None:
 
 def _mirror(rec: dict) -> None:
     graph.get().write_group({"id": rec["id"], "name": rec["label"], "members": rec["members"],
-                             "folder": folder(rec["id"]), "vector": (rec.get("vector") or {}).get("values")},
+                             "folder": rec["folder"], "vector": (rec.get("vector") or {}).get("values")},
                             [(l["a"], l["b"], l["similarity"]) for l in rec["links"]])
 
 
@@ -220,10 +247,12 @@ def choose(threshold: float, members: list[str], selected: list[str] | None = No
         raise ValueError("tick at least one incident to summarize")
     gid = group_id(match["members"])
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    rec = {"id": gid, "folder": folder(gid), "label": match["label"], "sentence": match["sentence"],
-           "members": match["members"], "count": match["count"], "selected": picked, "threshold": threshold,
-           "links": match["links"], "model": summary_model(), "saved_at": (saved(gid) or {}).get("saved_at", now),
-           "chosen_at": now, "vector": centroid(match["members"])}
-    lake.put(key(gid), json.dumps(rec, indent=1) + "\n")
+    before = saved(gid) or {}
+    where = before.get("folder") or f"{GROUPS}{folder_name(gid, match['label'])}/"   # named once, never renamed
+    rec = {"id": gid, "name": where[len(GROUPS):].rstrip("/"), "folder": where, "label": match["label"],
+           "sentence": match["sentence"], "members": match["members"], "count": match["count"], "selected": picked,
+           "threshold": threshold, "links": match["links"], "model": summary_model(),
+           "saved_at": before.get("saved_at", now), "chosen_at": now, "vector": centroid(match["members"])}
+    lake.put(f"{where}group.json", json.dumps(rec, indent=1) + "\n")
     _mirror(rec)
     return rec

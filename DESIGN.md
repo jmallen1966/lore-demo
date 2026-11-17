@@ -98,7 +98,7 @@ works from the lake.
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
 | Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
 | Incident summary | `incidents/<number>/summary.json` | The first pass: the incident's summary as structured prose |
-| Incident groups | `groups/<group-id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `brief.json` (the second pass: the brief for the runbook writer), with every earlier brief kept as `brief.v<n>.json`. Later steps add theirs here (the virtual runbook, the judgement) |
+| Incident groups | `groups/<name>-<id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `brief.json` (the second pass: the brief for the runbook writer), with every earlier brief kept as `brief.v<n>.json`. Later steps add theirs here (the virtual runbook, the judgement) |
 
 1. **Pull, fingerprint, link and summarize, one step (code, and model calls per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
@@ -160,11 +160,16 @@ works from the lake.
      summarizing begins. The selected group's table has a checkbox per incident (all ticked by default,
      with select and deselect all) and a column showing whether each is summarized yet.
    - **Moving the slider is exploring; only what is summarized is saved.** **Summarize selected**
-     saves the group in its own folder, `groups/<group-id>/group.json` (the group's members, label and
+     saves the group in its own folder, `groups/<name>-<id>/group.json` (the group's members, label and
      sentence, the likeness used, the incidents selected, when, and its vector); then it summarizes any
      selected incident still lacking a summary and writes the group's brief (step 3) into the same folder.
      Saving the same group again updates its folder; any number of groups can be saved, each with its own
-     brief. The group's id comes from its members, so the same members are always the same group. Picking
+     brief. **A group's folder is named in English plus its id,** for example
+     `groups/database-connection-pool-exhaustion-708d1050/`: the English part is its label, lowercased and
+     hyphenated, for people browsing the lake; the id is 8 characters from a hash of its members, so the
+     same members are always the same group and two groups with the same label stay apart. The name is set
+     when the group is first saved and never renamed (a re-made label must not break links to its brief or,
+     later, its runbook); code finds a group by its id. Picking
      a saved group in the dropdown shows its brief and ticks the incidents it was summarized with.
    - **The group is vectorized: the centroid of its members.** The group's vector is the average of its
      members' trigger-signature vectors (normalized), so it sits in the same space as its incidents and a
@@ -203,7 +208,7 @@ works from the lake.
      model never reads the runbook itself in this step.
    - **Stored in the lake:** each incident's `summary.json` in its folder (the summary, the model, the
      prompt version, and a stamp of its records so it is redone only when they change); the brief in its
-     group's folder (`groups/<group-id>/brief.json`, earlier ones as `brief.v<n>.json`), naming the
+     group's folder (`groups/<name>-<id>/brief.json`, earlier ones as `brief.v<n>.json`), naming the
      incidents it covers and the summary stamps it was written from.
 
 **The graph index (FalkorDB).** Searching incidents by how they started runs on FalkorDB (lore-coldstart's
@@ -216,7 +221,7 @@ from it** and can always be rebuilt.
   the lake** (`incidents/<number>/`, stored explicitly rather than assumed), when it opened, its short
   description, its trigger statement and its **vector**.
 - **One `IncidentType` node per saved group, keyed by its group id,** holding its label, member count,
-  its location in the lake (`groups/<group-id>/`) and its **vector** (the centroid), with a `MEMBER_OF`
+  its location in the lake (`groups/<name>-<id>/`) and its **vector** (the centroid), with a `MEMBER_OF`
   link from each member and `SIMILAR_TO` links (with their similarity) between members that explain
   the grouping. Saving a group creates or updates its node; other saved groups are left as they are.
 - **Two vector indexes,** one on the incidents' vectors and one on the groups' vectors, the same space:
