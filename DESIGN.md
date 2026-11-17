@@ -98,7 +98,7 @@ works from the lake.
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
 | Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
 | Incident summary | `incidents/<number>/summary.json` | The first pass: the incident's summary as structured prose |
-| Incident groups | `groups/<name>-<id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `brief.json` (the second pass: the brief for the runbook writer), with every earlier brief kept as `brief.v<n>.json`. Later steps add theirs here (the virtual runbook, the judgement) |
+| Incident groups | `groups/<name>-<id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `brief.json` (the second pass: the brief for the runbook writer), with every earlier brief kept as `brief.v<n>.json`. `runbook.json` (the virtual runbook), with every earlier version kept as `runbook.v<n>.json`. Later steps add theirs here (the comparison with the written runbook, the review) |
 
 1. **Pull, fingerprint, link and summarize, one step (code, and model calls per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
@@ -591,105 +591,43 @@ header.
 
 ### The virtual runbook
 
-The virtual runbook is the team's procedure as practised: one per runbook (whatever its version), built
-from the walks of every incident that used it. It has **the same shape as a walk** (trigger, blast
-radius, roles, assets, steps, outcome, runbook issues), **consolidated and genericized**: roles not
-names, the order of steps not clock times, states ("while the window is open") not times, and typical
-ranges ("3 to 8 minutes after the alert") not single values.
+The virtual runbook is the team's procedure **as practised** for one saved incident group, written from
+the group's brief. It replaces the earlier design built from walks against the written runbook, with
+code-computed counts and code that combined three passes: that conflicted with the rule that synthesis is
+model-only. The sections, the rules for every line, and the two reviews they came from are in
+`docs/review/virtual-runbook-proposal.md` (decided 2026-11-17; good enough to build, to refine later).
 
-**1. Built in three stages:**
-1. **Gather and package** (code): every combined walk on the runbook, sliced per runbook step (each
-   incident's verdict, facts, condition, approval, reason, actions, doubts, and as context what it did
-   that the runbook does not have), plus one slice of the steps the runbook does not have.
-2. **Three passes** (Claude Sonnet 5.5): each pass reads the package and, per slice, groups the incidents
-   into branches, names the separating states, words the generic lines, clusters the new steps and
-   proposes guardrail candidates. Code combines the three passes (point 4).
-3. **The runbook judge** (Claude Opus 5.5, once): reviews the combined virtual runbook against its
-   evidence and marks every line (point 7).
-
-**2. No threshold.** A practice seen in one incident goes in, and so does one seen in n. What makes that
-safe is that **every line carries its count and the incidents it came from** ("9 of 12", "2 of 2 where
-the window was open"), with evidence a click away. A single sighting shows as a single sighting.
-
-**3. Branches wherever practice diverges.** Under each runbook step, the incidents are split into
-branches where the team did different things, each keyed by the state that separates it ("while the
-window is open", "when the cause is a recent change"), with what was done, its count, its incidents and
-its evidence. Every incident that used the step is in exactly one branch. Code labels each branch from
-its incidents' verdicts: **as written**, **departure**, **not needed** (the step's condition did not
-hold), or **mistake** (a departure an incident review or the person responsible called an error: shown,
-labelled as a mistake, never as practice). Steps the runbook does not have are clustered across
-incidents into generic steps and placed after the runbook step they most often follow.
-
-**4. Combining the three passes (code).** A branch is a set of incidents, so passes are compared without
-a model:
-- **By pairs:** two incidents belong together if at least two of the three passes put them in the same
-  branch. The branches are the groups those pairs form. This tolerates a pass that merges or splits one
-  branch differently.
-- **Agreement:** each branch carries how many passes formed exactly that group. A branch fewer than two
-  passes formed is marked **uncertain**.
-- **Wording** (the as-practised line, each branch's state and practice) comes from the pass that agrees
-  most with the combined branches.
-- **The same rule** groups the steps the runbook does not have (by their items) and matches guardrail
-  candidates and runbook issues across passes (same type, sharing a supporting incident); one only one
-  pass proposed is marked uncertain.
-
-**5. Guardrail candidates.** Hard limits the walks found are marked as candidates for the later
-guardrail stage, which decides them:
-- **"only if"**, from a step done under a gate (an approval, a time window, a hold, a wait), with the
-  state it applies in and who must approve;
-- **"never"**, from a decision not to act and its reasons, or from a departure called a mistake.
-
-Each carries its count and evidence, and **the incidents that went the other way** (the action done in
-that state without the approval), so the guardrail stage sees the counter-evidence too. Code keeps a
-candidate only if an incident it cites has such a source (a gate, a decision not to act, a mistake) at
-that step.
-
-**6. Uncertain marks** come from three places, kept apart: the walks' runs disagreed on the incident's
-step, the walk itself was unsure (undetermined, an action flagged as possibly misplaced), or the passes
-disagreed on the branch. Uncertain lines are kept, labelled, and become questions for the interview.
-
-**7. The runbook judge reviews and marks; it does not rewrite.** Opus reads every line of the combined
-virtual runbook (each step's as-practised line, branches, guardrail candidates, runbook issues, new
-steps) with the walk facts and evidence behind it, and marks each **supported** (the evidence shows
-it), **weak** (thin or overstated) or **wrong** (the evidence contradicts it), with a reason and the
-evidence it relied on. Code checks every line was judged and every cited entry exists. Lines marked
-weak or wrong are flagged on screen and become interview questions. A judge that rewrote would be a
-single reading with nothing to compare it against.
-
-**8. Traceability.** A **"built from" header** lists the walks used: each incident, its runs, when they
-were walked, the models and the prompt versions, and the build's own models, passes and prompt
-versions. A **build history** gets one entry per rebuild: when, which walks were added, replaced or
-removed, and what changed (counts per step and branch, candidates, judge marks), computed by code.
-
-**9. Who does what:**
-
-| Code | Model |
-| --- | --- |
-| Reading the walks; grouping by runbook; packaging the slices | Sonnet × 3: grouping incidents into branches and naming the states |
-| Combining the three passes; agreement and uncertain marks | Sonnet × 3: the generic wording of each step and branch |
-| Counting every line; typical timing of each step; ranges of recovery time | Sonnet × 3: clustering the steps the runbook does not have |
-| Labelling branches from verdicts; placing new steps | Sonnet × 3: wording guardrail candidates and runbook issues |
-| Trigger, roles, assets, blast radius, outcome, corrections: counted and listed | Opus × 1: marking every line supported, weak or wrong |
-| Checking every incident and evidence id a model cites | |
-| The built-from header and the history | |
-
-Each pass makes one call per runbook step and one for the steps the runbook does not have, all in
-parallel. Replies are cached on their input, so a rebuild from unchanged walks gives the same virtual
-runbook at no cost.
-
-**10. On screen: a toggle on the walk screen.** The walk screen switches between **this incident** and
-**the virtual runbook** (all incidents on this incident's runbook). In the virtual view the lines this
-incident contributed to are highlighted; clicking a count lists the incidents behind it, and choosing
-one switches back to that incident's walk at that step. Each line shows its pass agreement and the
-judge's mark. The virtual runbook is rebuilt with a button.
-
-**11. Storage.** One virtual runbook per runbook, saved next to the walks (in the lake when there is
-one), each rebuild kept as a version.
-
-**Not in the first version** (later stages): deciding the guardrails; interviews; the finer pass (for
-example splitting runbook steps into parts once per runbook); testing on the held-back incidents;
-rebuilding automatically when a walk lands; a side-by-side view against the written runbook;
-consolidating the checks the team made outside any step.
+- **One pass, Claude Sonnet 5.5, from the brief alone.** The brief is the prework made for this; when the
+  writer needs something the brief does not give, it says so under **Brief gaps** and the brief is fixed.
+  Three runs were the earlier plan; one is enough to start, because combining drafts would need another
+  model pass before a single runbook has been read. Three runs come back only if one proves unstable.
+- **Its sections:** built from (a header, written by code); when it applies; when it does not apply;
+  impact and severity; roles and escalation; before you start; a branch map; **the procedure as
+  practised** (one spine from the first check to recovery); if the procedure does not resolve it;
+  communication; practices in every incident; closing and after; holds, approvals and things not to do
+  (an index for the later rule stage); causes and conditions; and an appendix for the comparison and the
+  review (written procedures referred to, open questions, brief gaps).
+- **Every line of the procedure** has a number for reading and an **identifier made from its own action**
+  (`[hold-failover-for-approval]`), which later rules will attach to; a type (check, action, wait,
+  decision, declined, gate, handoff, comms); and under it **Done in**, **Declined in** (with the reason
+  quoted and who said it) and **Not mentioned in**, naming incidents, never "most" or "usually".
+- **No invented conditions, rules or commands.** A branch condition is written only where a record states
+  it as the reason, otherwise "condition not stated"; a cause concluded later goes under "Found later";
+  "never" only where someone said so; tools and commands exactly as the brief gives them, or "command not
+  in the brief". Written as what responders did, not as instructions. People become roles; assets,
+  values and windows keep their names.
+- **Code does plumbing only:** it hands the brief to the model, writes the header (the group, the
+  incidents, the brief version, the model and prompt), checks that every incident the runbook cites
+  belongs to the group (shown, never fixed), and stores it. Building again from an unchanged brief,
+  prompt and model returns the stored runbook.
+- **Stored in the group's folder:** `groups/<name>-<id>/runbook.json`, every earlier version kept as
+  `runbook.v<n>.json`.
+- **On screen: its own tab, Virtual runbook,** built on saved groups, not on the likeness slider: a
+  dropdown of the saved groups with their brief and runbook status, a **Build** button (only for a group
+  with a brief), and the runbook with its header and the citation check. The brief on the Summarize page
+  links to it.
+- **Next:** compare it with the team's written runbook, if there is one (read for the first time there;
+  it marks, never rewrites), then a person reviews and finalizes it.
 
 ### The bar for a rule
 
@@ -748,6 +686,9 @@ what guard it.
   recovery are often "not in the record".
 - **Identifiers** for people and CIs.
 - **Forms 3 and 4** of team knowledge (written but not followed; disputed).
+- **Commands and tools.** The records name few tools and quote no commands or queries, so "Before you
+  start" and the procedure's commands are mostly "not in the brief". Enriched data should carry what
+  responders typed and which consoles they used.
 - **Which runbook was used.** Three incidents mention "the runbook" in chat, but none names or links
   it; each folder just holds a copy. Enriched data should carry the reference (a link on the page or the
   ticket, or in chat).

@@ -49,6 +49,7 @@ from . import routes_lake  # noqa: E402,F401  (the data lake explorer)
 from . import routes_ingest  # noqa: E402,F401  (the ingest panel)
 from . import routes_types  # noqa: E402,F401  (incident types)
 from . import routes_summarize  # noqa: E402,F401  (summaries and the brief)
+from . import routes_runbook  # noqa: E402,F401  (the virtual runbook, from the group's brief)
 
 
 # ------------------------------------------------------------------ the built interface

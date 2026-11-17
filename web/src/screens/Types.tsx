@@ -24,20 +24,30 @@ type Brief = { group: string; label: string | null; incidents: string[]; brief: 
 type SumJob = { running: boolean; group: string | null; stage: string | null; error: string | null;
   result: { summarized: string[]; reused: string[]; batches: number } | null };
 
-// A small Markdown reader for summaries and briefs: headings, bullet lists, bold, paragraphs.
+// A small Markdown reader for summaries, briefs and runbooks: headings, bullet lists, bold, code, paragraphs,
+// keeping each line's indentation.
 function inline(t: string) {
-  return t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => x.startsWith("**") && x.endsWith("**") ? <strong key={i}>{x.slice(2, -2)}</strong> : x);
+  return t.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((x, i) =>
+    x.startsWith("**") && x.endsWith("**") ? <strong key={i}>{x.slice(2, -2)}</strong>
+      : x.startsWith("`") && x.endsWith("`") && x.length > 1 ? <code key={i}>{x.slice(1, -1)}</code> : x);
 }
-function Md({ text }: { text: string }) {
+const indent = (l: string) => Math.min(6, Math.floor((l.length - l.trimStart().length) / 2));
+export function Md({ text }: { text: string }) {
   const out: JSX.Element[] = [];
-  let list: string[] = [];
-  const flush = () => { if (list.length) { out.push(<ul key={out.length}>{list.map((l, i) => <li key={i}>{inline(l)}</li>)}</ul>); list = []; } };
+  let list: { t: string; d: number }[] = [];
+  const flush = () => {
+    if (list.length) {
+      out.push(<ul key={out.length}>{list.map((l, i) => <li key={i} style={{ marginLeft: l.d * 14 }}>{inline(l.t)}</li>)}</ul>);
+      list = [];
+    }
+  };
   for (const raw of text.split("\n")) {
     const line = raw.trimEnd();
-    if (/^\s*[-*] /.test(line)) { list.push(line.replace(/^\s*[-*] /, "")); continue; }
+    if (/^\s*```/.test(line)) continue;
+    if (/^\s*[-*] /.test(line)) { list.push({ t: line.replace(/^\s*[-*] /, ""), d: indent(line) }); continue; }
     flush();
     if (/^#{1,4} /.test(line)) out.push(<h4 key={out.length}>{line.replace(/^#{1,4} /, "")}</h4>);
-    else if (line.trim()) out.push(<p key={out.length}>{inline(line)}</p>);
+    else if (line.trim()) out.push(<p key={out.length} style={{ marginLeft: indent(line) * 14 }}>{inline(line.trim())}</p>);
   }
   flush();
   return <div className="md">{out}</div>;
@@ -234,6 +244,7 @@ export default function TypesScreen() {
             <div className="muted">{sum.brief.label} · {sum.brief.incidents.length} incident{sum.brief.incidents.length === 1 ? "" : "s"}
               ({sum.brief.incidents.join(", ")}) · written {when(sum.brief.made_at)} by {sum.brief.model}
               {sum.brief.batches > 1 && <> in {sum.brief.batches} batches, merged</>} · version {sum.brief.version}</div>
+            <div><a href={`#/runbook?group=${encodeURIComponent(sum.brief.group)}`}>Build the virtual runbook →</a></div>
             <Md text={sum.brief.brief} />
           </div>}
         </>}

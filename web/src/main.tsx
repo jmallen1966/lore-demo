@@ -6,6 +6,7 @@ import WalkScreen from "./screens/Walk";
 import LakeScreen from "./screens/Lake";
 import IngestScreen from "./screens/Ingest";
 import TypesScreen from "./screens/Types";
+import RunbookScreen from "./screens/Runbook";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
@@ -24,6 +25,7 @@ const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
   ["ingest", "Ingest"],
   ["types", "Summarize"],
+  ["runbook", "Virtual runbook"],
   ["walk", "Runbook walk"],
 ];
 
@@ -39,7 +41,7 @@ function App() {
   const [navOpen, setNavOpen] = useState(localStorage.getItem("lore-nav") !== "closed");
   const toggleNav = () => { localStorage.setItem("lore-nav", navOpen ? "closed" : "open"); setNavOpen(!navOpen); };
 
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "types" ? <TypesScreen /> : <WalkScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : <WalkScreen />;
   return (
     <div className={`app ${navOpen ? "" : "navclosed"}`}>
       <nav className="nav">
