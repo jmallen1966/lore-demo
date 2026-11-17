@@ -1,9 +1,10 @@
 """Ingest (DESIGN.md, "Ingest: replaying flows into the lake").
 
-1. Pull and fingerprint, one step: find the source's tickets opened since a date (new, updated or unchanged
-   against the incidents zone); the ticked ones are copied as they are and fingerprinted in the same pass:
-   a trigger statement (a model, from the opening fields only, names masked first) and its vector
-   (all-MiniLM-L6-v2). The tickets pulled are the batch, which the panel shows.
+1. Pull, fingerprint and link, one step: find the source's tickets opened since a date (new, updated or unchanged
+   against the incidents zone); each ticked one is copied as it is into its incident's folder, fingerprinted in
+   the same pass (a trigger statement from the opening fields only, names masked first, and its vector), and its
+   links followed: the ITSI episode, the PagerDuty incident and the Slack channel. The tickets pulled are the
+   batch, which the panel shows.
 2. Incident types (not built yet).
 """
 from __future__ import annotations
@@ -18,9 +19,9 @@ from pathlib import Path
 import yaml
 
 from . import config, embed, llm
-from .sources import lake, servicenow
+from .sources import itsi, lake, pagerduty, servicenow, slack
 
-INCIDENTS = "servicenow/incidents/"
+INCIDENTS = "servicenow/incidents/"   # one folder per incident: ticket.json, itsi.json, pagerduty.json, slack.json, manifest.json
 BATCH = "servicenow/batch.json"   # the tickets of the last pull: what the panel shows
 SOURCES = {"servicenow": {"label": "ServiceNow", "list": servicenow.list_incidents}}
 
@@ -112,6 +113,41 @@ def _has_fingerprint(rec: dict) -> bool:
     return bool(rec.get("vector", {}).get("values"))
 
 
+def key(number: str, name: str = "ticket.json") -> str:
+    return f"{INCIDENTS}{number}/{name}"
+
+
+# ------------------------------------------------------------------ following the links
+
+def link(ticket: dict) -> dict:
+    """Follow the ticket's ids to its other records and write each into the incident's folder: the ITSI episode by
+    correlation_id, the PagerDuty incident by pagerduty_incident, the Slack channel from the PagerDuty incident.
+    A link that cannot be followed is recorded, never fatal. Returns the manifest."""
+    number = ticket["number"]
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    links = []
+
+    def fetch(name: str, source: str, rec_id: str | None, via: str, getter) -> dict | None:
+        entry = {"record": name, "source": source, "id": rec_id, "via": via, "fetched_at": now}
+        rec = getter(rec_id) if rec_id else None
+        if rec is None:
+            entry.update(found=False, reason=f"no {via} on the record" if not rec_id else f"{source} has no record {rec_id}")
+        else:
+            lake.put(key(number, f"{name}.json"), json.dumps(rec, indent=1) + "\n")
+            entry.update(found=True, key=key(number, f"{name}.json"))
+        links.append(entry)
+        return rec
+
+    fetch("itsi", "ITSI", ticket.get("correlation_id"), "correlation_id", itsi.get_episode)
+    page = fetch("pagerduty", "PagerDuty", (ticket.get("pagerduty_incident") or {}).get("id"), "pagerduty_incident",
+                 pagerduty.get_incident)
+    channel_id = ((page or {}).get("conference_bridge") or {}).get("slack_channel", {}).get("id")
+    fetch("slack", "Slack", channel_id, "the PagerDuty incident's Slack channel", slack.get_channel)
+    manifest = {"incident": number, "made_at": now, "ticket": key(number), "links": links}
+    lake.put(key(number, "manifest.json"), json.dumps(manifest, indent=1) + "\n")
+    return manifest
+
+
 # ------------------------------------------------------------------ 1. pull and fingerprint
 
 def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
@@ -123,7 +159,7 @@ def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
         raise ValueError("choose a from date")
     out = []
     for rec in SOURCES[source]["list"](opened_from, "9999-12-31"):
-        have = lake.get(f"{INCIDENTS}{rec['number']}.json")
+        have = lake.get(key(rec["number"]))
         if have is None:
             status = "new"
         else:
@@ -159,7 +195,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
         rec, status = item
         opening = {f: rec.get(f) for f in OPENING_FIELDS}
         st = stamp(opening)
-        before = lake.get(f"{INCIDENTS}{rec['number']}.json")
+        before = lake.get(key(rec["number"]))
         prev = json.loads(before) if before else {}
         if prev.get("trigger", {}).get("stamp") == st and _has_fingerprint(prev):
             return rec, status, st, prev["trigger"]["fields"], prev["vector"]["values"]
@@ -179,7 +215,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
     vectors = dict(zip((r[0]["number"] for r in to_embed), embed.embed([statement(r[3]) for r in to_embed]))) \
         if to_embed else {}
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    new, updated = [], []
+    new, updated, unlinked = [], [], []
     for rec, status, st, t, kept in done:
         out = dict(rec)
         values = kept or vectors.get(rec["number"])
@@ -188,10 +224,13 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
                               "model": trigger_model(), "prompt": _hash(prompt()), "stamp": st, "made_at": now}
             out["vector"] = {"model": embed.model_name(), "dimension": len(values),
                              "values": [round(x, 6) for x in values]}
-        lake.put(f"{INCIDENTS}{rec['number']}.json", json.dumps(out) + "\n")
+        lake.put(key(rec["number"]), json.dumps(out) + "\n")
+        missing = [x["record"] for x in link(rec)["links"] if not x["found"]]
+        if missing:
+            unlinked.append(f"{rec['number']}: {', '.join(missing)}")
         (new if status == "new" else updated).append(rec["number"])
     result = {"source": source, "from": opened_from, "new": new, "updated": updated, "unchanged": unchanged,
-              "not_selected": skipped, "failed": failed, "pulled_at": now}
+              "not_selected": skipped, "failed": failed, "unlinked": unlinked, "pulled_at": now}
     lake.put(BATCH, json.dumps({"pulled_at": now, "from": opened_from, "numbers": new + updated}, indent=1))
     return result
 
@@ -206,13 +245,17 @@ def tickets() -> list[dict]:
     """The batch's tickets with their trigger statements."""
     rows = []
     for number in batch()["numbers"]:
-        body = lake.get(f"{INCIDENTS}{number}.json")
+        body = lake.get(key(number))
         if body is None:
             continue
         rec = json.loads(body)
+        man = json.loads(lake.get(key(number, "manifest.json")) or '{"links": []}')
         rows.append({"number": number, **{k: rec.get(k) for k in ("opened_at", "short_description", "cmdb_ci",
                                                                   "priority", "state")},
-                     "statement": rec.get("trigger", {}).get("statement"), "key": f"{INCIDENTS}{number}.json"})
+                     "statement": rec.get("trigger", {}).get("statement"), "key": key(number),
+                     "folder": f"{INCIDENTS}{number}/",
+                     "holds": ["ticket"] + [x["record"] for x in man["links"] if x.get("found")],
+                     "missing": [x["record"] for x in man["links"] if not x.get("found")]})
     return sorted(rows, key=lambda r: r.get("opened_at") or "")
 
 

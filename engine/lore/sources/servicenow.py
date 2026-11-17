@@ -83,6 +83,9 @@ def record(incident_id: str) -> dict:
     out["correlation_id"] = episode_id(incident_id)
     out["correlation_display"] = "Splunk ITSI"
     f = FACTS / f"{incident_id}.json"
+    if f.exists():   # what the PagerDuty integration writes on the ticket it is linked to
+        pd = json.loads(f.read_text())["pagerduty"]
+        out["pagerduty_incident"] = {"id": pd["id"], "number": pd["number"]}
     if f.exists():
         sev = json.loads(f.read_text())["declared"]["severity"]
         if sev in PRIORITY_OF:   # the team's declared severity sets the priority

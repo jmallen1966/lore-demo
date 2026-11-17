@@ -96,10 +96,10 @@ works from the lake.
 | Zone | Path in the lake | Holds |
 | --- | --- | --- |
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
-| Incidents | `servicenow/incidents/<number>.json` | Each ticket exactly as pulled, with its trigger statement and vector |
+| Incidents | `servicenow/incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
 | Incident types | `servicenow/types.json` | The groups of tickets, their names and counts |
 
-1. **Pull and fingerprint, one step (code, and one model call per ticket).**
+1. **Pull, fingerprint and link, one step (code, and one model call per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
      source's tickets opened since that date with the incidents zone and lists each as **new** (not
      there yet), **updated** (its last-updated time in the source, `sys_updated_on`, later than the copy
@@ -114,9 +114,15 @@ works from the lake.
        priority), with the names the ticket gives masked by code first. The close-out is never read, so
        similarity groups incidents by how they started, not how they were fixed;
      - code embeds the statement (all-MiniLM-L6-v2 through fastembed, local, no outside service).
+   - In the same pass, code **follows the ticket's links** and fetches the incident's other records into its
+     folder: the ITSI episode by the ticket's `correlation_id`, the PagerDuty incident by the ticket's
+     `pagerduty_incident` id, and the Slack channel from the PagerDuty incident. A link that cannot be
+     followed does not stop the pull; it is recorded in the manifest and shown in the batch. Re-pulling an
+     updated ticket fetches its linked records again.
    - The fingerprint is redone only when the ticket's opening fields, the prompt or the models change;
      a ticket whose fingerprint fails is still pulled, marked without one, and retried on the next pull.
-   - The tickets pulled are the **batch**: the panel lists the batch with its statements (kept by the
+   - The tickets pulled are the **batch**: the panel lists the batch with its statements and what each
+     incident's folder holds (kept by the
      server, so a reload does not lose it); everything already ingested is browsed in the Machine Data
      Lake. One **Clear** button empties the incidents zone so the stage can be replayed.
 2. **Incident types (code, then one model call per type).**
@@ -138,7 +144,7 @@ answers what the real one would; swapping in a real tool later changes only its 
 
 | Source | Path in the lake | What a record holds |
 | --- | --- | --- |
-| **ServiceNow** incident | `sources/servicenow/incidents/<number>.json` | The full ticket. **Fields:** number, CI, category, priority, impact and urgency, group, assignee, state, times, and what the ITSI integration writes on a ticket it opens: the episode's title and details in `description`, the episode id in `correlation_id`. **Resolution:** close code, close notes, resolved by and when; the linked problem and change. **Work notes:** the internal journal: the ITSI integration's note on opening, notes synced from PagerDuty (triggered, acknowledged, responder added, resolved), and a handful of engineer notes on the key moments (an approval, a rollback, a decision to monitor). **Additional comments:** one or two stakeholder status updates, on priority 1 and 2 tickets. **Activity history:** created by ITSI, assigned, state and priority changes, problem linked, resolved, closed |
+| **ServiceNow** incident | `sources/servicenow/incidents/<number>.json` | The full ticket. **Fields:** number, CI, category, priority, impact and urgency, group, assignee, state, times, and what the ITSI integration writes on a ticket it opens: the episode's title and details in `description`, the episode id in `correlation_id`; and what the PagerDuty integration writes: the PagerDuty incident's id and number in `pagerduty_incident`. **Resolution:** close code, close notes, resolved by and when; the linked problem and change. **Work notes:** the internal journal: the ITSI integration's note on opening, notes synced from PagerDuty (triggered, acknowledged, responder added, resolved), and a handful of engineer notes on the key moments (an approval, a rollback, a decision to monitor). **Additional comments:** one or two stakeholder status updates, on priority 1 and 2 tickets. **Activity history:** created by ITSI, assigned, state and priority changes, problem linked, resolved, closed |
 | **ITSI** episode | `sources/itsi/episodes/<id>.json` | **The episode:** id, title, severity, status, service, aggregation policy, first and last event, the linked ServiceNow ticket. **Its notable events:** the individual alerts grouped into it, each with time, severity, KPI, value and threshold (an early signal, such as storage latency rising, is a notable event). **Activity:** created, ticket opened, closed |
 | **PagerDuty** incident | `sources/pagerduty/incidents/<id>.json` | **The incident:** number, title, service, urgency, priority, escalation policy, status, the ServiceNow ticket as external reference, the Slack channel. **Log entries:** trigger, notify on-call, acknowledge, escalate or add responders, notes, status updates, resolve, each with its time and who |
 | **Slack** channel | `sources/slack/channels/<id>.json` | In Slack's export shape: channel name (`#inc-<number>-…`), created by PagerDuty, topic, members, and the messages (user ids, timestamps, text), including the PagerDuty bot's posts when the incident opens and resolves |

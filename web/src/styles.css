@@ -357,3 +357,5 @@ tr.dim td { color: var(--muted); }
 .fstat { font-size: 11px; padding: 0 5px; border: 1px solid var(--line); }
 .fstat.new { color: var(--accent); border-color: var(--accent); }
 .fstat.updated { color: var(--partial); border-color: var(--partial); }
+.zone.miss { border-color: var(--mismatch); color: var(--mismatch); text-decoration: line-through; }
+.holds { white-space: nowrap; }
