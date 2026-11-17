@@ -23,8 +23,12 @@ RUNBOOK = "runbook.json"      # in the group's folder; every earlier version kep
 TEXT_SCHEMA = summarize.TEXT_SCHEMA
 
 
-def model() -> str:
-    return config.env("LORE_RUNBOOK_MODEL", "claude-sonnet-5-5")
+def model(name: str = "write") -> str:
+    """The model for a pass: Opus writes (the faults that reach a responder come from the writer), Sonnet audits
+    (it classified gates best in the comparison). LORE_RUNBOOK_MODEL and LORE_RUNBOOK_AUDIT_MODEL override them."""
+    if name == "audit":
+        return config.env("LORE_RUNBOOK_AUDIT_MODEL", "claude-sonnet-5-5")
+    return config.env("LORE_RUNBOOK_MODEL", "claude-opus-5-5")
 
 
 def prompt(name: str = "write") -> str:
@@ -35,12 +39,12 @@ def _hash(*parts: str) -> str:
     return hashlib.sha256("\n\x00".join(parts).encode()).hexdigest()[:12]
 
 
-def _call(system: str, task: str) -> str:
-    key = llm.stable_hash({"v": 1, "model": model(), "system": system, "task": task})
+def _call(system: str, task: str, name: str = "write") -> str:
+    key = llm.stable_hash({"v": 1, "model": model(name), "system": system, "task": task})
     hit = llm.cache_get("runbook", key)
     if hit:
         return hit["text"]
-    out = llm.json_call(system, task, TEXT_SCHEMA, max_tokens=64000, effort="medium", model=model(), stream=True)
+    out = llm.json_call(system, task, TEXT_SCHEMA, max_tokens=64000, effort="medium", model=model(name), stream=True)
     llm.cache_put("runbook", key, out)
     return out["text"]
 
@@ -74,7 +78,7 @@ def build(gid: str, progress=None) -> dict:
     brief = summarize.brief(gid)
     if brief is None:
         raise ValueError("this group has no brief yet; summarize it first")
-    stamp = _hash(str(brief.get("version")), brief["brief"], *(prompt(p) for p in PASSES), model())
+    stamp = _hash(str(brief.get("version")), brief["brief"], *(prompt(p) for p in PASSES), *(model(p) for p in PASSES))
     have = current(gid)
     if have and have.get("stamp") == stamp:
         return {**have, "reused": True}
@@ -87,11 +91,12 @@ def build(gid: str, progress=None) -> dict:
     if progress:
         progress("auditing it against the brief")
     audited = _call("You audit a runbook against the brief it was written from, saying only what the brief shows.",
-                    prompt("audit") + about + "\n\nTHE RUNBOOK:\n" + written)
+                    prompt("audit") + about + "\n\nTHE RUNBOOK:\n" + written, "audit")
     text = written.rstrip() + "\n\n" + audited.strip() + "\n"
     rec = {"group": gid, "name": group.get("name"), "label": group.get("label"), "incidents": brief["incidents"],
            "brief_version": brief.get("version"), "runbook": text, "parts": {"write": written, "audit": audited},
            "check": check(text, brief["incidents"]), "model": model(),
+           "models": {p: model(p) for p in PASSES},
            "prompts": {p: _hash(prompt(p)) for p in PASSES}, "stamp": stamp,
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "version": (have or {}).get("version", 0) + 1}

@@ -597,12 +597,16 @@ code-computed counts and code that combined three passes: that conflicted with t
 model-only. The sections, the rules for every line, and the two reviews they came from are in
 `docs/review/virtual-runbook-proposal.md` (decided 2026-11-17; good enough to build, to refine later).
 
-- **Two chained passes, Claude Sonnet 5.5, from the brief alone.** **Write:** the runbook a responder
+- **Two chained passes from the brief alone: Claude Opus 5.5 writes, Claude Sonnet 5.5 audits** (decided
+  from a comparison of all four pairings: Opus fixed the writer faults that reach a responder; Sonnet
+  classified the gates best; `docs/review/virtual-runbook-redesign.md`). **Write:** the runbook a responder
   reads (when it applies to closing). **Audit:** reads the brief and that runbook, and writes the gates
   and things not to do and the appendices with the runbook's identifiers, going back to the brief for every
   condition, approval, window and reason; it never rewrites the runbook, and lists where the runbook does
   not match the brief, for the review. Code appends the audit after the runbook. Split after one prompt
-  of about forty rules kept fixing some rules while breaking others. When the writer needs something the
+  of about forty rules kept fixing some rules while breaking others. No third pass that rewrites the
+  runbook (an author with no auditor); if invention recurs, a revise pass that may only delete. The audit
+  pass has its own model setting, for comparing Sonnet and Opus. When the writer needs something the
   brief does not give, it is listed under gaps and the brief is fixed. Three independent runs were the
   earlier plan; they come back only if a draft proves unstable.
 - **Redesigned after the first two builds** (2026-11-17; `docs/review/virtual-runbook-redesign.md`). The
@@ -610,7 +614,9 @@ model-only. The sections, the rules for every line, and the two reviews they cam
   contain, nothing defined what a step reads like, so steps filled up with names, timings and every
   incident's variant. The runbook is now short and imperative, read and acted on; the reasons behind it
   are kept apart, for the review, guardrails and automation.
-- **No people's names, dates or clock times of past events,** anywhere; incidents by identifier only;
+- **No people's names, dates or clock times of past events,** anywhere except people's names in the open
+  questions (the interview agenda, so the interviewer knows whom to ask); never in a gate; incidents by
+  identifier only;
   names of systems, services, tools, teams and alerts exactly as recorded. A person is their stated role or
   organisation, else "a responder"; **(assumed)** only where the records imply the role, listed for the
   review to confirm, and never as an approver. A number stays only if a future responder would act on it

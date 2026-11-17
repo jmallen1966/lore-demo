@@ -29,8 +29,10 @@ LAYOUT
 Write Markdown with these level-2 headings, in this order, and no title.
 
 ## When it applies
-Two to four lines: what fires, on what, and the early signs a responder can check. If the brief shows
-incidents in the group that turned out to be something else, add one line: "Not this runbook if …".
+Two to four lines: what fires, on what, and the early signs a responder can check. Add a line "Not this
+runbook if …" only where the brief states in words that an incident was found not to be this kind of
+problem. An incident whose first signal differed, or whose cause differed, is not that: it is in the group
+and is covered by this runbook.
 
 ## Roles
 Who is paged first, and who is brought in and on what. Only roles that act in the procedure.
@@ -49,7 +51,7 @@ The steps a responder follows now. Each step:
 N. [identifier] One imperative sentence, with the role in it. (N of M)
    How: the tool or command recorded for this step, or "not recorded"
    Before: the gate that must hold, only if there is one, with every condition the brief records with it: the window or state, the approval by a recorded role or organisation, the wait
-   Expect: what a responder should see now if the step worked, or the result that decides the next step, only if recorded
+   Expect: what a responder should see now if the step worked, or the result that decides the next step; leave this line out when the brief records nothing
    Varied: only if incidents did this step differently
 ```
 
@@ -60,10 +62,14 @@ N. [identifier] One imperative sentence, with the role in it. (N of M)
   say so in Varied. An incident the brief is silent on is not counted; silence is not a decline.
 - **One step, one action.** If the brief groups different actions together, write them as separate steps.
 - **Expect** says what to look for today, never what happened in a past incident. No "in one incident…".
+  When the brief records nothing to expect, leave the line out; "not recorded" is only for How.
+- **A gate belongs to the action it governs.** A wait before revisiting a decision gates the revisit, not
+  the step of leaving it and monitoring.
 - **Varied** states what differed, in one sentence of at most 25 words: never which incident did which,
   never times, never a list. If the difference cannot be said that way, it is a branch or a precedent.
-- **Order.** Read-only checks come first, ordered by what they help decide; then the decision; then
-  actions, each gate in the step it governs. Checks may be reordered freely, because every step still
+- **Order.** Read-only checks come first, ordered by what they help decide; then the "Do not" steps; then
+  the decision; then actions, each gate in the step it governs. A "Do not" step goes after the decision
+  only where the brief records the decline happening once the cause was known. Checks may be reordered freely, because every step still
   happened. Never move an action, a decline or a gate ahead of another action, or of the decision, unless
   an incident did it in that order, and never present the order as one that someone followed. If no
   incident followed this order in full, say so in one line under the heading.
@@ -90,6 +96,9 @@ N. [identifier] One imperative sentence, with the role in it. (N of M)
   ```
      N.a If <the stated condition>: go to [identifier]
   ```
+
+  A branch condition is written in the words the brief records and nothing more: never combine a stated
+  condition with an observation to make it more precise.
 
   Where no condition is stated, the path is a precedent, however many incidents took it, and the decision
   step reads: "The records don't establish how to choose. What responders saw:" followed by one line per
@@ -124,4 +133,5 @@ recorded.
 
 IF THE GROUP IS ONE INCIDENT
 Its path is the procedure, under the line "From one incident: one team's response, not a practice seen
-across incidents." There are no precedents, and every step is (1 of 1).
+across incidents." There are no precedents, and every step is (1 of 1). Declines are written as "Do not"
+steps at (declined in 1 of 1): the two-incident threshold does not apply to a group of one.

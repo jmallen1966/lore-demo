@@ -193,3 +193,78 @@ chained passes (Claude Sonnet 5.5 both):
 Code appends the audit after the runbook, in that fixed order, without editing either (plumbing). Not
 split further: the procedure and the precedents point at each other, and roles and severity must match
 the steps; more passes would drift apart and multiply cost. Two calls in sequence instead of one.
+
+## Changes after the two-pass review (v5 → v6)
+
+An outside review of `virtual-runbook-two-pass-pack.md` and the v5 output. All taken; each traced to a rule
+we wrote.
+
+**Write prompt**
+1. **"Not this runbook if …"** only where the brief states in words that an incident was found not to be this
+   kind of problem. An incident whose first signal or cause differed is in the group and covered. (v5
+   excluded an incident, then wrote a precedent for it.)
+2. **"Do not" steps come after the checks and before the decision,** unless the brief records the decline
+   only once the cause was known. (A responder exits at the decision; the declines are the temptations
+   during diagnosis.)
+3. **A group of one keeps its declines:** "Do not" steps at (declined in 1 of 1); the two-incident threshold
+   does not apply.
+4. **Expect is left out entirely when nothing is recorded;** "not recorded" is only for How.
+5. **A gate belongs to the action it governs:** a wait before revisiting gates the revisit, not the step of
+   leaving it and monitoring.
+6. **A branch condition is written in the brief's words and nothing more;** never combine a stated condition
+   with an observation to sharpen it. (v5 padded a real condition with "and error rate is low".)
+
+**Audit prompt**
+7. **Reasons in reported speech, the speaker removed:** "the reason given was that …"; where the person's
+   role is not stated, "a responder gave the reason that …". Never quote a sentence that contains a name.
+   A wait is written as the wait, never as the times it ran between. (v5's audit copied names and times
+   from the brief.)
+8. **No duplication:** Appendix A gives a Why only where the step or precedent does not already carry one
+   ("[identifier] Why: on the step"); a gate in both a step and a precedent is one line, pointing at the step.
+9. **Before reporting a count, apply the writer's counting rule:** declined or opposite not counted; silence
+   not counted. Report a count only where that rule cannot produce it.
+
+**No third pass, for now.** A pass that rewrote the runbook would be an author with no auditor. Invention
+(padded conditions, made-up expectations) is prevented in the writer; omissions and merges are quick for
+the review. If invention recurs, add a revise pass that may **only delete**: never add, rewrite, reorder
+or renumber.
+
+**Next: the model comparison.** Same brief and prompts; Sonnet/Sonnet, Opus/Opus, and Sonnet writing with
+Opus auditing (the audit pass gets its own model setting), scored against the known-issue checklist.
+
+## Model comparison, and the decision (v6–v9)
+
+The same brief and the same two prompts, four model pairings (outputs in `examples/`):
+
+| | v6 Sonnet / Sonnet | v8 Sonnet / Opus | v7 Opus / Opus | v9 Opus / Sonnet |
+|---|---|---|---|---|
+| Runbook a responder reads | a one-incident "Do not", gate window dropped, an invented shared wait, a name | same as v6 | clean: no names, window kept, no one-incident "Do not"; better steps and Expect lines | same as v7 |
+| Audit: names / clock times | 24 / 5 | 0 / 0 | 0 / 0 | 16 / 2 (mostly open questions; two in gate lines) |
+| Gates whole (window, approval, wait) | yes | yes | yes | yes |
+| Gate kinds right | yes | no: one-off guidance as "never" | no: one-off guidance as "never" | yes |
+| Cost | lowest | medium | highest | medium |
+
+**Decided: Opus writes, Sonnet audits.** The faults that reach a responder come from the writer, and Opus
+fixed in one build every writer fault Sonnet repeated across three. Opus auditing made the one
+guardrail-sensitive mistake (one-off guidance as a "never" rule) both times; Sonnet classified every gate
+correctly. Opus/Opus costs the most and is not better where it matters. (One build per pairing; the gaps
+were large and consistent, not marginal.)
+
+**Names, settled:** allowed in the open questions only, because they are the agenda for the interviews
+and the interviewer needs to know whom to ask (the product owner's original rule was "no names in the main
+sections"). Banned in the runbook, the reasons and especially the gates: a gate line names a role or
+organisation, or "a responder", never a person, because gates become rules people approve.
+
+**One-off instructions are not rules** (after v10). Every audit in the comparison except one turned a
+responder's one-off "bounce the application pool, not the database" into "Never, stated as a rule: restart
+the database", whichever model audited; so it was a prompt gap, not a model difference. The audit prompt now
+says an instruction given for one incident ("do X, not Y") is "Declined, not a rule" for Y, with the
+instruction as its reason; "never" needs someone to have said the action must not be done in general, or
+that doing it was wrong.
+
+**The positive case too** (after v11). The one-off rule alone over-corrected: the one genuine rule in the
+data, a lesson recorded as "don't raise it, last time that tipped the database over", was demoted to a
+decline. The audit prompt now gives both sides of the boundary: "don't do X, last time it broke Y", or a
+lesson recorded as "don't do X", is a rule; "do X, not Y" for one incident is not; the same action declined
+elsewhere for another reason is its own line. Tuning the gates by prompt stops here: every gate goes to a
+person in the review, and the audit flags doubtful ones.

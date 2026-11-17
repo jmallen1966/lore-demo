@@ -28,7 +28,7 @@ def group(tmp_path, monkeypatch):
                                                          "count": 2, "selected": ["INC0010001", "INC0010002"]}))
     calls = []
 
-    def fake(system, task):
+    def fake(system, task, name="write"):
         calls.append(task)
         return "## Procedure as practised\n1. [check-it] (check) Responders checked.\n   - Done in: INC0010001, INC0010002"
     monkeypatch.setattr(runbook, "_call", fake)
@@ -65,3 +65,12 @@ def test_the_check_flags_incidents_cited_outside_the_group_and_those_never_cited
     c = runbook.check("Done in: INC0010001; also INC0010009 (chat, 16:31).", ["INC0010001", "INC0010002"])
     assert c == {"cited": ["INC0010001"], "outside_group": ["INC0010009"], "not_cited": ["INC0010002"]}
 
+
+
+def test_the_audit_pass_can_use_its_own_model(monkeypatch):
+    monkeypatch.delenv("LORE_RUNBOOK_MODEL", raising=False)
+    monkeypatch.delenv("LORE_RUNBOOK_AUDIT_MODEL", raising=False)
+    assert (runbook.model("write"), runbook.model("audit")) == ("claude-opus-5-5", "claude-sonnet-5-5")   # defaults
+    monkeypatch.setenv("LORE_RUNBOOK_MODEL", "model-a")
+    monkeypatch.setenv("LORE_RUNBOOK_AUDIT_MODEL", "model-b")
+    assert (runbook.model("write"), runbook.model("audit")) == ("model-a", "model-b")
