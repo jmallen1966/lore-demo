@@ -41,6 +41,12 @@ def channel_ref(incident_id: str) -> dict:
     return {"id": _id("C", incident_id), "name": f"inc-{fx['pagerduty']['number']}-{slug}"}
 
 
+def channel_created(ch: dict) -> str:
+    """When a channel was created, as an ISO time (Slack keeps epoch seconds)."""
+    from datetime import timezone
+    return datetime.fromtimestamp(ch["channel"]["created"], timezone.utc).isoformat()
+
+
 def get_channel(channel_id: str) -> dict | None:
     body = lake.get(f"{PREFIX}{channel_id}.json")
     return json.loads(body) if body else None
@@ -105,6 +111,7 @@ def seed() -> dict:
     done = []
     for d in sorted(p for p in (config.RECORDS_DIR / "incidents").iterdir() if (FAUX / f"{p.name}.json").exists()):
         ch = channel(d.name)
-        where = lake.put(f"{PREFIX}{ch['channel']['id']}.json", json.dumps(ch, indent=1) + "\n")
+        where = lake.put(f"{PREFIX}{ch['channel']['id']}.json", json.dumps(ch, indent=1) + "\n",
+                         data_date=channel_created(ch))
         done.append(ch["channel"]["name"])
     return {"channels": len(done), "at": where.rsplit("/", 1)[0] if done else None}

@@ -123,6 +123,6 @@ def seed() -> dict:
     done = []
     for d in sorted(p for p in (config.RECORDS_DIR / "incidents").iterdir() if (FAUX / f"{p.name}.itsi.json").exists()):
         ep = episode(d.name)
-        where = lake.put(f"{PREFIX}{ep['episode_id']}.json", json.dumps(ep, indent=1) + "\n")
+        where = lake.put(f"{PREFIX}{ep['episode_id']}.json", json.dumps(ep, indent=1) + "\n", data_date=ep["first_event_time"])
         done.append(d.name)
     return {"episodes": len(done), "at": where.rsplit("/", 1)[0] if done else None}

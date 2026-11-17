@@ -127,13 +127,16 @@ def link(ticket: dict) -> dict:
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     links = []
 
+    dates = {"itsi": lambda r: r.get("first_event_time"), "pagerduty": lambda r: r.get("created_at"),
+             "slack": slack.channel_created}
+
     def fetch(name: str, source: str, rec_id: str | None, via: str, getter) -> dict | None:
         entry = {"record": name, "source": source, "id": rec_id, "via": via, "fetched_at": now}
         rec = getter(rec_id) if rec_id else None
         if rec is None:
             entry.update(found=False, reason=f"no {via} on the record" if not rec_id else f"{source} has no record {rec_id}")
         else:
-            lake.put(key(number, f"{name}.json"), json.dumps(rec, indent=1) + "\n")
+            lake.put(key(number, f"{name}.json"), json.dumps(rec, indent=1) + "\n", data_date=dates[name](rec))
             entry.update(found=True, key=key(number, f"{name}.json"))
         links.append(entry)
         return rec
@@ -224,7 +227,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
                               "model": trigger_model(), "prompt": _hash(prompt()), "stamp": st, "made_at": now}
             out["vector"] = {"model": embed.model_name(), "dimension": len(values),
                              "values": [round(x, 6) for x in values]}
-        lake.put(key(rec["number"]), json.dumps(out) + "\n")
+        lake.put(key(rec["number"]), json.dumps(out) + "\n", data_date=rec["opened_at"])
         missing = [x["record"] for x in link(rec)["links"] if not x["found"]]
         if missing:
             unlinked.append(f"{rec['number']}: {', '.join(missing)}")

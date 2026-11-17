@@ -6,7 +6,7 @@ import type { Route } from "../main";
 // The folder and file are in the address (#/lake?prefix=...&key=...), so a link opens the same view.
 
 type Info = { store: string; endpoint: string; bucket: string; prefix: string };
-type Listing = { prefix: string; where: string; info: Info; folders: string[]; files: { key: string; size: number; modified: string; created: string | null }[] };
+type Listing = { prefix: string; where: string; info: Info; folders: string[]; files: { key: string; size: number; modified: string; data_date: string | null }[] };
 type Obj = { key: string; uri: string; size: number; truncated: boolean; text: string };
 
 const name = (k: string) => k.replace(/\/$/, "").split("/").pop() || k;
@@ -46,14 +46,17 @@ export default function LakeScreen({ route }: { route: Route }) {
       <div className="lake">
         <div className="lakelist">
           {prefix && <div className="lrow folder" onClick={() => nav(parts.slice(0, -1).join("/") + (parts.length > 1 ? "/" : ""))}>⬑ ..</div>}
+          {(list.data?.files || []).length > 0 && <div className="lrow lhead"><span>Name</span><span className="lsize">Size</span>
+            <span className="ldate" title="When the record's data was created">Data date</span><span className="ldate" title="When it was written to the lake">Written</span></div>}
           {(list.data?.folders || []).map((f) => (
             <div key={f} className="lrow folder" onClick={() => nav(f)}>📁 {name(f)}/</div>
           ))}
           {(list.data?.files || []).map((f) => (
             <div key={f.key} className={`lrow file ${f.key === key ? "sel" : ""}`} onClick={() => nav(prefix, f.key)}>
               <span>📄 {name(f.key)}</span>
-              <span className="muted" title={`Written to the lake ${when(f.modified)}`}>{size(f.size)} · {f.created
-                ? <>created {when(f.created)}</> : <>written {when(f.modified)}</>}</span>
+              <span className="muted lsize">{size(f.size)}</span>
+              <span className="ldate">{f.data_date ? when(f.data_date) : <span className="muted">–</span>}</span>
+              <span className="ldate muted">{when(f.modified)}</span>
             </div>
           ))}
           {list.data && !list.data.folders.length && !list.data.files.length && <div className="muted">Empty.</div>}

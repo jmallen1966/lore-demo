@@ -93,6 +93,6 @@ def seed() -> dict:
     done = []
     for d in sorted(p for p in (config.RECORDS_DIR / "incidents").iterdir() if (FAUX / f"{p.name}.json").exists()):
         inc = incident(d.name)
-        where = lake.put(f"{PREFIX}{inc['id']}.json", json.dumps(inc, indent=1) + "\n")
+        where = lake.put(f"{PREFIX}{inc['id']}.json", json.dumps(inc, indent=1) + "\n", data_date=inc["created_at"])
         done.append(inc["id"])
     return {"incidents": len(done), "at": where.rsplit("/", 1)[0] if done else None}

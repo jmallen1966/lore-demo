@@ -120,3 +120,17 @@ def test_a_link_that_cannot_be_followed_is_recorded_not_fatal(local_lake, monkey
     assert r["new"] == ["INC0010004"] and r["unlinked"] == ["INC0010004: pagerduty, slack"]
     row = ingest.tickets()[0]
     assert row["holds"] == ["ticket", "itsi"] and row["missing"] == ["pagerduty", "slack"]
+
+
+def test_each_record_is_stamped_with_its_data_date_by_its_writer(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-06-20", ["INC0010004"])
+    ticket = json.loads(lake.get(ingest.key("INC0010004")))
+    assert lake.data_date(ingest.key("INC0010004")) == ticket["opened_at"]
+    ep = json.loads(lake.get(ingest.key("INC0010004", "itsi.json")))
+    assert lake.data_date(ingest.key("INC0010004", "itsi.json")) == ep["first_event_time"]
+    assert lake.data_date(ingest.key("INC0010004", "manifest.json")) is None      # ingest's own record
+    listing = lake.list_dir("incidents/INC0010004/")
+    assert [f["key"].rsplit("/", 1)[-1] for f in listing["files"]] == \
+        ["itsi.json", "manifest.json", "pagerduty.json", "slack.json", "ticket.json"]   # no metadata files listed
+    assert {f["key"].rsplit("/", 1)[-1]: f["data_date"] for f in listing["files"]}["ticket.json"] == ticket["opened_at"]

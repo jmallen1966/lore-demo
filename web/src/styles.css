@@ -362,3 +362,9 @@ tr.dim td { color: var(--muted); }
 .ingestlede p { margin: 0 0 6px; }
 .ingestlede ul { margin: 0 0 4px; padding-left: 20px; }
 .ingestlede li { margin: 3px 0; }
+.lrow.file, .lrow.lhead { display: grid; grid-template-columns: 1fr 64px 112px 112px; gap: 8px; }
+.lrow.lhead { cursor: default; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); background: var(--panel); }
+.lrow.lhead:hover { background: var(--panel); }
+.lsize { text-align: right; }
+.ldate { font-size: 12px; white-space: nowrap; }
+.lake { grid-template-columns: minmax(420px, 42%) 1fr; }

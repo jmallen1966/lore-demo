@@ -189,7 +189,7 @@ def seed() -> dict:
     written = []
     for d in sorted(p for p in root.iterdir() if (p / "ticket.json").exists()):
         rec = record(d.name)
-        where = lake.put(f"{PREFIX}{rec['number']}.json", json.dumps(rec, indent=1) + "\n")
+        where = lake.put(f"{PREFIX}{rec['number']}.json", json.dumps(rec, indent=1) + "\n", data_date=rec["opened_at"])
         written.append(rec["number"])
     return {"tickets": len(written), "first": written[:1], "at": where.rsplit("/", 1)[0] if written else None,
             "made_at": datetime.now().isoformat(timespec="seconds")}

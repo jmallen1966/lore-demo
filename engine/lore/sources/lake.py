@@ -2,6 +2,7 @@
 (data/state/lake/) with the same key layout."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from .. import config
@@ -19,16 +20,39 @@ def _local(key: str) -> Path:
     return config.STATE_DIR / "lake" / key
 
 
-def put(key: str, text: str) -> str:
+META = ".meta.json"   # local folder only: the object metadata S3 keeps with an object, in a file beside it
+
+
+def put(key: str, text: str, data_date: str | None = None) -> str:
+    """Write an object. data_date, when the writer knows it, is when the record's data was created (a ticket's
+    opening, an episode's first event, ...), kept as the object's metadata."""
     st = _s3()
     if st:
         st.ensure_bucket()
-        st.s3.put_object(Bucket=st.bucket, Key=st.prefix + key, Body=text.encode(), ContentType="application/json")
+        st.s3.put_object(Bucket=st.bucket, Key=st.prefix + key, Body=text.encode(), ContentType="application/json",
+                         Metadata={"data-date": data_date} if data_date else {})
         return f"s3://{st.bucket}/{st.prefix}{key}"
     p = _local(key)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text)
+    side = p.with_name(p.name + META)
+    if data_date:
+        side.write_text(json.dumps({"data-date": data_date}))
+    elif side.exists():
+        side.unlink()
     return str(p)
+
+
+def data_date(key: str) -> str | None:
+    """The data date stamped on an object when it was written, if any (one metadata request; the body is not read)."""
+    st = _s3()
+    if st:
+        try:
+            return st.s3.head_object(Bucket=st.bucket, Key=st.prefix + key).get("Metadata", {}).get("data-date")
+        except Exception:
+            return None
+    side = _local(key).with_name(_local(key).name + META)
+    return json.loads(side.read_text()).get("data-date") if side.exists() else None
 
 
 def get(key: str) -> str | None:
@@ -57,7 +81,8 @@ def keys(prefix: str) -> list[str]:
                 return sorted(out)
             token = r["NextContinuationToken"]
     root = config.STATE_DIR / "lake"
-    return sorted(str(p.relative_to(root)) for p in root.glob(prefix + "**/*") if p.is_file()) if root.exists() else []
+    return sorted(str(p.relative_to(root)) for p in root.glob(prefix + "**/*")
+                  if p.is_file() and not p.name.endswith(META)) if root.exists() else []
 
 
 def where() -> str:
@@ -104,13 +129,16 @@ def list_dir(prefix: str = "") -> dict:
                 k = prefix + p.name
                 if p.is_dir():
                     folders.append(k + "/")
+                elif p.name.endswith(META):
+                    continue
                 else:
                     s = p.stat()
                     files.append({"key": k, "size": s.st_size,
                                   "modified": datetime.fromtimestamp(s.st_mtime, timezone.utc).isoformat(),
                                   "etag": str(s.st_mtime_ns)})
     for f in files:
-        f["created"] = created(f["key"], f.pop("etag"))
+        f.pop("etag", None)
+        f["data_date"] = data_date(f["key"])
     return {"prefix": prefix, "folders": sorted(folders), "files": sorted(files, key=lambda f: f["key"])}
 
 
@@ -120,37 +148,6 @@ def delete(key: str) -> None:
         st.s3.delete_object(Bucket=st.bucket, Key=st.prefix + key)
         return
     p = _local(key)
-    if p.exists():
-        p.unlink()
-
-
-# ------------------------------------------------------------------ when a record's data was created
-
-_created_cache: dict[tuple[str, str], str | None] = {}
-
-
-def created_of(rec) -> str | None:
-    """When the data in a record was created, from the record itself: a ticket's opened time, an episode's first
-    event, a page's or a manifest's creation, a channel's creation (epoch seconds)."""
-    if not isinstance(rec, dict):
-        return None
-    for k in ("opened_at", "first_event_time", "created_at", "made_at", "pulled_at"):
-        if isinstance(rec.get(k), str) and rec[k]:
-            return rec[k]
-    ch = rec.get("channel")
-    if isinstance(ch, dict) and isinstance(ch.get("created"), (int, float)):
-        from datetime import datetime, timezone
-        return datetime.fromtimestamp(ch["created"], timezone.utc).isoformat()
-    return None
-
-
-def created(key: str, version: str) -> str | None:
-    """The record's created time, read once per version of the object."""
-    import json
-    ck = (key, version)
-    if ck not in _created_cache:
-        try:
-            _created_cache[ck] = created_of(json.loads(get(key) or "null")) if key.endswith(".json") else None
-        except ValueError:
-            _created_cache[ck] = None
-    return _created_cache[ck]
+    for q in (p, p.with_name(p.name + META)):
+        if q.exists():
+            q.unlink()
