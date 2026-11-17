@@ -303,3 +303,27 @@ tr.mine td { background: var(--accent-soft); }
 .jmark.wrong { color: var(--mismatch); border-color: var(--mismatch); background: #fff0f0; }
 .jreason { font-size: 12.5px; color: var(--muted); font-style: italic; }
 .jsummary { margin: 6px 0 10px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+
+/* The data lake explorer */
+.crumbs { margin: 6px 0 10px; font-family: var(--mono, monospace); font-size: 13px; }
+.crumbs a { cursor: pointer; }
+.lake { display: grid; grid-template-columns: minmax(280px, 34%) 1fr; gap: 14px; align-items: start; }
+.lakelist { border: 1px solid var(--line); max-height: calc(100vh - 210px); overflow: auto; }
+.lrow { padding: 5px 10px; border-bottom: 1px solid var(--line); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.lrow:hover { background: var(--panel); }
+.lrow.sel { background: var(--accent-soft); }
+.lrow.folder { font-weight: 600; }
+.lrow span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lcount { padding: 6px 10px; font-size: 12px; }
+.lakeview { border: 1px solid var(--line); padding: 10px 12px; max-height: calc(100vh - 210px); overflow: auto; }
+.vhead { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+.vhead code { font-size: 12px; word-break: break-all; }
+.rawtext { white-space: pre-wrap; font-size: 12.5px; margin: 0; }
+.jtree { font-family: var(--mono, monospace); font-size: 12.5px; margin-bottom: 10px; }
+.jline { line-height: 1.5; }
+.jkids { padding-left: 16px; border-left: 1px dotted var(--line); margin-left: 4px; }
+.jtoggle { cursor: pointer; display: inline-block; width: 14px; color: var(--muted); }
+.jk { color: var(--accent); }
+.js { color: #0a6e31; white-space: pre-wrap; }
+.jn { color: #9a3b00; }
+.jb { color: #6b4fa3; }

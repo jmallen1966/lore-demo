@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { useStatus } from "./components";
 import WalkScreen from "./screens/Walk";
+import LakeScreen from "./screens/Lake";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
@@ -18,6 +19,7 @@ export function go(path: string) {
 }
 
 const MENU: [string, string][] = [
+  ["lake", "Data lake"],
   ["walk", "Runbook walk"],
 ];
 
@@ -31,7 +33,7 @@ function App() {
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
 
-  const body = <WalkScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : <WalkScreen />;
   return (
     <div className="app">
       <nav className="nav">

@@ -58,3 +58,46 @@ def keys(prefix: str) -> list[str]:
             token = r["NextContinuationToken"]
     root = config.STATE_DIR / "lake"
     return sorted(str(p.relative_to(root)) for p in root.glob(prefix + "**/*") if p.is_file()) if root.exists() else []
+
+
+def where() -> str:
+    """Where the lake is: the bucket's URI, or the local folder."""
+    st = _s3()
+    return f"s3://{st.bucket}/{st.prefix}" if st else str(config.STATE_DIR / "lake") + "/"
+
+
+def list_dir(prefix: str = "") -> dict:
+    """One level of the lake under a prefix: its folders and its files (key, size, modified)."""
+    if prefix and not prefix.endswith("/"):
+        prefix += "/"
+    if ".." in prefix or prefix.startswith("/"):
+        raise ValueError("bad lake prefix")
+    st = _s3()
+    folders: list[str] = []
+    files: list[dict] = []
+    if st:
+        token = None
+        while True:
+            kw = {"Bucket": st.bucket, "Prefix": st.prefix + prefix, "Delimiter": "/"}
+            if token:
+                kw["ContinuationToken"] = token
+            r = st.s3.list_objects_v2(**kw)
+            folders += [p["Prefix"][len(st.prefix):] for p in r.get("CommonPrefixes", [])]
+            files += [{"key": o["Key"][len(st.prefix):], "size": o["Size"],
+                       "modified": o["LastModified"].isoformat()} for o in r.get("Contents", [])]
+            if not r.get("IsTruncated"):
+                break
+            token = r["NextContinuationToken"]
+    else:
+        from datetime import datetime, timezone
+        base = config.STATE_DIR / "lake" / prefix
+        if base.is_dir():
+            for p in sorted(base.iterdir()):
+                k = prefix + p.name
+                if p.is_dir():
+                    folders.append(k + "/")
+                else:
+                    s = p.stat()
+                    files.append({"key": k, "size": s.st_size,
+                                  "modified": datetime.fromtimestamp(s.st_mtime, timezone.utc).isoformat()})
+    return {"prefix": prefix, "folders": sorted(folders), "files": sorted(files, key=lambda f: f["key"])}
