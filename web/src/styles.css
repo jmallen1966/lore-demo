@@ -371,3 +371,9 @@ tr.dim td { color: var(--muted); }
 .btn.danger { border-color: var(--mismatch); color: var(--mismatch); }
 .btn.danger:disabled { opacity: 0.5; }
 .sig { font-size: 11.5px; color: var(--muted); margin-top: 3px; font-family: var(--mono, monospace); }
+
+/* The graph index box on the Incident types page */
+.graphbox { border: 1px solid #c9b8ff; background: #faf7ff; padding: 10px 12px; margin: 12px 0 6px; }
+.gbhead { margin-bottom: 6px; }
+.gbtag { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: #6b4fa3; padding: 1px 6px; }
+.gbstep { border-top: 1px dashed #c9b8ff; margin-top: 8px; padding-top: 8px; }

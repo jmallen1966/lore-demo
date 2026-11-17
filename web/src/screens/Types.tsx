@@ -50,37 +50,47 @@ export default function TypesScreen() {
     <>
       <h1>Incident types</h1>
       <div className="lede ingestlede">
-        <p>Incidents that started the same way are one type of problem. Each type is what a virtual runbook is built for.</p>
+        <p>Many incidents are really the same problem showing up again. This page sorts past incidents into <strong>incident
+          types</strong>: groups of incidents that started the same way, so each kind of problem can be studied, and its
+          playbook written, from all its occurrences at once.</p>
         <ul>
-          <li><strong>Grouped by how they started.</strong> Every ingested incident's fingerprint is compared with the others;
-            incidents alike enough are linked, and linked incidents form a type.</li>
-          <li><strong>Coarse on purpose.</strong> One type per kind of problem. Differences inside a type (another alert, another
-            asset) become branches of its runbook, not types of their own.</li>
-          <li><strong>Found when you ask.</strong> New incidents don't reshuffle the types until you find them again.</li>
+          <li><strong>Sorted by how they started.</strong> Each incident has a short description of how it began. Lore compares
+            those descriptions, and incidents that began in much the same way go into the same group.</li>
+          <li><strong>Broad groups, on purpose.</strong> One group per kind of problem. Small differences, like a different alert
+            or a different server, stay inside the group rather than splitting it.</li>
+          <li><strong>Re-sorted only when you ask.</strong> New incidents don't change the groups until you press Find types again.</li>
         </ul>
       </div>
       <ErrorNote error={d.error || err} />
 
-      <div className="stage on">
+      <div className="graphbox">
+        <div className="gbhead"><span className="gbtag">FalkorDB</span> <strong>Graph index</strong>
+          <span className="muted"> · every ingested incident's fingerprint, searchable by how alike two incidents started</span></div>
         <div className="controls">
-          <label title="How alike two incidents' starts must be to be linked: lower gives fewer, broader types">How alike (0 to 1)</label>
-          <input type="number" min={0} max={1} step={0.05} value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ width: 80 }} />
-          <button className="btn primary" disabled={!!busy || !g?.reachable || !total} onClick={() => run("find")}>
-            {busy === "find" ? "Finding…" : rec ? "Find types again" : "Find types"}</button>
+          {g && (g.reachable
+            ? <span><strong>{g.indexed}</strong> of {total} ingested incidents indexed</span>
+            : <span className="warn">Unreachable: {g.error}</span>)}
           <button className="btn" disabled={!!busy || !g?.reachable} onClick={() => run("rebuild")}
-            title="Rewrite every incident in the graph from the Machine Data Lake">{busy === "rebuild" ? "Rebuilding…" : "Rebuild index"}</button>
+            title="Rewrite every incident in the graph index from the Machine Data Lake">{busy === "rebuild" ? "Rebuilding…" : "Rebuild index"}</button>
         </div>
-        <div className="muted">
-          {g && (g.reachable ? <>{g.indexed} of {total} ingested incidents are in the graph index.</>
-            : <span className="warn">The graph index is unreachable: {g.error}</span>)}
-          {rec && <> Types last found {when(rec.made_at)} from {rec.incidents} incidents (how alike: {rec.threshold}).</>}
-          {rec && d.data!.not_in_types.length > 0 && <> {d.data!.not_in_types.length} incidents ingested since are not in a type yet.</>}
+        <div className="gbstep">
+          <div className="controls">
+            <label title="How alike two incidents' starts must be to be linked: lower gives fewer, broader types">How alike (0 to 1)</label>
+            <input type="number" min={0} max={1} step={0.05} value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ width: 80 }} />
+            <button className="btn primary" disabled={!!busy || !g?.reachable || !total} onClick={() => run("find")}>
+              {busy === "find" ? "Finding…" : rec ? "Find types again" : "Find types"}</button>
+          </div>
+          <div className="muted">FalkorDB finds each incident's closest matches; incidents at least this alike are linked, and linked
+            incidents form a type. The result is saved to the Machine Data Lake.</div>
         </div>
       </div>
 
+      <h3>Incident types</h3>
+      {rec && <div className="muted">From the Machine Data Lake: found {when(rec.made_at)} from {rec.incidents} incidents (how alike: {rec.threshold}).
+        {d.data!.not_in_types.length > 0 && <> {d.data!.not_in_types.length} incidents ingested since are not in a type yet.</>}</div>}
       {!rec ? <p className="muted">No types yet. Ingest some incidents, then find types.</p> : (
         <>
-          <div className="controls" style={{ marginTop: 14 }}>
+          <div className="controls" style={{ marginTop: 8 }}>
             <label>Incident type</label>
             <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
               {rec.types.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.count})</option>)}
