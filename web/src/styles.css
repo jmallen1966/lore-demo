@@ -265,3 +265,41 @@ table.acts { margin: 6px 0; }
 .walkfull { max-width: 1400px; }
 .walkfull .outdoc { padding: 0; }
 .risk { color: var(--mismatch); font-size: 12px; margin-top: 2px; }
+
+/* The virtual runbook toggle and view */
+.toggle { display: inline-flex; }
+.toggle .btn { border-radius: 0; }
+.toggle .btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.small { padding: 0 6px; font-size: 12px; line-height: 18px; }
+.btn.small.mine { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.btn.small.unc { border-style: dashed; }
+.vcount { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: baseline; margin-left: 4px; }
+.vincs { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.vstep { border-left-color: var(--accent); cursor: default; }
+.aspract { margin: 2px 0 4px; }
+.vverdicts { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.vbranch { margin: 4px 0 4px 18px; padding: 4px 8px; border-left: 3px solid var(--line); }
+.vbranch.as_written, .vbranch.not_needed { border-left-color: var(--match); }
+.vbranch.departure { border-left-color: var(--partial); }
+.vbranch.mistake { border-left-color: var(--mismatch); }
+.btag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 5px; border: 1px solid var(--line); color: var(--muted); }
+.btag.as_written, .btag.not_needed { color: var(--match); border-color: var(--match); }
+.btag.departure { color: var(--partial); border-color: var(--partial); }
+.btag.mistake { color: var(--mismatch); border-color: var(--mismatch); background: #fff0f0; }
+.vcand { margin: 4px 0 4px 18px; padding: 4px 8px; border-left: 3px solid var(--mismatch); background: #fffafa; }
+.gtag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mismatch); font-weight: 600; }
+.against { color: var(--partial); }
+.mine { background: var(--accent-soft); }
+tr.mine td { background: var(--accent-soft); }
+.agree { font-size: 12px; color: var(--muted); border: 1px dotted var(--line); padding: 0 5px; }
+.agree.uncertain { color: var(--partial); border: 1px dashed var(--partial); }
+.ostep.focus { box-shadow: 0 0 0 2px var(--accent); }
+
+/* The runbook judge's marks */
+.jwrap { display: inline; }
+.jmark { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; padding: 0 5px; border: 1px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; }
+.jmark.supported { color: var(--match); border-color: var(--match); }
+.jmark.weak { color: var(--partial); border-color: var(--partial); background: #fffbf0; }
+.jmark.wrong { color: var(--mismatch); border-color: var(--mismatch); background: #fff0f0; }
+.jreason { font-size: 12.5px; color: var(--muted); font-style: italic; }
+.jsummary { margin: 6px 0 10px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }

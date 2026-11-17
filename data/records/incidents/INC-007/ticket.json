@@ -1,0 +1,20 @@
+{
+ "number": "INC0010007",
+ "state": "Closed",
+ "opened_at": "2026-07-15T13:31:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "ledger-db-2 connections above 90%",
+ "priority": "2 - High",
+ "category": "Database",
+ "cmdb_ci": "ledger-db-2",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Priya",
+ "resolved_at": "2026-07-15T13:54:00-04:00",
+ "closed_at": "2026-07-18T13:54:00-04:00",
+ "close_code": "Workaround provided",
+ "close_notes": "ledger-db-2 connections climbed for about an hour to 95% of max_connections, with many connections idle in transaction from payments-api; the payment error rate rose to 1.9% and merchants reported declined payments. The payments-api connection pool was restarted at 13:48; connections dropped, the alert cleared at 13:53 and the error rate returned to baseline. ledger-db-2 was not restarted. The recorded cause, a connection leak in the application, remains open and a follow-up ticket was opened for the payments-api connection handling.",
+ "problem_id": "PRB0040007",
+ "problem_short_description": "Connection leak in payments-api connection handling exhausting ledger-db-2 connections",
+ "caused_by": ""
+}

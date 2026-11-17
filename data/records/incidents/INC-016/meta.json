@@ -1,9 +1,7 @@
 {
-  "id": "INC-016",
-  "title": "payments-db connections exhausted after fraud-scoring deploy",
-  "start": "2026-09-24T09:40:00-04:00",
-  "end": "2026-09-24T10:20:00-04:00",
-  "service": "fraud-scoring",
-  "split": "held_back",
-  "summary": "A fraud-scoring deploy leaked connections to payments-db. The deploy was rolled back at 09:55; recovered by 10:02."
+ "id": "INC-016",
+ "title": "payments-db connections exhausted after fraud-scoring deploy",
+ "start": "2026-09-24T09:40:00-04:00",
+ "end": "2026-09-24T10:20:00-04:00",
+ "service": "fraud-scoring"
 }

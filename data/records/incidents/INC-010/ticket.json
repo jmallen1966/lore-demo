@@ -1,0 +1,20 @@
+{
+ "number": "INC0010010",
+ "state": "Closed",
+ "opened_at": "2026-08-06T02:02:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-api connection pool saturated",
+ "priority": "3 - Moderate",
+ "category": "Database",
+ "cmdb_ci": "payments-api",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Ravi",
+ "resolved_at": "2026-08-06T02:14:30-04:00",
+ "closed_at": "2026-08-09T02:14:30-04:00",
+ "close_code": "No resolution provided",
+ "close_notes": "Alert fired at 02:01 for payments-api connection pool at 91% in use, with payments-db connections at 90% of max_connections. Error rate stayed low at 0.1%, no deploy had shipped, and fraud-scoring query rate was flat. Queries from the 2am recon-batch job (started 02:00:03) were identified as the load, and the team chose to monitor without remediation. Pool usage declined from 02:12, the alert cleared at 02:14 and payments-db connections returned near baseline by 02:16.",
+ "problem_id": "",
+ "problem_short_description": "",
+ "caused_by": ""
+}

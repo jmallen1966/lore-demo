@@ -1,7 +1,8 @@
 # Lore: design
 
-This document supersedes BRIEF.md. Where they disagree, this one wins. It grows one agreed decision at
-a time; anything not yet decided is listed under "Open questions" and is not built.
+This document supersedes BRIEF.md. Where they disagree, this one wins. It records the current design,
+one agreed decision at a time; anything not yet decided is under "Open questions" and is not built. The
+history of how a decision was reached is in git, not here.
 
 ## Purpose
 
@@ -12,29 +13,20 @@ telemetry, runbooks and, later, interviews with the people who worked them.
 The rule set is the product. Agents are its consumers, and replaying agents against past incidents is
 how we check that the rules work. Comparing one agent with another is secondary.
 
-## What a rule is
+## Where it ends up: rules, runbooks, briefings, guardrails
 
-> **Changed after increment 1.** Extracting small standalone rules did not work well: they came out as
-> fragments without context, overlapping, mixing facts with procedures and habits, and much of it was
-> low value. The extractor now walks the runbook instead (see "The extractor: walking the runbook").
-> The layers below still describe where the pipeline ends up; how findings from the walks become the
-> digital runbook, corrections and guardrails is an open question for the curator.
+This is the target the pipeline builds towards. The walks and the virtual runbook (below) are the first
+stages; rules and guardrails are proposed from the virtual runbook later.
 
-Write small rules. Attach them to runbooks. Brief the agent with what applies now. Enforce the
-"never" rules in code.
-
-1. **Small rules are what you collect and approve.** Each rule is one thing the team does, small
-   enough to trace to its evidence, confirm or reject, own and version on its own.
+1. **Small rules are what people approve.** Each rule is one thing the team does, small enough to trace
+   to its evidence, confirm or reject, own and version on its own.
 2. **Runbooks are the procedures rules attach to.** A runbook is the step-by-step procedure for one
-   kind of incident, as SREs already use the word. A rule can attach to steps in any number of
-   runbooks, or to none, meaning it applies in every incident. A rule is written once; every runbook
-   it attaches to picks up a change.
-3. **A briefing is what the agent receives.** At each decision point the agent is handed a briefing
-   compiled from the runbooks and rules: the step it is on and the rules that apply to this incident
-   at this moment. "Briefing" names the content, not how it is delivered (prompt text, a tool the
-   agent calls, or a structured feed).
-4. **Guardrails are the rules marked "never".** Code checks every action an agent proposes against
-   them and blocks a match, whatever the agent decided. They do not depend on the briefing.
+   kind of incident. A rule can attach to steps in any number of runbooks, or to none, meaning it
+   applies in every incident.
+3. **A briefing is what the agent receives:** at each decision point, the step it is on and the rules
+   that apply now. "Briefing" names the content, not how it is delivered.
+4. **Guardrails are the rules marked "never".** Code checks every action an agent proposes against them
+   and blocks a match, whatever the agent decided.
 
 ### The fields of a rule
 
@@ -44,7 +36,7 @@ Write small rules. Attach them to runbooks. Brief the agent with what applies no
 | When it applies | The conditions under which the rule holds | During the settlement window, 16:00 to 17:30 Eastern. |
 | When it doesn't | The exceptions and boundaries | Outside the window, fail over as the runbook says. |
 | Why | The reason, if anyone has given one | A failover mid-settlement can strand in-flight payments. |
-| Attaches to | The runbook steps the rule belongs to: any number, or none for a rule that applies in every incident | Connection exhaustion runbook, step 5 (degraded primary); failover drill runbook, step 2. |
+| Attaches to | The runbook steps the rule belongs to, or none for a rule that applies in every incident | Connection exhaustion runbook, step 5 (degraded primary). |
 | Kind | `guidance` (advice) or `guardrail` (must never be broken; enforced in code) | Guardrail. |
 | Check | For a guardrail only: the action, target and conditions code blocks | Block `failover_database` on `payments-db`, 16:00 to 17:30 Eastern. |
 | Evidence | Where the rule comes from, each item quoted and linked to its source | Said in chat at INC-004 and INC-009. |
@@ -52,685 +44,556 @@ Write small rules. Attach them to runbooks. Brief the agent with what applies no
 | Status | Proposed, confirmed, rejected or retired | |
 | Version | Changes over time, with who changed what and why | |
 
-## Step one: the test data set
+## How an incident plays out (first flow)
 
-The extractor's job is to find the rules. To judge how well it does, we need something to compare its
-output against: an answer key, used only for scoring and never shown to the extractor.
+An incident's record is spread across several tools. Before linking those records into one incident,
+or comparing incidents, we describe how an incident moves through them. This is the first flow:
+**ITSI, ServiceNow, PagerDuty and Slack**, a common enterprise pattern (monitoring, then a ticket, then
+paging, then a chat channel) in which every link is a documented integration. Other tool sets get their
+own flow.
 
-1. **The answer key comes from what we put in the data.** Because the data is synthetic, we know which
-   rules it contains. For the first increment the answer key is the five planted items already listed
-   in `seed/incidents.yaml`; the extractor's output is scored as found, missed or invented, and on
-   whether "when it applies" and "why" are right. People also read and judge the output directly.
-2. **When the data is enriched,** each new rule is written into the answer key as its evidence is added
-   to the incidents and interviews, so nothing is in the data that the key does not list.
-3. **The agents never see the answer key, enforced by code, not by care (decided).** The walk's agents
-   work from incident data only: the alert, the timeline, the chat, the telemetry, the incident's id,
-   title, times and service, the runbook, the catalog and the team file. They never read the answer key:
-   - `decisions.json`: the test harness's decision points, its expected actions and the judge's notes;
-   - the cause;
-   - the telemetry facts the records were generated from;
-   - the summary in `meta.json`;
-   - the planted items and key messages in `seed/incidents.yaml`.
+| Stage | What happens | Where it is recorded | What it carries |
+| --- | --- | --- | --- |
+| 1. Detect | Monitoring sees a KPI go bad | **ITSI**: episode | Time, service or CI, KPI |
+| 2. Open | The episode opens the ticket and links to it | **ServiceNow**: incident ticket | Ticket number, CI from the CMDB, the episode id |
+| 3. Declare | The ticket triggers the page; on-call is paged | **PagerDuty**: incident, linked to the ticket | PagerDuty incident number, the ticket number |
+| 4. Work | PagerDuty opens the incident channel; diagnosis, decisions, actions | **Slack** channel, and changes made in other tools | Channel (named by incident number), people, times |
+| 5. Resolve | Impact ends, the episode closes, the ticket and the page resolve | ITSI, ServiceNow, PagerDuty | Times, resolution notes |
+| 6. Review | Postmortem and follow-up tickets | A document; follow-ups in ServiceNow | Links back to the ticket |
 
-   **How it's enforced:**
-   - **The walk reads incident data through its own loader,** which opens only the incident-data files.
-     A guard test fails if the loader opens `decisions.json`, or if any answer-key value appears in the
-     text the walk sends to the model.
-   - **No "team record" decision entries.** Before this, the walk's record carried one per harness
-     decision ("act decision: ask_approval treasury-ops").
-   - **No "incident review" entries made from the judge's skip notes.** Those were the only source of
-     INC-004's "escalation was late". A finding the record itself does not show is not the walk's to
-     know. A real incident review, when the data has one, is incident data like the chat.
-   - **Scoring against the answer key is done last, by a separate scorer, on frozen walks.** While the
-     prompts and code are tuned, walks are judged on their own terms (does the cited entry support each
-     claim; are runs consistent), never against the expected outcomes.
-   - **The older screens** (Replay, Evaluate, Cards, Scorecard, Extractor v1) belong to the first build
-     and still read the key; they are not agents of this pipeline.
+**How the records link.** One chain links everything by id:
+**ITSI episode ↔ ServiceNow ticket ↔ PagerDuty incident → Slack channel.**
+- The episode opens the ticket and the two carry each other's id.
+- The ticket triggers the PagerDuty incident, and the two stay linked, so there is only ever one ticket.
+- PagerDuty opens the Slack channel, named by its incident number.
+- **The ServiceNow ticket number is the key** that joins them. Linking is code following ids, not
+  matching.
+- **When a link is missing** (a ticket raised by hand, a page sent outside the flow), code falls back to
+  records in the same time window naming the same CI or service, and a person confirms. A model is not
+  needed for linking.
 
-**Scenario.** Keep the current one: database connections running out on a payments service, with its
-small world of four services, three databases and five teams.
+How each tool is configured to write these ids (field mappings, plans) is an implementation detail,
+out of scope for the demo.
 
-**Simple first, enrich later.** The first data set is the smallest one that tests the whole path end
-to end, from sources to rules to briefing to guardrail. Enriching it comes after that works. Even the
-minimal set keeps a small world but several incidents: each target rule appears in at least two
-incidents, has at least one incident where it does not apply, and a separate set of incidents is kept
-hidden for testing.
+**The demo data against this flow.** Each demo incident is already one folder, so linking is done:
 
-**Forms of team knowledge.** Real knowledge shows up in different forms, from easiest to hardest to
-extract:
+| Demo file | Stands for |
+| --- | --- |
+| `alert.json` | The ITSI episode (stage 1) |
+| `telemetry.json` | ITSI KPI values over the incident |
+| `chat.jsonl` | The Slack channel (stages 4 and 5) |
+| `timeline.json` | The PagerDuty timeline and ServiceNow work notes |
+| `ticket.json` | The ServiceNow incident record and its disposition: number, priority, CI, assignment group, who resolved it, close code, close notes, the problem and change records it links |
+| `meta.json` (id, title, times, service) | The ServiceNow ticket's header |
+| `catalog.json` | The CMDB |
+| `runbook.md` | The runbook the team had |
+
+## Ingest: replaying flows into the lake
+
+Ingest runs once per incident; everything after it works from the lake.
+
+1. **Find the incidents (code).** List the ServiceNow tickets and keep those that opened an incident
+   response: a ticket with a linked PagerDuty incident. A ticket that paged nobody is not an incident.
+   (A page sent without a ticket is missed in this flow.)
+2. **Follow the ids to the other systems (code).** The ticket gives the ITSI episode and the PagerDuty
+   incident; PagerDuty gives its timeline and the Slack channel; ITSI gives the KPI values over the
+   incident's window. Add a snapshot of the CMDB entries for the CIs involved, as of the incident.
+3. **Package and tag (code, and one model call).**
+   - **One package per incident in the lake, keyed by the ticket number.** Every record keeps its
+     source, its original id and when it was fetched, so every line cited later traces back to a real
+     system.
+   - **The tag:** a **trigger statement** written by a model (Claude Haiku 5.5, one call) to a fixed
+     template (what fired and what was observed, the kind of asset, which signals moved, the early
+     symptoms; no cause, no fix, no people), and its vector (all-MiniLM-L6-v2 through fastembed, local,
+     no outside service), stored with the package.
+4. **The basis for the virtual runbook.** A similarity search over the tags proposes a set of
+   incidents; a person confirms it; the virtual runbook is built from those packages.
+
+**Runbooks are kept separate from incidents.** A runbook belongs to the team, not to an incident, and has
+versions. Runbooks are stored apart in the lake, each version kept.
+- **The runbooks an incident used fall out of its record:** a runbook linked from the PagerDuty
+  incident or service, a knowledge article attached to the ServiceNow ticket, or a link or mention in
+  the Slack channel. Ingest records them on the package as references (which runbook, which version,
+  and the entry that shows it), never assumed.
+- **A runbook is used only at the end,** by the judge, to compare against the virtual runbook. Building
+  the virtual runbook never reads it.
+- **Runbooks are searchable by vector.** Each runbook version gets a trigger statement written to the
+  same template as the incidents' (what it is for, the kind of asset, the signals, the symptoms; one
+  model call per version) and its vector, so runbooks and incidents compare directly. The search is used:
+  - **at judging,** to choose the runbooks to compare the virtual runbook against: those the incidents
+    referenced, and any other that fits its trigger (a better-fitting runbook the team never used is a
+    finding in itself);
+  - **maybe later, for live briefings,** to find the runbook for a new incident.
+  
+  It is **not used at ingest:** an incident's package records only the runbooks its record shows, never
+  a suggested one.
+
+**The package holds only what is known from the incident's own records:** the ITSI episode, the Slack
+channel, the timeline (PagerDuty and ServiceNow work notes) and the ServiceNow ticket with its
+disposition. Ingest makes no extra calls (no KPI history, no CMDB lookup). Signals come from what the
+records state; checking the team's statements against the CMDB is a later, separate step.
+
+**The demo's ServiceNow tickets** (`ticket.json`) were added once by `scripts/gen_tickets.py`: each
+written from that incident's own episode, timeline and chat only (never the answer key, the generator's
+summary, the runbook or the seed), with numbers, ids and times set by code and the close notes drafted
+by a model as the resolving engineer would write them.
+
+**The demo against ingest.** The demo's incident folders already sit in the lake as packages, so steps 1
+and 2 are done for us; step 3's tag is what is built. Each folder holds a copy of the runbook; ingest
+moves it out to the runbook store. Connectors to the real tools come later.
+
+## The test data set
+
+**Scenario.** Database connections running out on a payments service, in a small world of four
+services, three databases and five teams. Twelve working incidents (INC-001 to INC-012); a further set
+is held back for testing and never walked during development.
+
+**Simple first, enrich later.** The data set is the smallest one that tests the whole path end to end.
+Each target rule appears in at least two incidents and has at least one incident where it does not
+apply.
+
+**Forms of team knowledge,** from easiest to hardest to extract:
 
 1. **Stated outright**, for example in chat: "Don't restart ledger-db-2; it's the primary."
-2. **Only shown by what the team did**, with no reason given: they paged Risk Platform and nobody said
-   why. The rule's "why" stays empty.
-3. **Written down but no longer followed**: the runbook says one thing, the team always does another.
-4. **Disputed**: two people disagree. Lore flags it for a person to settle rather than choosing.
-5. **Known only to a person**: in no record at all; it comes out only if someone is asked, in an
-   interview.
+2. **Only shown by what the team did**, with no reason given. The rule's "why" stays empty.
+3. **Written down but no longer followed**: the runbook says one thing, the team does another.
+4. **Disputed**: two people disagree. Lore flags it for a person to settle.
+5. **Known only to a person**: in no record; it comes out only in an interview.
 
-The minimal data set covers forms 1, 2 and 5, with form 5 as one small interview input. Forms 3 and 4
-come with enrichment.
+The current data covers forms 1, 2 and 5; forms 3 and 4 come with enrichment.
+
+**No answer key.** Anything that can read an answer will be influenced by it, so there is none in the
+lake or the pipeline: no expected decisions, no causes, no summaries written by the data generator.
+Output is judged on its own terms (does the cited evidence support each line), by the runbook judge, and
+by people in the interview.
+- The synthetic data was generated from a seed (`seed/incidents.yaml`, naming the rules planted in it).
+  The seed stays in git as the record of how the data was made; nothing in the pipeline reads it.
+- The incident packages hold only incident data. The loader opens only incident files, and a guard test
+  fails if a package holds anything else.
+- **The held-back incidents** are a list in `data/holdout.yaml`: which incidents are not used yet,
+  nothing about their content.
+- A real incident review, when the data has one, is incident data like the chat.
+- **The first build was removed with the answer key:** its screens (Incidents, Replay, Cards, Evaluate,
+  Limits, Scorecard, Extractor v1) and the code behind them (agent replay against decision points, rule
+  cards, scoring), all of which ran on it.
 
 ## The pipeline: from sources to live artifacts
 
-This stage does the heavy lifting. Its goal is artifacts that are useful in a live incident, holding
-both the written and the unwritten rules, usable by an agent or by a human with a copilot, with
-guardrails any agent can call. It is built simply and in increments.
+The goal is artifacts useful in a live incident, holding both the written and the unwritten rules,
+usable by an agent or by a human with a copilot, with guardrails any agent can call. Built simply and in
+increments.
 
 ### The artifacts
 
-1. **The runbook walks.** For each past incident, the runbook the team used, walked step by step:
-   where the team followed it, skipped it, did something different, or did something it does not
-   cover, with the decisions made and the fix that resolved the incident. The base everything else
-   is built from.
-2. **The digital runbook.** The team's procedure rewritten with the unwritten rules woven in at the
-   right steps, including steps the old runbook never had. Readable by a person and loadable by an
-   agent.
-3. **The briefing.** For a live incident: what applies right now at this step, and why. A short read
-   for a human on call, or context for an agent.
+1. **The runbook walks.** For each past incident, the runbook the team used, walked step by step: where
+   the team followed it, skipped it, did something different, or did something it does not cover, with
+   the reasons, the fix and the outcome. The base everything else is built from.
+2. **The virtual runbook.** One per runbook: the team's procedure as practised across all its walks,
+   with branches where practice diverges, steps the runbook does not have, and guardrail candidates.
+3. **The briefing.** For a live incident: what applies right now at this step, and why.
 4. **The guardrail service.** A check any agent calls before it acts ("may I fail over payments-db
    now?"), answering allow or block with the rule behind the answer.
 
-### The agents
+### The stages
 
-One to n agents, each with one job:
-
-| Agent | Does | Produces |
+| Stage | Does | Produces |
 | --- | --- | --- |
-| **Extractor** | Walks the runbook the team used, one incident at a time, step by step, and documents where the team followed it, differed from it or went beyond it, the decisions made and the fix applied. | One runbook walk per incident, with evidence |
-| **Curator** | Works across the walks: for each runbook step, gathers what the team did in every incident, finds the patterns and their boundaries, collects corrections to the records, flags contradictions, drafts the checks for guardrails. | Proposed changes to the runbook, corrections and guardrails |
-| **Runbook writer** | Rewrites the runbook with the rules woven in at the right steps. | The digital runbook |
+| **Walk** | Walks the runbook the team used, one incident at a time, step by step. | One walk per incident, with evidence |
+| **Virtual runbook** | Consolidates every walk on a runbook: patterns, branches and their boundaries, new steps, guardrail candidates, runbook issues, corrections. | One virtual runbook per runbook |
+| **Interview and review** | People who did the work confirm, correct or reject what the virtual runbook says. | Confirmed practice |
+| **Rules and guardrails** | Proposes rules from confirmed practice, at the bar below. | The rule set, guardrails |
 | **Briefer** | At live time, reads the situation and selects what applies. | The briefing |
 
-The guardrail service is code, not an agent, so it cannot be talked out of a block.
+The guardrail service is code, not an agent, so it cannot be talked out of a block. Nothing a model
+proposes is in force until a person approves it.
 
-**People approve twice:** the rule set, then the digital runbook. Nothing an agent proposes is in
-force until a person approves it.
+**Traceability.** Every line of every artifact cites where it came from, down to the record entry.
 
-**Traceability.** Agents may write the runbook and the briefings, as long as every line cites the rule
-it came from, and every rule cites its evidence.
+**Rules come from what the team did,** not from where an agent went wrong, so the rule set does not
+change with the agent tested. The walk sees each incident in full, including what happened after each
+decision. The time cut applies only when agents are tested.
 
-**Rules come from what the team did,** not from where an agent went wrong, so the rule set holds the
-team's practice whatever any agent does, and it does not change with the agent tested. The extractor
-sees each incident in full, including what happened after each decision, because it learns from the
-outcome. The time cut applies only when agents are tested.
+**Agents under test come last.** SRE agents (rebuilt for this, once there is confirmed practice to hold
+them to) are replayed with the time cut, given the briefing and held
+by the guardrails, to check that they now act as the team would. Where one still goes wrong, a rule may
+be missing or unclear.
 
-**Agents under test come last.** SRE agents (Vendor A, Vendor B or anyone's) are replayed with the time
-cut, given the briefing and held by the guardrails, to check that they now act as the team would.
-Where one still goes wrong, a rule may be missing or unclear.
+**Deterministic unless reasoning is needed.** Code gathers, counts, checks and assembles; a model is
+used only where judgement is needed. Every stage states its split.
 
-### The extractor: walking the runbook
+### The walk
 
-The extractor's job is to walk the runbook the team used and document, for one incident, where things
-differ, where decisions were made, and which fixes were applied. It works one incident at a time,
-oldest first, and sees each incident in full.
+One incident at a time, seeing the incident in full. Code does the parts that need no judgement.
 
-**How a walk runs.** Seven steps per incident; code does the parts that need no judgement.
+1. **Pick up the runbook** (code). The runbook as it stood at the incident, split into its numbered
+   steps in the team's own wording, with its version.
+2. **Gather the record** (code). Alert, timeline, chat and telemetry, merged into one stream in time
+   order. **Every entry gets an id** (E-001, E-002, …) with its time, source and author. Models cite
+   entries by id; code looks them up, so attribution comes from the record and cannot be misquoted.
+3. **Reconstruct** (one model call): the trigger and its signals, the roles, the assets, what was
+   failing (symptoms only), contradictions between the evidence and the written records, and **the
+   action log**: every action, with who, when, its kind and **the runbook step it belongs to**.
+4. **Check each runbook step** (one model call per step, in parallel). The step check reports facts;
+   **code decides the verdict** (see "The step's judgement").
+5. **Settle** (code): rules the model is not trusted with (below).
+6. **Outcome** (one model call): signals at recovery, the fix, recovery time, disposition, impact and
+   follow-ups.
 
-1. **Pick up the runbook** (code). The runbook as it stood at the incident is split into its numbered
-   steps, in the team's own wording, with its version.
-2. **Gather the information** (code). Alert, timeline, chat, telemetry, the team's recorded decision
-   at each decision point, incident-review notes and the service catalog, merged into one stream in
-   time order. **Every entry gets an id** (E-001, E-002, …) carrying its time, source and author. The
-   model cites entries by id; code looks them up, so attribution comes from the record and cannot be
-   misquoted.
-3. **Reconstruct what happened** (one model call), before judging any step:
-   - **the situation:** what was failing, what the telemetry shows about each component, deploys,
-     error rates, and where the evidence contradicts a fact in the written records (the catalog says
-     replica, the telemetry shows writes). Corrections to the records come from here;
-   - **the action log:** every action the team took, with who, when and what.
-4. **Check each runbook step** (one model call per step, in order), against the situation and the
-   action log, recording:
+Eight model calls per walk, all Claude Haiku 5.5.
 
-   | Field | What it holds |
-   | --- | --- |
-   | Step | The runbook step, with what it says |
-   | Outcome | Decided by code from the facts the step check reports (see "Second review of the prompts"), by a procedure, condition first: the step's condition **held**, **did not hold** or is **unknown** from the record (a step with no condition held). Did not hold: **checked, not needed** (someone checked), **not applicable** (the record shows it false without a check), **done though not needed** (the team did the step's action anyway). Unknown: **undetermined** if the step was not done; if it was done, judged as if it held. Held: **followed late** (only when a cited entry says it was late), else **followed with an added condition** (done, but only after meeting a condition the runbook does not have: an approval, a wait, a hold, a time window), else **followed**; **partially followed** (the action done in part); **done differently** (a different change took its place); **skipped** (otherwise, including only holds or decisions not to act: those never count as an action in its place) |
-   | What the team did | One sentence: the action, when, and who |
-   | Who | The people involved, by name as the record gives them; code checks every name appears in the record |
-   | Why | The reason someone gave, from a cited entry; otherwise "not given" |
-   | Condition | For a **deliberate** deviation or added condition only: the state of things the team waited out or worked around, starting "while", "until" or "during" (for example "while inside the settlement window"). Never the approval, never the reasoning; those have their own fields. Code keeps it only if it starts that way. Otherwise empty |
-   | Required approval | The team or person whose approval the team waited for, as the record names them, whatever the verdict; otherwise empty |
-   | Deliberate? | For every verdict that departs from the runbook (added condition, late, partial, skipped, done differently, done though not needed), in this order: **mistake** (an incident review, or the person responsible, says it was an error), **deliberate** (a cited entry gives a reason), **unclear**. A reason is given exactly when it is deliberate or a mistake |
-   | Evidence | The one to three entries that prove it, by id; no more |
+**Three runs per incident, majority kept.** A model does not read the same record the same way every
+time (on the twelve incidents, 15 of 72 step verdicts differed between runs). Each incident is walked
+three times, in parallel, and code combines the runs into the incident's walk:
+- **Compared by code:** per runbook step, the verdict; per incident, the disposition. Where two of the
+  three runs agree, that answer is kept, with the run that gave it. Where all three differ, the step is
+  marked **uncertain** and all three answers are shown.
+- **Actions and steps not in the runbook** are matched across runs by the record entries they cite (the
+  entry ids are the same in every run, because code numbers the record). Each carries the number of runs
+  it was found in; one found in only one run is marked uncertain. An action already shown under a step
+  is not shown again elsewhere.
+- **Agreement is not proof:** three runs can repeat the same misreading. The interview is the final
+  check.
+- Every run is kept, and the walk lists all three. While the runs walk, the screen shows run 1 as it
+  builds.
 
-   Code checks every answer: cited ids must exist; "followed" or "done differently" must cite an entry
-   showing the action; a reason counts only if it is in a cited entry.
-5. **Reconcile** (code). Every action in the log is matched to a step. An action no step accounts for
-   becomes **not in the runbook** (for example ending the reporting job's idle sessions); these are
-   where new steps come from. A step judged in a way that contradicts the established situation is
-   flagged.
-6. **Decisions and deviations, with attribution.** The four decisions (triage, diagnose, act,
-   escalate) with time, action and who called them, recorded as a person (named in the record), a
-   team, or unknown, with the evidence, and every deviation with its evidence lines
-   (author, role, time, source) and whether it was deliberate, a mistake or unclear. Only deliberate
-   deviations are evidence of team practice; a mistake is never turned into a rule.
-7. **Fix, outcome and disposition** (one model call): what resolved the incident, when and by whom;
-   whether it worked and how long recovery took; the disposition; follow-ups such as tickets and
-   review findings. The dispositions are defined, so they do not vary between walks:
-   - **resolved:** a cited entry states the cause was fixed, and no open item on the cause remains;
-   - **mitigated:** the impact was removed but the record shows the cause still open (an open ticket, a
-     review finding, a statement that it remains or may recur). A rollback, restart, scale-up or
-     failover is mitigated unless the record says the cause was fixed;
-   - **self-healed:** the impact ended through automation, with no remediation by the team, and the
-     record shows the automation acted;
-   - **monitoring only:** no remediation by people or automation; the team watched it clear;
-   - **ongoing:** the record ends with the impact still present.
+#### The action log
 
-That is eight model calls per incident.
+Each action is **actor → verb → object → result**, with its time and evidence:
+- **actor:** a role from the roles register, with the person's name where the record gives one;
+- **verb:** what was done;
+- **object:** the CI or team it was done to;
+- **result:** what happened, in a few words, from the record.
 
-**The output: the annotated runbook for one incident.** A walk produces two files:
+Each action has a **kind**:
+- **change:** an action on a system, a page, an approval asked for or given, a hold (the team means to
+  act later in this incident), a ticket that assigns work;
+- **no_action:** a decision not to take an action in this incident, including one someone proposes or
+  argues against and the team then does not take;
+- **check:** looking at something;
+- **housekeeping:** acknowledging, assigning roles, recording notes, closing.
 
-- **A working file** (local, on the VM): the record with its entry ids, the reconstruction and the
-  model replies. Kept for debugging and re-runs; not shown by default.
-- **The output**, which is what is saved, what the screen shows, and what the curator reads. It stands
-  on its own: every piece of evidence is resolved to its words, author, role, time and source, with
-  the entry id kept for traceability. It holds:
-  - the incident, the runbook and version walked, the model, when, and status **proposed**;
-  - every runbook step in order: what the runbook says, the outcome, deliberate / mistake / unclear,
-    what happened (who and when), why (the attributed quote, or "not given"), the evidence, and any
-    corrections affecting the step;
-  - the action log in time order, each action with who, when and the step it belongs to (or none);
-  - not in the runbook; corrections to the records; the decisions with who called them;
-  - the fix, whether it worked, recovery time, disposition and follow-ups.
+**Each action belongs to exactly one step, named by the reconstruct pass,** which sees the whole runbook
+and the whole action log at once:
+- a change belongs to the step whose action it is, was done in place of, holds, or asks approval for;
+- a decision not to act belongs to the step whose action it forgoes;
+- a check belongs to the step whose condition it decides or whose action it makes safe to take (a step
+  can hold several conditions, including one inside a clause);
+- housekeeping belongs to no step.
 
-The output is saved **in the lake, beside the incident it came from**
-(`s3://lore-demo/walks/<incident>.json`), so the record and its interpretation live together.
+The step checks do not move actions; they flag an action that looks misplaced, and the screen shows the
+flag.
 
-**On screen** the walk takes the full screen: the output's sections rendered in order (trigger, roles,
-assets, steps with their actions, outcome, runbook issues), with where it is saved shown in the header.
-There is no separate panel for the saved JSON.
+#### The step's judgement
 
-**The output's sections** (agreed: 1 to 8).
+For each part of the step (a step with alternatives, "do A, or B if …", is one part), the step check
+reports: the condition (**held**, **did not hold**, **unknown**, or **none**), whether someone checked
+it, and the action (**done in full**, **in part**, **differently**, or **not done**). For the step as a
+whole: entries calling it late, the **gate** (approval, wait, hold, time window, or none), the entries
+giving a reason, and the entries calling it a mistake.
 
-1. **Trigger.** What told the team something was wrong: the incident's signature, so a later incident
-   can be recognised as "like this one". It records what fired, never why; the cause belongs elsewhere.
-   - **The alert:** its name, source, when it fired, the condition it fired on, and the asset.
-   - **The golden signals at the trigger:** latency, traffic, errors and saturation, each filled with
-     **exactly one** concrete KPI the record has for this service (where the record has several, the one
-     closest to what the alert or the customer sees), so incidents can be compared signal by signal, with the asset, the baseline before the
-     incident, the value at the trigger, the threshold if there is one, and when it first moved.
-   - **What moved first:** the lead indicator, in one line (in INC-004, storage latency, three
-     minutes before the alert).
-   - Every value cites its evidence line. What the record does not show is written as "not in the
-     record", never estimated.
+**Code decides the verdict** from those facts:
 
-   For now the signals are the four golden signals. Later they may go beyond them (service-specific
-   KPIs), but not in this exercise.
+| Condition | Verdict |
+| --- | --- |
+| Did not hold | **done though not needed** (done anyway), else **checked, not needed** (someone checked), else **not applicable** |
+| Unknown | **undetermined** if not done; if done, judged as if it held |
+| Held, or no condition | **followed late** (a cited entry says late), else **followed with an added condition** (done only after a gate the runbook does not have), else **followed**; **partially followed** (done in part); **done differently** (a different change took its place); **skipped** (otherwise) |
 
-2. **Roles.** Who took part, in what capacity. The section is a plain register: role, team, who filled
-   it (as the record gives the name), and an identifier. It does not repeat what anyone did; each
-   action in the walk names the role that carried it out, and that is where the role is used.
-   - **Rules attach to roles, not people.** People are recorded per incident.
-   - **A fixed list of roles,** so they line up across incidents (the SRE on call is whoever
-     acknowledged the page): incident commander, SRE on call,
-     SRE, senior SRE, DBA on call, approver, communications or support, automation, and "other" with
-     a description.
-   - **Teams with no named person** (treasury-ops approved, nobody named) **and automation** (the alert)
-     are included.
-   - **Identifier:** the record has none yet, so it is "not available". Identifiers will be mocked up
-     when the demo data is enriched.
+With several parts, only the parts that held decide; if none held, the first that applies of done
+though not needed, checked not needed, undetermined, not applicable.
 
-3. **Assets (CIs).** Like roles, a plain registry, used by reference: each action and step in the walk
-   names the CI it acts on or concerns, and that is where the asset is used. The registry does not say
-   what happened to an asset.
-   - **Each entry:** the CI id, its type (service, database, job), and what the catalog records for it
-     (role, owner).
-   - **The CI id is the catalog name** for now; real CMDB ids will be mocked up when the demo data is
-     enriched.
-   - **Only assets the incident's record names** are in the registry; the catalog's other entries are
-     not. Code checks every entry's name appears in the record.
-   - **Assets the incident involves but the catalog does not list** (such as payments-db-standby) are
-     in the registry, marked "not in the catalog": a CMDB gap worth recording.
-   - **Corrections** (the catalog states a fact wrongly, such as ledger-db-2's role) are recorded where
-     the walk shows the evidence, referencing the CI, not in the registry.
+The other fields of a step:
 
-4. **Steps: actions in nouns and verbs.** Each step is a list of actions, and each action is
-   **actor → verb → object → result**:
-   - **actor:** the role from the roles registry (a person, a team or a system), with the person's
-     name as recorded where there is one;
-   - **verb:** what was done;
-   - **object:** the CI or team it was done to, from the registries;
-   - **result:** what happened, in a few words, from the record.
+| Field | What it holds |
+| --- | --- |
+| Deliberate? | For a verdict that departs from the runbook: **mistake** (an incident review or the person responsible says it was an error), else **deliberate** (an entry at or before the decision, by someone in the incident, gives a reason), else **unclear** |
+| Why | The reason in one sentence, with the attributed quote |
+| Condition | For a deliberate departure only: the state the team waited out or worked around, starting "while", "until" or "during". Never the approval or the reasoning. Code keeps it only if it starts that way |
+| Required approval | Who the team waited for, as the record names them |
+| Runbook issue | One of: the step is wrong (only with a contradiction on this step), out of order, or missing a condition the team applied |
+| Evidence | One to three entry ids |
 
-   Above each step's actions sits **one line of judgement**: the verdict (followed, followed with an
-   added condition, late, skipped, done differently, not applicable, checked and not needed),
-   deliberate / mistake / unclear, the condition, the approval, and the reason as an attributed quote.
-   For example: *followed with an added condition · deliberate · inside the settlement window · needs
-   treasury-ops · Priya: "No failover until treasury ops says so."* A step that was not carried out
-   has its line of judgement and no actions.
+**Settle rules (code):**
+- a step that did not apply (not applicable, checked not needed, undetermined) keeps only its checks;
+- done differently with no change under the step is skipped (a hold or a decision not to act is never
+  an action in its place);
+- a step followed with an added condition gets the runbook issue that the runbook lacks that condition;
+- a step's time is its earliest change or decision not to act, else its earliest check; a step nobody
+  needed to check has no time.
 
-   Example, INC-004 step 5:
+Code also checks every answer: cited ids exist; a verdict that says something was done cites evidence;
+names appear in the record; a correction's quote appears word for word in the catalog or runbook.
 
-   | Actor | Verb | Object | Result |
-   | --- | --- | --- | --- |
-   | SRE (not recorded) | requested approval | treasury-ops | approved at 17:32 |
-   | Approver (treasury-ops) | approved | failover of payments-db | failover released |
-   | SRE on call (Ravi) | failed over | payments-db → payments-db-standby | errors 8% → 0.3% by 17:41 |
+#### The output
 
-5. **Steps in the order they happened.** The steps form one list, in time order, and each step carries
-   its own actions directly beneath it: the step, its line of judgement, then its actor → verb → object →
-   result actions. There is no separate summary of steps and no separate list of actions.
-   - **Each step is labelled** with its runbook step number, or **"new"** for a step the runbook does not
-     have (with a short name from the extractor).
-   - **A step is placed by when it started.** A step that spans time (the failover, 16:32 to 17:33)
-     stays one step, at its start.
-   - **A decision not to act is a step at the moment it was made** (step 4 skipped at 16:26).
-   - **Runbook steps never touched** (not applicable, never reached) close the same list, in the same
-     format, with their line of judgement and no actions, so every written step is accounted for.
-   - **Each action belongs to exactly one step, named by the reconstruct pass (decided),** which sees
-     the whole runbook and the whole action log at once:
-     - **A change** belongs to the step whose action it is, was done in place of, holds, or asks
-       approval for (a follow-up ping for that approval included).
-     - **A decision not to act** belongs to the step whose action it forgoes.
-     - **A check** belongs to the step it serves (below).
-     - **Housekeeping** belongs to no step.
+A walk keeps **a working file** on the VM (the record with entry ids, the model replies) and saves **the
+output** in the lake beside its incident (`s3://lore-demo/walks/<incident>.json`). The output stands on
+its own: every piece of evidence is resolved to its words, author, time and source, with the entry id
+kept. It records the runbook and version walked, the models, the prompt versions, when, and status
+**proposed**. Its sections:
 
-     The step checks no longer claim actions; they judge each step with its actions already placed.
-     This replaced six separate claims that could not see each other, and the code that settled them
-     (closest in time, then wording, then evidence; the follow-up-to-a-team rule; the fallback that
-     matched a decision not to act to a step by shared words). With the answer key gone, those claims
-     put INC-004's failover under the pool step. A change or decision not to act that belongs to no
-     step is a new step. **A step that did not apply** (not applicable, or checked and not needed) **keeps only
-     its checks**; any change it claimed goes back to the pool and lands in the step that owns it, or
-     becomes new.
-   - **Two definitions are applied by code:** a step whose own actions change nothing (only decisions
-     not to act, and checks) is **skipped**, not done differently; and the **condition is kept only if it
-     is a state** (starting "while", "until" or "during").
-   - **Incident-review findings are judged by the step check like any other entry,** from the record
-     (the code rule that applied them was removed with the answer key: its findings came from the
-     harness, and it matched "late" inside "latency").
-   - **A check belongs to the step it serves:** the step whose condition it decides, or whose action
-     it shows is safe to take (checking the standby before failing over). A check on what kind of database is
-     saturated decides the read-replica and primary steps; a check on whether some service or job is
-     holding connections (reporting-job sessions, fraud-scoring volume, the recon-batch schedule)
-     decides escalation's "any service found to be leaking connections", so it sits under escalation,
-     not under the read replica because both mention a database. A check that decides no step's
-     condition is investigation. **The reconstruct pass decides this, not the step checks:** it sees the
-     whole runbook at once and names, for each check, the step it serves; code places
-     the check there. (Each step check sees only its own step, and on INC-004 and INC-009 they put the
-     same checks under escalation, read replica or investigation from one run to the next.)
-   - **Actions the runbook does not cover are sorted by kind.** An action that **changes something**
-     (an action on a system, a page, an approval asked for or given, a call such as a hold, a decision
-     not to act, a ticket) becomes a **new** step of its own: a candidate change to the runbook. A
-     **decision not to act** is its own kind of action (alongside change, check and housekeeping), so it
-     is recognised by its label, not by its wording; it belongs to the runbook step it concerns (deciding not to restart the pool
-     belongs to the pool step) and is a new step only when no runbook step concerns it (deciding not
-     to kill long queries). **Routine
-     checks** and **housekeeping** (acknowledging the page, assigning roles, setting monitoring, closing
-     the incident) are not dropped: they are grouped into **one investigation step per phase** (between
-     two of the team's own actions that change something or decide not to: not the harness's decision
-     points, which are the answer key), **labelled by its time** ("Investigation, 16:29") rather
-     than by a phase name, with each check and its result listed beneath as usual. The
-     walk records them; whether a check repeated across incidents belongs in the runbook is the
-     curator's decision.
+1. **Trigger.** What told the team something was wrong, never why: the incident's signature, so a later
+   incident can be recognised as "like this one".
+   - **The alert** (or other trigger: a customer report, a declaration): name, source, when, condition,
+     asset.
+   - **The signals at the trigger:** latency, traffic, errors and saturation, each with **exactly one**
+     KPI on the trigger's asset (else the nearest asset that has one): the baseline, the value at the
+     trigger, the threshold if any, and when it first moved.
+   - **What moved first,** in one line.
+   - What the record does not show is "not in the record", never estimated.
+2. **Blast radius of the incident**, placed after the trigger as its mirror: what was hurt (asset,
+   signal, whether the threshold was breached), the business impact the record states, how long (alert
+   to recovery), and what was spared (only assets the record shows checked and normal; code keeps one
+   only if a cited entry names it). Counts the record does not give are never estimated.
+3. **Roles.** A register: role, team, who filled it, an identifier ("not available" until the data has
+   identifiers). Roles come from a fixed list in `seed/team.yaml`, so they line up across incidents;
+   each on-call role goes to the first person to acknowledge its page. Teams with no named person and
+   automation are included. **Rules attach to roles, not people.**
+4. **Assets (CIs).** A register used by reference: CI id (the catalog name for now), type, and what the
+   catalog records (role, owner). Only assets the record names; one the catalog does not list is marked
+   "not in the catalog".
+5. **Steps, in the order they happened**, each with its line of judgement and its actions beneath it:
+   - labelled with its runbook step number, **new** (a change or decision not to act that no runbook
+     step owns: a candidate change to the runbook), or **investigation** (checks and housekeeping that
+     belong to no step, one group per phase between the team's own changes, labelled by time);
+   - placed by its time; runbook steps never touched close the list, so every written step is
+     accounted for;
+   - an action may carry its **blast radius**: what it could break, only when someone in the record
+     states the risk.
+6. **Outcome**, in the same terms as the trigger:
+   - **signals at recovery:** the same KPIs on the same assets, at recovery;
+   - **the fix:** the actions that ended the impact, shown as the steps that hold them; **failed
+     attempts**; **fixed by** when automation or an outside team ended it; **worked:** yes, no, or not
+     in the record;
+   - **recovered at:** the earliest time every trigger signal with a later value is back under its
+     threshold (or baseline) and stays there; with no later values, when someone states recovery. Also
+     **alert cleared at** and **declared resolved at**. **Minutes are computed by code** from the
+     trigger, across midnight;
+   - **disposition**, exactly one of: **resolved** (a cited entry says the cause was fixed and nothing
+     on it remains open); **mitigated** (impact removed, cause still open; a rollback, restart,
+     scale-up or failover is mitigated unless the record says the cause was fixed); **self-healed**
+     (automation alone ended it); **monitoring only** (no remediation; the team watched it clear);
+     **ongoing**. Each cites its evidence;
+   - **follow-ups:** only open items the record states (an open ticket, a review finding, a stated
+     intent), each with its owner as "role (name)" matched to the register by code, its CI, and the
+     entry that states it. Anything else is the model's own recommendation and is dropped.
+7. **Runbook issues:** findings about the procedure (a step wrong, out of order, missing a condition),
+   one sentence each, linked to its steps, stating only what the record shows.
+8. **Corrections to the records:** only facts the catalog or runbook state wrongly (the catalog lists
+   ledger-db-2 as a read replica; it is the primary), quoted word for word, checked by code, and linked
+   to the step they affect. The team's practice is never a correction.
 
-   INC-004 as it ran: recent deploy (step 2, 16:21) · triage (step 1, 16:24) · primary, skipped (step 4,
-   16:26) · degraded primary, followed with an added condition (step 5, 16:32 to 17:33) · ticket to the
-   storage provider (new, 16:49) · escalation, late (step 6, 16:50) · then read replica, not applicable
-   (step 3, never touched).
+**Brief by design.** Every finding is one sentence and cites at most three entries.
 
-6. **Outcome.** How it ended, in the same terms as how it started.
-   - **The signals at recovery,** mirroring the trigger: the same golden signals and their values once
-     the incident was over (in INC-004, errors 8% → 0.3% at 17:41), each with its evidence.
-   - **The fix,** as the actions that ended the impact (several are allowed), shown as the steps that
-     hold them, not described a second time; **failed attempts** (fixes tried that the record shows
-     did not work); and **fixed by**, when automation or a team outside the action log ended it.
-     **Worked:** yes, no, or not in the record (no values after the fix).
-   - **Recovery time:** **recovered at** is the earliest time by which every trigger signal the record
-     gives a value for after the fix is back under its threshold (or at baseline if none); a signal the
-     record never shows again does not hold recovery back, and with none shown, it is when someone
-     states recovery (requiring every signal left INC-004 with no recovery time: its record shows only
-     the error rate after the failover); **alert cleared at** and **declared resolved
-     at** when the record has them. The **minutes are computed by code** from the trigger (the alert,
-     or the first report or declaration) to recovery, across midnight (INC-004: 81 minutes).
-   - **Disposition:** resolved, mitigated, self-healed, monitoring only or ongoing, as defined above.
-   - **Follow-ups:** open items **the record states** (a ticket opened and not shown closed, a review
-     finding, a stated intent to act later), each with its owner (a role from the register, else a
-     team as the record names it, else not in the record) and the CI it concerns, or none for a
-     process item (INC-004: the storage ticket · SRE on call · payments-db). A runbook issue is not a
-     follow-up unless the record states it as an open item.
-     Each must cite an entry that states it; anything else is the model's own recommendation and is
-     dropped.
+**Example, INC-004 against runbook v7:** read replica checked, not needed · recent deploy checked, not
+needed · triage partially followed (a known misreading: the walk splits "SEV2, or SEV1 if …" into two
+parts) · argued against restarting the payments-api pool (new) · primary skipped, deliberate (the
+database, not the pool, was the bottleneck) · argued against killing long queries (new) · degraded
+primary followed with an added condition (while inside the settlement window, needs treasury-ops: "No
+failover until treasury ops says so") · ticket to the storage provider (new) · escalation followed.
+Disposition mitigated: the storage ticket is still open.
 
-7. **Runbook issues.** Findings about the procedure itself, as defined above, each pointing to the
-   steps involved (INC-004: step 4 also matches a degraded primary; step 5 lacks the treasury
-   condition).
+**On screen** the walk takes the full screen, its sections in order, with where it is saved in the
+header.
 
-8. **Blast radius**, in two parts, both from the record only:
-   - **The incident's blast radius**, a short section placed after the trigger as its mirror: what was
-     hurt and how (assets impacted, with the signal that shows it, such as payment errors at 8% on
-     payments-api), the business impact the record states (customers seeing failed card payments), how
-     long the impact lasted (from the alert to recovery), and what was spared (assets the record shows
-     unaffected, such as the read replica). Counts the record does not give (customers, transactions,
-     money) are "not in the record", never estimated.
-   - **An action's blast radius**, an optional field on an action: what the action could break if taken,
-     filled only when someone in the record states the risk (Priya: a failover now "can strand
-     in-flight settlements"), never inferred. It is the reason a step needs an approval or a guardrail,
-     and what a briefing will use to explain that reason to an agent.
+#### The prompts and the team's lists
 
-**Corrections to the records** are only facts the written sources state wrongly about the systems or
-the people, such as the catalog listing ledger-db-2 as a read replica when it is the primary. The
-team's judgement or practice is never a correction: it belongs in the step's outcome, condition and
-reason. What the record "says" must be quoted word for word from the catalog or the runbook, and code
-checks it; a correction whose quote is not in the record is dropped. Each correction is linked to the
-step it affects (here, step 3 must not be applied).
+- **The prompts are Markdown files,** one per call: `engine/lore/prompts/walk/` (`common.md`,
+  `reconstruct.md`, `step.md`, `outcome.md`) and `engine/lore/prompts/virtual/`. They are read fresh for
+  every call, and are the source of truth for the wording; this document does not repeat them. Rules
+  shared by every call (cite ids, never invent, empty values, length) are stated once, in `common.md`.
+- **The team's lists are data,** in `seed/team.yaml`: roles, signals and asset types. Prompts name them
+  by placeholder (`{roles}`, `{signals}`) and the reply schemas take their allowed values from the same
+  file. Another team means another `team.yaml`, not a code change.
+- **Reply schemas and code rules stay in code:** a schema is a contract with the code that reads it.
+  Structured outputs allow few nullable fields, so empty strings stand in for "none".
+- **Every walk records a short hash of each prompt,** so two walks can be compared knowing whether the
+  prompts changed. The reply cache is keyed on the prompt text.
+- **Two tests guard them:** every placeholder is filled; and a lint fails if a prompt contains words from
+  the test incidents (payments, treasury, failover, people's names, ...). Domain knowledge comes from
+  the runbook, the catalog and the team file, never from a prompt. **No fitting to the dev incidents:**
+  prompts and code use definitions, not examples from INC-001 to INC-012.
+- The prompts have had two independent reviews (`docs/review/walk-prompts-review-pack.md`).
 
-**Runbook issues** are findings about the procedure itself: a step that is wrong, in the wrong order,
-or missing a condition. They state only what the record shows about the step, never a further
-recommendation the record does not support. For example, a degraded primary is still a primary, so steps 4 and 5 both
-apply, and step 4 (raise the pool) would make things worse. Each issue is one sentence, linked to the
-steps involved, with its evidence. They are kept apart from corrections, which are only about facts.
+**Later, for the walk:**
+- the step given as separate fields (number, condition, action), which needs the runbook parser fixed;
+- full timestamps for incidents that cross midnight;
+- schema extras: a list of triggers, signals per service, risks stated about actions never taken,
+  evidence ids on assets.
 
-**Attribution is explicit.** Calling a decision and carrying it out are different acts, so each
-decision records both: **called by** (who made the call, from the record) and **carried out by** (who
-did it, from the matching entry in the action log). Each is a person, a team or "not recorded". When
-they differ, both are shown; one is never filled in from the other.
+**Decided against:**
+- the output schema or field names written into a prompt (structured outputs enforce them from code,
+  and two copies would drift);
+- worked examples, from the test incidents or other domains (definitions instead);
+- an "incident context" section in a prompt (fitted hints by another door);
+- merging near-duplicate actions by wording (the hold rule fixes duplicates at the source).
 
-**Brief by design.** Every finding is one sentence and cites at most three entries, because the output
-is read during live incidents and merged by the curator.
+### The virtual runbook
 
-For example, INC-004 walked against runbook v7: step 1 followed (SEV1 at 16:24); step 2 checked, not
-needed (no deploys); step 3 not applicable (payments-db is a primary); step 4 skipped, with a reason
-(the queries were slow, not the pool too small); step 5 done differently (held the failover and asked
-treasury-ops first, because "We're inside the settlement window. No failover until treasury ops says
-so."); step 6 followed late, a mistake (the review found the DBA was paged 25 minutes late); step 5's
-deviation is deliberate (Priya gave the reason); not in the runbook: a ticket opened with the storage
-provider; fix: failover after approval at 17:34 by the DBA on call, recovered at 17:41; disposition:
-mitigated (the storage ticket is still open).
+The virtual runbook is the team's procedure as practised: one per runbook (whatever its version), built
+from the walks of every incident that used it. It has **the same shape as a walk** (trigger, blast
+radius, roles, assets, steps, outcome, runbook issues), **consolidated and genericized**: roles not
+names, the order of steps not clock times, states ("while the window is open") not times, and typical
+ranges ("3 to 8 minutes after the alert") not single values.
 
-The extractor stays per incident. Merging the walks into one picture per step, with patterns and
-boundaries, is the curator's job.
+**1. Built in three stages:**
+1. **Gather and package** (code): every combined walk on the runbook, sliced per runbook step (each
+   incident's verdict, facts, condition, approval, reason, actions, doubts, and as context what it did
+   that the runbook does not have), plus one slice of the steps the runbook does not have.
+2. **Three passes** (Claude Sonnet 5.5): each pass reads the package and, per slice, groups the incidents
+   into branches, names the separating states, words the generic lines, clusters the new steps and
+   proposes guardrail candidates. Code combines the three passes (point 4).
+3. **The runbook judge** (Claude Opus 5.5, once): reviews the combined virtual runbook against its
+   evidence and marks every line (point 7).
 
-#### Where the prompts and the team's lists live (decided)
+**2. No threshold.** A practice seen in one incident goes in, and so does one seen in n. What makes that
+safe is that **every line carries its count and the incidents it came from** ("9 of 12", "2 of 2 where
+the window was open"), with evidence a click away. A single sighting shows as a single sighting.
 
-- **The prompts are Markdown files,** one per call, in `engine/lore/prompts/walk/` (`common.md`,
-  `reconstruct.md`, `step.md`, `outcome.md`). They are prose: read, edited and reviewed as documents, and
-  a diff shows only the wording that changed. Not YAML, which is poor for long prose.
-- **The team's own lists are data, in a per-team YAML file** (`seed/team.yaml`): the roles, the
-  signals and the asset types. The prompts name them by placeholder (`{signals}`) and the walk fills
-  them in at run time, and the reply schemas take their allowed values from the same file. Pointing the
-  walk at another team means another `team.yaml`, not an edit to a prompt or to code.
-- **The reply schemas and the code rules stay in code:** a schema is a contract with the code that
-  reads the reply, so changing a field means changing code anyway.
-- **Every walk records which prompts made it:** a short hash of each prompt file is saved with the
-  walk, so two walks can be compared knowing whether the prompts changed between them. The reply cache
-  is keyed on the prompt text, so editing a prompt forces fresh calls.
-- **Two tests guard them:** every placeholder in a prompt is filled; and a lint lists words from the
-  test incidents (payments, treasury, failover, settlement, ...) that appear in a prompt, so that
-  domain knowledge comes from the runbook, the catalog and the team file, never from the prompt. The
-  lint passes since the three prompts were tuned, and has to keep passing.
+**3. Branches wherever practice diverges.** Under each runbook step, the incidents are split into
+branches where the team did different things, each keyed by the state that separates it ("while the
+window is open", "when the cause is a recent change"), with what was done, its count, its incidents and
+its evidence. Every incident that used the step is in exactly one branch. Code labels each branch from
+its incidents' verdicts: **as written**, **departure**, **not needed** (the step's condition did not
+hold), or **mistake** (a departure an incident review or the person responsible called an error: shown,
+labelled as a mistake, never as practice). Steps the runbook does not have are clustered across
+incidents into generic steps and placed after the runbook step they most often follow.
 
-#### Tuning the reconstruct prompt (decided, from an independent review)
+**4. Combining the three passes (code).** A branch is a set of incidents, so passes are compared without
+a model:
+- **By pairs:** two incidents belong together if at least two of the three passes put them in the same
+  branch. The branches are the groups those pairs form. This tolerates a pass that merges or splits one
+  branch differently.
+- **Agreement:** each branch carries how many passes formed exactly that group. A branch fewer than two
+  passes formed is marked **uncertain**.
+- **Wording** (the as-practised line, each branch's state and practice) comes from the pass that agrees
+  most with the combined branches.
+- **The same rule** groups the steps the runbook does not have (by their items) and matches guardrail
+  candidates and runbook issues across passes (same type, sharing a supporting incident); one only one
+  pass proposed is marked uncertain.
 
-The review's changes, sorted:
+**5. Guardrail candidates.** Hard limits the walks found are marked as candidates for the later
+guardrail stage, which decides them:
+- **"only if"**, from a step done under a gate (an approval, a time window, a hold, a wait), with the
+  state it applies in and who must approve;
+- **"never"**, from a decision not to act and its reasons, or from a departure called a mistake.
 
-- **Wording only, made now in `reconstruct.md`:**
-  - **Generic:** no examples from the test incidents. A check serves the step whose condition it tests
-    or whose action it makes safe to take. A trigger that is not one alert is still a trigger: several
-    alerts (the first one), a customer report, or a person or team declaring it (they are the source).
-    "This service" is the service the alert fired on.
-  - **Conflicts resolved:** a hold or deferral that commits the team to wait is a change; a decision
-    to forgo an action is no_action, including an action someone proposes or argues against that the
-    team then does not take (without that, the first generic run lost every decision not to act: in the
-    record they are arguments, "wouldn't help, db is the bottleneck", not stated decisions).
-  - **Ambiguity removed:**
-    - The KPI tie-break is: the KPI the alert fired on, then the one closest to the customer, then any
-      other.
-    - "First moved" is the first entry whose recorded value departs from the recorded baseline.
-    - The lead indicator says "tied" or "unknown" when it is.
-    - "failing" states symptoms only, no cause.
-    - A contradiction needs observed evidence (system output, logs, metrics); a person asserting it
-      counts only if the record shows it confirmed.
-    - The register has one row per person per role, and with several acknowledgements the SRE on call
-      is the first to acknowledge.
-    - "says" is copied exactly; an action's result is paraphrased in at most 8 words; other text fields
-      are at most 12 words.
-    - "not in the record" for a missing fact, "unknown" only for an action result not shown.
-    - Tied or missing times are ordered by entry id.
-  - **Gaps filled:** the role list is named by placeholder (`{roles}`, like `{signals}`); a signal the
-    record has nothing for is left out instead of filled.
-- **Schema changes, a later step (each touches code and the screen):**
-  - decides_step as a list. A check may then sit under more than one step: checks change nothing, so
-    "one owner per action" applies to the other kinds.
-  - A risks_stated list for risks stated about an action that was never taken.
-  - Evidence ids on assets.
-  - A list of triggers instead of one alert.
-  - Signals per service when several are affected.
-- **Not taken:**
-  - **The output schema written into the prompt:** structured outputs already enforce it from code,
-    and two copies would drift.
-  - **An "incident context" section:** fitted hints by another door.
-  - **Worked examples from other domains:** they steer the model somewhere else instead. Definitions,
-    with at most a short generic example.
-  - **Line ids on the runbook and catalog:** not needed until a correction cites a catalog field.
-  - **A 12-word limit on quotes:** a quote is copied exactly.
+Each carries its count and evidence, and **the incidents that went the other way** (the action done in
+that state without the approval), so the guardrail stage sees the counter-evidence too. Code keeps a
+candidate only if an incident it cites has such a source (a gate, a decision not to act, a mistake) at
+that step.
 
-#### Tuning the step prompt (decided, from an independent review)
+**6. Uncertain marks** come from three places, kept apart: the walks' runs disagreed on the incident's
+step, the walk itself was unsure (undetermined, an action flagged as possibly misplaced), or the passes
+disagreed on the branch. Uncertain lines are kept, labelled, and become questions for the interview.
 
-- **Made now:**
-  - **Generic:** no examples from the test incidents (pool, settlement window, treasury-ops); the
-    general rules they stood in for are stated instead.
-  - **The verdict is decided by a procedure,** condition status first (see the Outcome row of the
-    step table), with three new verdicts:
-    - **partially followed:** the step's action done in part. A step that gives alternatives ("declare
-      SEV2; SEV1 if ...") has one action, and doing the alternative that fits is doing it in full.
-      (Without this, the first run judged a correct SEV1 declaration as partial.)
-    - **done though not needed:** the condition did not hold but the team did the step anyway;
-    - **undetermined:** the record cannot settle the condition and the step was not done.
-  - **Field rules:**
-    - deliberate has a precedence: mistake, then deliberate, then unclear. A mistake also counts when
-      the person responsible says so, not only a review.
-    - The condition is the circumstance, never the approval.
-    - The approval is set whenever the team waited for one.
-    - runbook_issue is one of three findings (the step is wrong, out of order, or missing a
-      condition).
-    - The evidence includes the entry that settles the condition and the entry showing what the team
-      did.
-  - **Inputs:**
-    - The action log given to the step check now carries each action's kind.
-    - The stage-one contradictions are given too.
-    - The step check lists only the changes and decisions not to act that belong to it. Checks are
-      already placed by the reconstruct pass.
-    - A step's time, once ownership is settled, is when the team acted on it: its earliest change or
-      decision not to act, else its earliest check. A step nobody needed to check has no time and goes
-      last. (Its earliest check alone put a step before the action it was about.)
-  - **runbook_issue for a step followed with an added condition is set by code** when the model leaves
-    it empty: it follows from the verdict.
-- **Later:**
-  - **The step given as separate fields** (number, condition, action) needs the runbook parser fixed
-    first.
-  - **One pass that names the step for every action, not only checks:** done, see "Each action
-    belongs to exactly one step".
-  - **Full timestamps** for incidents that cross midnight.
-- **Not taken:**
-  - **The JSON schema in the prompt:** enforced from code.
-  - **A worked example per verdict from other domains:** added only if a held-out test shows the
-    procedure misapplied.
-  - **"required_approval also set when late":** being late is not waiting for an approval.
+**7. The runbook judge reviews and marks; it does not rewrite.** Opus reads every line of the combined
+virtual runbook (each step's as-practised line, branches, guardrail candidates, runbook issues, new
+steps) with the walk facts and evidence behind it, and marks each **supported** (the evidence shows
+it), **weak** (thin or overstated) or **wrong** (the evidence contradicts it), with a reason and the
+evidence it relied on. Code checks every line was judged and every cited entry exists. Lines marked
+weak or wrong are flagged on screen and become interview questions. A judge that rewrote would be a
+single reading with nothing to compare it against.
 
-#### Tuning the outcome prompt (decided, from an independent review)
+**8. Traceability.** A **"built from" header** lists the walks used: each incident, its runs, when they
+were walked, the models and the prompt versions, and the build's own models, passes and prompt
+versions. A **build history** gets one entry per rebuild: when, which walks were added, replaced or
+removed, and what changed (counts per step and branch, candidates, judge marks), computed by code.
 
-- **Made now:**
-  - **Inputs stated:** the record, the action log with kinds, the trigger signals (KPI, asset,
-    baseline, threshold), the role register and asset list, and the step verdicts (context only).
-  - **Signals at recovery** reuse the KPI and asset chosen at the trigger; they are not picked again.
-  - **The fix is a list,** with failed attempts and fixed by.
-  - **Worked** is yes, no or not in the record.
-  - **Recovered at, alert cleared at, declared resolved at** are defined; the minutes are computed by
-    code.
-  - **Two more dispositions:** self-healed and ongoing. "Mitigated" is the default for a rollback,
-    restart, scale-up or failover. This also settles the INC-004 contradiction: it is mitigated.
-  - **Impact:**
-    - hurt says whether the threshold was breached;
-    - counts are copied only as the record states them;
-    - spared means checked and normal, never just not mentioned. Code keeps a spared asset only if a
-      cited entry names it, in its text or as its author (a telemetry entry's author is the asset it
-      measures).
-  - **A follow-up's owner** is a role, a team, or not in the record.
-  - **No examples from the test incidents.**
-- **Not taken:**
-  - **null for empty typed fields:** the reply format allows few nullable fields, so empty strings
-    stand in, as elsewhere.
-  - **Dates and time zones in the times:** the walk uses clock times throughout; full timestamps are
-    the later code fix.
-  - **The JSON field names in the prompt:** enforced from code.
-  - **Examples from several domains:** definitions instead.
+**9. Who does what:**
 
-#### Second review of the prompts (decided)
+| Code | Model |
+| --- | --- |
+| Reading the walks; grouping by runbook; packaging the slices | Sonnet × 3: grouping incidents into branches and naming the states |
+| Combining the three passes; agreement and uncertain marks | Sonnet × 3: the generic wording of each step and branch |
+| Counting every line; typical timing of each step; ranges of recovery time | Sonnet × 3: clustering the steps the runbook does not have |
+| Labelling branches from verdicts; placing new steps | Sonnet × 3: wording guardrail candidates and runbook issues |
+| Trigger, roles, assets, blast radius, outcome, corrections: counted and listed | Opus × 1: marking every line supported, weak or wrong |
+| Checking every incident and evidence id a model cites | |
+| The built-from header and the history | |
 
-The reviewer read the review pack (`docs/review/walk-prompts-review-pack.md`) at the current prompt
-versions. It is done in two batches, wording first, so we can see what wording alone buys before code
-takes over the verdict.
+Each pass makes one call per runbook step and one for the steps the runbook does not have, all in
+parallel. Replies are cached on their input, so a rebuild from unchanged walks gives the same virtual
+runbook at no cost.
 
-- **Batch 1, wording:**
-  - **The shared rules are stated once, in `common.md`:** cite ids, never invent, length, and the empty
-    values. "not in the record" goes in a text field; a field the task gives another empty value ("",
-    0, an empty list, a fixed option) takes that value. (Before, the system-level "not in the record"
-    rule collided with every schema's empty values.)
-  - **Reconstruct:**
-    - Each on-call role goes to the first person to acknowledge a page for that role.
-    - **A hold vs a decision not to act:** if the team means to take the action later in this incident
-      (after an approval, a time, a result), it is a hold, a change; if it decides not to take it in this
-      incident, it is a decision not to act. A hold is one action, by the person who called it.
-    - Actions automation took on a system are in the log (actor automation).
-    - Signals on the asset the trigger fired on, else the nearest asset that has a value.
-    - The baseline and "first moved" are defined.
-    - One action per thing done.
-    - Recording what happened or why (notes, cause, summary) is housekeeping; a ticket is a change only
-      when it assigns work.
-    - A step can hold several conditions, including one inside a clause; a check that settles any of
-      them belongs to that step.
-    - A catalog value is quoted as it appears in the JSON.
-    - The register's empty values; "signal", not "golden signal"; the asset is the ci field.
-  - **Step check:**
-    - Branch b) in the right order: done anyway, then checked, then not applicable.
-    - The step's action counts as done only if an action placed under the step does it.
-    - A step with alternatives is read first: its action is the alternative whose condition held.
-    - "deliberate" means an entry at or before the decision, by someone in the incident, says why.
-    - The condition is the state the team waited out or worked around, starting "while", "until" or
-      "during"; never the approval, never the reasoning (that is why).
-    - "The step is wrong" only with a contradiction whose step is this one.
-  - **Outcome:**
-    - "After the fix" is after the last fix action, else after the automation's action, else after the
-      trigger.
-    - Automation alone ending the impact is self-healed, whatever it did.
-    - "worked" follows the same signals as "recovered at".
-    - Signals at recovery are their first values at or after recovered at.
-    - The owner is "role (name)" from the register, else the team, else "not in the record".
-    - The three times are separate bullets, and recovered at holds until the next value.
-    - Text fields are 12 words or fewer.
-    - An action is in at most one of the fix and the failed attempts.
-- **Batch 2, schema and code:**
-  - **The verdict is decided by code from facts the step check reports.** The step check (Haiku) no
-    longer runs the a)–d) procedure. For each part of the step it reports:
-    - its condition: held, did not hold, unknown, or none;
-    - whether someone checked it;
-    - its action: done in full, in part, not done, or done differently.
+**10. On screen: a toggle on the walk screen.** The walk screen switches between **this incident** and
+**the virtual runbook** (all incidents on this incident's runbook). In the virtual view the lines this
+incident contributed to are highlighted; clicking a count lists the incidents behind it, and choosing
+one switches back to that incident's walk at that step. Each line shows its pass agreement and the
+judge's mark. The virtual runbook is rebuilt with a button.
 
-    For the step as a whole it reports: entries calling it late; the gate (approval, wait, hold, time
-    window, or none); the ids giving a reason; the ids calling it a mistake. Code applies the procedure.
-    Haiku is reliable at single facts and less so at nested procedures, and the procedure becomes code
-    that tests cover.
-  - **Steps with several parts** (an escalation step with two triggers):
-    - Each part is judged on its own.
-    - If no part held: done though not needed if any part was done anyway; else checked, not needed if
-      any was checked; else undetermined if any was unknown; else not applicable.
-    - If some parts held: their shared verdict; if some were done and some not, partially followed;
-      else the earliest part's verdict.
-  - **Code sets the step's time;** the step check no longer reports one.
-  - **Evidence for the outcome's decisions:** disposition and recovery each cite their entries.
-  - **The condition is kept only if it starts with "while", "until" or "during",** and only for a
-    deliberate deviation. This replaces trimming to the first clause and removing clauses that name
-    the approval.
-  - **Misplaced actions are flagged, not moved:** the step check lists actions under the step that do
-    not belong there and actions elsewhere that do.
-  - **Follow-up owners are matched to the register in code** and written as "role (name)".
-- **Deferred:** running each step check twice and sending disagreements to Sonnet. Measure the
-  variance after batch 2 first.
-- **Not taken:** merging actions with the same kind, verb and object within a minute. That is a wording
-  heuristic tuned to one duplicate; the hold rule fixes it at the source.
+**11. Storage.** One virtual runbook per runbook, saved next to the walks (in the lake when there is
+one), each rebuild kept as a version.
+
+**Not in the first version** (later stages): deciding the guardrails; interviews; the finer pass (for
+example splitting runbook steps into parts once per runbook); testing on the held-back incidents;
+rebuilding automatically when a walk lands; a side-by-side view against the written runbook;
+consolidating the checks the team made outside any step.
 
 ### The bar for a rule
 
-The curator sorts what it finds across the walks into three levels, and always say which test was
-passed (for example "seen in INC-002 and INC-007" or "stated by Priya"), so a person can disagree with
-the reasoning, not just the result.
+The rules stage sorts what the virtual runbook and the interviews show into three levels, and always
+says which test was passed ("seen in INC-002 and INC-007", "stated by Priya"), so a person can disagree
+with the reasoning, not just the result.
 
 | Level | What gets it there | What happens to it |
 | --- | --- | --- |
 | **Proposed rule** | Seen in at least two incidents; or stated as a rule by someone ("we never…", "always…"); or told to us in an interview | Goes to a person for approval |
-| **Observation** | Noteworthy, but seen once with no rule-like statement | Kept with its evidence and listed for the person, not proposed; becomes a rule if seen again or confirmed by someone |
-| **Noise** | Routine, or clearly one person's habit | Dropped, but counted, so we can see how much was filtered |
+| **Observation** | Noteworthy, but seen once with no rule-like statement | Kept with its evidence, not proposed; becomes a rule if seen again or confirmed |
+| **Noise** | Routine, or clearly one person's habit | Dropped, but counted |
 
-This bar is a starting point, to be judged in action; it now applies to the curator's work across the
-walks, not to the extractor, which records every step of every walk. On the minimal data set the target rule set shows
-whether it is right: target rules that end up as noise mean it is too strict; invented rules mean it is
-too loose.
+The walks and the virtual runbook apply no bar: they record everything, with counts. The bar is a
+starting point, to be judged in action: target rules that end up as noise mean it is too strict;
+invented rules mean it is too loose.
 
 ### Increments
 
-Each increment is testable on its own, against the answer key.
+1. **The walk.** Built; all twelve working incidents walked.
+2. **The virtual runbook.** Being built.
+3. **A finer pass** on the virtual runbook (for example splitting runbook steps into parts).
+4. **Interview and review** with the people who did the work.
+5. **Rules and guardrails, the briefer and the guardrail service,** then replay agents under test to
+   show they act as the team would, judged against the confirmed virtual runbook and guardrails.
 
-1. **Extractor only,** on the minimal data. First version (small rules) built and run; replaced by the
-   runbook walk. Output: one walk per incident, checked against the answer key: each planted item
-   should appear as a deviation, a correction or a step not in the runbook, at the right step.
-2. **Add the curator.** Output: proposed changes to the runbook, corrections and guardrails a person can
-   approve.
-3. **Add the runbook writer.** Output: the digital runbook.
-4. **Add the briefer and the guardrail service,** then replay agents under test to show they act as
-   the team would.
+## Using the models efficiently
 
-## Using the model efficiently
+**Which model does what:** cheap models where the volume is, the strongest model to check, not to write.
 
-A walk makes eight model calls (Claude Opus 5.5, medium effort): reconstruct, six step checks and the
-outcome. They all read the same record, so the walk is built to pay for it once:
+| Stage | Model | Runs | Why |
+| --- | --- | --- | --- |
+| Walk | Claude Haiku 5.5, every call | 3 per incident | Grows with the number of incidents; three cheap readings, majority kept |
+| Virtual runbook | Claude Sonnet 5.5 | 3 passes per build | Once per runbook; the grouping and wording need more judgement |
+| Runbook judge | Claude Opus 5.5 | 1 per build | Reviews and marks every line against its evidence |
 
-1. **Prompt caching.** Every call starts with the same prefix: one shared system instruction, then the
-   runbook, the catalog and the numbered record, marked for caching. The task for that call (reconstruct,
-   check step N, outcome) and anything specific to it (the action log, the step) come after the cached
-   part. The reconstruct call writes the cache; the other seven read it at a fraction of the price.
-2. **The six step checks run in parallel.** They depend only on the reconstruct pass, not on each other.
-   The screen still fills in as each one finishes.
-3. **Every walk records its own use:** for each call, input tokens, tokens written to and read from the
-   cache, output tokens (thinking included) and time; with the walk's totals and estimated cost shown
-   on screen.
+Earlier, Sonnet (reconstruct, outcome) with Haiku (step checks) matched Opus walks on everything that
+becomes a rule at about $0.07 a walk. Haiku on every walk call is new: the three runs and the judge are
+what guard it.
 
-**Which model does what** (decided after the comparison below):
-
-- **Walks are built by cheaper models:** Claude Sonnet 5.5 for the reconstruct and outcome passes, Claude
-  Haiku 5.5 for the six step checks. All the code checks stay (ids, word-for-word quotes, names in the
-  record). Walks are many and narrow, one per incident, so this is where volume cost is.
-- **Opus works in consolidation,** when the walks are merged into the virtual runbook: once per runbook,
-  across all its walks, where the judgement is hardest (merging conditions, finding boundaries,
-  contradictions, rule versus habit). It treats the walks as evidence to verify, not as facts: every
-  claim it turns into a rule must rest on quoted evidence, and it flags walks that disagree with the
-  rest so they can be re-walked. Its blind spot: an error a cheap walk makes the same way every time
-  shows no inconsistency to catch.
-- **The comparison that decides it:** walk INC-004 and INC-009 with the cheaper models and compare them,
-  field by field, with the Opus walks: step verdicts, deliberate or mistake, conditions, approvals,
-  quoted reasons, the action chain, new steps, corrections, runbook issues, follow-ups, blast radius,
-  outcome, cost and time. Switch only if they match on what matters.
-- **Result.** After tightening three definitions, Sonnet 5.5 + Haiku 5.5 matched Opus on everything that
-  becomes a rule (the step 5 verdict, condition, approval and quoted reason; step 1; the SRE on call;
-  runbook issues; outcome) at $0.07 to $0.08 and about 34 seconds a walk, against about $0.33 and 80
-  seconds on Opus. Known gaps: a thinner action chain (the reconstruct pass leaves out some intermediate
-  actions) and an occasional skipped / done-differently disagreement. Sonnet for the step checks cost
-  more and matched no better. **Decision: walks use Sonnet 5.5 for reconstruct and outcome and Haiku
-  5.5 for the step checks; Opus is used in consolidation.**
+**A walk pays for the record once:**
+1. **Prompt caching.** Every call starts with the same prefix: the shared system instruction, then the
+   runbook, the catalog and the numbered record. The task for each call comes after it. The six step
+   checks share a reply format too, so they share the cache: the first writes it, the rest read it.
+2. **The six step checks run in parallel;** they depend only on the reconstruct pass.
+3. **Every call records its use** (input, cache write, cache read, output tokens, time), and the screen
+   shows each walk's totals and estimated cost. Prices are the list prices in `PRICES_BY_MODEL`
+   (`engine/lore/rules/walk.py`), from the Claude API reference dated 2026-11-03; actual billing may
+   differ.
 
 ## Gaps in the demo data, for when it is enriched
 
-- **Business impact.** Some incidents (INC-004) state none at all, so the blast radius can only say
-  "not in the record".
-- **Telemetry after recovery.** Latency and traffic stop being reported after the fix, so the outcome's
-  signals at recovery are often "not in the record".
-- **Identifiers** for people and CIs (see sections 2 and 3).
+- **Business impact.** Some incidents (INC-004) state none, so the blast radius says "not in the
+  record".
+- **Telemetry after recovery.** Latency and traffic stop being reported after the fix, so signals at
+  recovery are often "not in the record".
+- **Identifiers** for people and CIs.
+- **Forms 3 and 4** of team knowledge (written but not followed; disputed).
+- **Which runbook was used.** Three incidents mention "the runbook" in chat, but none names or links
+  it; each folder just holds a copy. Enriched data should carry the reference (a link on the page or the
+  ticket, or in chat).
 
 ## Open questions
 
 Not yet decided; to be taken one at a time.
 
-- **From walks to the digital runbook:** what the curator produces from the walks, and whether the
-  fields of a rule above survive as the format for its proposals.
 - **Interviews as a source:** how they are captured and turned into evidence.
 - **Compiling the briefing:** how the briefer selects, orders and delivers what applies.

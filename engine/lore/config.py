@@ -67,9 +67,6 @@ def store_kind() -> str:
     return env("LORE_STORE", "local")
 
 
-def vendor_b_adapter() -> str:
-    return env("LORE_VENDOR_B_ADAPTER", "loop")
-
 
 def db_path() -> Path:
     return STATE_DIR / "lore.db"

@@ -1,0 +1,20 @@
+{
+ "number": "INC0010001",
+ "state": "Closed",
+ "opened_at": "2026-06-03T10:43:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-api connection pool saturated",
+ "priority": "1 - Critical",
+ "category": "Database",
+ "cmdb_ci": "payments-api",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Ravi",
+ "resolved_at": "2026-06-03T11:19:30-04:00",
+ "closed_at": "2026-06-06T11:19:30-04:00",
+ "close_code": "Workaround provided",
+ "close_notes": "payments-api pool reached 96% in use with payments-db connections near max_connections, causing timeouts acquiring connections, a payment error rate of 1.2% and merchant reports of failed checkouts. Idle sessions left by reporting-job were ended on payments-db; connections fell, pool usage dropped below 50% and the error rate returned to baseline. Marco will follow up with the reporting owners about the job the next day.",
+ "problem_id": "PRB0040001",
+ "problem_short_description": "Follow up with reporting owners on reporting-job leaving idle sessions on payments-db",
+ "caused_by": ""
+}

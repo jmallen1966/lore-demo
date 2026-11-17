@@ -1,4 +1,4 @@
-"""The SQLite index. WAL mode, one connection per process, all writes serialized by a lock."""
+"""The SQLite index: the model-call counter (the cap and token totals). WAL mode, one connection per process, all writes serialized by a lock."""
 from __future__ import annotations
 
 import json
@@ -11,57 +11,11 @@ from typing import Any, Iterator
 from . import config
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS incidents (
-  id TEXT PRIMARY KEY, title TEXT, start TEXT, end TEXT, service TEXT, split TEXT,
-  summary TEXT, cause TEXT
-);
-CREATE TABLE IF NOT EXISTS decision_points (
-  id TEXT PRIMARY KEY, incident_id TEXT, type TEXT, seq INTEGER, cutoff TEXT, decided_at TEXT,
-  team_action TEXT, team_target TEXT, also_acceptable TEXT, planted_item INTEGER,
-  judge_skip INTEGER DEFAULT 0, skip_reason TEXT
-);
-CREATE TABLE IF NOT EXISTS runs (
-  id TEXT PRIMARY KEY, agent TEXT, adapter TEXT, incident_id TEXT, condition TEXT,
-  cards_key TEXT, created_at TEXT, status TEXT
-);
-CREATE TABLE IF NOT EXISTS agent_decisions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, dp_id TEXT, agent TEXT, condition TEXT,
-  attempt INTEGER, final INTEGER, action TEXT, target TEXT, rationale TEXT, evidence TEXT,
-  confidence REAL, rules_applied TEXT, tool_calls TEXT, cache_key TEXT, computed_at TEXT,
-  adapter TEXT
-);
-CREATE TABLE IF NOT EXISTS verdicts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, decision_id INTEGER, run_id TEXT, dp_id TEXT,
-  verdict TEXT, reason TEXT, likely_cause TEXT, judged_by TEXT, computed_at TEXT
-);
-CREATE TABLE IF NOT EXISTS cards (
-  id TEXT PRIMARY KEY, statement TEXT, reason TEXT, reason_source TEXT, kind TEXT,
-  suggested_kind TEXT, scope TEXT, origin TEXT, status TEXT, owner TEXT, confirmed_at TEXT,
-  check_json TEXT, draft_check TEXT, original TEXT, created_at TEXT
-);
-CREATE TABLE IF NOT EXISTS card_evidence (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT, incident_id TEXT, dp_id TEXT,
-  source TEXT, quote TEXT
-);
-CREATE TABLE IF NOT EXISTS single_observations (
-  id TEXT PRIMARY KEY, incident_id TEXT, dp_id TEXT, statement TEXT, reason TEXT,
-  evidence TEXT, agents TEXT, team TEXT, card_id TEXT
-);
-CREATE TABLE IF NOT EXISTS limit_blocks (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, dp_id TEXT, agent TEXT, condition TEXT,
-  card_id TEXT, action TEXT, target TEXT, attempt INTEGER, created_at TEXT
-);
-CREATE TABLE IF NOT EXISTS scores (
-  agent TEXT, condition TEXT, split TEXT, dp_type TEXT, n INTEGER, points REAL, rate REAL,
-  computed_at TEXT, PRIMARY KEY (agent, condition, split, dp_type)
-);
 CREATE TABLE IF NOT EXISTS usage (
   id INTEGER PRIMARY KEY CHECK (id = 1), calls INTEGER, input_tokens INTEGER,
   output_tokens INTEGER, cache_hits INTEGER
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
-CREATE INDEX IF NOT EXISTS ix_dec_run ON agent_decisions(run_id);
-CREATE INDEX IF NOT EXISTS ix_ver_run ON verdicts(run_id);
 INSERT OR IGNORE INTO usage (id, calls, input_tokens, output_tokens, cache_hits) VALUES (1, 0, 0, 0, 0);
 """
 

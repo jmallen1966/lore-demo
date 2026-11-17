@@ -19,6 +19,7 @@ import yaml
 
 from .. import config, llm
 from ..seed import ts
+from ..incidents import is_working
 from ..store import get_store
 
 OUTCOMES = ["followed", "followed_with_condition", "followed_late", "partially_followed", "checked_not_needed",
@@ -28,7 +29,8 @@ DEVIATIONS = {"followed_with_condition", "followed_late", "partially_followed", 
 DELIBERATE = ["deliberate", "mistake", "unclear", "not_a_deviation"]
 YES_NO = ["yes", "no", "not in the record"]
 DISPOSITIONS = ["resolved", "mitigated", "self_healed", "monitoring_only", "ongoing"]
-FORMAT = 3   # the output's format; a walk saved in another format is walked again
+FORMAT = 4   # the output's format; a walk saved in another format is walked again (4: three runs combined)
+RUNS = 3     # each incident is walked three times and the runs combined (DESIGN.md, "The virtual runbook")
 NEEDS_EVIDENCE = {"followed", "followed_with_condition", "followed_late", "partially_followed", "done_differently",
                   "done_unneeded"}
 MAX_EVIDENCE = 3
@@ -77,7 +79,7 @@ def record_sources(incident_id: str, store: Any = None) -> dict[str, Any]:
     meta = store.read_json(incident_id, "meta.json")
     return {
         "meta": {k: meta.get(k) for k in META_FIELDS},
-        "working": meta.get("split", "working") == "working",   # a gate only; never shown to the model
+        "working": is_working(incident_id),   # a gate only; never shown to the model
         "alert": store.read_json(incident_id, "alert.json"),
         "timeline": store.read_json(incident_id, "timeline.json"),
         "chat": store.read_jsonl(incident_id, "chat.jsonl"),
@@ -123,7 +125,9 @@ IDS = {"type": "array", "items": {"type": "string"}}
 # One system instruction shared by every call of a walk. The reply format is also part of the cached
 # prefix, so only calls with the same format (the six step checks) can share the cache.
 
-# List prices per million tokens: input, cache write (1.25x input), cache read, output.
+# List prices per million tokens: input, cache write (1.25x input, 5-minute cache), cache read, output. From the
+# Claude API reference dated 2026-11-03; actual billing may differ. Haiku 5.5 is billed at 5x for prompts
+# over 100K tokens, which no walk call reaches.
 PRICES_BY_MODEL = {
     "claude-opus-5-5": {"input": 4.00, "cache_write": 5.00, "cache_read": 0.20, "output": 20.00},
     "claude-sonnet-5-5": {"input": 2.00, "cache_write": 2.50, "cache_read": 0.10, "output": 10.00},
@@ -132,12 +136,12 @@ PRICES_BY_MODEL = {
 PRICES = PRICES_BY_MODEL["claude-opus-5-5"]
 
 
-DEFAULT_MODELS = {"reconstruct": "claude-sonnet-5-5", "steps": "claude-haiku-5-5", "outcome": "claude-sonnet-5-5"}
+DEFAULT_MODELS = {"reconstruct": "claude-haiku-5-5", "steps": "claude-haiku-5-5", "outcome": "claude-haiku-5-5"}
 
 
 def models_for(variant: str | None) -> dict[str, str]:
-    """Which model runs each part of a walk. Decided: Sonnet 5.5 for reconstruct and outcome, Haiku 5.5 for
-    the step checks (DESIGN.md, "Which model does what"). Overridable with LORE_WALK_MODEL_RECONSTRUCT,
+    """Which model runs each part of a walk. Decided: Haiku 5.5 for every call, three runs per incident
+    (DESIGN.md, "Which model does what"). Overridable with LORE_WALK_MODEL_RECONSTRUCT,
     LORE_WALK_MODEL_STEPS and LORE_WALK_MODEL_OUTCOME. Variants exist for side-by-side tests."""
     if variant == "opus":
         m = "claude-opus-5-5"
@@ -333,7 +337,9 @@ def _call(kind: str, task: str, base: str, schema: dict, use_cache: bool, usage:
             usage.append({"kind": kind, "model": model, "from_reply_cache": True, "input": 0, "cache_write": 0,
                           "cache_read": 0, "output": 0, "seconds": 0})
         return hit
-    out, u = llm.json_call_cached(prompt("common"), base, task, schema, max_tokens=16000, effort=effort(), model=model,
+    # Haiku thinks at length: its reconstruct pass alone can use 16,000 tokens. The call streams, so a high cap
+    # is safe; the cost is only what is written.
+    out, u = llm.json_call_cached(prompt("common"), base, task, schema, max_tokens=64000, effort=effort(), model=model,
                                   cache=prompt_cache)
     llm.cache_put("walk", key, out)
     with lock:
@@ -392,17 +398,19 @@ def _minutes(start: str, end: str) -> int | None:
     return round((diff + 86400 if diff < 0 else diff) / 60)
 
 
-def path(incident_id: str, variant: str | None = None) -> Path:
+def path(incident_id: str, variant: str | None = None, run: int | None = None) -> Path:
+    if run:
+        return walks_dir() / "runs" / f"{incident_id}.{run}.json"
     return walks_dir() / (f"{incident_id}.json" if not variant else f"variants/{incident_id}.{variant}.json")
 
 
-def load(incident_id: str, variant: str | None = None) -> dict | None:
-    p = path(incident_id, variant)
+def load(incident_id: str, variant: str | None = None, run: int | None = None) -> dict | None:
+    p = path(incident_id, variant, run)
     return json.loads(p.read_text()) if p.exists() else None
 
 
 def _save(w: dict) -> None:
-    target = path(w["incident"], w.get("variant"))
+    target = path(w["incident"], w.get("variant"), w.get("run"))
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".tmp")
     tmp.write_text(json.dumps(w, indent=1))
@@ -481,9 +489,10 @@ def owner_from_register(owner: str, rows: list[tuple[str, str]]) -> str:
     return text or "not in the record"
 
 
-def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -> dict:
+def walk(incident_id: str, use_cache: bool = True, variant: str | None = None, run: int | None = None) -> dict:
     """A walk. With a variant (e.g. "cheap") it uses that variant's models and is kept apart: saved under
-    walks/variants/ on the VM only, never to the lake, and never over the real walk."""
+    walks/variants/ on the VM only, never to the lake, and never over the real walk. With a run number it is
+    one of the incident's three runs (walk_runs), saved under walks/runs/ and combined there."""
     models = models_for(variant)
     src = record_sources(incident_id)
     if not src["working"]:
@@ -491,7 +500,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     rb, items, base = walk_input(src)
     known = {e["id"] for e in items}
     names_in_record = _squash(" ".join(f"{e['who']} {e['text']}" for e in items)).lower()
-    w = {"format": FORMAT, "variant": variant, "models": models, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
+    w = {"format": FORMAT, "variant": variant, "run": run, "models": models, "incident": incident_id, "title": src["meta"]["title"], "model": config.extractor_model(),
          "live": not use_cache, "effort": effort(), "prompts": prompt_hashes(), "started_at": now(), "finished_at": None, "status": "running",
          "stage": "reconstructing", "runbook": rb, "entries": items, "recon": None, "steps": [], "outcome": None,
          "problems": [], "calls": 0, "seconds": None}
@@ -670,7 +679,7 @@ def walk(incident_id: str, use_cache: bool = True, variant: str | None = None) -
     w["seconds"] = round(time.monotonic() - t0, 1)
     w["calls"] = llm.cap_status()["calls"] - calls0
     w["usage_totals"] = usage_totals(usage)
-    w["saved_to"] = save_output(annotated(w)) if not variant else None
+    w["saved_to"] = save_output(annotated(w)) if not variant and not run else None
     _save(w)
     return w
 
@@ -821,6 +830,202 @@ def annotated(w: dict) -> dict:
     }
 
 
+# ------------------------------------------------------------------ three runs per incident, combined by code
+# DESIGN.md, "The virtual runbook", point 1: each incident is walked three times; where two of the three runs
+# agree, that answer is kept; where all three differ, the step is marked uncertain. Actions and steps the
+# runbook does not have are matched across runs by the record entries they cite (code numbers the record,
+# so the entry ids are the same in every run).
+
+def _majority(values: list, n: int):
+    """The value more than half of the n runs gave, else None."""
+    from collections import Counter
+    counted = Counter(v for v in values if v is not None)
+    if not counted:
+        return None
+    v, c = counted.most_common(1)[0]
+    return v if c * 2 > n else None
+
+
+def _action_ids(step: dict) -> set[str]:
+    return {e["id"] for a in step.get("actions", []) for e in a.get("evidence", [])}
+
+
+def _relabel(label: str | None, by_name: dict[str, int]) -> str | None:
+    """'step 3 (Escalation)' as numbered in one run -> the same step as numbered in the combined walk."""
+    if not label:
+        return label
+    m = re.match(r"step \d+ \((.*)\)$", label)
+    name = m.group(1) if m else label
+    return f"step {by_name[name]} ({name})" if name in by_name else name
+
+
+def merge_runs(outs: list[dict]) -> dict:
+    """Combine the runs' outputs (annotated()) into the incident's walk, in the same shape, with agreement."""
+    n = len(outs)
+    per = [{s["runbook_step"]: s for s in o["steps"] if s["runbook_step"]} for o in outs]
+    nums = sorted({k for p in per for k in p})
+    votes = {}
+    for k in nums:
+        vs = [(p[k]["judgement"] or {}).get("verdict") if k in p and p[k].get("judgement") else None for p in per]
+        votes[k] = (_majority(vs, n), vs)
+    # The base run (trigger, roles, assets, blast radius, unplaced checks) agrees with the most majorities.
+    score = [sum(1 for m, vs in votes.values() if m and vs[i] == m) for i in range(n)]
+    base = max(range(n), key=lambda i: (score[i], -i))
+    run_actions = [[{e["id"] for e in a.get("evidence", [])} for s in o["steps"] for a in s["actions"]] for o in outs]
+
+    def seen_in(a: dict) -> int | None:
+        ids = {e["id"] for e in a.get("evidence", [])}
+        if not ids:
+            return None
+        return sum(1 for acts in run_actions if any(ids & x for x in acts))
+
+    steps, rep_of = [], {}
+    for k in nums:
+        m, vs = votes[k]
+        rep = vs.index(m) if m else base
+        if k not in per[rep]:
+            rep = next(i for i in range(n) if k in per[i])
+        rep_of[k] = rep
+        s = dict(per[rep][k])
+        s["agreement"] = {"runs": n, "verdicts": vs, "agreed": vs.count(m) if m else 0, "from_run": rep + 1}
+        s["uncertain"] = m is None and n > 1
+        s["actions"] = [dict(a, seen_in=seen_in(a)) for a in s["actions"]]
+        steps.append(s)
+    shown = set().union(*[_action_ids(s) for s in steps]) if steps else set()
+
+    # Steps the runbook does not have: matched across runs by shared entries; base run first.
+    clusters: list[dict] = []
+    for i in [base] + [j for j in range(n) if j != base]:
+        for s in outs[i]["steps"]:
+            if s["label"] != "new":
+                continue
+            ids = _action_ids(s)
+            match = next((c for c in clusters if ids and ids & c["ids"]), None)
+            if match:
+                match["runs"].add(i)
+                match["ids"] |= ids
+            elif not (ids & shown):
+                clusters.append({"step": s, "ids": set(ids), "runs": {i}})
+    for c in clusters:
+        found = len(c["runs"])
+        s = dict(c["step"], actions=[dict(a, seen_in=seen_in(a)) for a in c["step"]["actions"]])
+        s["agreement"] = {"runs": n, "found_in": found}
+        s["uncertain"] = found * 2 <= n
+        steps.append(s)
+        shown |= c["ids"]
+    # Checks outside any step: from the base run, less anything already shown.
+    for s in outs[base]["steps"]:
+        if s["label"] != "investigation":
+            continue
+        acts = [dict(a, seen_in=seen_in(a)) for a in s["actions"] if not ({e["id"] for e in a["evidence"]} & shown)]
+        if acts:
+            steps.append(dict(s, actions=acts, agreement={"runs": n, "from_run": base + 1}, uncertain=False))
+
+    touched = sorted([s for s in steps if s.get("at") and not s.get("not_used")], key=lambda s: s["at"])
+    untouched = [dict(s, not_used=True) for s in steps if not (s.get("at") and not s.get("not_used"))]
+    ordered = [dict(s, order=i) for i, s in enumerate(touched + untouched, start=1)]
+    by_name = {s["name"]: s["order"] for s in ordered}
+
+    # The outcome from a run that gave the majority disposition.
+    ds = [(o.get("outcome") or {}).get("disposition") for o in outs]
+    dm = _majority(ds, n)
+    orep = ds.index(dm) if dm else base
+    outcome = None
+    if outs[orep].get("outcome"):
+        oc = outs[orep]["outcome"]
+        outcome = dict(oc, fix_steps=list(dict.fromkeys(x for x in (_relabel(f, by_name) for f in oc["fix_steps"]) if x)),
+                       failed_attempts=[dict(f, step=_relabel(f.get("step"), by_name)) for f in oc["failed_attempts"]],
+                       agreement={"runs": n, "dispositions": ds, "agreed": ds.count(dm) if dm else 0, "from_run": orep + 1},
+                       uncertain=dm is None and n > 1)
+
+    issues = []
+    for k in nums:
+        found = sum(1 for o in outs if any(k in x["steps"] for x in o["runbook_issues"]))
+        for x in outs[rep_of[k]]["runbook_issues"]:
+            if k in x["steps"]:
+                issues.append(dict(x, found_in=found, runs=n))
+    flags = [f for f in outs[base]["flags"] if not re.match(r"step \d+:", f)]
+    for k in nums:
+        flags += [f for f in outs[rep_of[k]]["flags"] if f.startswith(f"step {k}:")]
+        m, vs = votes[k]
+        if m is None and n > 1:
+            flags.append(f"step {k}: the runs disagree: {', '.join(v or 'none' for v in vs)}")
+    if dm is None and n > 1:
+        flags.append(f"outcome: the runs disagree on the disposition: {', '.join(d or 'none' for d in ds)}")
+
+    b = outs[base]
+    return {**b, "steps": ordered, "outcome": outcome, "runbook_issues": issues, "flags": flags,
+            "walked_at": max(o.get("walked_at") or "" for o in outs),
+            "runs": [{"run": i + 1, "walked_at": o.get("walked_at"), "walked_by": o.get("walked_by"),
+                      "prompts": o.get("prompts"), "base": i == base} for i, o in enumerate(outs)]}
+
+
+def _sum_usage(ws: list[dict]) -> dict | None:
+    totals = [w.get("usage_totals") for w in ws if w.get("usage_totals")]
+    if not totals:
+        return None
+    return {k: (round(sum(t[k] for t in totals), 4) if isinstance(totals[0][k], float) else sum(t[k] for t in totals))
+            for k in totals[0]}
+
+
+def walk_runs(incident_id: str, use_cache: bool = False, runs: int = RUNS) -> dict:
+    """Walk one incident `runs` times in parallel and combine the runs into its walk."""
+    from concurrent.futures import ThreadPoolExecutor
+    src = record_sources(incident_id)
+    if not src["working"]:
+        raise RuntimeError(f"{incident_id} is held back; walks read only the working set")
+    for k in range(1, 10):
+        old = path(incident_id, run=k)
+        if old.exists():
+            old.unlink()
+    c = {"format": FORMAT, "incident": incident_id, "title": src["meta"]["title"], "runs": runs, "status": "running",
+         "stage": f"walking {runs} runs", "started_at": now(), "finished_at": None, "output": None, "seconds": None,
+         "calls": 0, "live": not use_cache, "errors": []}
+    _save(c)
+    t0 = time.monotonic()
+
+    def one(k: int) -> dict | None:
+        try:
+            return walk(incident_id, use_cache=use_cache, run=k)
+        except Exception as e:  # the other runs carry on; shown on screen
+            c["errors"].append(f"run {k}: {type(e).__name__}: {e}")
+            w = load(incident_id, run=k)
+            if w:
+                w["status"], w["stage"] = "error", f"stopped: {type(e).__name__}: {e}"
+                _save(w)
+            return None
+
+    with ThreadPoolExecutor(max_workers=runs) as pool:
+        done = [w for w in pool.map(one, range(1, runs + 1)) if w]
+    if not done:
+        c["status"], c["stage"] = "error", "stopped: " + "; ".join(c["errors"])
+        _save(c)
+        return c
+    c["output"] = merge_runs([annotated(w) for w in done])
+    c["seconds"] = round(time.monotonic() - t0, 1)
+    c["calls"] = sum(w.get("calls") or 0 for w in done)
+    c["usage_totals"] = _sum_usage(done)
+    c["usage"] = [dict(u, kind=f"run {w['run']} {u['kind']}") for w in done for u in w.get("usage", [])]
+    c["saved_to"] = save_output(c["output"])
+    c["status"], c["stage"], c["finished_at"] = "done", "done", now()
+    _save(c)
+    return c
+
+
+def progress(incident_id: str) -> str:
+    """What each run is doing, for the screen while the runs walk."""
+    parts = []
+    for k in range(1, RUNS + 1):
+        w = load(incident_id, run=k)
+        parts.append(f"run {k}: {w['stage'] if w else 'starting'}")
+    return " · ".join(parts)
+
+
+def run_output(incident_id: str, run: int = 1) -> dict | None:
+    w = load(incident_id, run=run)
+    return annotated(w) if w and w.get("format") == FORMAT else None
+
+
 def _lake():
     from ..store import get_store
     st = get_store()
@@ -864,10 +1069,10 @@ def clear(incident_id: str) -> dict:
     """Delete one incident's walk: the working file on the VM and the saved output in the lake.
     Cached model replies are kept; a live walk ignores them anyway."""
     removed = []
-    p = path(incident_id)
-    if p.exists():
-        p.unlink()
-        removed.append(str(p.relative_to(config.ROOT)))
+    for p in [path(incident_id)] + [path(incident_id, run=k) for k in range(1, 10)]:
+        if p.exists():
+            p.unlink()
+            removed.append(str(p.relative_to(config.ROOT)))
     st = _lake()
     if st:
         key = f"{st.prefix}walks/{incident_id}.json"

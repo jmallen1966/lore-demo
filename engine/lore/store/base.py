@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 RECORD_FILES = ["meta.json", "alert.json", "timeline.json", "chat.jsonl", "telemetry.json",
-                "runbook.md", "catalog.json", "decisions.json"]
+                "runbook.md", "catalog.json", "ticket.json"]
 
 
 class RecordStore(ABC):
@@ -28,7 +28,7 @@ class RecordStore(ABC):
         except FileNotFoundError:
             return False
 
-    # Parsed reads. Engine code only: agents go through store.timecut.
+    # Parsed reads.
     def read_json(self, incident_id: str, filename: str) -> Any:
         return json.loads(self.read_text(incident_id, filename))
 

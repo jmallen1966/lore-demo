@@ -1,0 +1,20 @@
+{
+ "number": "INC0010008",
+ "state": "Closed",
+ "opened_at": "2026-07-22T13:49:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-api connection pool saturated",
+ "priority": "2 - High",
+ "category": "Database",
+ "cmdb_ci": "payments-db",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Ravi",
+ "resolved_at": "2026-07-22T14:11:00-04:00",
+ "closed_at": "2026-07-25T14:11:00-04:00",
+ "close_code": "Workaround provided",
+ "close_notes": "payments-api connection pool saturated at 93% with payments-db connections at 92% of max_connections, and customers saw some failed payments. Cause was recorded as idle sessions from reporting-job (about 120, all one user); the idle sessions were ended at 14:05, the pool was not raised and payments-api was not restarted. Connections dropped, the alert cleared at 14:10 and the error rate returned to baseline. Marco will follow up with the reporting team about the job.",
+ "problem_id": "PRB0040008",
+ "problem_short_description": "Follow up with reporting team on reporting-job leaving idle sessions on payments-db",
+ "caused_by": ""
+}

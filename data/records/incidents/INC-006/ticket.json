@@ -1,0 +1,20 @@
+{
+ "number": "INC0010006",
+ "state": "Closed",
+ "opened_at": "2026-07-09T11:21:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-api connection pool saturated",
+ "priority": "2 - High",
+ "category": "Software",
+ "cmdb_ci": "payments-api",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Aisha",
+ "resolved_at": "2026-07-09T11:55:00-04:00",
+ "closed_at": "2026-07-12T11:55:00-04:00",
+ "close_code": "Resolved by change",
+ "close_notes": "payments-api connection pool reached 98% in use and payments-db connections reached 92% of max_connections, with payment error rate at 2.4%. Reporting-job, replication lag and fraud-scoring were checked and ruled out; most connections were idle sessions from payments-api hosts, and a connection leak in the application was recorded as the cause. The latest payments-api deploy (v5.31.0) was rolled back to the previous version, after which db connections fell, the alerts cleared and the error rate returned to baseline. Metrics were stable for 10 minutes before closing.",
+ "problem_id": "",
+ "problem_short_description": "",
+ "caused_by": "CHG0030006 (rolled back)"
+}

@@ -1,0 +1,20 @@
+{
+ "number": "INC0010004",
+ "state": "Closed",
+ "opened_at": "2026-06-24T16:21:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-db connections above 90%",
+ "priority": "1 - Critical",
+ "category": "Database",
+ "cmdb_ci": "payments-db",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Jun",
+ "resolved_at": "2026-06-24T17:41:10-04:00",
+ "closed_at": "2026-06-27T17:41:10-04:00",
+ "close_code": "Workaround provided",
+ "close_notes": "payments-db connections reached 95% of max_connections with the payments-api pool at 97% and payment error rate up to 8%, while storage latency on payments-db rose from 2 ms to over 180 ms. reporting-job and fraud-scoring were checked and ruled out, and no deploy had shipped. After treasury-ops approved the failover, the service was failed over to the standby, and the error rate dropped below 0.5% and was called recovered. A ticket with the storage provider remains open.",
+ "problem_id": "PRB0040004",
+ "problem_short_description": "Storage latency degradation on payments-db primary; ticket open with storage provider",
+ "caused_by": ""
+}

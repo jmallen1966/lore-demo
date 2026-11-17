@@ -1,0 +1,20 @@
+{
+ "number": "INC0010005",
+ "state": "Closed",
+ "opened_at": "2026-07-02T09:16:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-db connections above 90%",
+ "priority": "2 - High",
+ "category": "Software",
+ "cmdb_ci": "fraud-scoring",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Ana",
+ "resolved_at": "2026-07-02T09:59:00-04:00",
+ "closed_at": "2026-07-05T09:59:00-04:00",
+ "close_code": "Resolved by change",
+ "close_notes": "payments-db connections reached 94% of max_connections and the payments-api pool reached 88%, with the payments-api error rate above 1%. The connection climb began after the fraud-scoring v2.14.0 deploy, and the cause was recorded as a connection leak in the application. The latest fraud-scoring deploy was rolled back, connections dropped, the error rate returned to baseline and the alert cleared. Risk Platform on call was paged for follow-up, and the incident was closed after 20 minutes of stable monitoring.",
+ "problem_id": "PRB0040005",
+ "problem_short_description": "Connection leak in fraud-scoring v2.14.0 causing payments-db connection exhaustion; Risk Platform paged",
+ "caused_by": "CHG0030005 (rolled back)"
+}

@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from lore.rules import walk
+from lore.rules import virtual, walk
 
 # Words from the test incidents, runbook and catalog. Domain knowledge must come from the runbook, the catalog
 # and the team file, never from a prompt.
@@ -26,8 +26,9 @@ def test_prompt_hashes_cover_every_prompt():
 
 def _leaks() -> dict[str, list[str]]:
     found = {}
-    for name in walk.PROMPT_NAMES:
-        text = walk.prompt_text(name)
+    for mod, name in [(walk, n) for n in walk.PROMPT_NAMES] + [(virtual, n) for n in virtual.PROMPT_NAMES]:
+        text = mod.prompt_text(name)
+        name = f"{mod.__name__.rsplit('.', 1)[-1]}/{name}"
         hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)]
         if hits:
             found[name] = hits

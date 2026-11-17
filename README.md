@@ -1,14 +1,14 @@
 # Lore demo
 
-**Synthetic data.** Lore replays a synthetic incident history against two SRE agents, finds where
-they differ from the on-call team, lets a person confirm the team's rules as cards, and then tests,
-scores and limits the agents with those cards. The loop runs for real: real model calls for the
-agents, the judge and pattern finding, and real code for the time cut and the hard limits. Only the
-incident history and the two agents (Vendor A and Vendor B, fictional stand-ins built on Claude) are
-invented.
+**Synthetic data.** Lore learns how an on-call team actually handles a kind of incident, from the
+records its past incidents left behind (the monitoring episode, the ServiceNow ticket, the paging
+timeline and the Slack channel), and turns that into a virtual runbook: the team's procedure as
+practised, with branches, guardrail candidates and the evidence behind every line. The incident history
+is invented; the model calls and the code are real.
 
-The walkthrough is in [DEMO.md](DEMO.md). What was built, checked and decided is in
-[PROGRESS.md](PROGRESS.md). The specification is [BRIEF.md](BRIEF.md).
+The design, and every decision behind it, is in [DESIGN.md](DESIGN.md). [BRIEF.md](BRIEF.md) and
+[PROGRESS.md](PROGRESS.md) are the history of the first build, which was removed (see DESIGN.md, "No
+answer key").
 
 ## Set the environment
 
@@ -25,15 +25,14 @@ chmod 600 .env
 | --- | --- | --- |
 | `LORE_ANTHROPIC_API_KEY` | (required) | The Anthropic API key the demo uses. If unset, `ANTHROPIC_API_KEY` is used. Never printed or logged. |
 | `ANTHROPIC_API_KEY` | | Fallback key. |
-| `LORE_MODEL` | `claude-sonnet-5-5` | Model for the agents, the judge, pattern finding and generation. Changing it invalidates the cache. |
-| `LORE_EFFORT` | `medium` | Reasoning effort for agent and judge calls. Part of the cache key. |
+| `LORE_MODEL` | `claude-sonnet-5-5` | Default model for calls that do not set their own. The walk, virtual runbook and judge models are in DESIGN.md ("Which model does what") and overridable with `LORE_WALK_MODEL_*`, `LORE_VIRTUAL_MODEL` and `LORE_VIRTUAL_JUDGE_MODEL`. |
+| `LORE_EFFORT` | `medium` | Default reasoning effort. Part of the cache key. |
 | `LORE_MAX_MODEL_CALLS` | `4000` | Hard cap on model calls, counted across every process. When reached, the interface says so and no further calls are made. |
 | `LORE_CONCURRENCY` | `6` | Model calls in parallel. |
 | `LORE_STORE` | `local` (`.env`: `s3`) | Record store: `s3`, the RustFS lake, which the demo serves from (run `make upload-lake` once; `lore serve` stops with a message if the lake is unreachable), or `local` (`data/records/`). `make test` always uses `local`; `make test-lake` runs the suite against the lake. |
-| `LORE_VENDOR_B_ADAPTER` | `loop` (`.env.example`: `managed`) | `loop` or `managed` (Claude Managed Agents). The cache was precomputed with `managed`; with `loop`, Vendor B's results run live. |
 | `HOST` | `127.0.0.1` | Address the server binds to. Anything other than localhost requires `DEMO_PASSCODE`. |
 | `PORT` | `8000` | Port for the interface and the API (one process, one port). |
-| `DEMO_PASSCODE` | | Required when `HOST` is not localhost. Every request that changes cards or starts model calls must then carry it (the interface asks for it in the top bar). |
+| `DEMO_PASSCODE` | | Required when `HOST` is not localhost. Every request that starts model calls or deletes output must then carry it (the interface asks for it in the top bar). |
 | `LORE_S3_ENDPOINT`, `LORE_S3_REGION`, `LORE_S3_BUCKET`, `LORE_S3_ACCESS_KEY`, `LORE_S3_SECRET_KEY` | `LORE_S3_BUCKET`: `lore-demo` | The S3-compatible lake for `LORE_STORE=s3` (here, lore-coldstart's RustFS at `http://127.0.0.1:9000`). |
 
 ## First-time setup
@@ -46,30 +45,16 @@ make setup
 make test
 ```
 
-The incident records in `data/records/` are generated once and committed; do not regenerate them for
-a demo. `make validate` checks them and loads the index. `make precompute` fills the cache: the
-baseline for both agents on all 18 incidents, the judge, pattern finding, the confirmations in
-`seed/demo_confirmations.yaml`, and the held-back evaluation in three conditions. It takes about ten
-minutes from an empty cache and a few seconds from a full one.
+The incident records in `data/records/incidents/` are committed and copied into the lake with
+`make upload-lake`. The held-back incidents are listed in `data/holdout.yaml`.
 
 ```bash
-make validate
-```
-
-```bash
-make precompute
+make upload-lake
 ```
 
 ## Start, stop and reset
 
-Reset the demo before each walkthrough. This returns every card to candidate, removes person-added
-cards, clears the held-back limits-only and with-cards runs from the index, and keeps the cache.
-
-```bash
-make reset-demo
-```
-
-Then either serve in the foreground (builds the interface first):
+Serve in the foreground (builds the interface first):
 
 ```bash
 make serve
@@ -86,14 +71,6 @@ scripts/run_demo.sh stop
 ```
 
 `deploy/lore-demo.service` is a sample systemd unit; it is not installed.
-
-To check the whole walkthrough end to end (it resets the demo, starts a server on port 8765, performs
-every step of DEMO.md through the API, confirms that only "Run live" made model calls, and resets the
-demo again):
-
-```bash
-make demo-check
-```
 
 ## Reach it from a laptop
 
@@ -115,26 +92,24 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 
 | Command | What it does |
 | --- | --- |
-| `make generate` | Writes the incident records from `seed/` (run once; already done and committed). |
-| `make baseline` | Baseline replay of the working set for both agents, with the match-rate table. |
-| `make patterns` | Pattern finding on the working-set baseline. |
 | `make upload-lake` | Copies `data/records/` into the lake bucket and checks every file reads back the same. |
-| `make cleanup-managed` | Deletes the Claude Managed Agents sessions the demo created (their transcripts stay on Anthropic's servers until then). `.venv/bin/lore cleanup-managed --dry-run` lists them first. Cached decisions are kept. |
-| `.venv/bin/lore calibrate` | The calibration checks on the working-set baseline. |
 | `.venv/bin/lore usage` | Model calls and tokens so far. |
+| `.venv/bin/python scripts/gen_tickets.py` | Writes a ServiceNow ticket for any incident without one (one-off data enrichment; see DESIGN.md, "Ingest"). |
 
 ## Layout
 
 ```
-engine/lore/store/     record store interface, local and S3 lake stores, the time cut
-engine/lore/agents/    adapter interface, loop adapter, managed adapter, tools, instructions
-engine/lore/loop/      replay, judge, patterns, cards, evaluate, limits, scoring, demo support
+engine/lore/store/     record store interface, local and S3 lake stores
+engine/lore/rules/     the walk (walk.py) and the virtual runbook (virtual.py)
+engine/lore/prompts/   the prompts, as Markdown
 engine/lore/api/       FastAPI app
 engine/lore/cli.py     the `lore` command
 engine/tests/          pytest (no model calls)
 web/                   Vite, React, TypeScript interface
-seed/                  incidents.yaml, runbook.md, catalog.json, demo_confirmations.yaml
-data/records/          generated incident records (committed)
-data/state/            lore.db and the run cache (not committed)
-scripts/  deploy/      run and deploy helpers
+seed/                  team.yaml (roles, signals, asset types); incidents.yaml, runbook.md and
+                       catalog.json are how the synthetic data was made (read by nothing)
+data/records/          the incident records (committed)
+data/holdout.yaml      the held-back incidents
+data/state/            the model-call counter, reply cache and outputs (not committed)
+scripts/  deploy/      run, data and deploy helpers
 ```

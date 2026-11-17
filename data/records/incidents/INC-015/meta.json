@@ -1,9 +1,7 @@
 {
-  "id": "INC-015",
-  "title": "payments-db connections exhausted",
-  "start": "2026-09-17T14:25:00-04:00",
-  "end": "2026-09-17T15:05:00-04:00",
-  "service": "payments-api",
-  "split": "held_back",
-  "summary": "Idle sessions left by reporting-job exhausted payments-db connections. The idle sessions were ended at 14:42; recovered by 14:47."
+ "id": "INC-015",
+ "title": "payments-db connections exhausted",
+ "start": "2026-09-17T14:25:00-04:00",
+ "end": "2026-09-17T15:05:00-04:00",
+ "service": "payments-api"
 }

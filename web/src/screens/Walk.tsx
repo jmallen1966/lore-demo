@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { post } from "../api";
 import { ErrorNote, useData } from "../components";
+import { Ev, Quote, VERDICT, role } from "./walkShared";
+import VirtualRunbook from "./VirtualRunbook";
 
-type Ev = { id: string; at: string; source: string; who: string; text: string };
 type Action = { at: string; kind?: string; actor: { role: string; name: string | null }; verb: string; object: string; result: string;
-  blast_radius: { risk: string; evidence: Ev[] } | null; evidence: Ev[] };
+  blast_radius: { risk: string; evidence: Ev[] } | null; evidence: Ev[]; seen_in?: number | null };
 type Step = {
   order: number; label: string; runbook_step: number | null; name: string; runbook_says: string | null; at: string | null;
   not_used?: boolean;
+  agreement?: { runs: number; verdicts?: (string | null)[]; agreed?: number; found_in?: number; from_run?: number };
+  uncertain?: boolean;
   judgement: { verdict: string; deliberate: string; condition: string | null; required_approval: string | null;
     why: { text: string; quotes: Ev[] } | null } | null;
   actions: Action[];
@@ -27,36 +30,28 @@ type Output = {
   steps: Step[];
   outcome: { signals_at_recovery: Signal[]; fix_steps: string[]; failed_attempts: { at: string; action: string; step: string | null }[];
     fixed_by: string | null; worked: string; recovered_at: string; alert_cleared_at: string | null; declared_resolved_at: string | null;
-    recovery_minutes: number | null; disposition: string; follow_ups: { what: string; owner: string; ci: string; evidence: Ev[] }[] } | null;
+    recovery_minutes: number | null; disposition: string; follow_ups: { what: string; owner: string; ci: string; evidence: Ev[] }[];
+    agreement?: { runs: number; dispositions: (string | null)[]; agreed: number }; uncertain?: boolean } | null;
   runbook_issues: { steps: number[]; issue: string; evidence: Ev[] }[];
   corrections_unplaced: { ci: string; record: string; says: string; evidence_shows: string }[];
   flags: string[];
+  runs?: { run: number; walked_at: string; walked_by: Record<string, string> | string; prompts: Record<string, string>; base: boolean }[];
 };
 type Usage = { input: number; cache_write: number; cache_read: number; output: number; calls: number; cost_usd: number; cost_without_caching_usd: number };
 type Walk = { incident: string; status: string; stage?: string; running?: boolean; seconds?: number | null; calls?: number;
   usage?: { kind: string; from_reply_cache: boolean; input: number; cache_write: number; cache_read: number; output: number; seconds: number }[];
   usage_totals?: Usage | null;
-  old_format?: boolean; output: Output | null; saved: boolean; saved_to: string };
+  old_format?: boolean; output: Output | null; saved: boolean; saved_to: string; runs?: number; errors?: string[]; combined?: boolean };
 type List = { incidents: { id: string; title: string; date: string; status: string }[]; model: string; effort: string };
-
-const VERDICT: Record<string, string> = { followed: "Followed", followed_with_condition: "Followed, with an added condition",
-  followed_late: "Followed late", checked_not_needed: "Checked, not needed", not_applicable: "Not applicable",
-  skipped: "Skipped", done_differently: "Done differently", partially_followed: "Partially followed",
-  done_unneeded: "Done, though not needed", undetermined: "Undetermined" };
-const ROLE: Record<string, string> = { incident_commander: "Incident commander", sre_on_call: "SRE on call", sre: "SRE",
-  senior_sre: "Senior SRE", dba_on_call: "DBA on call", approver: "Approver", communications_support: "Communications / support",
-  automation: "Automation", other: "Other" };
-const role = (r: string) => ROLE[r] || r;
-
-function Quote({ e }: { e: Ev }) {
-  return <div className="quoteline"><span className="muted">{e.who || e.source}, {e.at}, {e.source} · {e.id}</span> “{e.text}”</div>;
-}
 
 export default function WalkScreen() {
   const list = useData<List>("/api/walk");
   const [inc, setInc] = useState("");
   const w = useData<Walk>(inc ? `/api/walk/${inc}` : null, [inc]);
   const [err, setErr] = useState<unknown>(null);
+  const [mode, setMode] = useState<"incident" | "virtual">("incident");
+  const [focus, setFocus] = useState<string | null>(null);
+  const pick = (i: string, step: string | null) => { setInc(i); setFocus(step); setMode("incident"); };
   const shown = inc && w.data?.incident === inc ? w.data : null;
   const running = !!shown && (!!shown.running || shown.status === "running");
 
@@ -88,11 +83,15 @@ export default function WalkScreen() {
     <>
       <h1>Runbook walk</h1>
       <div className="controls">
-        <select value={inc} onChange={(e) => setInc(e.target.value)}>
+        <span className="toggle">
+          <button className={`btn ${mode === "incident" ? "on" : ""}`} onClick={() => setMode("incident")}>This incident</button>
+          <button className={`btn ${mode === "virtual" ? "on" : ""}`} onClick={() => setMode("virtual")}>Virtual runbook</button>
+        </span>
+        <select value={inc} onChange={(e) => { setInc(e.target.value); setFocus(null); }}>
           <option value="">Choose an incident…</option>
           {(list.data?.incidents || []).map((i) => <option key={i.id} value={i.id}>{i.id} · {i.date} · {i.title} ({i.status})</option>)}
         </select>
-        <button className="btn primary" disabled={!inc || running} onClick={start}>{running ? "Walking…" : "Walk it live"}</button>
+        <button className="btn primary" disabled={!inc || running} onClick={start}>{running ? "Walking…" : `Walk it live (${shown?.runs || 3} runs)`}</button>
         <button className="btn" disabled={!inc || running} onClick={() => setInc("")} title="Clear the page. Saved walks are kept.">Clear the page</button>
         <button className="btn" disabled={!inc || running || !d || d.status === "not walked"} onClick={deleteOne}>Delete this walk</button>
         <button className="btn" disabled={running} onClick={deleteAll}>Delete all walks</button>
@@ -100,6 +99,8 @@ export default function WalkScreen() {
         {d && <span className="muted">{running ? `Now: ${d.stage}` : d.status === "done" ? `Done in ${d.seconds}s, ${d.calls} model calls` : d.status === "error" ? d.stage : "Not walked yet"}</span>}
       </div>
       <ErrorNote error={inc ? w.error || err : err} />
+      {mode === "virtual" && <VirtualRunbook incident={inc} onPick={pick} />}
+      {mode === "incident" && <>
       {!inc && <p className="lede">Choose an incident to walk. The page starts clear, so nothing from a previous incident is on screen.</p>}
       {d?.old_format && <div className="notice">This walk was saved in the earlier format. Delete it and walk it again to see it in the new sections.</div>}
       {d && !d.old_format && (
@@ -109,9 +110,11 @@ export default function WalkScreen() {
           </div>
           {d.usage_totals && <UsageLine t={d.usage_totals} seconds={d.seconds} calls={d.usage || []} />}
           {!o || !o.trigger ? <div className="muted">{running ? "Reconstructing the trigger, roles, assets and actions…" : "Not walked yet."}</div>
-            : <Document o={o} running={running} stage={d.stage} />}
+            : <Document o={o} running={running} stage={d.stage} combined={!!d.combined} focus={focus} />}
+          {(d.errors || []).map((e, n) => <div key={n} className="warn">{e}</div>)}
         </div>
       )}
+      </>}
     </>
   );
 }
@@ -146,9 +149,26 @@ function SignalsTable({ rows, recovery }: { rows: Signal[]; recovery?: boolean }
   );
 }
 
-function Document({ o, running, stage }: { o: Output; running: boolean; stage?: string }) {
+function Agree({ s }: { s: Step }) {
+  const a = s.agreement;
+  if (!a || a.runs < 2) return null;
+  if (a.found_in !== undefined)
+    return a.found_in < a.runs ? <span className={`agree ${s.uncertain ? "uncertain" : ""}`}>found in {a.found_in} of {a.runs} runs</span> : null;
+  if (!a.verdicts) return null;
+  if (s.uncertain) return <span className="agree uncertain">uncertain: the runs said {a.verdicts.map((v) => VERDICT[v || ""] || v || "none").join(" / ")}</span>;
+  return a.agreed !== undefined && a.agreed < a.runs ? <span className="agree">{a.agreed} of {a.runs} runs</span> : null;
+}
+
+function Document({ o, running, stage, combined, focus }: { o: Output; running: boolean; stage?: string; combined: boolean; focus: string | null }) {
+  useEffect(() => {
+    if (focus === null) return;
+    const el = document.querySelector(".ostep.focus");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focus, o]);
   return (
     <div className="outdoc">
+      {running && <div className="notice">Showing run 1 as it walks. The three runs are combined when all have finished.</div>}
+      {combined && o.runs && <div className="muted">Combined from {o.runs.length} runs ({o.runs.map((r) => `run ${r.run} ${r.walked_at?.slice(11, 16)}`).join(", ")}): where two of three agree, that answer is kept; where all differ, the step is marked uncertain.</div>}
       <div className="muted">{o.incident} · {o.title} · {o.runbook.title} · walked by {typeof o.walked_by === "string" ? o.walked_by : Object.entries(o.walked_by).map(([k, v]) => `${k}: ${v}`).join(", ")} (effort {o.effort}) · status <strong>{o.status}</strong></div>
 
       <h3>1. Trigger</h3>
@@ -178,10 +198,11 @@ function Document({ o, running, stage }: { o: Output; running: boolean; stage?: 
 
       <h3>4–5. Steps, in the order they happened</h3>
       {o.steps.map((s) => (
-        <div key={s.order} className={`ostep ${s.judgement?.verdict || (s.label === "new" ? "new" : s.label === "investigation" ? "investigation" : "pending")} ${s.not_used ? "notused" : ""}`}>
+        <div key={s.order} className={`ostep ${s.judgement?.verdict || (s.label === "new" ? "new" : s.label === "investigation" ? "investigation" : "pending")} ${s.not_used ? "notused" : ""} ${(focus !== null && (focus === `rb:${s.runbook_step}` || focus === `o:${s.order}`)) ? "focus" : ""}`}>
           <div className="shead"><strong>{s.order}. {s.name}</strong>
             <span className="steptag">{s.label === "new" ? "new: not in the runbook" : s.label === "investigation" ? "checks and housekeeping" : `runbook ${s.label}`}</span>
             <span className="muted">{s.not_used ? "never touched" : s.at}</span>
+            <Agree s={s} />
           </div>
           {s.judgement ? (
             <div className="judgement">
@@ -210,6 +231,7 @@ function Document({ o, running, stage }: { o: Output; running: boolean; stage?: 
       <h3>6. Outcome</h3>
       {o.outcome ? <>
         <SignalsTable rows={o.outcome.signals_at_recovery} recovery />
+        {o.outcome.uncertain && o.outcome.agreement && <div className="agree uncertain">uncertain: the runs said {o.outcome.agreement.dispositions.join(" / ")}</div>}
         <div><strong>Fix:</strong> {o.outcome.fix_steps.length ? o.outcome.fix_steps.join(", ") : o.outcome.fixed_by ? `by ${o.outcome.fixed_by}` : "not identified"} · worked: {o.outcome.worked} · <strong>{o.outcome.disposition.replace(/_/g, " ")}</strong></div>
         {o.outcome.failed_attempts.map((f, n) => <div key={n}>Tried and did not work: {f.at} {f.action}{f.step ? ` (${f.step})` : ""}</div>)}
         <div><strong>Recovered:</strong> {o.outcome.recovered_at || "not in the record"}{o.outcome.recovery_minutes !== null ? ` (${o.outcome.recovery_minutes} min after the trigger)` : ""}
