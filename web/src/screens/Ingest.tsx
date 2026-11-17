@@ -54,8 +54,8 @@ export default function IngestScreen() {
   return (
     <>
       <h1>Ingest</h1>
-      <p className="lede">Bring incidents into the Machine Data Lake, one stage at a time: pull the tickets from the source,
-        give each a vector, then group them into incident types.</p>
+      <p className="lede">From raw tickets to incident types: pull them in, fingerprint how each one started, and let
+        incidents that began the same way find each other.</p>
       <ErrorNote error={d.error || err} />
 
       <div className="stages">
