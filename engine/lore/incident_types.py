@@ -3,8 +3,8 @@
 FalkorDB returns each incident's nearest neighbours once; code forms the groups for any likeness instantly
 (incidents at least that alike are linked, linked incidents form a group). Each group is labelled with a
 summarized trigger statement (a model, cached per set of members; a group of one uses its own statement). Only
-the group a person chooses is saved: the lake keeps it (incident-groups/, with the current choice in
-incident-group.json) and the graph mirrors it (an IncidentType node, MEMBER_OF links).
+the group a person chooses is saved: the lake keeps it (groups/v<n>.json, with the current choice in
+groups/current.json) and the graph mirrors it (an IncidentType node, MEMBER_OF links).
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from pathlib import Path
 from . import config, graph, llm
 from .sources import lake
 
-CHOICE = "incident-group.json"
-CHOICES = "incident-groups/"
+CHOICES = "groups/"                  # every saved choice, numbered: groups/v<n>.json
+CHOICE = "groups/current.json"       # the current choice
 PROMPT = Path(__file__).resolve().parent / "prompts" / "types" / "summary.md"
 SUMMARY_SCHEMA = {"type": "object", "additionalProperties": False,
                   "properties": {"label": {"type": "string"}, "sentence": {"type": "string"}},

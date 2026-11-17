@@ -208,7 +208,7 @@ def test_groups_follow_the_likeness_and_only_the_chosen_group_is_saved(local_lak
     assert lake.get(incident_types.CHOICE) is None                                   # exploring saves nothing
     rec = incident_types.choose(0.8, ["INC0010002", "INC0010001"])
     assert rec["members"] == ["INC0010001", "INC0010002"] and (rec["label"], rec["summary"]) == ("label of 2", "sentence of 2")
-    assert incident_types.chosen()["version"] == 1 and lake.get("incident-groups/v1.json")
+    assert incident_types.chosen()["version"] == 1 and lake.get("groups/v1.json")
     assert g.types[0]["members"] == ["INC0010001", "INC0010002"] and rec["selected"] == ["INC0010001", "INC0010002"]
     part = incident_types.choose(0.8, ["INC0010001", "INC0010002"], ["INC0010002"])
     assert part["selected"] == ["INC0010002"] and part["version"] == 2

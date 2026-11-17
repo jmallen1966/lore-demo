@@ -97,7 +97,7 @@ works from the lake.
 | --- | --- | --- |
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
 | Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
-| Chosen incident group | `incident-group.json`, `incident-groups/` | The group of similar incidents chosen to summarize: members, label, summary, likeness, the incidents selected |
+| Chosen incident group | `groups/current.json`, `groups/v<n>.json` | The group of similar incidents chosen to summarize: members, label, summary, likeness, the incidents selected |
 
 1. **Pull, fingerprint and link, one step (code, and one model call per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
@@ -154,9 +154,9 @@ works from the lake.
      summarizing begins. The selected group's table has a checkbox per incident (all ticked by default,
      with select and deselect all) and a column showing whether each is summarized yet.
    - **Moving the slider is exploring; only what is summarized is saved.** **Summarize selected**
-     writes the group and the ticked incidents to the lake (`incident-groups/`: the group's members,
+     writes the group and the ticked incidents to the lake (`groups/v<n>.json`: the group's members,
      label and summary, the likeness used, the incidents selected, when), with the current choice in
-     `incident-group.json`, mirrored in the graph as an `IncidentType` node with `MEMBER_OF` links; then it
+     `groups/current.json`, mirrored in the graph as an `IncidentType` node with `MEMBER_OF` links; then it
      summarizes the selected incidents (the next step, not yet designed).
 
 **The graph index (FalkorDB).** Searching incidents by how they started runs on FalkorDB (lore-coldstart's
