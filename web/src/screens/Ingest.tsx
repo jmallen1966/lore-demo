@@ -65,8 +65,7 @@ export default function IngestScreen() {
   return (
     <>
       <h1>Ingest</h1>
-      <p className="lede">From raw tickets to incident types: pull them in, fingerprint how each one started, and let
-        incidents that began the same way find each other.</p>
+      <p className="lede">Pull in the tickets you want and fingerprint how each incident started.</p>
       <ErrorNote error={d.error || err} />
 
       <div className="stages">
@@ -104,13 +103,6 @@ export default function IngestScreen() {
             {res.failed.length > 0 && <> No fingerprint for {res.failed.length} (retried on the next pull): {res.failed.join("; ")}</>}</div>}
           {job?.error && <div className="notice error">{job.error}</div>}
         </div>
-        {(d.data?.stages || []).filter((s) => s.id !== "pull").map((s, i) => (
-          <div key={s.id} className={`stage ${s.built ? "on" : "off"}`}>
-            <div className="sh"><span className="step">{i + 2}</span> {s.label}</div>
-            <button className="btn" disabled={!s.built}>{s.label}</button>
-            {!s.built && <span className="muted"> not built yet</span>}
-          </div>
-        ))}
       </div>
 
       <h3>This batch</h3>

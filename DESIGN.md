@@ -125,8 +125,8 @@ works from the lake.
      branches of its virtual runbook; fine types would leave too few incidents per type to show a
      pattern.
    - A model names each type from its members' trigger statements.
-   - The panel shows a **dropdown of incident types with their counts** ("Database connections
-     exhausted (12)"). Picking a type selects its incidents for the stages that follow.
+   - A **dropdown of incident types with their counts** ("Database connections exhausted (12)"), on its
+     own page, not the ingest panel. Picking a type selects its incidents for the stages that follow.
 
 **Next, not yet designed:** pulling the other sources (the ITSI episode by the ticket's correlation id,
 the PagerDuty incident, the Slack channel) into each incident's folder.

@@ -18,8 +18,7 @@ _lock = threading.Lock()
 def ingest_get() -> dict:
     return {"sources": [{"id": k, "label": v["label"], **ingest.source_range(k)} for k, v in ingest.SOURCES.items()],
             "batch": ingest.batch(), "tickets": ingest.tickets(), "job": dict(_job),
-            "stages": [{"id": "pull", "label": "Pull", "built": True},
-                       {"id": "types", "label": "Find incident types", "built": False}]}
+            "stages": [{"id": "pull", "label": "Pull", "built": True}]}
 
 
 @app.get("/api/ingest/find")
