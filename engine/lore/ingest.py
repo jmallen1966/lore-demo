@@ -21,8 +21,8 @@ import yaml
 from . import config, embed, llm
 from .sources import itsi, lake, pagerduty, servicenow, slack
 
-INCIDENTS = "servicenow/incidents/"   # one folder per incident: ticket.json, itsi.json, pagerduty.json, slack.json, manifest.json
-BATCH = "servicenow/batch.json"   # the tickets of the last pull: what the panel shows
+INCIDENTS = "incidents/"   # one folder per incident: ticket.json, itsi.json, pagerduty.json, slack.json, manifest.json
+BATCH = "ingest/batch.json"   # the tickets of the last pull: what the panel shows
 SOURCES = {"servicenow": {"label": "ServiceNow", "list": servicenow.list_incidents}}
 
 

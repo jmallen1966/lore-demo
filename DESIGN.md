@@ -96,8 +96,8 @@ works from the lake.
 | Zone | Path in the lake | Holds |
 | --- | --- | --- |
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
-| Incidents | `servicenow/incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
-| Incident types | `servicenow/types.json` | The groups of tickets, their names and counts |
+| Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
+| Incident types | `incident-types.json` | The groups of tickets, their names and counts |
 
 1. **Pull, fingerprint and link, one step (code, and one model call per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the

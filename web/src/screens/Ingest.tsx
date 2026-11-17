@@ -121,7 +121,7 @@ export default function IngestScreen() {
       <h3>This batch</h3>
       {d.data?.batch.pulled_at && <div className="muted">{tickets.length} tickets pulled {d.data.batch.pulled_at.slice(0, 16).replace("T", " ")}
         {" "}(opened since {d.data.batch.from}) · everything ingested is in the{" "}
-        <a href="#/lake?prefix=servicenow%2Fincidents%2F">Machine Data Lake</a></div>}
+        <a href="#/lake?prefix=incidents%2F">Machine Data Lake</a></div>}
       {tickets.length === 0 ? <p className="muted">No batch yet. Find tickets and pull the ones you want.</p> : (
         <table className="small">
           <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Trigger statement</th></tr></thead>
