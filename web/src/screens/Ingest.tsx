@@ -10,7 +10,7 @@ type Ticket = { number: string; opened_at?: string; short_description?: string; 
   state?: string; statement?: string | null; key: string; folder: string; holds: string[]; missing: string[] };
 type Stage = { id: string; label: string; built: boolean };
 type PullResult = { from: string; new: string[]; updated: string[]; unchanged: string[]; not_selected: string[];
-  failed: string[]; unlinked: string[] };
+  failed: string[]; unlinked: string[]; unindexed: string[] };
 type Job = { running: boolean; done: number; total: number; error: string | null; result: PullResult | null };
 type Data = { sources: Source[]; batch: { pulled_at: string | null; from: string | null; numbers: string[] };
   tickets: Ticket[]; stages: Stage[]; job: Job };
@@ -137,7 +137,8 @@ export default function IngestScreen() {
           {res && !job?.running && <div className="notice">Pulled {res.new.length + res.updated.length}: {res.new.length} new,
             {" "}{res.updated.length} updated. Not selected {res.not_selected.length}; unchanged {res.unchanged.length}.
             {res.failed.length > 0 && <> No fingerprint for {res.failed.length} (retried on the next pull): {res.failed.join("; ")}</>}
-            {res.unlinked.length > 0 && <> Links not followed: {res.unlinked.join("; ")}</>}</div>}
+            {res.unlinked.length > 0 && <> Links not followed: {res.unlinked.join("; ")}</>}
+            {res.unindexed.length > 0 && <> Not in the graph index yet (caught up on the next pull): {res.unindexed.join("; ")}</>}</div>}
           {job?.error && <div className="notice error">{job.error}</div>}
         </div>
       </div>

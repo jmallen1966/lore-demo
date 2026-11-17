@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from lore import config, ingest
+from lore import config, graph, incident_types, ingest
 from lore.sources import itsi, lake, pagerduty, servicenow, slack
 from lore.store import set_store
 from lore.store.local import LocalStore
@@ -12,6 +12,8 @@ from lore.store.local import LocalStore
 @pytest.fixture()
 def local_lake(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setenv("LORE_GRAPH_FAKE", "1")
+    graph.set_graph(None)
     set_store(LocalStore(config.RECORDS_DIR))
     for src in (servicenow, itsi, pagerduty, slack):
         src.seed()
@@ -140,7 +142,7 @@ def test_remove_deletes_chosen_incidents_whole_and_updates_the_batch(local_lake,
     _stub(monkeypatch)
     ingest.pull("servicenow", "2026-09-20")                      # INC0010016, 17, 18
     assert [r["number"] for r in ingest.ingested()] == ["INC0010016", "INC0010017", "INC0010018"]
-    assert ingest.remove(["INC0010017"]) == {"removed": ["INC0010017"]}
+    assert ingest.remove(["INC0010017"]) == {"removed": ["INC0010017"], "graph_errors": []}
     assert lake.keys("incidents/INC0010017/") == []
     assert [r["number"] for r in ingest.ingested()] == ["INC0010016", "INC0010018"]
     assert ingest.batch()["numbers"] == ["INC0010016", "INC0010018"]
@@ -155,3 +157,49 @@ def test_removing_every_incident_of_the_batch_forgets_it(local_lake, monkeypatch
     ingest.pull("servicenow", "2026-10-01")                      # INC0010017, 18
     ingest.remove(["INC0010017", "INC0010018"])
     assert ingest.batch() == {"pulled_at": None, "from": None, "numbers": []} and ingest.ingested() == []
+
+
+def test_pull_indexes_each_incident_and_remove_takes_it_out(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-09-20")                      # INC0010016, 17, 18
+    g = graph.get()
+    assert g.numbers() == ["INC0010016", "INC0010017", "INC0010018"]
+    node = g.inc["INC0010017"]
+    assert node["folder"] == "incidents/INC0010017/" and node["statement"].startswith("Fired:")
+    assert all(r["indexed"] for r in ingest.tickets())
+    ingest.remove(["INC0010017"])
+    assert g.numbers() == ["INC0010016", "INC0010018"]
+
+
+def test_an_unreachable_graph_never_stops_the_pull_and_is_caught_up(local_lake, monkeypatch):
+    _stub(monkeypatch)
+
+    class Down(graph.MemoryGraph):
+        def upsert(self, n):
+            raise ConnectionError("graph down")
+    graph.set_graph(Down())
+    r = ingest.pull("servicenow", "2026-10-01")
+    assert len(r["new"]) == 2 and len(r["unindexed"]) == 2 and not any(t["indexed"] for t in ingest.tickets())
+    graph.set_graph(graph.MemoryGraph())
+    assert {t["status"] for t in ingest.find("servicenow", "2026-10-01")} == {"updated"}   # caught up next pull
+    assert ingest.rebuild_index()["indexed"] == ["INC0010017", "INC0010018"]
+    assert all(t["indexed"] for t in ingest.tickets())
+
+
+def test_types_are_the_groups_the_similarity_links_form(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    monkeypatch.setattr(incident_types, "_name", lambda statements: f"type of {len(statements)}")
+    ingest.pull("servicenow", "2026-06-01")
+    g = graph.get()
+    # Three hand-made directions: two incidents alike, one apart.
+    for n, v in (("INC0010001", [1.0, 0.0]), ("INC0010002", [0.9, 0.1]), ("INC0010003", [0.0, 1.0])):
+        g.inc[n]["vector"] = v + [0.0] * 382
+    for n in [x for x in list(g.inc) if x not in ("INC0010001", "INC0010002", "INC0010003")]:
+        g.delete(n)
+    rec = incident_types.find_types(threshold=0.8)
+    assert [(t["members"], t["name"]) for t in rec["types"]] == [(["INC0010001", "INC0010002"], "type of 2"),
+                                                                 (["INC0010003"], "type of 1")]
+    assert rec["links"] == [{"a": "INC0010001", "b": "INC0010002", "similarity": rec["links"][0]["similarity"]}]
+    assert incident_types.current()["version"] == 1 and lake.get("incident-types/v1.json")
+    assert len(g.types) == 2
+    assert incident_types.find_types(threshold=0.0)["types"][0]["count"] == 3            # lower: coarser

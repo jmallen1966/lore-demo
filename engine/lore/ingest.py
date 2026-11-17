@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import config, embed, llm
+from . import config, embed, graph, llm
 from .sources import itsi, lake, pagerduty, servicenow, slack
 
 INCIDENTS = "incidents/"   # one folder per incident: ticket.json, itsi.json, pagerduty.json, slack.json, manifest.json
@@ -168,7 +168,9 @@ def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
         else:
             copy = json.loads(have)
             later = (rec.get("sys_updated_on") or "") > (copy.get("sys_updated_on") or "")
-            status = "updated" if later or not _has_fingerprint(copy) else "unchanged"
+            man = json.loads(lake.get(key(rec["number"], "manifest.json")) or "{}")
+            stale = not _has_fingerprint(copy) or not man.get("indexed", False)
+            status = "updated" if later or stale else "unchanged"
         out.append((rec, status))
     return out
 
@@ -218,7 +220,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
     vectors = dict(zip((r[0]["number"] for r in to_embed), embed.embed([statement(r[3]) for r in to_embed]))) \
         if to_embed else {}
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    new, updated, unlinked = [], [], []
+    new, updated, unlinked, unindexed = [], [], [], []
     for rec, status, st, t, kept in done:
         out = dict(rec)
         values = kept or vectors.get(rec["number"])
@@ -228,12 +230,19 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
             out["vector"] = {"model": embed.model_name(), "dimension": len(values),
                              "values": [round(x, 6) for x in values]}
         lake.put(key(rec["number"]), json.dumps(out) + "\n", data_date=rec["opened_at"])
-        missing = [x["record"] for x in link(rec)["links"] if not x["found"]]
+        man = link(rec)
+        ok, why = index(out)
+        man.update(indexed=ok, index_error=why)
+        lake.put(key(rec["number"], "manifest.json"), json.dumps(man, indent=1) + "\n")
+        if not ok:
+            unindexed.append(f"{rec['number']}: {why}")
+        missing = [x["record"] for x in man["links"] if not x["found"]]
         if missing:
             unlinked.append(f"{rec['number']}: {', '.join(missing)}")
         (new if status == "new" else updated).append(rec["number"])
     result = {"source": source, "from": opened_from, "new": new, "updated": updated, "unchanged": unchanged,
-              "not_selected": skipped, "failed": failed, "unlinked": unlinked, "pulled_at": now}
+              "not_selected": skipped, "failed": failed, "unlinked": unlinked, "unindexed": unindexed,
+              "pulled_at": now}
     lake.put(BATCH, json.dumps({"pulled_at": now, "from": opened_from, "numbers": new + updated}, indent=1))
     return result
 
@@ -257,6 +266,7 @@ def tickets() -> list[dict]:
                                                                   "priority", "state")},
                      "statement": rec.get("trigger", {}).get("statement"), "key": key(number),
                      "folder": f"{INCIDENTS}{number}/",
+                     "indexed": bool(man.get("indexed")), "index_error": man.get("index_error"),
                      "holds": ["ticket"] + [x["record"] for x in man["links"] if x.get("found")],
                      "missing": [x["record"] for x in man["links"] if not x.get("found")]})
     return sorted(rows, key=lambda r: r.get("opened_at") or "")
@@ -285,13 +295,17 @@ def ingested() -> list[dict]:
 def remove(numbers: list[str]) -> dict:
     """Delete the chosen incidents whole (every record in their folder) and drop them from the batch. The source is
     never touched, so a removed incident can be pulled again."""
-    removed = []
+    removed, unindexed = [], []
     for n in numbers:
         if "/" in n or ".." in n or not n:
             raise ValueError(f"bad incident number {n!r}")
         ks = lake.keys(f"{INCIDENTS}{n}/")
         for k in ks:
             lake.delete(k)
+        try:
+            graph.get().delete(n)
+        except Exception as e:   # the lake wins; Rebuild index removes it later
+            unindexed.append(f"{n}: {type(e).__name__}")
         if ks:
             removed.append(n)
     b = batch()
@@ -301,4 +315,37 @@ def remove(numbers: list[str]) -> dict:
             lake.put(BATCH, json.dumps(b, indent=1))
         else:   # nothing left of the last pull: forget it
             lake.delete(BATCH)
-    return {"removed": removed}
+    return {"removed": removed, "graph_errors": unindexed}
+
+
+# ------------------------------------------------------------------ the graph index
+
+def index(rec: dict) -> tuple[bool, str | None]:
+    """Write an incident's node and vector to the graph. Never fatal: the lake is the record, and an incident
+    not indexed now is indexed on the next pull or by Rebuild index."""
+    if not _has_fingerprint(rec):
+        return False, "no fingerprint"
+    node = {"number": rec["number"], "folder": f"{INCIDENTS}{rec['number']}/", "opened_at": rec.get("opened_at"),
+            "short_description": rec.get("short_description"), "statement": rec["trigger"]["statement"],
+            "vector": rec["vector"]["values"]}
+    try:
+        graph.get().upsert(node)
+        return True, None
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"[:200]
+
+
+def rebuild_index() -> dict:
+    """Rewrite every incident node from the lake."""
+    graph.get().clear_incidents()
+    done, skipped = [], []
+    for row in ingested():
+        n = row["number"]
+        rec = json.loads(lake.get(key(n)) or "{}")
+        ok, why = index(rec)
+        man = json.loads(lake.get(key(n, "manifest.json")) or "{}")
+        if man:
+            man.update(indexed=ok, index_error=why)
+            lake.put(key(n, "manifest.json"), json.dumps(man, indent=1) + "\n")
+        (done if ok else skipped).append(n if ok else f"{n}: {why}")
+    return {"indexed": done, "skipped": skipped}

@@ -47,6 +47,7 @@ from . import routes_walk  # noqa: E402,F401  (the runbook walk, live)
 from . import routes_virtual  # noqa: E402,F401  (the virtual runbook)
 from . import routes_lake  # noqa: E402,F401  (the data lake explorer)
 from . import routes_ingest  # noqa: E402,F401  (the ingest panel)
+from . import routes_types  # noqa: E402,F401  (incident types)
 
 
 # ------------------------------------------------------------------ the built interface

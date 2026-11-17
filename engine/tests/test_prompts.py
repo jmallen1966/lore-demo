@@ -44,3 +44,9 @@ def test_the_ingest_prompt_carries_no_words_from_the_test_incidents():
     text = ingest.prompt()
     hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)]
     assert hits == []
+
+
+def test_the_type_name_prompt_carries_no_words_from_the_test_incidents():
+    from lore import incident_types
+    text = incident_types.PROMPT.read_text()
+    assert [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)] == []

@@ -128,14 +128,44 @@ works from the lake.
      deletes the chosen ones whole (their folder, and their place in the batch; the batch is forgotten once
      none of it is left), after a confirmation. The source is never touched, so a removed incident can be
      pulled again. The Machine Data Lake explorer stays read-only.
-2. **Incident types (code, then one model call per type).**
-   - Code clusters the vectors by cosine similarity, deterministically, set for **coarse** types: one
-     per kind of problem. Variations within a type (a different alert, a different asset) become the
-     branches of its virtual runbook; fine types would leave too few incidents per type to show a
-     pattern.
-   - A model names each type from its members' trigger statements.
-   - A **dropdown of incident types with their counts** ("Database connections exhausted (12)"), on its
-     own page, not the ingest panel. Picking a type selects its incidents for the stages that follow.
+2. **Incident types (code, then one model call per type), on their own page.**
+   - **Found only when a person presses the button**, never after every pull: a few new incidents should
+     not silently reshuffle types someone is working from. The page shows when types were last found and
+     how many incidents have been pulled since.
+   - **FalkorDB returns each incident's nearest neighbours** from the vector index, with their
+     similarity. A neighbour above a **similarity threshold** counts as alike, and each such pair becomes
+     a `SIMILAR_TO` link in the graph, carrying its score, so the grouping can be explained.
+   - **Code forms the types:** incidents connected through those links form one type (deterministic: the
+     same vectors and threshold give the same types). The threshold is set for **coarse** types, one per
+     kind of problem; variations within a type become the branches of its virtual runbook. Linking can
+     chain (A like B, B like C), which coarse types accept, and each link stays visible.
+   - **A model names each type** from its members' trigger statements: the only judgement in the step.
+   - **The lake holds the record:** `incident-types.json` (each type's name, members and count, the
+     threshold, the models, when it was made), with earlier runs kept as versions. **The graph mirrors
+     it:** an `IncidentType` node per type and a `MEMBER_OF` link from each of its incidents.
+   - A **dropdown of incident types with their counts** ("Database connections exhausted (12)").
+     Picking a type selects its incidents for the stages that follow.
+
+**The graph index (FalkorDB).** Searching incidents by how they started runs on FalkorDB (lore-coldstart's
+graph and vector store, port 6380). **The lake stays the record of truth; the graph is an index built
+from it** and can always be rebuilt.
+- **Its own graph,** `lore_demo`, so it never touches other graphs on the same FalkorDB and can be wiped
+  and rebuilt alone.
+- **One `Incident` node per ingested incident, keyed by ticket number** (created or updated, never
+  duplicated), holding only what is needed to find and explain incidents: the number, **its location in
+  the lake** (`incidents/<number>/`, stored explicitly rather than assumed), when it opened, its short
+  description, its trigger statement and its **vector**. No other nodes or links until a step needs them;
+  the lake holds everything they would come from.
+- **One vector index** on the incidents' vectors: 384 dimensions (all-MiniLM-L6-v2), cosine. FalkorDB
+  returns a cosine distance; code turns it into similarity (1 minus the distance). The graph and the
+  index are created on first use.
+- **Written during Pull** as the last part of the same pass, overwritten when an updated ticket is
+  re-pulled, and **deleted by Remove incidents**. If FalkorDB is unreachable the pull still succeeds (the
+  lake never depends on the index): the incident is marked not indexed in its manifest and the batch,
+  and indexed on the next pull. **Rebuild index** rewrites every incident node from the lake.
+- **From a search result to the incident's records:** the node gives the incident's lake location; its
+  `manifest.json` lists where each record is (ticket, episode, page, channel). FalkorDB never holds the
+  records themselves.
 
 **Next, not yet designed:** pulling the other sources (the ITSI episode by the ticket's correlation id,
 the PagerDuty incident, the Slack channel) into each incident's folder.
