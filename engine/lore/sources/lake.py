@@ -66,6 +66,14 @@ def where() -> str:
     return f"s3://{st.bucket}/{st.prefix}" if st else str(config.STATE_DIR / "lake") + "/"
 
 
+def info() -> dict:
+    """What the lake is: the store, its endpoint and bucket."""
+    st = _s3()
+    if st:
+        return {"store": "s3", "endpoint": st.s3.meta.endpoint_url, "bucket": st.bucket, "prefix": st.prefix}
+    return {"store": "local", "endpoint": str(config.STATE_DIR / "lake"), "bucket": "", "prefix": ""}
+
+
 def list_dir(prefix: str = "") -> dict:
     """One level of the lake under a prefix: its folders and its files (key, size, modified)."""
     if prefix and not prefix.endswith("/"):

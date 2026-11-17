@@ -5,7 +5,8 @@ import type { Route } from "../main";
 // The data lake explorer: read-only. Folders and files at one level, and a viewer for the chosen file.
 // The folder and file are in the address (#/lake?prefix=...&key=...), so a link opens the same view.
 
-type Listing = { prefix: string; where: string; folders: string[]; files: { key: string; size: number; modified: string }[] };
+type Info = { store: string; endpoint: string; bucket: string; prefix: string };
+type Listing = { prefix: string; where: string; info: Info; folders: string[]; files: { key: string; size: number; modified: string }[] };
 type Obj = { key: string; uri: string; size: number; truncated: boolean; text: string };
 
 const name = (k: string) => k.replace(/\/$/, "").split("/").pop() || k;
@@ -27,6 +28,7 @@ export default function LakeScreen({ route }: { route: Route }) {
     <>
       <h1>Data lake</h1>
       <p className="lede">Read-only. Browse the lake's folders and open any file. Nothing here changes the lake.</p>
+      {list.data && <HowBuilt info={list.data.info} />}
       <div className="crumbs">
         <a onClick={() => nav("")}>{list.data?.where || "lake"}</a>
         {parts.map((p, i) => (
@@ -100,5 +102,33 @@ function Node({ v, depth, label }: { v: unknown; depth: number; label?: string }
       <span className="muted">{summary}</span>
       {open && <div className="jkids">{entries.map(([k, x]) => <Node key={k} v={x} depth={depth + 1} label={k} />)}</div>}
     </div>
+  );
+}
+
+function HowBuilt({ info }: { info: Info }) {
+  return (
+    <details className="block howbuilt" open>
+      <summary><strong>How this lake is built</strong></summary>
+      {info.store === "s3" ? (
+        <ul>
+          <li><strong>Storage:</strong> S3-compatible object storage. <strong>RustFS</strong>, an open-source S3 server, runs on this
+            VM (lore-coldstart's <code>lore-objects</code> container) and stands in for Amazon S3. Lore reads and writes it
+            through the standard S3 API, so pointing it at real S3 is a configuration change.</li>
+          <li><strong>Where:</strong> bucket <code>{info.bucket}</code> at <code>{info.endpoint}</code>{info.prefix && <> under <code>{info.prefix}</code></>}.</li>
+          <li><strong>Table format:</strong> <strong>Apache Iceberg</strong>, with records kept as JSON files, one per record (a
+            ticket, an episode, a page, a channel).</li>
+          <li><strong>Layout:</strong> <code>sources/</code> holds the faux tools (ServiceNow, ITSI, PagerDuty, Slack: what each tool
+            holds); <code>incidents/</code> the earlier demo packages; <code>walks/</code> and <code>virtual/</code> the outputs of the
+            earlier walk process. Ingest will add <code>servicenow/landing/</code>, <code>servicenow/vector/</code> and the incident
+            types.</li>
+        </ul>
+      ) : (
+        <ul>
+          <li><strong>Storage:</strong> a local folder standing in for the lake (<code>{info.endpoint}</code>), with the same layout as
+            the S3 bucket. Set <code>LORE_STORE=s3</code> to use the RustFS lake.</li>
+          <li><strong>Table format:</strong> Apache Iceberg, with records kept as JSON files, one per record.</li>
+        </ul>
+      )}
+    </details>
   );
 }

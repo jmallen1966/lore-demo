@@ -327,3 +327,5 @@ tr.mine td { background: var(--accent-soft); }
 .js { color: #0a6e31; white-space: pre-wrap; }
 .jn { color: #9a3b00; }
 .jb { color: #6b4fa3; }
+.howbuilt ul { margin: 6px 0 2px; padding-left: 20px; }
+.howbuilt li { margin: 3px 0; font-size: 13.5px; }
