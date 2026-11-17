@@ -99,27 +99,24 @@ export default function TypesScreen() {
         Small differences, like another alert or another server, stay inside a group rather than splitting it.</p>
       <ErrorNote error={err} />
 
-      <div className="graphbox">
-        <div className="gbhead"><span className="gbtag">FalkorDB</span> <strong>Graph index</strong>
-          <span className="muted"> · every ingested incident's fingerprint, searchable by how alike two incidents started</span></div>
+      <div className="graphbox compactbox">
         <div className="controls">
-          {g && (g.reachable
-            ? <span><strong>{g.indexed}</strong> of {total} ingested incidents indexed</span>
-            : <span className="warn">Unreachable: {g.error}</span>)}
-          <button className="btn" disabled={!!busy || !g?.reachable} onClick={rebuild}
+          <label>How alike</label>
+          <span className="muted">broader</span>
+          <input type="range" min={0} max={1} step={0.05} value={threshold ?? 0.5} disabled={!g?.reachable}
+            onChange={(e) => setThreshold(Number(e.target.value))} style={{ width: 240 }} />
+          <span className="muted">tighter</span>
+          <strong>{(threshold ?? 0.5).toFixed(2)}</strong>
+          {data && <span className="muted">· {data.groups.length} group{data.groups.length === 1 ? "" : "s"}</span>}
+          <button className="btn small" disabled={!!busy || !g?.reachable} onClick={rebuild}
             title="Rewrite every incident in the graph index from the Machine Data Lake">{busy === "rebuild" ? "Rebuilding…" : "Rebuild index"}</button>
         </div>
-        <div className="gbstep">
-          <div className="controls">
-            <label>How alike</label>
-            <span className="muted">broader</span>
-            <input type="range" min={0} max={1} step={0.05} value={threshold ?? 0.5} disabled={!g?.reachable}
-              onChange={(e) => setThreshold(Number(e.target.value))} style={{ width: 240 }} />
-            <span className="muted">tighter</span>
-            <strong>{(threshold ?? 0.5).toFixed(2)}</strong>
-            {data && <span className="muted">· {data.groups.length} group{data.groups.length === 1 ? "" : "s"}</span>}
-          </div>
-          <div className="muted">FalkorDB finds each incident's closest matches; incidents at least this alike are grouped together.</div>
+        <div className="footnote">
+          Similarity search by <strong>FalkorDB</strong>.
+          {g && !g.reachable && <span className="warn"> FalkorDB is unreachable: {g.error}</span>}
+          {g && g.reachable && (g.indexed ?? 0) < total && <span className="warn"> {total - (g.indexed ?? 0)} ingested
+            incident{total - (g.indexed ?? 0) === 1 ? " isn't" : "s aren't"} in the index; Rebuild index to include
+            {total - (g.indexed ?? 0) === 1 ? " it" : " them"}.</span>}
         </div>
       </div>
 
