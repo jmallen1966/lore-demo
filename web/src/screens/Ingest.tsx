@@ -66,7 +66,19 @@ export default function IngestScreen() {
   return (
     <>
       <h1>Ingest</h1>
-      <p className="lede">Pull in the tickets you want and fingerprint how each incident started.</p>
+      <div className="lede ingestlede">
+        <p>Ingest gathers the raw material Lore learns from: whole incidents, exactly as the team's tools recorded them.</p>
+        <ul>
+          <li><strong>Start from ServiceNow.</strong> Find the incident tickets opened since a date and choose which to bring in.
+            Tickets already ingested are only brought again if ServiceNow has updated them since.</li>
+          <li><strong>Gather the whole incident.</strong> Each ticket is followed to the rest of its story: the ITSI episode that
+            raised it, the PagerDuty page that called the team, and the Slack channel where they worked it. All of it is kept
+            together, unchanged, as one incident in the Machine Data Lake.</li>
+          <li><strong>Fingerprint how it started.</strong> Each incident gets a short description of what fired and what was seen
+            first, with no names, cause or fix, turned into a vector. Incidents that began the same way end up close together,
+            ready to be grouped into incident types.</li>
+        </ul>
+      </div>
       <ErrorNote error={d.error || err} />
 
       <div className="stages">
@@ -81,7 +93,6 @@ export default function IngestScreen() {
             <button className="btn primary" disabled={busy || !from || !!job?.running} onClick={findTickets}>{busy ? "Finding…" : "Find tickets"}</button>
             <button className="btn" disabled={!!job?.running || !d.data?.batch.pulled_at} onClick={clear}>Clear</button>
           </div>
-          <div className="muted">Pulls the tickets you choose, fingerprints how each incident started, and brings in its episode, page and channel, in one step.</div>
           {found && <div className="found">
             <div className="controls">
               <span className="muted">{found.length} tickets: {found.filter((t) => t.status === "new").length} new,
