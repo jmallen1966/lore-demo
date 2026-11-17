@@ -1,5 +1,5 @@
 """The ingest panel: find tickets, pull and fingerprint the selected ones (a background job with progress), show the
-batch, clear to replay."""
+batch, clear the batch, remove incidents."""
 from __future__ import annotations
 
 import threading
@@ -69,14 +69,6 @@ def ingest_batch_clear() -> dict:
         raise HTTPException(409, "A pull is running; wait for it to finish.")
     _job.update(result=None, error=None)
     return ingest.forget_batch()
-
-
-@app.post("/api/ingest/clear", dependencies=[Depends(require_passcode)])
-def ingest_clear() -> dict:
-    if _job["running"]:
-        raise HTTPException(409, "A pull is running; wait for it to finish.")
-    _job.update(result=None, error=None)
-    return ingest.clear()
 
 
 @app.get("/api/ingest/incidents")

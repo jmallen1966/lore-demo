@@ -315,14 +315,6 @@ def forget_batch() -> dict:
     return {"forgotten": had}
 
 
-def clear() -> dict:
-    """Empty the incidents zone and the batch (never the source), so the stage can be replayed."""
-    keys = lake.keys(INCIDENTS) + ([BATCH] if lake.get(BATCH) is not None else [])
-    for k in keys:
-        lake.delete(k)
-    return {"removed": len([k for k in keys if k != BATCH])}
-
-
 # ------------------------------------------------------------------ removing chosen incidents
 
 def ingested() -> list[dict]:

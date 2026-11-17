@@ -98,13 +98,6 @@ def test_the_statement_is_assembled_the_same_way_every_time():
                  "Early symptoms: requests time out.")
 
 
-def test_clear_empties_the_zone_and_the_batch_never_the_source(local_lake, monkeypatch):
-    _stub(monkeypatch)
-    ingest.pull("servicenow", "2026-10-01")
-    assert ingest.clear() == {"removed": 12}            # 2 incidents, 6 files each
-    assert lake.keys(ingest.INCIDENTS) == [] and ingest.tickets() == [] and len(lake.keys(servicenow.PREFIX)) == 18
-
-
 def test_the_pull_follows_the_links_into_the_incident_folder(local_lake, monkeypatch):
     _stub(monkeypatch)
     ingest.pull("servicenow", "2026-06-20", ["INC0010004"])
