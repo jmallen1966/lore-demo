@@ -90,38 +90,36 @@ out of scope for the demo.
 
 ## Ingest: replaying flows into the lake
 
-Ingest moves records through **zones** in the lake, one stage at a time, each visible and re-runnable,
-driven from an **ingest panel** (one button per stage, and a list of tickets showing which zone each is
-in). Everything after ingest works from the lake.
+Ingest is driven from an **ingest panel**, one stage at a time, each re-runnable. Everything after ingest
+works from the lake.
 
 | Zone | Path in the lake | Holds |
 | --- | --- | --- |
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
-| Landing | `servicenow/landing/<number>.json` | Tickets exactly as pulled; no processing |
-| Vector | `servicenow/vector/<number>.json` | Each ticket with its trigger statement and vector |
+| Incidents | `servicenow/incidents/<number>.json` | Each ticket exactly as pulled, with its trigger statement and vector |
 | Incident types | `servicenow/types.json` | The groups of tickets, their names and counts |
 
-1. **Pull (code).** In the panel, choose the source and a **from** date, and press **Find tickets**. Code
-   compares the source's tickets opened since that date with the landing zone and lists each as:
-   - **new**, not yet in landing;
-   - **updated**, its last-updated time in the source (`sys_updated_on`, which ServiceNow stamps on every
-     record) later than the copy in landing;
-   - **unchanged**, nothing to bring.
-
-   New and updated tickets are ticked by default; a person ticks or unticks them (or selects or deselects
-   all) and presses **Pull selected**. Only the ticked tickets are copied, as they are, keyed by the ticket
-   number, so nothing is duplicated. Vectorize then redoes any ticket whose opening fields changed.
-2. **Vectorize (one model call per ticket, then code).**
-   - A model (Claude Haiku 5.5) writes the ticket's **trigger statement** to a fixed template (what fired
-     and what was observed, the kind of asset, which signals moved, the early symptoms; no cause, no fix,
-     no people), from the ticket's **opening fields only**: short description, description, CI,
-     category, priority. The close-out (close code, close notes, who resolved it, problem and change
-     records) is never read, so similarity groups incidents by how they started, not how they were
-     fixed.
-   - Code embeds the statement (all-MiniLM-L6-v2 through fastembed, local, no outside service).
-   - The ticket, statement and vector move to the vector zone, with the models, the prompt version and
-     when it was made.
-3. **Incident types (code, then one model call per type).**
+1. **Pull and fingerprint, one step (code, and one model call per ticket).**
+   - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
+     source's tickets opened since that date with the incidents zone and lists each as **new** (not
+     there yet), **updated** (its last-updated time in the source, `sys_updated_on`, later than the copy
+     there, or the copy has no fingerprint yet) or **unchanged** (nothing to bring).
+   - New and updated tickets are ticked by default; a person ticks or unticks them (or selects or
+     deselects all) and presses **Pull selected**.
+   - Each ticked ticket is copied as it is, keyed by the ticket number (so nothing is duplicated), and
+     **fingerprinted** in the same pass:
+     - a model (Claude Haiku 5.5) writes its **trigger statement** to a fixed template (what fired and
+       what was observed, the kind of asset, which signals moved, the early symptoms; no cause, no fix, no
+       people), from the ticket's **opening fields only** (short description, description, CI, category,
+       priority), with the names the ticket gives masked by code first. The close-out is never read, so
+       similarity groups incidents by how they started, not how they were fixed;
+     - code embeds the statement (all-MiniLM-L6-v2 through fastembed, local, no outside service).
+   - The fingerprint is redone only when the ticket's opening fields, the prompt or the models change;
+     a ticket whose fingerprint fails is still pulled, marked without one, and retried on the next pull.
+   - The tickets pulled are the **batch**: the panel lists the batch with its statements (kept by the
+     server, so a reload does not lose it); everything already ingested is browsed in the Machine Data
+     Lake. One **Clear** button empties the incidents zone so the stage can be replayed.
+2. **Incident types (code, then one model call per type).**
    - Code clusters the vectors by cosine similarity, deterministically, set for **coarse** types: one
      per kind of problem. Variations within a type (a different alert, a different asset) become the
      branches of its virtual runbook; fine types would leave too few incidents per type to show a
