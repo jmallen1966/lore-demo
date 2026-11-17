@@ -6,9 +6,11 @@ import { ErrorNote, useData } from "../components";
 
 type Source = { id: string; label: string; from: string; to: string; tickets: number };
 type Ticket = { number: string; zones: string[]; opened_at?: string; short_description?: string; cmdb_ci?: string;
-  priority?: string; state?: string; landing_key?: string };
+  priority?: string; state?: string; landing_key?: string; statement?: string };
 type Stage = { id: string; label: string; built: boolean };
-type Data = { sources: Source[]; tickets: Ticket[]; stages: Stage[] };
+type Job = { running: boolean; stage: string | null; done: number; total: number; error: string | null;
+  result: { vectorized: string[]; unchanged: string[]; failed: string[] } | null };
+type Data = { sources: Source[]; tickets: Ticket[]; stages: Stage[]; job: Job; models: { trigger: string; embed: string } };
 type PullResult = { source: string; from: string; to: string; new: string[]; updated: string[]; unchanged: string[] };
 
 const ZONES = ["landing", "vector"];
@@ -22,6 +24,17 @@ export default function IngestScreen() {
   const [err, setErr] = useState<unknown>(null);
   const [last, setLast] = useState<PullResult | null>(null);
   const src = d.data?.sources.find((s) => s.id === source);
+  const job = d.data?.job;
+  useEffect(() => {
+    if (!job?.running) return;
+    const t = setInterval(() => d.reload(), 1500);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.running]);
+  const vectorize = async () => {
+    setErr(null);
+    try { await post("/api/ingest/vectorize"); d.reload(); } catch (e) { setErr(e); }
+  };
 
   useEffect(() => {
     if (src && !from && !to) { setFrom(src.from); setTo(src.to); }
@@ -62,9 +75,21 @@ export default function IngestScreen() {
           {last && <div className="notice">Pulled {last.new.length + last.updated.length + last.unchanged.length} tickets opened {last.from} to {last.to}:
             {" "}{last.new.length} new, {last.updated.length} updated, {last.unchanged.length} unchanged.</div>}
         </div>
-        {(d.data?.stages || []).filter((s) => s.id !== "pull").map((s, i) => (
+        <div className="stage on">
+          <div className="sh"><span className="step">2</span> Vectorize</div>
+          <div className="controls">
+            <button className="btn primary" disabled={!!job?.running || inZone("landing") === 0} onClick={vectorize}>
+              {job?.running ? `Vectorizing… ${job.done} of ${job.total}` : "Vectorize"}</button>
+            <span className="muted">Each ticket in landing gets a trigger statement ({d.data?.models.trigger}) from its opening fields
+              only, then its vector ({d.data?.models.embed}), and moves to the vector zone. Tickets already vectorized are skipped.</span>
+          </div>
+          {job?.result && !job.running && <div className="notice">Vectorized {job.result.vectorized.length}, unchanged {job.result.unchanged.length}
+            {job.result.failed.length > 0 && <>, failed {job.result.failed.length}: {job.result.failed.join("; ")}</>}.</div>}
+          {job?.error && <div className="notice error">{job.error}</div>}
+        </div>
+        {(d.data?.stages || []).filter((s) => s.id !== "pull" && s.id !== "vectorize").map((s, i) => (
           <div key={s.id} className={`stage ${s.built ? "on" : "off"}`}>
-            <div className="sh"><span className="step">{i + 2}</span> {s.label}</div>
+            <div className="sh"><span className="step">{i + 3}</span> {s.label}</div>
             <button className="btn" disabled={!s.built}>{s.label}</button>
             {!s.built && <span className="muted"> not built yet</span>}
           </div>
@@ -75,7 +100,7 @@ export default function IngestScreen() {
       <div className="muted">{tickets.length} tickets · {ZONES.map((z) => `${inZone(z)} in ${z}`).join(" · ")}</div>
       {tickets.length === 0 ? <p className="muted">Nothing ingested yet. Choose a date range and press Pull.</p> : (
         <table className="small">
-          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Zone</th></tr></thead>
+          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Zone</th><th>Trigger statement</th></tr></thead>
           <tbody>{tickets.map((t) => (
             <tr key={t.number}>
               <td><a href={`#/lake?prefix=${encodeURIComponent("servicenow/landing/")}&key=${encodeURIComponent(t.landing_key || "")}`}
@@ -83,6 +108,7 @@ export default function IngestScreen() {
               <td>{t.opened_at?.slice(0, 16).replace("T", " ")}</td>
               <td>{t.short_description}</td><td><code>{t.cmdb_ci}</code></td><td>{t.priority}</td><td>{t.state}</td>
               <td>{ZONES.map((z) => <span key={z} className={`zone ${t.zones.includes(z) ? "in" : ""}`}>{z}</span>)}</td>
+              <td className="stmt">{t.statement || <span className="muted">–</span>}</td>
             </tr>
           ))}</tbody>
         </table>

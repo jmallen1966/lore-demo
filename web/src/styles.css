@@ -351,3 +351,4 @@ tr.mine td { background: var(--accent-soft); }
 .stage.off .step { background: var(--line); color: var(--muted); }
 .zone { font-size: 11px; padding: 0 5px; margin-right: 4px; border: 1px solid var(--line); color: var(--faint, #aaa); }
 .zone.in { border-color: var(--accent); color: var(--accent); }
+.stmt { font-size: 12.5px; max-width: 420px; }

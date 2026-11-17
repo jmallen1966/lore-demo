@@ -36,3 +36,36 @@ def test_pulling_again_updates_and_never_duplicates(local_lake):
 def test_a_bad_range_is_refused(local_lake):
     with pytest.raises(ValueError):
         ingest.pull("servicenow", "2026-09-01", "2026-06-01")
+
+
+def _stub(monkeypatch):
+    calls = []
+
+    def fake_trigger(opening):
+        calls.append(opening)
+        return {"fired": "connections above the limit", "observed": "", "asset_kind": "a primary database",
+                "signals": ["saturation"], "early_symptoms": ""}
+    monkeypatch.setattr(ingest, "_trigger", fake_trigger)
+    monkeypatch.setenv("LORE_EMBED_FAKE", "1")
+    return calls
+
+
+def test_vectorize_reads_only_the_opening_fields_and_skips_what_is_done(local_lake, monkeypatch):
+    calls = _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-06-01", "2026-06-30")
+    r = ingest.vectorize()
+    assert len(r["vectorized"]) == 4 and not r["failed"]
+    assert all(set(c) == set(ingest.OPENING_FIELDS) for c in calls)   # never the close-out
+    rec = json.loads(lake.get("servicenow/vector/INC0010004.json"))
+    assert rec["trigger"]["statement"].startswith("Fired: connections above the limit.")
+    assert rec["vector"]["dimension"] == 384 and abs(sum(x * x for x in rec["vector"]["values"]) - 1) < 1e-3
+    again = ingest.vectorize()
+    assert not again["vectorized"] and len(again["unchanged"]) == 4 and len(calls) == 4
+    assert all(r["zones"] == ["landing", "vector"] for r in ingest.tickets())
+
+
+def test_the_statement_is_assembled_the_same_way_every_time():
+    s = ingest.statement({"fired": "pool saturated.", "observed": "", "asset_kind": "an application service",
+                          "signals": ["saturation", "errors"], "early_symptoms": "requests time out"})
+    assert s == ("Fired: pool saturated. Asset: an application service. Signals: saturation, errors. "
+                 "Early symptoms: requests time out.")

@@ -12,6 +12,7 @@ dependencies = [
   "uvicorn>=0.29",
   "pyyaml>=6",
   "tzdata",
+  "fastembed>=0.3",   # local ONNX embedder (all-MiniLM-L6-v2): no torch, no outside service
 ]
 
 [project.optional-dependencies]
