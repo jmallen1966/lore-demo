@@ -10,20 +10,22 @@ type Ticket = { number: string; zones: string[]; opened_at?: string; short_descr
 type Stage = { id: string; label: string; built: boolean };
 type Job = { running: boolean; stage: string | null; done: number; total: number; error: string | null;
   result: { vectorized: string[]; unchanged: string[]; failed: string[] } | null };
-type Data = { sources: Source[]; watermark: string | null; tickets: Ticket[]; stages: Stage[]; job: Job;
+type Data = { sources: Source[]; tickets: Ticket[]; stages: Stage[]; job: Job;
   models: { trigger: string; embed: string } };
-type PullResult = { source: string; after: string | null; up_to: string; new: string[] };
+type PullResult = { source: string; from: string; up_to: string; new: string[]; updated: string[]; unchanged: string[] };
 
 const ZONES = ["landing", "vector"];
 
 export default function IngestScreen() {
   const d = useData<Data>("/api/ingest");
   const [source, setSource] = useState("servicenow");
+  const [from, setFrom] = useState("");
   const [upTo, setUpTo] = useState(new Date().toISOString().slice(0, 10));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [last, setLast] = useState<PullResult | null>(null);
   const src = d.data?.sources.find((s) => s.id === source);
+  useEffect(() => { if (src && !from) setFrom(src.from); }, [src, from]);
   const job = d.data?.job;
   useEffect(() => {
     if (!job?.running) return;
@@ -40,7 +42,7 @@ export default function IngestScreen() {
   const pull = async () => {
     setErr(null); setBusy(true);
     try {
-      setLast(await post<PullResult>("/api/ingest/pull", { source, up_to: upTo }));
+      setLast(await post<PullResult>("/api/ingest/pull", { source, opened_from: from, up_to: upTo }));
       d.reload();
     } catch (e) { setErr(e); }
     setBusy(false);
@@ -61,19 +63,18 @@ export default function IngestScreen() {
           <div className="sh"><span className="step">1</span> Pull</div>
           <div className="controls">
             <label>Source</label>
-            <select value={source} onChange={(e) => setSource(e.target.value)}>
+            <select value={source} onChange={(e) => { setSource(e.target.value); setFrom(""); }}>
               {(d.data?.sources || []).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
-            <label>Up to</label><input type="date" value={upTo} onChange={(e) => setUpTo(e.target.value)} />
-            <button className="btn primary" disabled={busy || !upTo} onClick={pull}>{busy ? "Pulling…" : "Pull"}</button>
+            <label>Opened from</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <label>up to</label><input type="date" value={upTo} onChange={(e) => setUpTo(e.target.value)} />
+            <button className="btn primary" disabled={busy || !from || !upTo} onClick={pull}>{busy ? "Pulling…" : "Pull"}</button>
           </div>
-          <div className="muted">Brings in the tickets opened {d.data?.watermark
-            ? <>after the latest one already in landing (opened {d.data.watermark.slice(0, 16).replace("T", " ")})</>
-            : <>from the source's earliest{src ? ` (${src.from})` : ""}, since landing is empty</>}, up to the date chosen.
+          <div className="muted">Compares the source's tickets opened in the range with the landing zone, and brings across
+            the new ones and those updated in the source since they were landed. The rest are left alone.
             {src && <> The source holds {src.tickets} tickets, opened {src.from} to {src.to}.</>}</div>
-          {last && <div className="notice">{last.new.length
-            ? `Pulled ${last.new.length} new tickets, opened ${last.after ? "after " + last.after.slice(0, 10) : "from the earliest"} up to ${last.up_to}.`
-            : `No new tickets up to ${last.up_to}.`}</div>}
+          {last && <div className="notice">Tickets opened {last.from} to {last.up_to}: {last.new.length} new,
+            {" "}{last.updated.length} updated{last.updated.length ? ` (${last.updated.join(", ")})` : ""}, {last.unchanged.length} unchanged.</div>}
         </div>
         <div className="stage on">
           <div className="sh"><span className="step">2</span> Vectorize</div>

@@ -89,6 +89,10 @@ def record(incident_id: str) -> dict:
             out["priority"] = PRIORITY_OF[sev]
         chat = [json.loads(x) for x in (d / "chat.jsonl").read_text().splitlines() if x.strip()]
         out.update(_journal(json.loads(f.read_text()), out, ep, chat))
+    # ServiceNow stamps every record with when it last changed.
+    times = [out.get(k) for k in ("opened_at", "resolved_at", "closed_at")] + \
+            [x["at"] for k in ("work_notes", "comments", "activity") for x in out.get(k, [])]
+    out["sys_updated_on"] = max(t for t in times if t)
     return out
 
 

@@ -1,8 +1,8 @@
 """Ingest (DESIGN.md, "Ingest: replaying flows into the lake").
 
 Records move through zones in the lake, one stage at a time, from the ingest panel:
-  1. Pull, incremental: the tickets opened after the latest one already in landing, up to a date, copied as
-     they are from the source into the landing zone, keyed by ticket number.
+  1. Pull: compare the source's tickets opened in a date range with landing, and bring across the new ones and
+     those updated in the source since (later sys_updated_on), copied as they are, keyed by ticket number.
   2. Vectorize: each landing ticket gets a trigger statement (a model, from the opening fields only) and
      its vector (all-MiniLM-L6-v2), and moves to the vector zone.
   3. Incident types (not built yet).
@@ -33,37 +33,29 @@ def source_range(source: str = "servicenow") -> dict:
     return {"from": min(dates) if dates else "", "to": max(dates) if dates else "", "tickets": len(recs)}
 
 
-def watermark() -> str | None:
-    """When the latest ticket already in landing was opened; None if landing is empty."""
-    latest = None
-    for key in lake.keys(LANDING):
-        if key.endswith(".json"):
-            opened = json.loads(lake.get(key) or "{}").get("opened_at")
-            if opened and (latest is None or opened > latest):
-                latest = opened
-    return latest
-
-
-def pull(source: str, up_to: str) -> dict:
-    """Incremental: copy, as they are, the tickets opened after the latest one already in landing, up to a
-    date (inclusive). With landing empty, from the source's earliest ticket."""
+def pull(source: str, opened_from: str, up_to: str) -> dict:
+    """Compare the source's tickets opened in the range with landing, and bring across the new ones and those the
+    source has updated since they were landed (later `sys_updated_on`); leave the rest alone."""
     if source not in SOURCES:
         raise ValueError(f"unknown source {source}")
-    if not up_to:
-        raise ValueError("choose an up to date")
-    after = watermark()
-    if after and up_to < after[:10]:
-        raise ValueError(f"landing already holds tickets up to {after[:10]}; choose a later up to date")
-    new = []
-    for rec in SOURCES[source]["list"](after[:10] if after else "0000-01-01", up_to):
-        if after and rec["opened_at"] <= after:
-            continue
+    if not opened_from or not up_to or opened_from > up_to:
+        raise ValueError("choose a from date on or before the up to date")
+    new, updated, unchanged = [], [], []
+    for rec in SOURCES[source]["list"](opened_from, up_to):
         key = f"{LANDING}{rec['number']}.json"
-        if lake.get(key) is None:
-            lake.put(key, json.dumps(rec, indent=1) + "\n")
+        have = lake.get(key)
+        if have is None:
             new.append(rec["number"])
-    return {"source": source, "after": after, "up_to": up_to, "new": new,
-            "pulled_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        else:
+            landed = json.loads(have).get("sys_updated_on") or ""
+            if (rec.get("sys_updated_on") or "") > landed:
+                updated.append(rec["number"])
+            else:
+                unchanged.append(rec["number"])
+                continue
+        lake.put(key, json.dumps(rec, indent=1) + "\n")
+    return {"source": source, "from": opened_from, "up_to": up_to, "new": new, "updated": updated,
+            "unchanged": unchanged, "pulled_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
 def tickets() -> list[dict]:

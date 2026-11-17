@@ -18,25 +18,28 @@ def local_lake(tmp_path, monkeypatch):
     set_store(None)
 
 
-def test_the_first_pull_starts_at_the_earliest_and_copies_as_is(local_lake):
-    r = ingest.pull("servicenow", "2026-08-31")
-    assert r["after"] is None and len(r["new"]) == 12
+def test_pull_brings_the_range_as_is(local_lake):
+    r = ingest.pull("servicenow", "2026-06-01", "2026-08-31")
+    assert len(r["new"]) == 12 and not r["updated"] and not r["unchanged"]
     assert json.loads(lake.get("servicenow/landing/INC0010004.json")) == servicenow.get_incident("INC0010004")
 
 
-def test_the_next_pull_brings_only_later_tickets(local_lake):
-    ingest.pull("servicenow", "2026-06-30")
-    assert ingest.watermark()[:10] == "2026-06-24"
-    r = ingest.pull("servicenow", "2026-08-31")
-    assert len(r["new"]) == 8 and r["after"][:10] == "2026-06-24"
-    assert ingest.pull("servicenow", "2026-08-31")["new"] == []
-    assert len(lake.keys(ingest.LANDING)) == 12
+def test_pull_again_brings_only_new_and_updated(local_lake):
+    ingest.pull("servicenow", "2026-06-01", "2026-08-31")
+    # The source updates one ticket after it was landed.
+    src = servicenow.get_incident("INC0010004")
+    src["sys_updated_on"] = "2026-07-01T09:00:00-04:00"
+    src["work_notes"].append({"at": src["sys_updated_on"], "by": "Ravi", "text": "Storage provider ticket closed."})
+    lake.put(f"{servicenow.PREFIX}INC0010004.json", json.dumps(src))
+    r = ingest.pull("servicenow", "2026-06-01", "2026-09-30")
+    assert r["updated"] == ["INC0010004"] and len(r["new"]) == 4 and len(r["unchanged"]) == 11
+    assert json.loads(lake.get("servicenow/landing/INC0010004.json"))["work_notes"][-1]["text"].startswith("Storage")
+    assert len(lake.keys(ingest.LANDING)) == 16
 
 
-def test_an_up_to_date_before_what_landing_holds_is_refused(local_lake):
-    ingest.pull("servicenow", "2026-08-31")
+def test_a_bad_range_is_refused(local_lake):
     with pytest.raises(ValueError):
-        ingest.pull("servicenow", "2026-06-01")
+        ingest.pull("servicenow", "2026-09-01", "2026-06-01")
 
 
 def _stub(monkeypatch):
@@ -53,7 +56,7 @@ def _stub(monkeypatch):
 
 def test_vectorize_reads_only_the_opening_fields_and_skips_what_is_done(local_lake, monkeypatch):
     calls = _stub(monkeypatch)
-    ingest.pull("servicenow", "2026-06-30")
+    ingest.pull("servicenow", "2026-06-01", "2026-06-30")
     r = ingest.vectorize()
     assert len(r["vectorized"]) == 4 and not r["failed"]
     assert all(set(c) == set(ingest.OPENING_FIELDS) for c in calls)   # never the close-out

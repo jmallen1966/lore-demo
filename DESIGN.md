@@ -101,10 +101,15 @@ in). Everything after ingest works from the lake.
 | Vector | `servicenow/vector/<number>.json` | Each ticket with its trigger statement and vector |
 | Incident types | `servicenow/types.json` | The groups of tickets, their names and counts |
 
-1. **Pull (code), incremental.** In the panel, choose the source and an **up to** date (today by default),
-   and press **Pull**. It brings in only the tickets opened after the latest one already in the landing
-   zone, up to that date; the first pull, with landing empty, starts from the source's earliest ticket.
-   Tickets are copied as they are, keyed by the ticket number, so nothing is duplicated.
+1. **Pull (code).** In the panel, choose the source, a **from** date and an **up to** date (today by
+   default), and press **Pull**. Code compares the source's tickets opened in that range with the landing
+   zone and brings across:
+   - **new** tickets, not yet in landing;
+   - **updated** tickets, whose last-updated time in the source (`sys_updated_on`, which ServiceNow stamps
+     on every record) is later than the copy in landing.
+   
+   The rest are unchanged and left alone. Tickets are copied as they are, keyed by the ticket number, so
+   nothing is duplicated. Vectorize then redoes any ticket whose opening fields changed.
 2. **Vectorize (one model call per ticket, then code).**
    - A model (Claude Haiku 5.5) writes the ticket's **trigger statement** to a fixed template (what fired
      and what was observed, the kind of asset, which signals moved, the early symptoms; no cause, no fix,
