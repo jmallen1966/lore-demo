@@ -94,18 +94,9 @@ export default function TypesScreen() {
   return (
     <>
       <h1>Summarize</h1>
-      <div className="lede ingestlede">
-        <p>Many incidents are really the same problem showing up again. Start by finding a group of incidents that started the
-          same way, an <strong>incident type</strong>, then choose which of its incidents to summarize, so the kind of problem can
-          be studied, and its playbook written, from all its occurrences at once.</p>
-        <ul>
-          <li><strong>Sorted by how they started.</strong> Each incident has a short description of how it began. Lore compares
-            those descriptions, and incidents that began in much the same way go into the same group.</li>
-          <li><strong>Broad groups, on purpose.</strong> One group per kind of problem. Small differences, like a different alert
-            or a different server, stay inside the group rather than splitting it.</li>
-          <li><strong>You choose the group.</strong> Slide to make groups tighter or broader, then pick the one to work on.</li>
-        </ul>
-      </div>
+      <p className="lede compact">Find a group of incidents that started the same way, an <strong>incident type</strong>, then
+        choose which of them to summarize. Lore compares how each incident began; slide to make the groups broader or tighter.
+        Small differences, like another alert or another server, stay inside a group rather than splitting it.</p>
       <ErrorNote error={err} />
 
       <div className="graphbox">

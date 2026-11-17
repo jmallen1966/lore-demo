@@ -382,3 +382,4 @@ tr.dim td { color: var(--muted); }
 .chosen { color: var(--match); font-weight: 600; font-size: 13px; }
 .grouptable .tablebar th { text-transform: none; letter-spacing: 0; font-weight: 400; color: inherit; font-size: 14px; background: var(--panel); }
 .typical { font-size: 11px; color: var(--accent); }
+.lede.compact { font-size: 13px; line-height: 1.45; margin-bottom: 10px; max-width: 900px; }
