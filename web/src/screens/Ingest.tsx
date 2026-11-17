@@ -48,6 +48,12 @@ export default function IngestScreen() {
     setBusy(false);
   };
 
+  const clear = async (zone: string) => {
+    if (!confirm(`Clear the ${zone} zone? This deletes every ticket in it so the stage can be replayed. The source is not touched.`)) return;
+    setErr(null);
+    try { await post("/api/ingest/clear", { zone }); setLast(null); d.reload(); } catch (e) { setErr(e); }
+  };
+
   const tickets = d.data?.tickets || [];
   const inZone = (z: string) => tickets.filter((t) => t.zones.includes(z)).length;
 
@@ -69,6 +75,7 @@ export default function IngestScreen() {
             <label>Opened from</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
             <label>up to</label><input type="date" value={upTo} onChange={(e) => setUpTo(e.target.value)} />
             <button className="btn primary" disabled={busy || !from || !upTo} onClick={pull}>{busy ? "Pulling…" : "Pull"}</button>
+            <button className="btn" disabled={busy || !!job?.running || inZone("landing") === 0} onClick={() => clear("landing")}>Clear landing</button>
           </div>
           <div className="muted">Brings across tickets in the range that are new or updated since they were landed.</div>
           {last && <div className="notice">Tickets opened {last.from} to {last.up_to}: {last.new.length} new,
@@ -79,6 +86,7 @@ export default function IngestScreen() {
           <div className="controls">
             <button className="btn primary" disabled={!!job?.running || inZone("landing") === 0} onClick={vectorize}>
               {job?.running ? `Vectorizing… ${job.done} of ${job.total}` : "Vectorize"}</button>
+            <button className="btn" disabled={!!job?.running || inZone("vector") === 0} onClick={() => clear("vector")}>Clear vector</button>
             <span className="muted">Each ticket in landing gets a trigger statement ({d.data?.models.trigger}) from its opening fields
               only, then its vector ({d.data?.models.embed}), and moves to the vector zone. Tickets already vectorized are skipped.</span>
           </div>

@@ -73,3 +73,15 @@ def test_the_statement_is_assembled_the_same_way_every_time():
                           "signals": ["saturation", "errors"], "early_symptoms": "requests time out"})
     assert s == ("Fired: pool saturated. Asset: an application service. Signals: saturation, errors. "
                  "Early symptoms: requests time out.")
+
+
+def test_clearing_a_zone_leaves_the_source_and_the_other_zone(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-06-01", "2026-06-30")
+    ingest.vectorize()
+    assert ingest.clear("vector") == {"zone": "vector", "removed": 4}
+    assert lake.keys(ingest.VECTOR) == [] and len(lake.keys(ingest.LANDING)) == 4
+    ingest.clear("landing")
+    assert lake.keys(ingest.LANDING) == [] and len(lake.keys(servicenow.PREFIX)) == 18
+    with pytest.raises(ValueError):
+        ingest.clear("sources")

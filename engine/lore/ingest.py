@@ -190,3 +190,18 @@ def vectorize(progress=None) -> dict:
                    "vector": {"model": embed.model_name(), "dimension": len(v), "values": [round(x, 6) for x in v]}}
             lake.put(f"{VECTOR}{rec['number']}.json", json.dumps(out) + "\n")
     return {"vectorized": [r[0]["number"] for r in made], "unchanged": unchanged, "failed": failed}
+
+
+# ------------------------------------------------------------------ clearing a zone, to replay
+
+ZONE_PREFIX = {"landing": LANDING, "vector": VECTOR}
+
+
+def clear(zone: str) -> dict:
+    """Delete everything in one ingest zone (never the source), so its stage can be replayed."""
+    if zone not in ZONE_PREFIX:
+        raise ValueError(f"unknown zone {zone}")
+    keys = lake.keys(ZONE_PREFIX[zone])
+    for k in keys:
+        lake.delete(k)
+    return {"zone": zone, "removed": len(keys)}

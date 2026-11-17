@@ -58,3 +58,17 @@ def ingest_vectorize() -> dict:
 
     threading.Thread(target=work, daemon=True).start()
     return {"started": True}
+
+
+class Clear(BaseModel):
+    zone: str
+
+
+@app.post("/api/ingest/clear", dependencies=[Depends(require_passcode)])
+def ingest_clear(body: Clear) -> dict:
+    if _job["running"]:
+        raise HTTPException(409, "A stage is running; wait for it to finish.")
+    try:
+        return ingest.clear(body.zone)
+    except ValueError as e:
+        raise HTTPException(400, str(e))

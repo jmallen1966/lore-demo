@@ -109,3 +109,13 @@ def list_dir(prefix: str = "") -> dict:
                     files.append({"key": k, "size": s.st_size,
                                   "modified": datetime.fromtimestamp(s.st_mtime, timezone.utc).isoformat()})
     return {"prefix": prefix, "folders": sorted(folders), "files": sorted(files, key=lambda f: f["key"])}
+
+
+def delete(key: str) -> None:
+    st = _s3()
+    if st:
+        st.s3.delete_object(Bucket=st.bucket, Key=st.prefix + key)
+        return
+    p = _local(key)
+    if p.exists():
+        p.unlink()
