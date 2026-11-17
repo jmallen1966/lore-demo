@@ -67,3 +67,11 @@ def test_a_large_group_is_briefed_in_batches_then_merged(pulled, monkeypatch):
     kinds = [k for k, _ in calls]
     assert kinds.count("brief") == 2 and kinds[-1] == "merge"
     assert summarize.brief("G1")["brief"].startswith("merge text")
+
+
+def test_the_brief_has_its_own_model(monkeypatch):
+    monkeypatch.delenv("LORE_BRIEF_MODEL", raising=False)
+    monkeypatch.delenv("LORE_SUMMARY_MODEL", raising=False)
+    assert (summarize.model(), summarize.brief_model()) == ("claude-sonnet-5-5", "claude-opus-5-5")
+    monkeypatch.setenv("LORE_BRIEF_MODEL", "model-b")
+    assert summarize.brief_model() == "model-b"

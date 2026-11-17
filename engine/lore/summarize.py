@@ -29,6 +29,12 @@ def model() -> str:
     return config.env("LORE_SUMMARY_MODEL", "claude-sonnet-5-5")
 
 
+def brief_model() -> str:
+    """The model for the group brief (and its merge): Opus by default, one call per group, because a Sonnet brief
+    dropped facts its incident summaries held (a test from the same summaries). LORE_BRIEF_MODEL overrides it."""
+    return config.env("LORE_BRIEF_MODEL", "claude-opus-5-5")
+
+
 def batch_size() -> int:
     return int(config.env("LORE_BRIEF_BATCH", "20"))
 
@@ -74,11 +80,12 @@ def records(number: str) -> str:
 
 
 def _call(system: str, task: str, kind: str) -> str:
-    key = llm.stable_hash({"v": 1, "model": model(), "system": system, "task": task})
+    m = model() if kind == "incident" else brief_model()
+    key = llm.stable_hash({"v": 1, "model": m, "system": system, "task": task})
     hit = llm.cache_get("summarize", key)
     if hit:
         return hit["text"]
-    out = llm.json_call(system, task, TEXT_SCHEMA, max_tokens=64000, effort="medium", model=model(), stream=True)
+    out = llm.json_call(system, task, TEXT_SCHEMA, max_tokens=64000, effort="medium", model=m, stream=True)
     llm.cache_put("summarize", key, out)
     return out["text"]
 
@@ -156,7 +163,7 @@ def run(group: dict, progress=None) -> dict:
     text, batches = write_brief(sums, progress)
     prev = brief(group["id"])
     rec = {"group": group["id"], "label": group.get("label"), "incidents": numbers, "brief": text,
-           "batches": batches, "model": model(),
+           "batches": batches, "model": brief_model(), "summary_model": model(),
            "prompts": {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")},
            "summaries": {s["incident"]: s["stamp"] for s in sums},
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

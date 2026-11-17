@@ -200,7 +200,10 @@ works from the lake.
      any written procedure a responder referred to; cause as stated; how it ended; anything else notable).
      Every statement cites (record kind, time); reasons, roles and causes only as stated; inferences
      labelled; values quoted exactly; "did not" kept apart from "not mentioned".
-   - **Second pass, per group (Claude Sonnet 5.5):** prose under thirteen headings that mirror the first,
+   - **Second pass, per group (Claude Opus 5.5; `LORE_BRIEF_MODEL`):** Opus because, from the same Sonnet
+     incident summaries, a Sonnet brief dropped facts the summaries held (a responder's stated reason, a
+     pre-failover check) and an Opus brief carried them into the runbook; the brief is one call per group,
+     while the summaries, one per incident, stay on Sonnet. Prose under thirteen headings that mirror the first,
      plus open questions for the interviews and a catch-all. **No averaging:** every distinct behaviour with
      every incident that showed it, then the most common, naming the incidents; nothing no single incident
      did; a behaviour seen once still appears. Citations (incident, record kind, time) and values carried

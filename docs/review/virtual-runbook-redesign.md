@@ -268,3 +268,17 @@ decline. The audit prompt now gives both sides of the boundary: "don't do X, las
 lesson recorded as "don't do X", is a rule; "do X, not Y" for one incident is not; the same action declined
 elsewhere for another reason is its own line. Tuning the gates by prompt stops here: every gate goes to a
 person in the review, and the audit flags doubtful ones.
+
+## The brief on Opus (v13)
+
+Same four Sonnet incident summaries; the brief rewritten by Opus (brief v3), then the runbook by Opus with a
+Sonnet audit (v13), against v12 from the Sonnet brief. The Opus brief kept each incident's own numbered
+sequence, stated where they diverged, and kept speakers and details the Sonnet brief lost; v13 then carried
+facts no earlier runbook had: a dba confirming the standby was in sync before the failover, the alert
+thresholds, a medium event before the critical one as an early sign, and the stated reason not to restart
+the other database. The rest of the quality bar held (no names, gate kinds right, the gate whole).
+
+**Decided: Opus writes the brief by default** (`LORE_BRIEF_MODEL`); the incident summaries stay on Sonnet.
+The gain was information recovered from the same summaries, so the loss was in the Sonnet brief, not the
+summaries; the brief is one call per group, the summaries one per incident. One group, one sample: to
+confirm on other groups.
