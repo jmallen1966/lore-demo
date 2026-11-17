@@ -70,9 +70,7 @@ export default function IngestScreen() {
             <label>up to</label><input type="date" value={upTo} onChange={(e) => setUpTo(e.target.value)} />
             <button className="btn primary" disabled={busy || !from || !upTo} onClick={pull}>{busy ? "Pulling…" : "Pull"}</button>
           </div>
-          <div className="muted">Compares the source's tickets opened in the range with the landing zone, and brings across
-            the new ones and those updated in the source since they were landed. The rest are left alone.
-            {src && <> The source holds {src.tickets} tickets, opened {src.from} to {src.to}.</>}</div>
+          <div className="muted">Brings across tickets in the range that are new or updated since they were landed.</div>
           {last && <div className="notice">Tickets opened {last.from} to {last.up_to}: {last.new.length} new,
             {" "}{last.updated.length} updated{last.updated.length ? ` (${last.updated.join(", ")})` : ""}, {last.unchanged.length} unchanged.</div>}
         </div>
