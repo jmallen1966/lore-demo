@@ -47,6 +47,13 @@ def channel_created(ch: dict) -> str:
     return datetime.fromtimestamp(ch["channel"]["created"], timezone.utc).isoformat()
 
 
+def opened_priority(sn: dict) -> str:
+    """The priority the ticket was opened at (its first activity entry), as the page shows it when triggered."""
+    created = next((a["to"] for a in sn.get("activity", []) if a.get("field") == "created"), "")
+    m = re.search(r"priority (\d)", created)
+    return m.group(1) if m else sn["priority"][:1]
+
+
 def get_channel(channel_id: str) -> dict | None:
     body = lake.get(f"{PREFIX}{channel_id}.json")
     return json.loads(body) if body else None
@@ -77,7 +84,7 @@ def channel(incident_id: str) -> dict:
                  "ts": _ts(created.isoformat()),
                  "text": f":rotating_light: Incident #{pd['number']} triggered: {sn['short_description']}\n"
                          f"Service: {json.loads((d / 'alert.json').read_text())['service']} | "
-                         f"Priority: P{sn['priority'][:1]} | ServiceNow: {sn['number']}"}]
+                         f"Priority: P{opened_priority(sn)} | ServiceNow: {sn['number']}"}]
     joined: set[str] = set()
     for m in humans:
         name = _person(m["author"])

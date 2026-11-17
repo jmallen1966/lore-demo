@@ -45,7 +45,7 @@
    "text": "Opened ticket with storage provider for latency on payments-db."
   },
   {
-   "at": "17:33:30",
+   "at": "17:34:20",
    "by": "Ravi",
    "text": "treasury-ops approved. Failover to standby started, completed 17:34. New primary taking writes."
   },

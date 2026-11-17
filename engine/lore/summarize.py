@@ -42,13 +42,14 @@ def _hash(*parts: str) -> str:
     return hashlib.sha256("\n\x00".join(parts).encode()).hexdigest()[:12]
 
 
-def _chat(ch: dict) -> str:
-    """A chat channel as readable lines: time, who, text (the channel's own users named)."""
+def _chat(ch: dict, tz=None) -> str:
+    """A chat channel as readable lines: time, who, text (the channel's own users named). Chat keeps epoch
+    seconds; they are shown in the incident's own time zone (tz), so all its records read on one clock."""
     names = {u["id"]: u.get("real_name") or u.get("name") for u in ch.get("users", [])}
     names.update({b["id"]: b["name"] for b in ch.get("bots", [])})
     out = [f"channel: #{ch['channel']['name']}; topic: {ch['channel'].get('topic', {}).get('value', '')}"]
     for m in ch.get("messages", []):
-        at = datetime.fromtimestamp(float(m["ts"]), timezone.utc).isoformat(timespec="seconds")
+        at = datetime.fromtimestamp(float(m["ts"]), tz or timezone.utc).isoformat(timespec="seconds")
         who = m.get("username") or names.get(m.get("user"), m.get("user", ""))
         text = re.sub(r"<@(\w+)>", lambda x: "@" + str(names.get(x.group(1), x.group(1))), m["text"])
         out.append(f"{at} {who}: {text}")
@@ -58,6 +59,8 @@ def _chat(ch: dict) -> str:
 def records(number: str) -> str:
     """The incident's records, each labelled by kind, exactly as ingested (the chat made readable)."""
     parts = [f"INCIDENT {number}"]
+    ticket = json.loads(lake.get(ingest.key(number)) or "{}")
+    tz = datetime.fromisoformat(ticket["opened_at"]).tzinfo if ticket.get("opened_at") else None
     for kind, fname in KINDS:
         body = lake.get(ingest.key(number, fname))
         if body is None:
@@ -66,7 +69,7 @@ def records(number: str) -> str:
         rec = json.loads(body)
         if kind == "ticket":
             rec = {k: v for k, v in rec.items() if k not in LORE_FIELDS}
-        text = _chat(rec) if kind == "chat" else json.dumps(rec, indent=1)
+        text = _chat(rec, tz) if kind == "chat" else json.dumps(rec, indent=1)
         parts.append(f"=== {kind.upper()} RECORD ===\n{text}")
     return "\n\n".join(parts)
 
