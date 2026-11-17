@@ -69,11 +69,11 @@ export default function IngestScreen() {
       <div className="lede ingestlede">
         <p>Ingest gathers the raw material Lore learns from: whole incidents, exactly as the team's tools recorded them.</p>
         <ul>
-          <li><strong>Start from ServiceNow.</strong> Find the incident tickets opened since a date and choose which to bring in.
-            Tickets already ingested are only brought again if ServiceNow has updated them since.</li>
-          <li><strong>Gather the whole incident.</strong> Each ticket is followed to the rest of its story: the ITSI episode that
-            raised it, the PagerDuty page that called the team, and the Slack channel where they worked it. All of it is kept
-            together, unchanged, as one incident in the Machine Data Lake.</li>
+          <li><strong>Start from the ITSM system</strong> (e.g., ServiceNow). Find the incident tickets opened since a date and
+            choose which to bring in. Tickets already ingested are only brought again if they have been updated since.</li>
+          <li><strong>Gather the whole incident.</strong> Each ticket is followed to the rest of its story in the other tools: the
+            monitoring alert that raised it (e.g., ITSI), the page that called the team (e.g., PagerDuty), and the chat where they
+            worked it (e.g., Slack). All of it is kept together, unchanged, as one incident in the Machine Data Lake.</li>
           <li><strong>Fingerprint how it started.</strong> Each incident gets a short description of what fired and what was seen
             first, with no names, cause or fix, turned into a vector. Incidents that began the same way end up close together,
             ready to be grouped into incident types.</li>
