@@ -187,23 +187,29 @@ def test_an_unreachable_graph_never_stops_the_pull_and_is_caught_up(local_lake, 
     assert all(t["indexed"] for t in ingest.tickets())
 
 
-def test_types_are_the_groups_the_similarity_links_form(local_lake, monkeypatch):
+def test_groups_follow_the_likeness_and_only_the_chosen_group_is_saved(local_lake, monkeypatch):
     _stub(monkeypatch)
-    monkeypatch.setattr(incident_types, "_name", lambda statements: f"type of {len(statements)}")
-    ingest.pull("servicenow", "2026-06-01")
+    monkeypatch.setattr(incident_types, "summarize", lambda statements: statements[0] if len(statements) == 1
+                        else f"summary of {len(statements)}")
+    monkeypatch.setattr(incident_types, "_cached_summary", lambda statements: None)
+    incident_types._links_cache.clear()
+    ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])
     g = graph.get()
-    # Three hand-made directions: two incidents alike, one apart.
     for n, v in (("INC0010001", [1.0, 0.0]), ("INC0010002", [0.9, 0.1]), ("INC0010003", [0.0, 1.0])):
         g.inc[n]["vector"] = v + [0.0] * 382
-    for n in [x for x in list(g.inc) if x not in ("INC0010001", "INC0010002", "INC0010003")]:
-        g.delete(n)
-    rec = incident_types.find_types(threshold=0.8)
-    assert [(t["members"], t["name"]) for t in rec["types"]] == [(["INC0010001", "INC0010002"], "type of 2"),
-                                                                 (["INC0010003"], "type of 1")]
-    assert rec["links"] == [{"a": "INC0010001", "b": "INC0010002", "similarity": rec["links"][0]["similarity"]}]
-    assert incident_types.current()["version"] == 1 and lake.get("incident-types/v1.json")
-    assert len(g.types) == 2
-    assert incident_types.find_types(threshold=0.0)["types"][0]["count"] == 3            # lower: coarser
+        g.inc[n]["signature"] = f"sig {n}"                      # a new index state
+    tight = incident_types.groups(0.8)
+    assert [x["members"] for x in tight] == [["INC0010001", "INC0010002"], ["INC0010003"]]
+    assert tight[0]["summarized"] is False and tight[1]["label"] == g.inc["INC0010003"]["statement"]   # no call
+    assert [x["count"] for x in incident_types.groups(0.0)] == [3]                                        # broader
+    assert incident_types.groups(0.8, with_summaries=True)[0]["label"] == "summary of 2"
+    assert lake.get(incident_types.CHOICE) is None                                   # exploring saves nothing
+    rec = incident_types.choose(0.8, ["INC0010002", "INC0010001"])
+    assert rec["members"] == ["INC0010001", "INC0010002"] and rec["summary"] == "summary of 2"
+    assert incident_types.chosen()["version"] == 1 and lake.get("incident-groups/v1.json")
+    assert g.types[0]["members"] == ["INC0010001", "INC0010002"]
+    with pytest.raises(ValueError):
+        incident_types.choose(0.8, ["INC0010001", "INC0010003"])                    # not a group at 0.8
 
 
 def test_the_vector_is_built_from_the_signature_and_a_new_recipe_is_offered_again(local_lake, monkeypatch):

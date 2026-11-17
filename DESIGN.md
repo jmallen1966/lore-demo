@@ -97,7 +97,7 @@ works from the lake.
 | --- | --- | --- |
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
 | Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
-| Incident types | `incident-types.json` | The groups of tickets, their names and counts |
+| Chosen incident group | `incident-group.json`, `incident-groups/` | The group of similar incidents chosen for the next steps: members, summary, likeness |
 
 1. **Pull, fingerprint and link, one step (code, and one model call per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
@@ -136,23 +136,22 @@ works from the lake.
      deletes the chosen ones whole (their folder, and their place in the batch; the batch is forgotten once
      none of it is left), after a confirmation. The source is never touched, so a removed incident can be
      pulled again. The Machine Data Lake explorer stays read-only.
-2. **Incident types (code, then one model call per type), on their own page.**
-   - **Found only when a person presses the button**, never after every pull: a few new incidents should
-     not silently reshuffle types someone is working from. The page shows when types were last found and
-     how many incidents have been pulled since.
-   - **FalkorDB returns each incident's nearest neighbours** from the vector index, with their
-     similarity. A neighbour above a **similarity threshold** counts as alike, and each such pair becomes
-     a `SIMILAR_TO` link in the graph, carrying its score, so the grouping can be explained.
-   - **Code forms the types:** incidents connected through those links form one type (deterministic: the
-     same vectors and threshold give the same types). The threshold is set for **coarse** types, one per
-     kind of problem; variations within a type become the branches of its virtual runbook. Linking can
-     chain (A like B, B like C), which coarse types accept, and each link stays visible.
-   - **A model names each type** from its members' trigger statements: the only judgement in the step.
-   - **The lake holds the record:** `incident-types.json` (each type's name, members and count, the
-     threshold, the models, when it was made), with earlier runs kept as versions. **The graph mirrors
-     it:** an `IncidentType` node per type and a `MEMBER_OF` link from each of its incidents.
-   - A **dropdown of incident types with their counts** ("Database connections exhausted (12)").
-     Picking a type selects its incidents for the stages that follow.
+2. **Incident types: groups of incidents that started alike, chosen by a person.**
+   - **A likeness slider** decides the grouping. FalkorDB returns each incident's nearest neighbours and
+     their similarity once; code then forms the groups for any likeness instantly (incidents at least that
+     alike are linked, and linked incidents form a group; deterministic). Higher gives more, tighter groups;
+     lower gives fewer, broader ones. A group can be a single incident.
+   - **A dropdown has one entry per group,** largest first, labelled with a **summarized trigger
+     statement**: one sentence describing how all the group's incidents started, with its count. A model
+     writes it from the members' trigger statements (the only judgement here); a group of one is labelled
+     with its incident's own statement, with no model call. When the slider moves, the groups appear at
+     once, labelled with their most typical member's statement, and each summary replaces that label when
+     it arrives. Summaries are cached per set of members, so revisiting a likeness is instant and free.
+   - **Selecting an entry shows the group's incidents below,** with their details.
+   - **Moving the slider is exploring; only the chosen group is saved.** The group a person uses for the
+     next steps is written to the lake (`incident-groups/`: its members, its summary, the likeness used,
+     when), with the current choice in `incident-group.json`, and mirrored in the graph as an
+     `IncidentType` node with `MEMBER_OF` links. That chosen group is the input to the steps that follow.
 
 **The graph index (FalkorDB).** Searching incidents by how they started runs on FalkorDB (lore-coldstart's
 graph and vector store, port 6380). **The lake stays the record of truth; the graph is an index built

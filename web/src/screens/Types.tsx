@@ -1,50 +1,80 @@
-import { useEffect, useState } from "react";
-import { post } from "../api";
-import { ErrorNote, useData } from "../components";
+import { useEffect, useRef, useState } from "react";
+import { get, post } from "../api";
+import { ErrorNote } from "../components";
 
-// Incident types (DESIGN.md, "Ingest", 2): found on demand from the graph index; a dropdown of types with counts,
-// and the chosen type's incidents with why they were grouped.
+// Incident types (DESIGN.md, "Ingest", 2): a likeness slider groups incidents that started alike; a dropdown of the
+// groups, each labelled with a summarized trigger statement; the chosen group's incidents below. Only the group a
+// person chooses is saved.
 
-type TypeRec = { id: string; name: string; members: string[]; count: number };
-type Rec = { made_at: string; threshold: number; incidents: number; version: number; types: TypeRec[];
-  links: { a: string; b: string; similarity: number }[] };
+type Link = { a: string; b: string; similarity: number };
+type Group = { key: string; members: string[]; count: number; typical: string; label: string; summarized: boolean;
+  links: Link[]; closest: number | null };
+type Chosen = { id: string; summary: string; members: string[]; count: number; threshold: number; chosen_at: string };
 type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; signature: string | null;
   folder: string };
-type Data = { types: Rec | null; incidents: Record<string, Inc>; not_in_types: string[]; default_threshold: number;
+type Data = { threshold: number; groups: Group[]; chosen: Chosen | null; incidents: Record<string, Inc>;
   graph: { reachable: boolean; indexed?: number; error?: string; name: string } };
 
 const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
+const same = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 export default function TypesScreen() {
-  const d = useData<Data>("/api/types");
-  const [threshold, setThreshold] = useState<string>("");
+  const [data, setData] = useState<Data | null>(null);
+  const [threshold, setThreshold] = useState<number | null>(null);
+  const [selected, setSelected] = useState<string>("");
+  const [summarizing, setSummarizing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
-  const [chosen, setChosen] = useState<string>("");
-  const rec = d.data?.types || null;
+  const seq = useRef(0);
 
-  useEffect(() => {
-    if (d.data && threshold === "") setThreshold(String(rec?.threshold ?? d.data.default_threshold));
-  }, [d.data, rec, threshold]);
-  useEffect(() => {
-    if (rec && !rec.types.find((t) => t.id === chosen)) setChosen(rec.types[0]?.id || "");
-  }, [rec, chosen]);
-
-  const run = async (what: "find" | "rebuild") => {
-    setErr(null); setBusy(what);
+  // Groups at a likeness: instant. Then fill in the summaries the groups still lack.
+  const load = async (t: number | null) => {
+    const n = ++seq.current;
+    setErr(null);
     try {
-      if (what === "find") await post("/api/types/find", { threshold: Number(threshold) });
-      else await post("/api/types/rebuild-index");
-      d.reload();
-    } catch (e) { setErr(e); }
+      const d = await get<Data>(`/api/types${t === null ? "" : `?threshold=${t}`}`);
+      if (n !== seq.current) return;
+      setData(d);
+      if (t === null) setThreshold(d.threshold);
+      if (d.groups.some((g) => !g.summarized)) {
+        setSummarizing(true);
+        const s = await post<{ groups: Group[] }>("/api/types/summaries", { threshold: d.threshold });
+        if (n === seq.current) setData({ ...d, groups: s.groups });
+        setSummarizing(false);
+      }
+    } catch (e) { setErr(e); setSummarizing(false); }
+  };
+  useEffect(() => { load(null); }, []);
+  useEffect(() => {
+    if (threshold === null || data === null || threshold === data.threshold) return;
+    const t = setTimeout(() => load(threshold), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threshold]);
+  useEffect(() => {
+    if (!data) return;
+    if (data.groups.find((g) => g.key === selected)) return;
+    const fromChoice = data.chosen && data.groups.find((g) => same(g.members, data.chosen!.members));
+    setSelected((fromChoice || data.groups[0])?.key || "");
+  }, [data, selected]);
+
+  const group = data?.groups.find((g) => g.key === selected);
+  const g = data?.graph;
+  const total = Object.keys(data?.incidents || {}).length;
+  const isChosen = !!(group && data?.chosen && same(group.members, data.chosen.members) && data.chosen.threshold === data.threshold);
+
+  const choose = async () => {
+    if (!group || !data) return;
+    setErr(null); setBusy("choose");
+    try { await post("/api/types/choose", { threshold: data.threshold, members: group.members }); await load(data.threshold); }
+    catch (e) { setErr(e); }
     setBusy(null);
   };
-
-  const type = rec?.types.find((t) => t.id === chosen);
-  const inType = new Set(type?.members || []);
-  const links = (rec?.links || []).filter((l) => inType.has(l.a) && inType.has(l.b));
-  const g = d.data?.graph;
-  const total = Object.keys(d.data?.incidents || {}).length;
+  const rebuild = async () => {
+    setErr(null); setBusy("rebuild");
+    try { await post("/api/types/rebuild-index"); await load(threshold); } catch (e) { setErr(e); }
+    setBusy(null);
+  };
 
   return (
     <>
@@ -58,10 +88,10 @@ export default function TypesScreen() {
             those descriptions, and incidents that began in much the same way go into the same group.</li>
           <li><strong>Broad groups, on purpose.</strong> One group per kind of problem. Small differences, like a different alert
             or a different server, stay inside the group rather than splitting it.</li>
-          <li><strong>Re-sorted only when you ask.</strong> New incidents don't change the groups until you press Find types again.</li>
+          <li><strong>You choose the group.</strong> Slide to make groups tighter or broader, then pick the one to work on.</li>
         </ul>
       </div>
-      <ErrorNote error={d.error || err} />
+      <ErrorNote error={err} />
 
       <div className="graphbox">
         <div className="gbhead"><span className="gbtag">FalkorDB</span> <strong>Graph index</strong>
@@ -70,52 +100,58 @@ export default function TypesScreen() {
           {g && (g.reachable
             ? <span><strong>{g.indexed}</strong> of {total} ingested incidents indexed</span>
             : <span className="warn">Unreachable: {g.error}</span>)}
-          <button className="btn" disabled={!!busy || !g?.reachable} onClick={() => run("rebuild")}
+          <button className="btn" disabled={!!busy || !g?.reachable} onClick={rebuild}
             title="Rewrite every incident in the graph index from the Machine Data Lake">{busy === "rebuild" ? "Rebuilding…" : "Rebuild index"}</button>
         </div>
         <div className="gbstep">
           <div className="controls">
-            <label title="How alike two incidents' starts must be to be linked: lower gives fewer, broader types">How alike (0 to 1)</label>
-            <input type="number" min={0} max={1} step={0.05} value={threshold} onChange={(e) => setThreshold(e.target.value)} style={{ width: 80 }} />
-            <button className="btn primary" disabled={!!busy || !g?.reachable || !total} onClick={() => run("find")}>
-              {busy === "find" ? "Finding…" : rec ? "Find types again" : "Find types"}</button>
+            <label>How alike</label>
+            <span className="muted">broader</span>
+            <input type="range" min={0} max={1} step={0.05} value={threshold ?? 0.5} disabled={!g?.reachable}
+              onChange={(e) => setThreshold(Number(e.target.value))} style={{ width: 240 }} />
+            <span className="muted">tighter</span>
+            <strong>{(threshold ?? 0.5).toFixed(2)}</strong>
+            {data && <span className="muted">· {data.groups.length} group{data.groups.length === 1 ? "" : "s"}</span>}
           </div>
-          <div className="muted">FalkorDB finds each incident's closest matches; incidents at least this alike are linked, and linked
-            incidents form a type. The result is saved to the Machine Data Lake.</div>
+          <div className="muted">FalkorDB finds each incident's closest matches; incidents at least this alike are grouped together.</div>
         </div>
       </div>
 
       <h3>Incident types</h3>
-      {rec && <div className="muted">From the Machine Data Lake: found {when(rec.made_at)} from {rec.incidents} incidents (how alike: {rec.threshold}).
-        {d.data!.not_in_types.length > 0 && <> {d.data!.not_in_types.length} incidents ingested since are not in a type yet.</>}</div>}
-      {!rec ? <p className="muted">No types yet. Ingest some incidents, then find types.</p> : (
-        <>
-          <div className="controls" style={{ marginTop: 8 }}>
-            <label>Incident type</label>
-            <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
-              {rec.types.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.count})</option>)}
-            </select>
+      {!data ? <p className="muted">Loading…</p> : data.groups.length === 0 ? <p className="muted">No incidents in the graph index yet. Ingest some first.</p> : <>
+        <div className="controls">
+          <select className="groupsel" value={selected} onChange={(e) => setSelected(e.target.value)}>
+            {data.groups.map((x) => <option key={x.key} value={x.key}>{x.label} ({x.count})</option>)}
+          </select>
+          {summarizing && <span className="muted">summarizing…</span>}
+        </div>
+        {group && <>
+          <div className="controls">
+            {isChosen
+              ? <span className="chosen">Chosen for the next steps · saved {when(data.chosen!.chosen_at)}</span>
+              : <button className="btn primary" disabled={!!busy || !group.summarized} onClick={choose}
+                  title={group.summarized ? "Save this group as the input to the next steps" : "Waiting for its summary"}>
+                  {busy === "choose" ? "Saving…" : "Use this group"}</button>}
+            {data.chosen && !isChosen && <span className="muted">Current choice: {data.chosen.summary} ({data.chosen.count})</span>}
           </div>
-          {type && <>
-            <table className="small">
-              <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th></tr></thead>
-              <tbody>{type.members.map((m) => {
-                const i = d.data!.incidents[m];
-                return (
-                  <tr key={m}>
-                    <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || "")}`} title="Open in the Machine Data Lake">{m}</a></td>
-                    <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
-                    <td className="stmt">{i?.statement}
-                      <div className="sig" title="What the similarity search compares">compared as: {i?.signature || "not yet (pull again)"}</div></td>
-                  </tr>);
-              })}</tbody>
-            </table>
-            {links.length > 0 && <details className="block"><summary>Why these were grouped ({links.length} links)</summary>
-              {links.map((l, n) => <div key={n} className="oitem">{l.a} ↔ {l.b}: {l.similarity.toFixed(2)} alike</div>)}
-            </details>}
-          </>}
-        </>
-      )}
+          <table className="small">
+            <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th></tr></thead>
+            <tbody>{group.members.map((m) => {
+              const i = data.incidents[m];
+              return (
+                <tr key={m}>
+                  <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || "")}`} title="Open in the Machine Data Lake">{m}</a></td>
+                  <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
+                  <td className="stmt">{i?.statement}
+                    <div className="sig" title="What the similarity search compares">compared as: {i?.signature || "not yet (pull again)"}</div></td>
+                </tr>);
+            })}</tbody>
+          </table>
+          {group.links.length > 0 && <details className="block"><summary>Why these were grouped ({group.links.length} links)</summary>
+            {group.links.map((l, n) => <div key={n} className="oitem">{l.a} ↔ {l.b}: {l.similarity.toFixed(2)} alike</div>)}
+          </details>}
+        </>}
+      </>}
     </>
   );
 }

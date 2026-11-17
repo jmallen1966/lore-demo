@@ -63,8 +63,10 @@ class FalkorGraph:
         return [(num, round(1 - float(dist), 6)) for num, dist in rows if num != number][:k]
 
     def nodes(self) -> list[dict]:
-        rows = self._q(f"MATCH (i:{LABEL}) RETURN i.number, i.folder, i.opened_at, i.short_description, i.statement")
-        return [dict(zip(("number", "folder", "opened_at", "short_description", "statement"), r)) for r in rows.result_set]
+        rows = self._q(f"MATCH (i:{LABEL}) RETURN i.number, i.folder, i.opened_at, i.short_description, i.statement, "
+                       "i.signature")
+        return [dict(zip(("number", "folder", "opened_at", "short_description", "statement", "signature"), r))
+                for r in rows.result_set]
 
     def clear_incidents(self) -> None:
         self._q(f"MATCH (i:{LABEL}) DETACH DELETE i")

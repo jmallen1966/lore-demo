@@ -1,4 +1,5 @@
-"""The incident types page: find types from the graph index, list them, show a type's incidents."""
+"""The incident types page: groups of incidents that started alike at a chosen likeness, their summaries, and the
+group chosen for the next steps."""
 from __future__ import annotations
 
 import json
@@ -18,36 +19,57 @@ def _graph_status() -> dict:
         return {"reachable": False, "error": f"{type(e).__name__}: {e}"[:200], "name": graph.name()}
 
 
-@app.get("/api/types")
-def types_get() -> dict:
-    rec = incident_types.current()
-    ingested = ingest.ingested()
-    members = {m for t in (rec or {}).get("types", []) for m in t["members"]}
-    incidents = {}
-    for row in ingested:
+def _incidents() -> dict:
+    out = {}
+    for row in ingest.ingested():
         t = json.loads(lake.get(ingest.key(row["number"])) or "{}")
-        incidents[row["number"]] = {**row, "statement": (t.get("trigger") or {}).get("statement"),
-                                    "signature": (t.get("trigger") or {}).get("signature"),
-                                    "folder": f"{ingest.INCIDENTS}{row['number']}/"}
-    return {"types": rec, "incidents": incidents, "graph": _graph_status(),
-            "not_in_types": [n for n in incidents if rec and n not in members],
-            "default_threshold": incident_types.default_threshold()}
+        tr = t.get("trigger") or {}
+        out[row["number"]] = {**row, "statement": tr.get("statement"), "signature": tr.get("signature"),
+                              "folder": f"{ingest.INCIDENTS}{row['number']}/"}
+    return out
 
 
-class Find(BaseModel):
-    threshold: float | None = None
+@app.get("/api/types")
+def types_get(threshold: float | None = None) -> dict:
+    g = _graph_status()
+    chosen = incident_types.chosen()
+    t = threshold if threshold is not None else (chosen or {}).get("threshold", incident_types.default_threshold())
+    try:
+        groups = incident_types.groups(t) if g["reachable"] else []
+    except Exception as e:
+        g = {**g, "reachable": False, "error": f"{type(e).__name__}: {e}"[:200]}
+        groups = []
+    return {"threshold": t, "groups": groups, "chosen": chosen, "graph": g, "incidents": _incidents()}
 
 
-@app.post("/api/types/find", dependencies=[Depends(require_passcode)])
-def types_find(body: Find) -> dict:
+class At(BaseModel):
+    threshold: float
+
+
+@app.post("/api/types/summaries", dependencies=[Depends(require_passcode)])
+def types_summaries(body: At) -> dict:
+    """Write the summaries the groups at this likeness still lack (cached per set of members)."""
     if llm.cap_status()["reached"]:
         raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
-    if body.threshold is not None and not 0 <= body.threshold <= 1:
-        raise HTTPException(400, "the threshold is a similarity between 0 and 1")
     try:
-        return incident_types.find_types(body.threshold)
+        return {"threshold": body.threshold, "groups": incident_types.groups(body.threshold, with_summaries=True)}
     except Exception as e:
-        raise HTTPException(503, f"Could not find types: {type(e).__name__}: {e}"[:300])
+        raise HTTPException(503, f"Could not summarize: {type(e).__name__}: {e}"[:300])
+
+
+class Choose(BaseModel):
+    threshold: float
+    members: list[str]
+
+
+@app.post("/api/types/choose", dependencies=[Depends(require_passcode)])
+def types_choose(body: Choose) -> dict:
+    try:
+        return incident_types.choose(body.threshold, body.members)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    except Exception as e:
+        raise HTTPException(503, f"Could not save the group: {type(e).__name__}: {e}"[:300])
 
 
 @app.post("/api/types/rebuild-index", dependencies=[Depends(require_passcode)])
