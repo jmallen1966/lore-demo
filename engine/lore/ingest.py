@@ -15,7 +15,7 @@ from .sources import lake, servicenow
 
 LANDING = "servicenow/landing/"
 VECTOR = "servicenow/vector/"
-SOURCES = {"servicenow": {"label": "ServiceNow (faux)", "list": servicenow.list_incidents}}
+SOURCES = {"servicenow": {"label": "ServiceNow", "list": servicenow.list_incidents}}
 
 
 def source_range(source: str = "servicenow") -> dict:
