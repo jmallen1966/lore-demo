@@ -68,6 +68,11 @@ export default function IngestScreen() {
     try { await post("/api/ingest/remove", { numbers: [...doomed] }); await openRemove(); d.reload(); } catch (e) { setErr(e); }
   };
 
+  const clearBatch = async () => {
+    setErr(null);
+    try { await post("/api/ingest/batch/clear", {}); d.reload(); } catch (e) { setErr(e); }
+  };
+
   const tickets = d.data?.tickets || [];
   const res = job?.result;
 
@@ -137,11 +142,15 @@ export default function IngestScreen() {
         </div>
       </div>
 
-      <h3>This batch</h3>
-      {d.data?.batch.pulled_at && <div className="muted">{tickets.length} tickets pulled {d.data.batch.pulled_at.slice(0, 16).replace("T", " ")}
-        {" "}(opened since {d.data.batch.from}) · everything ingested is in the{" "}
-        <a href="#/lake?prefix=incidents%2F">Machine Data Lake</a></div>}
-      {tickets.length === 0 ? <p className="muted">No batch yet. Find tickets and pull the ones you want.</p> : (
+      {tickets.length > 0 && !job?.running && <>
+        <div className="controls">
+          <h3 style={{ margin: 0 }}>This batch</h3>
+          <button className="btn small" onClick={clearBatch}
+            title="Forget this batch; the incidents stay in the Machine Data Lake">Clear</button>
+        </div>
+        {d.data?.batch.pulled_at && <div className="muted">{tickets.length} tickets pulled {d.data.batch.pulled_at.slice(0, 16).replace("T", " ")}
+          {" "}(opened since {d.data.batch.from}) · everything ingested is in the{" "}
+          <a href="#/lake?prefix=incidents%2F">Machine Data Lake</a></div>}
         <table className="small">
           <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Trigger statement</th><th>Summary</th></tr></thead>
           <tbody>{tickets.map((t) => (
@@ -160,7 +169,7 @@ export default function IngestScreen() {
             </tr>
           ))}</tbody>
         </table>
-      )}
+      </>}
     </>
   );
 }

@@ -283,3 +283,12 @@ def test_a_saved_group_is_vectorized_as_the_centroid_of_its_members(local_lake, 
 def test_a_group_folder_name_is_its_label_in_plain_words():
     assert incident_types.slug("Database connection-pool exhaustion (P2)!") == "database-connection-pool-exhaustion-p2"
     assert len(incident_types.slug("word " * 40)) <= 60 and incident_types.slug("") == "group"
+
+
+def test_clearing_the_batch_forgets_it_and_keeps_the_incidents(local_lake, monkeypatch):
+    _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-10-01")
+    held = lake.keys(ingest.INCIDENTS)
+    assert ingest.tickets() and ingest.forget_batch() == {"forgotten": True}
+    assert ingest.tickets() == [] and lake.get(ingest.BATCH) is None and lake.keys(ingest.INCIDENTS) == held
+    assert ingest.forget_batch() == {"forgotten": False}

@@ -34,8 +34,12 @@ export default function LakeScreen({ route }: { route: Route }) {
   return (
     <>
       <h1>Machine Data Lake</h1>
-      <p className="lede">Read-only. Browse its folders and open any file. Nothing here changes it.</p>
-      {list.data && <HowBuilt info={list.data.info} />}
+      <p className="lede compact">The Machine Data Lake holds everything Lore gathers and makes: the records from the team's
+        tools (<code>sources/</code>), each incident with its records, fingerprint and summary (<code>incidents/</code>), and
+        each saved incident group with its brief (<code>groups/</code>). It is S3-compatible object storage, with RustFS
+        standing in for Amazon S3{list.data && list.data.info.store !== "s3" && " (here a local folder)"}, in the Apache
+        Iceberg table format with records kept as JSON files. Read-only: browse the folders and open any file; nothing
+        here changes it.</p>
       <div className="crumbs">
         <a onClick={() => nav("")}>{list.data?.where || "lake"}</a>
         {parts.map((p, i) => (
@@ -114,17 +118,5 @@ function Node({ v, depth, label }: { v: unknown; depth: number; label?: string }
       <span className="muted">{summary}</span>
       {open && <div className="jkids">{entries.map(([k, x]) => <Node key={k} v={x} depth={depth + 1} label={k} />)}</div>}
     </div>
-  );
-}
-
-function HowBuilt({ info }: { info: Info }) {
-  return (
-    <details className="block howbuilt" open>
-      <summary><strong>How the Machine Data Lake is built</strong></summary>
-      <ul>
-        <li><strong>Storage:</strong> S3-compatible object storage, with RustFS standing in for Amazon S3{info.store !== "s3" && " (here a local folder)"}.</li>
-        <li><strong>Table format:</strong> Apache Iceberg, with records kept as JSON files, one per record.</li>
-      </ul>
-    </details>
   );
 }

@@ -62,6 +62,15 @@ def ingest_pull(body: Pull) -> dict:
     return {"started": True}
 
 
+@app.post("/api/ingest/batch/clear", dependencies=[Depends(require_passcode)])
+def ingest_batch_clear() -> dict:
+    """Forget the batch and the pull's result note; nothing ingested is touched."""
+    if _job["running"]:
+        raise HTTPException(409, "A pull is running; wait for it to finish.")
+    _job.update(result=None, error=None)
+    return ingest.forget_batch()
+
+
 @app.post("/api/ingest/clear", dependencies=[Depends(require_passcode)])
 def ingest_clear() -> dict:
     if _job["running"]:

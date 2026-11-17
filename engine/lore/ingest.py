@@ -307,6 +307,14 @@ def tickets() -> list[dict]:
     return sorted(rows, key=lambda r: r.get("opened_at") or "")
 
 
+def forget_batch() -> dict:
+    """Forget the last pull's batch once it has been read. The incidents themselves stay as they are."""
+    had = lake.get(BATCH) is not None
+    if had:
+        lake.delete(BATCH)
+    return {"forgotten": had}
+
+
 def clear() -> dict:
     """Empty the incidents zone and the batch (never the source), so the stage can be replayed."""
     keys = lake.keys(INCIDENTS) + ([BATCH] if lake.get(BATCH) is not None else [])

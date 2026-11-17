@@ -138,7 +138,9 @@ works from the lake.
    - The tickets pulled are the **batch**: the panel lists the batch with its statements and what each
      incident's folder holds (kept by the
      server, so a reload does not lose it); everything already ingested is browsed in the Machine Data
-     Lake. **Remove incidents** lists every ingested incident with checkboxes (select or deselect all) and
+     Lake. **Clear** forgets the batch once it has been read (only `ingest/batch.json` and the pull's result
+     note; the incidents, their summaries and the graph index stay as they are), and the batch section is
+     shown only while there is a batch; the next pull makes a new one. **Remove incidents** lists every ingested incident with checkboxes (select or deselect all) and
      deletes the chosen ones whole (their folder, and their place in the batch; the batch is forgotten once
      none of it is left), after a confirmation. The source is never touched, so a removed incident can be
      pulled again. The Machine Data Lake explorer stays read-only.
