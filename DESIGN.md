@@ -101,9 +101,10 @@ in). Everything after ingest works from the lake.
 | Vector | `servicenow/vector/<number>.json` | Each ticket with its trigger statement and vector |
 | Incident types | `servicenow/types.json` | The groups of tickets, their names and counts |
 
-1. **Pull (code).** In the panel, choose the source and a from and to date, and press **Pull**. The
-   tickets opened in that range are copied, as they are, into the landing zone, keyed by the ticket
-   number. Pulling a range again updates the tickets already there; nothing is duplicated.
+1. **Pull (code), incremental.** In the panel, choose the source and an **up to** date (today by default),
+   and press **Pull**. It brings in only the tickets opened after the latest one already in the landing
+   zone, up to that date; the first pull, with landing empty, starts from the source's earliest ticket.
+   Tickets are copied as they are, keyed by the ticket number, so nothing is duplicated.
 2. **Vectorize (one model call per ticket, then code).**
    - A model (Claude Haiku 5.5) writes the ticket's **trigger statement** to a fixed template (what fired
      and what was observed, the kind of asset, which signals moved, the early symptoms; no cause, no fix,
@@ -142,8 +143,8 @@ answers what the real one would; swapping in a real tool later changes only its 
 - **The faux ServiceNow API:** list the tickets opened between two dates; get one ticket. The others get
   theirs when ingest reaches them (get an episode, an incident, a channel by id).
 - **The held-back incidents need no rule in the sources:** they are dated September to October and the
-  working set June to August, so a date range separates them, as it would in real tools that know
-  nothing of a holdout.
+  working set June to August, so pulling up to 31 August keeps them out, as it would in real tools that
+  know nothing of a holdout.
 
 **How the demo's faux sources are made** (one-off, like the tickets, from each incident's own records,
 never the answer key):

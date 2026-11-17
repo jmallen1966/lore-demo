@@ -16,6 +16,7 @@ _lock = threading.Lock()
 @app.get("/api/ingest")
 def ingest_get() -> dict:
     return {"sources": [{"id": k, "label": v["label"], **ingest.source_range(k)} for k, v in ingest.SOURCES.items()],
+            "watermark": ingest.watermark(),
             "tickets": ingest.tickets(), "job": dict(_job),
             "models": {"trigger": ingest.trigger_model(), "embed": ingest.embed.model_name()},
             "stages": [{"id": "pull", "label": "Pull", "built": True},
@@ -25,14 +26,13 @@ def ingest_get() -> dict:
 
 class Pull(BaseModel):
     source: str = "servicenow"
-    opened_from: str
-    opened_to: str
+    up_to: str
 
 
 @app.post("/api/ingest/pull", dependencies=[Depends(require_passcode)])
 def ingest_pull(body: Pull) -> dict:
     try:
-        return ingest.pull(body.source, body.opened_from, body.opened_to)
+        return ingest.pull(body.source, body.up_to)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
