@@ -192,7 +192,11 @@ works from the lake.
      kind (monitoring, ticket, paging, chat, never a product name); hands the summaries to the second
      pass; splits a group too large to read at once into fixed-size batches in stored order; and stores
      the results. No code-computed counts, order, timing, clustering or assembly.
-   - **First pass, per incident (Claude Sonnet 5.5), made at ingest** (step 1); Summarize selected only
+   - **First pass, per incident (Claude Sonnet 5.5; `LORE_SUMMARY_MODEL`), made at ingest** (step 1). Sonnet,
+     not Opus, decided from a blind test of both on the same four incidents: Opus was slightly better in
+     all four (Sonnet made a few errors, one an invention), but neither dropped a core procedure fact, and
+     this stage runs once per incident, so its cost multiplies; to re-test at volume
+     (`docs/review/summary-model-test.md`). Summarize selected only
      summarizes an incident that has no summary yet. Structured prose under twelve headings (records;
      how it started; who and what was affected; severity and communication; who responded; timing,
      conditions and context; what happened, in order, as one interleaved spine of checks, actions, waits,

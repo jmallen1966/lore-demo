@@ -282,3 +282,8 @@ the other database. The rest of the quality bar held (no names, gate kinds right
 The gain was information recovered from the same summaries, so the loss was in the Sonnet brief, not the
 summaries; the brief is one call per group, the summaries one per incident. One group, one sample: to
 confirm on other groups.
+
+**The incident summaries stay on Sonnet** (after a blind test of Sonnet against Opus on the same four
+incidents: Opus slightly better in all four, no core fact dropped by either; the cost scales per incident).
+Details in `summary-model-test.md`. The models are now: summaries Sonnet, brief Opus, runbook written by
+Opus and audited by Sonnet.
