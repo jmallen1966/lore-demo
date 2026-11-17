@@ -7,9 +7,9 @@ import { ErrorNote } from "../components";
 // person chooses is saved.
 
 type Link = { a: string; b: string; similarity: number };
-type Group = { key: string; members: string[]; count: number; typical: string; label: string; summarized: boolean;
+type Group = { key: string; members: string[]; count: number; typical: string; label: string; sentence: string; summarized: boolean;
   links: Link[]; closest: number | null };
-type Chosen = { id: string; summary: string; members: string[]; count: number; threshold: number; chosen_at: string };
+type Chosen = { id: string; label?: string; summary: string; members: string[]; count: number; threshold: number; chosen_at: string };
 type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; signature: string | null;
   folder: string };
 type Data = { threshold: number; groups: Group[]; chosen: Chosen | null; incidents: Record<string, Inc>;
@@ -126,13 +126,14 @@ export default function TypesScreen() {
           {summarizing && <span className="muted">summarizing…</span>}
         </div>
         {group && <>
+          <p className="groupsentence">{group.sentence}</p>
           <div className="controls">
             {isChosen
               ? <span className="chosen">Chosen for the next steps · saved {when(data.chosen!.chosen_at)}</span>
               : <button className="btn primary" disabled={!!busy || !group.summarized} onClick={choose}
                   title={group.summarized ? "Save this group as the input to the next steps" : "Waiting for its summary"}>
                   {busy === "choose" ? "Saving…" : "Use this group"}</button>}
-            {data.chosen && !isChosen && <span className="muted">Current choice: {data.chosen.summary} ({data.chosen.count})</span>}
+            {data.chosen && !isChosen && <span className="muted">Current choice: {data.chosen.label || data.chosen.summary} ({data.chosen.count})</span>}
           </div>
           <table className="small">
             <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th></tr></thead>

@@ -377,5 +377,6 @@ tr.dim td { color: var(--muted); }
 .gbhead { margin-bottom: 6px; }
 .gbtag { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: #6b4fa3; padding: 1px 6px; }
 .gbstep { border-top: 1px dashed #c9b8ff; margin-top: 8px; padding-top: 8px; }
-.groupsel { max-width: 100%; min-width: 420px; }
+.groupsel { max-width: 100%; min-width: 320px; }
+.groupsentence { margin: 4px 0 8px; font-size: 14px; }
 .chosen { color: var(--match); font-weight: 600; font-size: 13px; }

@@ -63,4 +63,6 @@ def spa(path: str):
         raise HTTPException(404, "not found")
     if not index.exists():
         return JSONResponse({"error": "The interface is not built. Run make serve."}, status_code=503)
-    return FileResponse(index)
+    # Never cached: it names the current build's assets (which are cached, as their names change with each build),
+    # so a browser always picks up a new build instead of running an old one.
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})

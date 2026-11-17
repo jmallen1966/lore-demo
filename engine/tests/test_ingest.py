@@ -189,8 +189,8 @@ def test_an_unreachable_graph_never_stops_the_pull_and_is_caught_up(local_lake, 
 
 def test_groups_follow_the_likeness_and_only_the_chosen_group_is_saved(local_lake, monkeypatch):
     _stub(monkeypatch)
-    monkeypatch.setattr(incident_types, "summarize", lambda statements: statements[0] if len(statements) == 1
-                        else f"summary of {len(statements)}")
+    monkeypatch.setattr(incident_types, "summarize", lambda statements: {"label": f"label of {len(statements)}",
+                                                                         "sentence": f"sentence of {len(statements)}"})
     monkeypatch.setattr(incident_types, "_cached_summary", lambda statements: None)
     incident_types._links_cache.clear()
     ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])
@@ -200,12 +200,13 @@ def test_groups_follow_the_likeness_and_only_the_chosen_group_is_saved(local_lak
         g.inc[n]["signature"] = f"sig {n}"                      # a new index state
     tight = incident_types.groups(0.8)
     assert [x["members"] for x in tight] == [["INC0010001", "INC0010002"], ["INC0010003"]]
-    assert tight[0]["summarized"] is False and tight[1]["label"] == g.inc["INC0010003"]["statement"]   # no call
+    assert tight[0]["summarized"] is False                                           # provisional, until summarized
+    assert tight[1]["sentence"] == g.inc["INC0010003"]["statement"] and tight[1]["label"] == "Sig INC0010003"   # no call
     assert [x["count"] for x in incident_types.groups(0.0)] == [3]                                        # broader
-    assert incident_types.groups(0.8, with_summaries=True)[0]["label"] == "summary of 2"
+    assert incident_types.groups(0.8, with_summaries=True)[0]["label"] == "label of 2"
     assert lake.get(incident_types.CHOICE) is None                                   # exploring saves nothing
     rec = incident_types.choose(0.8, ["INC0010002", "INC0010001"])
-    assert rec["members"] == ["INC0010001", "INC0010002"] and rec["summary"] == "summary of 2"
+    assert rec["members"] == ["INC0010001", "INC0010002"] and (rec["label"], rec["summary"]) == ("label of 2", "sentence of 2")
     assert incident_types.chosen()["version"] == 1 and lake.get("incident-groups/v1.json")
     assert g.types[0]["members"] == ["INC0010001", "INC0010002"]
     with pytest.raises(ValueError):

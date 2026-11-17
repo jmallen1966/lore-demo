@@ -141,12 +141,14 @@ works from the lake.
      their similarity once; code then forms the groups for any likeness instantly (incidents at least that
      alike are linked, and linked incidents form a group; deterministic). Higher gives more, tighter groups;
      lower gives fewer, broader ones. A group can be a single incident.
-   - **A dropdown has one entry per group,** largest first, labelled with a **summarized trigger
-     statement**: one sentence describing how all the group's incidents started, with its count. A model
-     writes it from the members' trigger statements (the only judgement here); a group of one is labelled
-     with its incident's own statement, with no model call. When the slider moves, the groups appear at
-     once, labelled with their most typical member's statement, and each summary replaces that label when
-     it arrives. Summaries are cached per set of members, so revisiting a likeness is instant and free.
+   - **A dropdown has one entry per group,** largest first, labelled with a **short summary** of three
+     to eight words and the count ("Database connection pool saturation (4)"), easy to scan with many
+     groups. Under the dropdown, the selected group's **summarized trigger statement**: one sentence
+     describing how all its incidents started. A model writes both in one call from the members' trigger
+     statements (the only judgement here). A group of one needs no call: its label is its incident's kind
+     of problem and its sentence is its incident's own statement. When the slider moves, the groups
+     appear at once, labelled from their most typical member, and each summary replaces that label when it
+     arrives. Summaries are cached per set of members, so revisiting a likeness is instant and free.
    - **Selecting an entry shows the group's incidents below,** with their details.
    - **Moving the slider is exploring; only the chosen group is saved.** The group a person uses for the
      next steps is written to the lake (`incident-groups/`: its members, its summary, the likeness used,

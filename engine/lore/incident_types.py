@@ -21,7 +21,8 @@ CHOICE = "incident-group.json"
 CHOICES = "incident-groups/"
 PROMPT = Path(__file__).resolve().parent / "prompts" / "types" / "summary.md"
 SUMMARY_SCHEMA = {"type": "object", "additionalProperties": False,
-                  "properties": {"summary": {"type": "string"}}, "required": ["summary"]}
+                  "properties": {"label": {"type": "string"}, "sentence": {"type": "string"}},
+                  "required": ["label", "sentence"]}
 NEIGHBOURS = 50
 
 _links_cache: dict[str, dict] = {}
@@ -85,24 +86,34 @@ def _summary_task(statements: list[str]) -> str:
     return PROMPT.read_text() + "\n\nTHE TRIGGER STATEMENTS:\n" + "\n".join(f"- {s}" for s in statements)
 
 
-def _cached_summary(statements: list[str]) -> str | None:
-    hit = llm.cache_get("types", llm.stable_hash({"v": 2, "model": summary_model(), "task": _summary_task(statements)}))
-    return hit["summary"] if hit else None
+def _tidy(x: dict) -> dict:
+    return {"label": x["label"].strip().rstrip("."), "sentence": x["sentence"].strip()}
 
 
-def summarize(statements: list[str]) -> str:
-    """One sentence covering how all these incidents started; a group of one is its own statement."""
-    if len(statements) == 1:
-        return statements[0]
+def _cached_summary(statements: list[str]) -> dict | None:
+    hit = llm.cache_get("types", llm.stable_hash({"v": 3, "model": summary_model(), "task": _summary_task(statements)}))
+    return _tidy(hit) if hit else None
+
+
+def summarize(statements: list[str]) -> dict:
+    """A short label and one sentence covering how all these incidents started (one model call, cached)."""
     task = _summary_task(statements)
-    key = llm.stable_hash({"v": 2, "model": summary_model(), "task": task})
+    key = llm.stable_hash({"v": 3, "model": summary_model(), "task": task})
     hit = llm.cache_get("types", key)
     if hit:
-        return hit["summary"]
+        return _tidy(hit)
     out = llm.json_call("You describe how a group of incidents start.", task, SUMMARY_SCHEMA, max_tokens=16000,
                         effort="low", model=summary_model(), stream=True)
     llm.cache_put("types", key, out)
-    return out["summary"].strip()
+    return _tidy(out)
+
+
+def _own(node: dict) -> dict:
+    """An incident's own label and sentence: its kind of problem (the first part of its signature) and its
+    trigger statement. Used for a group of one, and as the provisional label of a larger group."""
+    sig = (node.get("signature") or "").split(" · ")[0].strip()
+    label = (sig[:1].upper() + sig[1:]) if sig else (node.get("short_description") or node.get("number") or "")
+    return {"label": label, "sentence": node.get("statement") or ""}
 
 
 def groups(threshold: float, with_summaries: bool = False) -> list[dict]:
@@ -121,11 +132,13 @@ def groups(threshold: float, with_summaries: bool = False) -> list[dict]:
             return sum(others) / len(others) if others else 1.0
         rep = max(members, key=lambda m: (typical(m), -numbers.index(m)))
         statements = [nodes[m].get("statement") or "" for m in members]
-        summary = (summarize(statements) if with_summaries else
-                   (statements[0] if len(members) == 1 else _cached_summary(statements)))
+        if len(members) == 1:
+            summary = _own(nodes[members[0]])
+        else:
+            summary = summarize(statements) if with_summaries else _cached_summary(statements)
         inside = [s for (a, b), s in pairs.items() if a in members and b in members and s >= threshold]
         out.append({"key": _key(members), "members": members, "count": len(members), "typical": rep,
-                    "label": summary or nodes[rep].get("statement"), "summarized": summary is not None,
+                    **(summary or _own(nodes[rep])), "summarized": summary is not None,
                     "links": [{"a": a, "b": b, "similarity": round(s, 3)} for (a, b), s in sorted(pairs.items())
                               if a in members and b in members and s >= threshold],
                     "closest": round(max(inside), 3) if inside else None})
@@ -143,12 +156,13 @@ def choose(threshold: float, members: list[str]) -> dict:
     if match is None:
         raise ValueError("that group no longer exists at this likeness; regroup and choose again")
     prev = chosen()
-    rec = {"id": f"G{match['key']}", "summary": match["label"], "members": match["members"], "count": match["count"],
+    rec = {"id": f"G{match['key']}", "label": match["label"], "summary": match["sentence"], "members": match["members"],
+           "count": match["count"],
            "threshold": threshold, "links": match["links"], "model": summary_model(),
            "chosen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "version": (prev or {}).get("version", 0) + 1}
     lake.put(f"{CHOICES}v{rec['version']}.json", json.dumps(rec, indent=1) + "\n")
     lake.put(CHOICE, json.dumps(rec, indent=1) + "\n")
-    graph.get().write_types([{"id": rec["id"], "name": rec["summary"], "members": rec["members"]}],
+    graph.get().write_types([{"id": rec["id"], "name": rec["label"], "members": rec["members"]}],
                             [(l["a"], l["b"], l["similarity"]) for l in rec["links"]])
     return rec
