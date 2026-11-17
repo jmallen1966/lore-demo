@@ -12,6 +12,7 @@ type Group = { key: string; members: string[]; count: number; typical: string; s
   links: Link[]; closest: number | null };
 type Chosen = { id: string; label?: string; summary: string; members: string[]; count: number; threshold: number; chosen_at: string };
 type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; signature: string | null;
+  summarized: boolean;
   folder: string };
 type Data = { threshold: number; groups: Group[]; chosen: Chosen | null; incidents: Record<string, Inc>;
   graph: { reachable: boolean; indexed?: number; error?: string; name: string } };
@@ -26,6 +27,8 @@ export default function TypesScreen() {
   const [summarizing, setSummarizing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState<string | null>(null);
   const seq = useRef(0);
 
   // Groups at a likeness: instant. Then fill in the summaries the groups still lack.
@@ -56,6 +59,14 @@ export default function TypesScreen() {
   useEffect(() => {
     if (data && selected && !data.groups.find((g) => g.key === selected)) setSelected("");
   }, [data, selected]);
+  // Picking a group ticks all its incidents.
+  useEffect(() => {
+    const grp = data?.groups.find((g) => g.key === selected);
+    setTicked(new Set(grp ? grp.members : []));
+    setNote(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+  const tick = (m: string) => setTicked((p) => { const q = new Set(p); if (q.has(m)) q.delete(m); else q.add(m); return q; });
 
   const group = data?.groups.find((g) => g.key === selected);
   const g = data?.graph;
@@ -65,7 +76,12 @@ export default function TypesScreen() {
   const choose = async () => {
     if (!group || !data) return;
     setErr(null); setBusy("choose");
-    try { await post("/api/types/choose", { threshold: data.threshold, members: group.members }); await load(data.threshold); }
+    try {
+      const r = await post<{ note: string }>("/api/types/choose", { threshold: data.threshold, members: group.members,
+        selected: group.members.filter((m) => ticked.has(m)) });
+      setNote(r.note);
+      await load(data.threshold);
+    }
     catch (e) { setErr(e); }
     setBusy(null);
   };
@@ -77,11 +93,11 @@ export default function TypesScreen() {
 
   return (
     <>
-      <h1>Incident types</h1>
+      <h1>Summarize</h1>
       <div className="lede ingestlede">
-        <p>Many incidents are really the same problem showing up again. This page sorts past incidents into <strong>incident
-          types</strong>: groups of incidents that started the same way, so each kind of problem can be studied, and its
-          playbook written, from all its occurrences at once.</p>
+        <p>Many incidents are really the same problem showing up again. Start by finding a group of incidents that started the
+          same way, an <strong>incident type</strong>, then choose which of its incidents to summarize, so the kind of problem can
+          be studied, and its playbook written, from all its occurrences at once.</p>
         <ul>
           <li><strong>Sorted by how they started.</strong> Each incident has a short description of how it began. Lore compares
             those descriptions, and incidents that began in much the same way go into the same group.</li>
@@ -129,31 +145,35 @@ export default function TypesScreen() {
           <p className="groupsentence">{group.sentence}</p>
           <table className="small grouptable">
             <thead>
-              <tr className="tablebar"><th colSpan={5}>
+              <tr className="tablebar"><th colSpan={7}>
                 <div className="controls">
-                  <span>{group.count} incident{group.count === 1 ? "" : "s"}</span>
-                  {isChosen
-                    ? <span className="chosen">Chosen for the next steps · saved {when(data.chosen!.chosen_at)}</span>
-                    : <button className="btn primary" disabled={!!busy || !group.summarized} onClick={choose}
-                        title={group.summarized ? "Save this group as the input to the next steps" : "Waiting for its summary"}>
-                        {busy === "choose" ? "Saving…" : "Use this group"}</button>}
-                  {data.chosen && !isChosen && <span className="muted">Current choice: {data.chosen.label || data.chosen.summary} ({data.chosen.count})</span>}
+                  <span>{ticked.size} of {group.count} incident{group.count === 1 ? "" : "s"} selected</span>
+                  <button className="btn small" disabled={ticked.size === group.count} onClick={() => setTicked(new Set(group.members))}>Select all</button>
+                  <button className="btn small" disabled={!ticked.size} onClick={() => setTicked(new Set())}>Deselect all</button>
+                  <button className="btn primary" disabled={!!busy || !group.summarized || !ticked.size} onClick={choose}
+                    title={group.summarized ? "Save the group and the ticked incidents, then summarize them" : "Waiting for the group's summary"}>
+                    {busy === "choose" ? "Saving…" : `Summarize selected (${ticked.size})`}</button>
+                  {isChosen && <span className="chosen">Saved {when(data.chosen!.chosen_at)}</span>}
+                  {note && <span className="muted">{note}</span>}
                 </div>
               </th></tr>
-              <tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th>
-                <th className="num" title="How alike this incident is to the rest of the group: the average of its similarity to each other member">Similarity</th></tr>
+              <tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th>
+                <th className="num" title="How alike this incident is to the rest of the group: the average of its similarity to each other member">Similarity</th>
+                <th>Summary</th></tr>
             </thead>
             <tbody>{group.members.map((m) => {
               const i = data.incidents[m];
               const sc = group.scores[m];
               return (
                 <tr key={m}>
+                  <td><input type="checkbox" checked={ticked.has(m)} onChange={() => tick(m)} /></td>
                   <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || "")}`} title="Open in the Machine Data Lake">{m}</a></td>
                   <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
                   <td className="stmt">{i?.statement}
                     <div className="sig" title="What the similarity search compares">compared as: {i?.signature || "not yet (pull again)"}</div></td>
                   <td className="num">{sc === null || sc === undefined ? <span className="muted">–</span> : sc.toFixed(2)}
                     {m === group.typical && group.count > 1 && <div className="typical">most typical</div>}</td>
+                  <td>{i?.summarized ? <span className="zone in">summarized</span> : <span className="muted">not yet</span>}</td>
                 </tr>);
             })}</tbody>
           </table>

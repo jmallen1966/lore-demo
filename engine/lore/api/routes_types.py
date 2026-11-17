@@ -25,6 +25,7 @@ def _incidents() -> dict:
         t = json.loads(lake.get(ingest.key(row["number"])) or "{}")
         tr = t.get("trigger") or {}
         out[row["number"]] = {**row, "statement": tr.get("statement"), "signature": tr.get("signature"),
+                              "summarized": lake.get(ingest.key(row["number"], "summary.json")) is not None,
                               "folder": f"{ingest.INCIDENTS}{row['number']}/"}
     return out
 
@@ -60,12 +61,14 @@ def types_summaries(body: At) -> dict:
 class Choose(BaseModel):
     threshold: float
     members: list[str]
+    selected: list[str] | None = None
 
 
 @app.post("/api/types/choose", dependencies=[Depends(require_passcode)])
 def types_choose(body: Choose) -> dict:
     try:
-        return incident_types.choose(body.threshold, body.members)
+        return {**incident_types.choose(body.threshold, body.members, body.selected),
+                "note": "Saved. Summaries are not built yet."}
     except ValueError as e:
         raise HTTPException(409, str(e))
     except Exception as e:

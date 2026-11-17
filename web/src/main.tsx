@@ -23,7 +23,7 @@ export function go(path: string) {
 const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
   ["ingest", "Ingest"],
-  ["types", "Incident types"],
+  ["types", "Summarize"],
   ["walk", "Runbook walk"],
 ];
 

@@ -151,13 +151,16 @@ def chosen() -> dict | None:
     return json.loads(body) if body else None
 
 
-def choose(threshold: float, members: list[str]) -> dict:
-    """Save the group a person chose for the next steps, and mirror it in the graph."""
+def choose(threshold: float, members: list[str], selected: list[str] | None = None) -> dict:
+    """Save the group a person chose and the incidents ticked to summarize, and mirror the group in the graph."""
     match = next((g for g in groups(threshold, with_summaries=True) if sorted(g["members"]) == sorted(members)), None)
     if match is None:
         raise ValueError("that group no longer exists at this likeness; regroup and choose again")
+    picked = [m for m in match["members"] if m in set(selected if selected is not None else match["members"])]
+    if not picked:
+        raise ValueError("tick at least one incident to summarize")
     prev = chosen()
-    rec = {"id": f"G{match['key']}", "label": match["label"], "summary": match["sentence"], "members": match["members"],
+    rec = {"id": f"G{match['key']}", "selected": picked, "label": match["label"], "summary": match["sentence"], "members": match["members"],
            "count": match["count"],
            "threshold": threshold, "links": match["links"], "model": summary_model(),
            "chosen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
