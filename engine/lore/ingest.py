@@ -33,15 +33,15 @@ def source_range(source: str = "servicenow") -> dict:
     return {"from": min(dates) if dates else "", "to": max(dates) if dates else "", "tickets": len(recs)}
 
 
-def pull(source: str, opened_from: str, up_to: str) -> dict:
-    """Compare the source's tickets opened in the range with landing, and bring across the new ones and those the
+def pull(source: str, opened_from: str) -> dict:
+    """Compare the source's tickets opened since a date with landing, and bring across the new ones and those the
     source has updated since they were landed (later `sys_updated_on`); leave the rest alone."""
     if source not in SOURCES:
         raise ValueError(f"unknown source {source}")
-    if not opened_from or not up_to or opened_from > up_to:
-        raise ValueError("choose a from date on or before the up to date")
+    if not opened_from:
+        raise ValueError("choose a from date")
     new, updated, unchanged = [], [], []
-    for rec in SOURCES[source]["list"](opened_from, up_to):
+    for rec in SOURCES[source]["list"](opened_from, "9999-12-31"):
         key = f"{LANDING}{rec['number']}.json"
         have = lake.get(key)
         if have is None:
@@ -54,7 +54,7 @@ def pull(source: str, opened_from: str, up_to: str) -> dict:
                 unchanged.append(rec["number"])
                 continue
         lake.put(key, json.dumps(rec, indent=1) + "\n")
-    return {"source": source, "from": opened_from, "up_to": up_to, "new": new, "updated": updated,
+    return {"source": source, "from": opened_from, "new": new, "updated": updated,
             "unchanged": unchanged, "pulled_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 

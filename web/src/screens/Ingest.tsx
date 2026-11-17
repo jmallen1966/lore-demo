@@ -12,7 +12,7 @@ type Job = { running: boolean; stage: string | null; done: number; total: number
   result: { vectorized: string[]; unchanged: string[]; failed: string[] } | null };
 type Data = { sources: Source[]; tickets: Ticket[]; stages: Stage[]; job: Job;
   models: { trigger: string; embed: string } };
-type PullResult = { source: string; from: string; up_to: string; new: string[]; updated: string[]; unchanged: string[] };
+type PullResult = { source: string; from: string; new: string[]; updated: string[]; unchanged: string[] };
 
 const ZONES = ["landing", "vector"];
 
@@ -20,7 +20,6 @@ export default function IngestScreen() {
   const d = useData<Data>("/api/ingest");
   const [source, setSource] = useState("servicenow");
   const [from, setFrom] = useState("");
-  const [upTo, setUpTo] = useState(new Date().toISOString().slice(0, 10));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [last, setLast] = useState<PullResult | null>(null);
@@ -42,7 +41,7 @@ export default function IngestScreen() {
   const pull = async () => {
     setErr(null); setBusy(true);
     try {
-      setLast(await post<PullResult>("/api/ingest/pull", { source, opened_from: from, up_to: upTo }));
+      setLast(await post<PullResult>("/api/ingest/pull", { source, opened_from: from }));
       d.reload();
     } catch (e) { setErr(e); }
     setBusy(false);
@@ -73,12 +72,11 @@ export default function IngestScreen() {
               {(d.data?.sources || []).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
             <label>Opened from</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <label>up to</label><input type="date" value={upTo} onChange={(e) => setUpTo(e.target.value)} />
-            <button className="btn primary" disabled={busy || !from || !upTo} onClick={pull}>{busy ? "Pulling…" : "Pull"}</button>
+            <button className="btn primary" disabled={busy || !from} onClick={pull}>{busy ? "Pulling…" : "Pull"}</button>
             <button className="btn" disabled={busy || !!job?.running || inZone("landing") === 0} onClick={() => clear("landing")}>Clear landing</button>
           </div>
-          <div className="muted">Brings across tickets in the range that are new or updated since they were landed.</div>
-          {last && <div className="notice">Tickets opened {last.from} to {last.up_to}: {last.new.length} new,
+          <div className="muted">Brings across tickets opened since that date that are new or updated since they were landed.</div>
+          {last && <div className="notice">Tickets opened since {last.from}: {last.new.length} new,
             {" "}{last.updated.length} updated{last.updated.length ? ` (${last.updated.join(", ")})` : ""}, {last.unchanged.length} unchanged.</div>}
         </div>
         <div className="stage on">

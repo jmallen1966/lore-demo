@@ -101,9 +101,8 @@ in). Everything after ingest works from the lake.
 | Vector | `servicenow/vector/<number>.json` | Each ticket with its trigger statement and vector |
 | Incident types | `servicenow/types.json` | The groups of tickets, their names and counts |
 
-1. **Pull (code).** In the panel, choose the source, a **from** date and an **up to** date (today by
-   default), and press **Pull**. Code compares the source's tickets opened in that range with the landing
-   zone and brings across:
+1. **Pull (code).** In the panel, choose the source and a **from** date, and press **Pull**. Code compares
+   the source's tickets opened since that date with the landing zone and brings across:
    - **new** tickets, not yet in landing;
    - **updated** tickets, whose last-updated time in the source (`sys_updated_on`, which ServiceNow stamps
      on every record) is later than the copy in landing.
@@ -148,8 +147,7 @@ answers what the real one would; swapping in a real tool later changes only its 
 - **The faux ServiceNow API:** list the tickets opened between two dates; get one ticket. The others get
   theirs when ingest reaches them (get an episode, an incident, a channel by id).
 - **The held-back incidents need no rule in the sources:** they are dated September to October and the
-  working set June to August, so pulling up to 31 August keeps them out, as it would in real tools that
-  know nothing of a holdout.
+  working set June to August, and real tools know nothing of a holdout.
 
 **How the demo's faux sources are made** (one-off, like the tickets, from each incident's own records,
 never the answer key):

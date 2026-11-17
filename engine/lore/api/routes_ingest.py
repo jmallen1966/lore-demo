@@ -26,13 +26,12 @@ def ingest_get() -> dict:
 class Pull(BaseModel):
     source: str = "servicenow"
     opened_from: str
-    up_to: str
 
 
 @app.post("/api/ingest/pull", dependencies=[Depends(require_passcode)])
 def ingest_pull(body: Pull) -> dict:
     try:
-        return ingest.pull(body.source, body.opened_from, body.up_to)
+        return ingest.pull(body.source, body.opened_from)
     except ValueError as e:
         raise HTTPException(400, str(e))
 
