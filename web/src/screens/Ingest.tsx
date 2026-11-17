@@ -100,12 +100,12 @@ export default function IngestScreen() {
               <button className="btn small" disabled={!picked.size} onClick={() => setPicked(new Set())}>Deselect all</button>
               <button className="btn primary" disabled={busy || !picked.size} onClick={pull}>{busy ? "Pulling…" : `Pull selected (${picked.size})`}</button>
             </div>
-            <table className="small"><thead><tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>Status</th></tr></thead>
+            <table className="small"><thead><tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th><th>Status</th></tr></thead>
               <tbody>{found.map((t) => (
                 <tr key={t.number} className={t.status === "unchanged" ? "dim" : ""}>
                   <td>{t.status !== "unchanged" && <input type="checkbox" checked={picked.has(t.number)} onChange={() => toggle(t.number)} />}</td>
                   <td>{t.number}</td><td>{t.opened_at.slice(0, 16).replace("T", " ")}</td><td>{t.short_description}</td>
-                  <td><code>{t.cmdb_ci}</code></td><td>{t.priority}</td><td><span className={`fstat ${t.status}`}>{t.status}</span></td>
+                  <td><span className={`fstat ${t.status}`}>{t.status}</span></td>
                 </tr>))}</tbody></table>
           </div>}
           {last && <div className="notice">Pulled {last.new.length + last.updated.length}: {last.new.length} new,
