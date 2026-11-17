@@ -597,28 +597,46 @@ code-computed counts and code that combined three passes: that conflicted with t
 model-only. The sections, the rules for every line, and the two reviews they came from are in
 `docs/review/virtual-runbook-proposal.md` (decided 2026-11-17; good enough to build, to refine later).
 
-- **One pass, Claude Sonnet 5.5, from the brief alone.** The brief is the prework made for this; when the
-  writer needs something the brief does not give, it says so under **Brief gaps** and the brief is fixed.
-  Three runs were the earlier plan; one is enough to start, because combining drafts would need another
-  model pass before a single runbook has been read. Three runs come back only if one proves unstable.
-- **Its sections:** built from (a header, written by code); when it applies; when it does not apply;
-  impact and severity; roles and escalation; before you start; a branch map; **the procedure as
-  practised** (one spine from the first check to recovery); if the procedure does not resolve it;
-  communication; practices in every incident; closing and after; holds, approvals and things not to do
-  (an index for the later rule stage); causes and conditions; and an appendix for the comparison and the
-  review (written procedures referred to, open questions, brief gaps).
-- **Every line of the procedure** has a number for reading and an **identifier made from its own action**
-  (`[hold-failover-for-approval]`), which later rules will attach to; a type (check, action, wait,
-  decision, declined, gate, handoff, comms); and under it **Done in**, **Declined in** (with the reason
-  quoted and who said it) and **Not mentioned in**, naming incidents, never "most" or "usually".
-- **No invented conditions, rules or commands.** A branch condition is written only where a record states
-  it as the reason, otherwise "condition not stated"; a cause concluded later goes under "Found later";
-  "never" only where someone said so; tools and commands exactly as the brief gives them, or "command not
-  in the brief". Written as what responders did, not as instructions. People become roles; assets,
-  values and windows keep their names.
+- **Two chained passes, Claude Sonnet 5.5, from the brief alone.** **Write:** the runbook a responder
+  reads (when it applies to closing). **Audit:** reads the brief and that runbook, and writes the gates
+  and things not to do and the appendices with the runbook's identifiers, going back to the brief for every
+  condition, approval, window and reason; it never rewrites the runbook, and lists where the runbook does
+  not match the brief, for the review. Code appends the audit after the runbook. Split after one prompt
+  of about forty rules kept fixing some rules while breaking others. When the writer needs something the
+  brief does not give, it is listed under gaps and the brief is fixed. Three independent runs were the
+  earlier plan; they come back only if a draft proves unstable.
+- **Redesigned after the first two builds** (2026-11-17; `docs/review/virtual-runbook-redesign.md`). The
+  first design gave an evidence ledger in runbook order, not a runbook: sections were defined by what they
+  contain, nothing defined what a step reads like, so steps filled up with names, timings and every
+  incident's variant. The runbook is now short and imperative, read and acted on; the reasons behind it
+  are kept apart, for the review, guardrails and automation.
+- **No people's names, dates or clock times of past events,** anywhere; incidents by identifier only;
+  names of systems, services, tools, teams and alerts exactly as recorded. A person is their stated role or
+  organisation, else "a responder"; **(assumed)** only where the records imply the role, listed for the
+  review to confirm, and never as an approver. A number stays only if a future responder would act on it
+  (a threshold, a wait, a window).
+- **A step is short:** `N. [identifier] instruction, one sentence (3 of 4)`, then
+  only the lines that have something to say: **How** (tool or command, or "not recorded"), **Before** (a
+  gate), **Expect** (what you should see), **Varied** (one line where incidents differed). One step, one
+  action; ordered by what a responder needs to decide next. The identifier is made from the action, for
+  later rules to attach to.
+- **A branch needs a stated condition,** not a count. A decision is a question; a path is a branch only
+  where the records state why it was taken. Otherwise it is a **precedent**, however many incidents took
+  it: a short paragraph after the procedure (the cause found, what responders saw that set it apart, where
+  it diverged, what was done, any gate, what was not done and why, the outcome), and the decision step
+  lists what responders saw for each. A group of one incident: its path is the procedure.
+- **Declines** seen in two or more incidents are "Do not" steps with their **Why**; gates are stated once,
+  in the step. **Gates and things not to do** lists each as **only if**, **never, stated as a rule**, or
+  **declined, not a rule**, for the later rules stage.
+- **Layout:** when it applies; roles; severity and communication; before you start; procedure;
+  precedents; if it doesn't resolve (only when shown); closing; gates and things not to do.
+  **Appendices:** A. why (each step, gate and precedent with its incidents and its reason, or "not
+  recorded"; judging what could be automated is a later step); B. written procedures referred to; C. open questions, by who
+  could answer; D. coverage and gaps. Final changes after two more reviews:
+  `docs/review/virtual-runbook-redesign.md`.
 - **Code does plumbing only:** it hands the brief to the model, writes the header (the group, the
-  incidents, the brief version, the model and prompt), checks that every incident the runbook cites
-  belongs to the group (shown, never fixed), and stores it. Building again from an unchanged brief,
+  incidents, the brief version, the model and prompt), checks that every incident the runbook cites (in
+  Appendix A) belongs to the group (shown, never fixed), and stores it. Building again from an unchanged brief,
   prompt and model returns the stored runbook.
 - **Stored in the group's folder:** `groups/<name>-<id>/runbook.json`, every earlier version kept as
   `runbook.v<n>.json`.

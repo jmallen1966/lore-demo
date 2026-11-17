@@ -1,9 +1,10 @@
 """The virtual runbook (DESIGN.md, "The virtual runbook"): the team's procedure as practised for one saved group,
-written from the group's brief in one model pass.
+written from the group's brief in two chained model passes: write (the runbook a responder reads), then audit
+(reads the brief and that runbook; writes the gates, the reasons, the open questions and the coverage).
 
 Code does plumbing only: it hands the brief to the model, writes the header (which group, which incidents, which
-brief, model and prompt), checks that every incident the runbook cites belongs to the group (shown, never fixed),
-and stores the result in the group's folder. No counting, ordering or assembly of the runbook itself.
+brief, model and prompts), appends the audit after the runbook in a fixed order without editing either, checks
+that every incident cited belongs to the group (shown, never fixed), and stores the result in the group's folder.
 """
 from __future__ import annotations
 
@@ -16,7 +17,8 @@ from pathlib import Path
 from . import config, incident_types, llm, summarize
 from .sources import lake
 
-PROMPT = Path(__file__).resolve().parent / "prompts" / "runbook" / "write.md"
+PROMPTS = Path(__file__).resolve().parent / "prompts" / "runbook"
+PASSES = ("write", "audit")
 RUNBOOK = "runbook.json"      # in the group's folder; every earlier version kept as runbook.v<n>.json
 TEXT_SCHEMA = summarize.TEXT_SCHEMA
 
@@ -25,8 +27,8 @@ def model() -> str:
     return config.env("LORE_RUNBOOK_MODEL", "claude-sonnet-5-5")
 
 
-def prompt() -> str:
-    return PROMPT.read_text()
+def prompt(name: str = "write") -> str:
+    return (PROMPTS / f"{name}.md").read_text()
 
 
 def _hash(*parts: str) -> str:
@@ -63,7 +65,7 @@ def check(text: str, incidents: list[str]) -> dict:
             "not_cited": sorted(set(incidents) - cited)}
 
 
-def build(gid: str) -> dict:
+def build(gid: str, progress=None) -> dict:
     """Write the group's virtual runbook from its brief, and store it. An unchanged brief, prompt and model
     returns the stored runbook."""
     group = incident_types.saved(gid)
@@ -72,16 +74,25 @@ def build(gid: str) -> dict:
     brief = summarize.brief(gid)
     if brief is None:
         raise ValueError("this group has no brief yet; summarize it first")
-    stamp = _hash(str(brief.get("version")), brief["brief"], prompt(), model())
+    stamp = _hash(str(brief.get("version")), brief["brief"], *(prompt(p) for p in PASSES), model())
     have = current(gid)
     if have and have.get("stamp") == stamp:
         return {**have, "reused": True}
-    task = (prompt() + f"\n\nTHE GROUP: {group.get('label')}. Its brief covers these incidents: "
-            + ", ".join(brief["incidents"]) + ".\n\nTHE BRIEF:\n" + brief["brief"])
-    text = _call("You write a team's procedure as practised, saying only what the brief shows.", task)
+    about = (f"\n\nTHE GROUP: {group.get('label')}. Its brief covers these incidents: "
+             + ", ".join(brief["incidents"]) + ".\n\nTHE BRIEF:\n" + brief["brief"])
+    if progress:
+        progress("writing the runbook")
+    written = _call("You write a team's procedure as practised, saying only what the brief shows.",
+                    prompt("write") + about)
+    if progress:
+        progress("auditing it against the brief")
+    audited = _call("You audit a runbook against the brief it was written from, saying only what the brief shows.",
+                    prompt("audit") + about + "\n\nTHE RUNBOOK:\n" + written)
+    text = written.rstrip() + "\n\n" + audited.strip() + "\n"
     rec = {"group": gid, "name": group.get("name"), "label": group.get("label"), "incidents": brief["incidents"],
-           "brief_version": brief.get("version"), "runbook": text, "check": check(text, brief["incidents"]),
-           "model": model(), "prompt": _hash(prompt()), "stamp": stamp,
+           "brief_version": brief.get("version"), "runbook": text, "parts": {"write": written, "audit": audited},
+           "check": check(text, brief["incidents"]), "model": model(),
+           "prompts": {p: _hash(prompt(p)) for p in PASSES}, "stamp": stamp,
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "version": (have or {}).get("version", 0) + 1}
     body = json.dumps(rec, indent=1) + "\n"

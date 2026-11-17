@@ -4,8 +4,8 @@ import { ErrorNote } from "../components";
 import type { Route } from "../main";
 import { Md } from "./Types";
 
-// The virtual runbook (DESIGN.md, "The virtual runbook"): pick a saved group, build its runbook from its brief,
-// read it with its header and the citation check.
+// The virtual runbook (DESIGN.md, "The virtual runbook"): pick a saved group, build its runbook from its brief
+// (written, then audited against the brief), read it with its header and the citation check.
 
 type GroupRow = { id: string; name: string; label: string; count: number; selected: string[];
   brief: { version: number; made_at: string; incidents: string[] } | null;
@@ -13,7 +13,7 @@ type GroupRow = { id: string; name: string; label: string; count: number; select
 type Check = { cited: string[]; outside_group: string[]; not_cited: string[] };
 type Runbook = { group: string; name: string; label: string; incidents: string[]; brief_version: number; runbook: string;
   check: Check; model: string; prompt: string; made_at: string; version: number };
-type Job = { running: boolean; group: string | null; error: string | null;
+type Job = { running: boolean; group: string | null; stage: string | null; error: string | null;
   result: { version: number; reused: boolean; check: Check } | null };
 type Data = { groups: GroupRow[]; job: Job; model: string; runbook: Runbook | null };
 
@@ -73,7 +73,7 @@ export default function RunbookScreen({ route }: { route: Route }) {
             <button className="btn primary" disabled={!g.brief || !!job?.running} onClick={build}
               title={g.brief ? "Write the virtual runbook from the group's brief" : "Summarize the group first"}>
               {g.runbook ? "Build again" : "Build the virtual runbook"}</button>
-            {mine && job?.running && <span className="notice inline">Writing the runbook… this takes a few minutes</span>}
+            {mine && job?.running && <span className="notice inline">{job.stage ? job.stage[0].toUpperCase() + job.stage.slice(1) : "Starting"}… this takes a few minutes</span>}
             {!mine && job?.running && <span className="muted">another group's runbook is being written</span>}
             {mine && !job?.running && job?.result?.reused && <span className="muted">Nothing changed since the last build; showing it.</span>}
             {mine && job?.error && <span className="warn">{job.error}</span>}
