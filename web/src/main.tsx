@@ -19,7 +19,7 @@ export function go(path: string) {
 }
 
 const MENU: [string, string][] = [
-  ["lake", "Data lake"],
+  ["lake", "Machine Data Lake"],
   ["walk", "Runbook walk"],
 ];
 
@@ -32,26 +32,27 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
+  const [navOpen, setNavOpen] = useState(localStorage.getItem("lore-nav") !== "closed");
+  const toggleNav = () => { localStorage.setItem("lore-nav", navOpen ? "closed" : "open"); setNavOpen(!navOpen); };
 
   const body = route.screen === "lake" ? <LakeScreen route={route} /> : <WalkScreen />;
   return (
-    <div className="app">
+    <div className={`app ${navOpen ? "" : "navclosed"}`}>
       <nav className="nav">
-        <div className="brand">Lore</div>
-        <div className="sub">Learn the team's practice from past incidents.</div>
+        <button className="navtoggle" onClick={toggleNav} title={navOpen ? "Collapse the menu" : "Expand the menu"}>
+          {navOpen ? "«" : "»"}</button>
+        {navOpen ? <>
+          <div className="brand">Lore</div>
+          <div className="sub">Learn the team's practice from past incidents.</div>
+        </> : <div className="brand small">L</div>}
         {MENU.map(([id, label], i) => (
-          <a key={id} href={`#/${id}`} className={route.screen === id ? "active" : ""}>
-            <span className="step">{i + 1}</span>{label}
+          <a key={id} href={`#/${id}`} className={route.screen === id ? "active" : ""} title={label}>
+            <span className="step">{i + 1}</span>{navOpen && label}
           </a>
         ))}
-        <div className="foot">
-          <div className="synthetic" style={{ display: "inline-block", marginBottom: 6 }}>Synthetic data</div>
-        </div>
       </nav>
       <div className="main">
         <div className="topbar">
-          <span className="synthetic">Synthetic data</span>
-          <span className="muted">Every incident, message and metric here is invented.</span>
           <span className="spacer" />
           {status?.passcode_required && (
             <input placeholder="Passcode" type="password" value={pass} style={{ width: 110 }}

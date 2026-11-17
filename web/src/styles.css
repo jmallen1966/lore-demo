@@ -329,3 +329,14 @@ tr.mine td { background: var(--accent-soft); }
 .jb { color: #6b4fa3; }
 .howbuilt ul { margin: 6px 0 2px; padding-left: 20px; }
 .howbuilt li { margin: 3px 0; font-size: 13.5px; }
+
+/* Collapsible left menu */
+.app.navclosed { grid-template-columns: 48px 1fr; }
+.nav { position: sticky; }
+.navtoggle { position: absolute; top: 10px; right: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer;
+  width: 24px; height: 24px; line-height: 20px; padding: 0; color: var(--muted); font-size: 14px; }
+.navtoggle:hover { color: var(--accent); border-color: var(--accent); }
+.app.navclosed .nav { padding-top: 44px; }
+.app.navclosed .nav .navtoggle { right: 11px; }
+.app.navclosed .nav a { padding-left: 0; padding-right: 0; text-align: center; }
+.app.navclosed .nav .brand.small { font-size: 20px; padding: 0; text-align: center; margin-bottom: 10px; }

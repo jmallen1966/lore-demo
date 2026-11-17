@@ -26,8 +26,8 @@ export default function LakeScreen({ route }: { route: Route }) {
   const parts = prefix.split("/").filter(Boolean);
   return (
     <>
-      <h1>Data lake</h1>
-      <p className="lede">Read-only. Browse the lake's folders and open any file. Nothing here changes the lake.</p>
+      <h1>Machine Data Lake</h1>
+      <p className="lede">Read-only. Browse its folders and open any file. Nothing here changes it.</p>
       {list.data && <HowBuilt info={list.data.info} />}
       <div className="crumbs">
         <a onClick={() => nav("")}>{list.data?.where || "lake"}</a>
@@ -108,27 +108,11 @@ function Node({ v, depth, label }: { v: unknown; depth: number; label?: string }
 function HowBuilt({ info }: { info: Info }) {
   return (
     <details className="block howbuilt" open>
-      <summary><strong>How this lake is built</strong></summary>
-      {info.store === "s3" ? (
-        <ul>
-          <li><strong>Storage:</strong> S3-compatible object storage. <strong>RustFS</strong>, an open-source S3 server, runs on this
-            VM (lore-coldstart's <code>lore-objects</code> container) and stands in for Amazon S3. Lore reads and writes it
-            through the standard S3 API, so pointing it at real S3 is a configuration change.</li>
-          <li><strong>Where:</strong> bucket <code>{info.bucket}</code> at <code>{info.endpoint}</code>{info.prefix && <> under <code>{info.prefix}</code></>}.</li>
-          <li><strong>Table format:</strong> <strong>Apache Iceberg</strong>, with records kept as JSON files, one per record (a
-            ticket, an episode, a page, a channel).</li>
-          <li><strong>Layout:</strong> <code>sources/</code> holds the faux tools (ServiceNow, ITSI, PagerDuty, Slack: what each tool
-            holds); <code>incidents/</code> the earlier demo packages; <code>walks/</code> and <code>virtual/</code> the outputs of the
-            earlier walk process. Ingest will add <code>servicenow/landing/</code>, <code>servicenow/vector/</code> and the incident
-            types.</li>
-        </ul>
-      ) : (
-        <ul>
-          <li><strong>Storage:</strong> a local folder standing in for the lake (<code>{info.endpoint}</code>), with the same layout as
-            the S3 bucket. Set <code>LORE_STORE=s3</code> to use the RustFS lake.</li>
-          <li><strong>Table format:</strong> Apache Iceberg, with records kept as JSON files, one per record.</li>
-        </ul>
-      )}
+      <summary><strong>How the Machine Data Lake is built</strong></summary>
+      <ul>
+        <li><strong>Storage:</strong> S3-compatible object storage, with RustFS standing in for Amazon S3{info.store !== "s3" && " (here a local folder)"}.</li>
+        <li><strong>Table format:</strong> Apache Iceberg, with records kept as JSON files, one per record.</li>
+      </ul>
     </details>
   );
 }
