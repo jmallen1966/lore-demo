@@ -380,3 +380,5 @@ tr.dim td { color: var(--muted); }
 .groupsel { max-width: 100%; min-width: 320px; }
 .groupsentence { margin: 4px 0 8px; font-size: 14px; }
 .chosen { color: var(--match); font-weight: 600; font-size: 13px; }
+.grouptable .tablebar th { text-transform: none; letter-spacing: 0; font-weight: 400; color: inherit; font-size: 14px; background: var(--panel); }
+.typical { font-size: 11px; color: var(--accent); }

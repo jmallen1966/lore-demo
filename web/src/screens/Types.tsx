@@ -7,7 +7,8 @@ import { ErrorNote } from "../components";
 // person chooses is saved.
 
 type Link = { a: string; b: string; similarity: number };
-type Group = { key: string; members: string[]; count: number; typical: string; label: string; sentence: string; summarized: boolean;
+type Group = { key: string; members: string[]; count: number; typical: string; scores: Record<string, number | null>;
+  label: string; sentence: string; summarized: boolean;
   links: Link[]; closest: number | null };
 type Chosen = { id: string; label?: string; summary: string; members: string[]; count: number; threshold: number; chosen_at: string };
 type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; signature: string | null;
@@ -51,11 +52,9 @@ export default function TypesScreen() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threshold]);
+  // Nothing is selected until a person picks a group; a regroup that removes the picked group clears it.
   useEffect(() => {
-    if (!data) return;
-    if (data.groups.find((g) => g.key === selected)) return;
-    const fromChoice = data.chosen && data.groups.find((g) => same(g.members, data.chosen!.members));
-    setSelected((fromChoice || data.groups[0])?.key || "");
+    if (data && selected && !data.groups.find((g) => g.key === selected)) setSelected("");
   }, [data, selected]);
 
   const group = data?.groups.find((g) => g.key === selected);
@@ -121,36 +120,43 @@ export default function TypesScreen() {
       {!data ? <p className="muted">Loading…</p> : data.groups.length === 0 ? <p className="muted">No incidents in the graph index yet. Ingest some first.</p> : <>
         <div className="controls">
           <select className="groupsel" value={selected} onChange={(e) => setSelected(e.target.value)}>
+            <option value="">Choose a group of incidents…</option>
             {data.groups.map((x) => <option key={x.key} value={x.key}>{x.label} ({x.count})</option>)}
           </select>
           {summarizing && <span className="muted">summarizing…</span>}
         </div>
         {group && <>
           <p className="groupsentence">{group.sentence}</p>
-          <div className="controls">
-            {isChosen
-              ? <span className="chosen">Chosen for the next steps · saved {when(data.chosen!.chosen_at)}</span>
-              : <button className="btn primary" disabled={!!busy || !group.summarized} onClick={choose}
-                  title={group.summarized ? "Save this group as the input to the next steps" : "Waiting for its summary"}>
-                  {busy === "choose" ? "Saving…" : "Use this group"}</button>}
-            {data.chosen && !isChosen && <span className="muted">Current choice: {data.chosen.label || data.chosen.summary} ({data.chosen.count})</span>}
-          </div>
-          <table className="small">
-            <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th></tr></thead>
+          <table className="small grouptable">
+            <thead>
+              <tr className="tablebar"><th colSpan={5}>
+                <div className="controls">
+                  <span>{group.count} incident{group.count === 1 ? "" : "s"}</span>
+                  {isChosen
+                    ? <span className="chosen">Chosen for the next steps · saved {when(data.chosen!.chosen_at)}</span>
+                    : <button className="btn primary" disabled={!!busy || !group.summarized} onClick={choose}
+                        title={group.summarized ? "Save this group as the input to the next steps" : "Waiting for its summary"}>
+                        {busy === "choose" ? "Saving…" : "Use this group"}</button>}
+                  {data.chosen && !isChosen && <span className="muted">Current choice: {data.chosen.label || data.chosen.summary} ({data.chosen.count})</span>}
+                </div>
+              </th></tr>
+              <tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th>
+                <th className="num" title="How alike this incident is to the rest of the group: the average of its similarity to each other member">Similarity</th></tr>
+            </thead>
             <tbody>{group.members.map((m) => {
               const i = data.incidents[m];
+              const sc = group.scores[m];
               return (
                 <tr key={m}>
                   <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || "")}`} title="Open in the Machine Data Lake">{m}</a></td>
                   <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
                   <td className="stmt">{i?.statement}
                     <div className="sig" title="What the similarity search compares">compared as: {i?.signature || "not yet (pull again)"}</div></td>
+                  <td className="num">{sc === null || sc === undefined ? <span className="muted">–</span> : sc.toFixed(2)}
+                    {m === group.typical && group.count > 1 && <div className="typical">most typical</div>}</td>
                 </tr>);
             })}</tbody>
           </table>
-          {group.links.length > 0 && <details className="block"><summary>Why these were grouped ({group.links.length} links)</summary>
-            {group.links.map((l, n) => <div key={n} className="oitem">{l.a} ↔ {l.b}: {l.similarity.toFixed(2)} alike</div>)}
-          </details>}
         </>}
       </>}
     </>

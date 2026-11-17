@@ -202,6 +202,7 @@ def test_groups_follow_the_likeness_and_only_the_chosen_group_is_saved(local_lak
     assert [x["members"] for x in tight] == [["INC0010001", "INC0010002"], ["INC0010003"]]
     assert tight[0]["summarized"] is False                                           # provisional, until summarized
     assert tight[1]["sentence"] == g.inc["INC0010003"]["statement"] and tight[1]["label"] == "Sig INC0010003"   # no call
+    assert tight[0]["scores"]["INC0010001"] == tight[0]["scores"]["INC0010002"] > 0.9 and tight[1]["scores"] == {"INC0010003": None}
     assert [x["count"] for x in incident_types.groups(0.0)] == [3]                                        # broader
     assert incident_types.groups(0.8, with_summaries=True)[0]["label"] == "label of 2"
     assert lake.get(incident_types.CHOICE) is None                                   # exploring saves nothing

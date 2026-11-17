@@ -137,7 +137,8 @@ def groups(threshold: float, with_summaries: bool = False) -> list[dict]:
         else:
             summary = summarize(statements) if with_summaries else _cached_summary(statements)
         inside = [s for (a, b), s in pairs.items() if a in members and b in members and s >= threshold]
-        out.append({"key": _key(members), "members": members, "count": len(members), "typical": rep,
+        scores = {m: (round(typical(m), 3) if len(members) > 1 else None) for m in members}
+        out.append({"key": _key(members), "members": members, "count": len(members), "typical": rep, "scores": scores,
                     **(summary or _own(nodes[rep])), "summarized": summary is not None,
                     "links": [{"a": a, "b": b, "similarity": round(s, 3)} for (a, b), s in sorted(pairs.items())
                               if a in members and b in members and s >= threshold],
