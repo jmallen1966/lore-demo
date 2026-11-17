@@ -18,6 +18,30 @@ type Data = { threshold: number; groups: Group[]; chosen: Chosen | null; inciden
   graph: { reachable: boolean; indexed?: number; error?: string; name: string } };
 
 const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
+
+type Brief = { group: string; label: string | null; incidents: string[]; brief: string; batches: number; model: string;
+  made_at: string; version: number };
+type SumJob = { running: boolean; stage: string | null; error: string | null;
+  result: { summarized: string[]; reused: string[]; batches: number } | null };
+
+// A small Markdown reader for summaries and briefs: headings, bullet lists, bold, paragraphs.
+function inline(t: string) {
+  return t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => x.startsWith("**") && x.endsWith("**") ? <strong key={i}>{x.slice(2, -2)}</strong> : x);
+}
+function Md({ text }: { text: string }) {
+  const out: JSX.Element[] = [];
+  let list: string[] = [];
+  const flush = () => { if (list.length) { out.push(<ul key={out.length}>{list.map((l, i) => <li key={i}>{inline(l)}</li>)}</ul>); list = []; } };
+  for (const raw of text.split("\n")) {
+    const line = raw.trimEnd();
+    if (/^\s*[-*] /.test(line)) { list.push(line.replace(/^\s*[-*] /, "")); continue; }
+    flush();
+    if (/^#{1,4} /.test(line)) out.push(<h4 key={out.length}>{line.replace(/^#{1,4} /, "")}</h4>);
+    else if (line.trim()) out.push(<p key={out.length}>{inline(line)}</p>);
+  }
+  flush();
+  return <div className="md">{out}</div>;
+}
 const same = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 export default function TypesScreen() {
@@ -29,6 +53,26 @@ export default function TypesScreen() {
   const [err, setErr] = useState<unknown>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
+  const [sum, setSum] = useState<{ job: SumJob; brief: Brief | null } | null>(null);
+  const [open, setOpen] = useState<Record<string, string | null>>({});
+  const loadSum = async () => { try { setSum(await get("/api/summarize")); } catch (e) { setErr(e); } };
+  useEffect(() => { loadSum(); }, []);
+  useEffect(() => {
+    if (!sum?.job.running) return;
+    const t = setInterval(async () => { await loadSum(); }, 2000);
+    return () => clearInterval(t);
+  }, [sum?.job.running]);
+  const prevRunning = useRef(false);
+  useEffect(() => {   // when a run finishes, refresh the Summary column
+    if (prevRunning.current && sum && !sum.job.running && data) load(data.threshold);
+    prevRunning.current = !!sum?.job.running;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sum?.job.running]);
+  const toggleSummary = async (m: string) => {
+    if (m in open) { const o = { ...open }; delete o[m]; setOpen(o); return; }
+    try { const r = await get<{ summary: string }>(`/api/summarize/incident/${m}`); setOpen({ ...open, [m]: r.summary }); }
+    catch (e) { setErr(e); }
+  };
   const seq = useRef(0);
 
   // Groups at a likeness: instant. Then fill in the summaries the groups still lack.
@@ -77,9 +121,10 @@ export default function TypesScreen() {
     if (!group || !data) return;
     setErr(null); setBusy("choose");
     try {
-      const r = await post<{ note: string }>("/api/types/choose", { threshold: data.threshold, members: group.members,
-        selected: group.members.filter((m) => ticked.has(m)) });
-      setNote(r.note);
+      const r = await post<{ started?: boolean; running?: boolean }>("/api/types/choose", { threshold: data.threshold,
+        members: group.members, selected: group.members.filter((m) => ticked.has(m)) });
+      setNote(r.running ? "A summary run is already going; wait for it to finish." : null);
+      await loadSum();
       await load(data.threshold);
     }
     catch (e) { setErr(e); }
@@ -138,11 +183,13 @@ export default function TypesScreen() {
                   <span>{ticked.size} of {group.count} incident{group.count === 1 ? "" : "s"} selected</span>
                   <button className="btn small" disabled={ticked.size === group.count} onClick={() => setTicked(new Set(group.members))}>Select all</button>
                   <button className="btn small" disabled={!ticked.size} onClick={() => setTicked(new Set())}>Deselect all</button>
-                  <button className="btn primary" disabled={!!busy || !group.summarized || !ticked.size} onClick={choose}
+                  <button className="btn primary" disabled={!!busy || !group.summarized || !ticked.size || !!sum?.job.running} onClick={choose}
                     title={group.summarized ? "Save the group and the ticked incidents, then summarize them" : "Waiting for the group's summary"}>
                     {busy === "choose" ? "Saving…" : `Summarize selected (${ticked.size})`}</button>
                   {isChosen && <span className="chosen">Saved {when(data.chosen!.chosen_at)}</span>}
                   {note && <span className="muted">{note}</span>}
+                  {sum?.job.running && <span className="notice inline">{sum.job.stage}…</span>}
+                  {sum?.job.error && <span className="warn">{sum.job.error}</span>}
                 </div>
               </th></tr>
               <tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th>
@@ -161,10 +208,22 @@ export default function TypesScreen() {
                     <div className="sig" title="What the similarity search compares">compared as: {i?.signature || "not yet (pull again)"}</div></td>
                   <td className="num">{sc === null || sc === undefined ? <span className="muted">–</span> : sc.toFixed(2)}
                     {m === group.typical && group.count > 1 && <div className="typical">most typical</div>}</td>
-                  <td>{i?.summarized ? <span className="zone in">summarized</span> : <span className="muted">not yet</span>}</td>
+                  <td>{i?.summarized
+                    ? <button className="btn small" onClick={() => toggleSummary(m)}>{m in open ? "Hide summary" : "Read summary"}</button>
+                    : <span className="muted">not yet</span>}</td>
                 </tr>);
+            }).flatMap((row, idx) => {
+              const m = group.members[idx];
+              return m in open ? [row, <tr key={m + "-sum"} className="sumrow"><td></td><td colSpan={6}><Md text={open[m] || ""} /></td></tr>] : [row];
             })}</tbody>
           </table>
+          {sum?.brief && <div className="brief">
+            <h3>Brief for the runbook writer</h3>
+            <div className="muted">{sum.brief.label} · {sum.brief.incidents.length} incident{sum.brief.incidents.length === 1 ? "" : "s"}
+              ({sum.brief.incidents.join(", ")}) · written {when(sum.brief.made_at)} by {sum.brief.model}
+              {sum.brief.batches > 1 && <> in {sum.brief.batches} batches, merged</>} · version {sum.brief.version}</div>
+            <Md text={sum.brief.brief} />
+          </div>}
         </>}
       </>}
     </>

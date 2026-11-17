@@ -1,0 +1,63 @@
+"""Summarize: plumbing only (records handed over by kind, summaries and brief stored, batches merged), with the
+model stubbed."""
+import json
+
+import pytest
+
+from lore import config, graph, ingest, summarize
+from lore.sources import itsi, lake, pagerduty, servicenow, slack
+from lore.store import set_store
+from lore.store.local import LocalStore
+
+
+@pytest.fixture()
+def pulled(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setenv("LORE_GRAPH_FAKE", "1")
+    monkeypatch.setenv("LORE_EMBED_FAKE", "1")
+    graph.set_graph(None)
+    set_store(LocalStore(config.RECORDS_DIR))
+    for src in (servicenow, itsi, pagerduty, slack):
+        src.seed()
+    monkeypatch.setattr(ingest, "_trigger", lambda opening: {
+        "problem": "p", "fired": "f", "observed": "", "asset_kind": "a database", "signals": ["saturation"],
+        "early_symptoms": ""})
+    ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])
+    calls = []
+
+    def fake(system, task, kind):
+        calls.append((kind, task))
+        return f"{kind} text {len(calls)}"
+    monkeypatch.setattr(summarize, "_call", fake)
+    yield calls
+    set_store(None)
+
+
+def test_records_are_handed_over_by_kind_without_lore_fields_or_product_names_in_labels(pulled):
+    t = summarize.records("INC0010001")
+    for kind in ("MONITORING", "TICKET", "PAGING", "CHAT"):
+        assert f"=== {kind} RECORD ===" in t
+    assert '"vector"' not in t and '"trigger": {' not in t
+    assert "<@U" not in t                        # chat mentions are named
+
+
+def test_summaries_are_stored_and_reused_until_the_records_change(pulled):
+    calls = pulled
+    r = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
+    assert r["summarized"] == ["INC0010001", "INC0010002"] and r["batches"] == 1
+    assert summarize.summary("INC0010001")["summary"].startswith("incident text")
+    assert summarize.current_brief()["incidents"] == ["INC0010001", "INC0010002"] and lake.get("briefs/v1.json")
+    n = len(calls)
+    r2 = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
+    assert r2["reused"] == ["INC0010001", "INC0010002"] and len(calls) == n + 1   # only the brief again
+    assert summarize.current_brief()["version"] == 2
+
+
+def test_a_large_group_is_briefed_in_batches_then_merged(pulled, monkeypatch):
+    calls = pulled
+    monkeypatch.setenv("LORE_BRIEF_BATCH", "2")
+    r = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002", "INC0010003"]})
+    assert r["batches"] == 2
+    kinds = [k for k, _ in calls]
+    assert kinds.count("brief") == 2 and kinds[-1] == "merge"
+    assert summarize.current_brief()["brief"].startswith("merge text")

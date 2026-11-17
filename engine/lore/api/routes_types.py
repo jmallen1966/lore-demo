@@ -67,12 +67,15 @@ class Choose(BaseModel):
 @app.post("/api/types/choose", dependencies=[Depends(require_passcode)])
 def types_choose(body: Choose) -> dict:
     try:
-        return {**incident_types.choose(body.threshold, body.members, body.selected),
-                "note": "Saved. Summaries are not built yet."}
+        rec = incident_types.choose(body.threshold, body.members, body.selected)
     except ValueError as e:
         raise HTTPException(409, str(e))
     except Exception as e:
         raise HTTPException(503, f"Could not save the group: {type(e).__name__}: {e}"[:300])
+    if llm.cap_status()["reached"]:
+        raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
+    from .routes_summarize import start
+    return {**rec, **start(rec)}
 
 
 @app.post("/api/types/rebuild-index", dependencies=[Depends(require_passcode)])

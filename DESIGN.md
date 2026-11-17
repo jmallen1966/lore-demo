@@ -98,6 +98,8 @@ works from the lake.
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
 | Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
 | Chosen incident group | `groups/current.json`, `groups/v<n>.json` | The group of similar incidents chosen to summarize: members, label, summary, likeness, the incidents selected |
+| Incident summary | `incidents/<number>/summary.json` | The first pass: the incident's summary as structured prose |
+| Group brief | `briefs/current.json`, `briefs/v<n>.json` | The second pass: the brief for the runbook writer |
 
 1. **Pull, fingerprint and link, one step (code, and one model call per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
@@ -157,7 +159,34 @@ works from the lake.
      writes the group and the ticked incidents to the lake (`groups/v<n>.json`: the group's members,
      label and summary, the likeness used, the incidents selected, when), with the current choice in
      `groups/current.json`, mirrored in the graph as an `IncidentType` node with `MEMBER_OF` links; then it
-     summarizes the selected incidents (the next step, not yet designed).
+     summarizes the selected incidents and writes the group's brief (step 3).
+
+3. **Summarize: an incident summary per incident, then one brief for the group (two model passes).** The
+   brief is the prework for the runbook writer: everything it needs to write the procedure as practised,
+   losing nothing. The headings and rules, and the three reviews they came from, are in
+   `docs/review/summary-and-brief-proposal.md`.
+   - **Code does plumbing only.** It hands each selected incident's records to the first pass, labelled by
+     kind (monitoring, ticket, paging, chat, never a product name); hands the summaries to the second
+     pass; splits a group too large to read at once into fixed-size batches in stored order; and stores
+     the results. No code-computed counts, order, timing, clustering or assembly.
+   - **First pass, per incident (Claude Sonnet 5.5):** structured prose under twelve headings (records;
+     how it started; who and what was affected; severity and communication; who responded; timing,
+     conditions and context; what happened, in order, as one interleaved spine of checks, actions, waits,
+     decisions and monitoring changes; decisions and why; what was needed, with commands quoted exactly and
+     any written procedure a responder referred to; cause as stated; how it ended; anything else notable).
+     Every statement cites (record kind, time); reasons, roles and causes only as stated; inferences
+     labelled; values quoted exactly; "did not" kept apart from "not mentioned".
+   - **Second pass, per group (Claude Sonnet 5.5):** prose under thirteen headings that mirror the first,
+     plus open questions for the interviews and a catch-all. **No averaging:** every distinct behaviour with
+     every incident that showed it, then the most common, naming the incidents; nothing no single incident
+     did; a behaviour seen once still appears. Citations (incident, record kind, time) and values carried
+     across exactly; incident lists never shortened. A group of one is not generalised. A large group is
+     collated in batches under the same headings and merged by union.
+   - **A responder's reference to a written procedure is noted,** as they said it, with its citation. The
+     model never reads the runbook itself in this step.
+   - **Stored in the lake:** each incident's `summary.json` in its folder (the summary, the model, the
+     prompt version, and a stamp of its records so it is redone only when they change); the brief in
+     `briefs/` (`current.json` and `v<n>.json`), naming its group and the incidents it covers.
 
 **The graph index (FalkorDB).** Searching incidents by how they started runs on FalkorDB (lore-coldstart's
 graph and vector store, port 6380). **The lake stays the record of truth; the graph is an index built

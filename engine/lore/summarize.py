@@ -1,0 +1,164 @@
+"""Summarize (DESIGN.md, "Ingest", 3): an incident summary per selected incident, then one brief for the group.
+
+Two model passes. Code does plumbing only: it hands each incident's records to the first pass labelled by kind,
+hands the summaries to the second pass, splits a large group into fixed-size batches in stored order, and stores
+the results. No counting, ordering, clustering or assembly.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import config, ingest, llm
+from .sources import lake
+
+PROMPTS = Path(__file__).resolve().parent / "prompts" / "summarize"
+BRIEFS = "briefs/"                 # every brief, numbered: briefs/v<n>.json
+BRIEF = "briefs/current.json"      # the current brief
+TEXT_SCHEMA = {"type": "object", "additionalProperties": False,
+               "properties": {"text": {"type": "string"}}, "required": ["text"]}
+# Each record kind, as the prompts name it, and the file it is kept in. Never a product name in a prompt.
+KINDS = (("monitoring", "itsi.json"), ("ticket", "ticket.json"), ("paging", "pagerduty.json"), ("chat", "slack.json"))
+LORE_FIELDS = ("trigger", "vector")   # what Lore added to the ticket at ingest; not part of the record
+
+
+def model() -> str:
+    return config.env("LORE_SUMMARY_MODEL", "claude-sonnet-5-5")
+
+
+def batch_size() -> int:
+    return int(config.env("LORE_BRIEF_BATCH", "20"))
+
+
+def prompt(name: str) -> str:
+    return (PROMPTS / f"{name}.md").read_text()
+
+
+def _hash(*parts: str) -> str:
+    return hashlib.sha256("\n\x00".join(parts).encode()).hexdigest()[:12]
+
+
+def _chat(ch: dict) -> str:
+    """A chat channel as readable lines: time, who, text (the channel's own users named)."""
+    names = {u["id"]: u.get("real_name") or u.get("name") for u in ch.get("users", [])}
+    names.update({b["id"]: b["name"] for b in ch.get("bots", [])})
+    out = [f"channel: #{ch['channel']['name']}; topic: {ch['channel'].get('topic', {}).get('value', '')}"]
+    for m in ch.get("messages", []):
+        at = datetime.fromtimestamp(float(m["ts"]), timezone.utc).isoformat(timespec="seconds")
+        who = m.get("username") or names.get(m.get("user"), m.get("user", ""))
+        text = re.sub(r"<@(\w+)>", lambda x: "@" + str(names.get(x.group(1), x.group(1))), m["text"])
+        out.append(f"{at} {who}: {text}")
+    return "\n".join(out)
+
+
+def records(number: str) -> str:
+    """The incident's records, each labelled by kind, exactly as ingested (the chat made readable)."""
+    parts = [f"INCIDENT {number}"]
+    for kind, fname in KINDS:
+        body = lake.get(ingest.key(number, fname))
+        if body is None:
+            parts.append(f"=== {kind.upper()} RECORD: not present ===")
+            continue
+        rec = json.loads(body)
+        if kind == "ticket":
+            rec = {k: v for k, v in rec.items() if k not in LORE_FIELDS}
+        text = _chat(rec) if kind == "chat" else json.dumps(rec, indent=1)
+        parts.append(f"=== {kind.upper()} RECORD ===\n{text}")
+    return "\n\n".join(parts)
+
+
+def _call(system: str, task: str, kind: str) -> str:
+    key = llm.stable_hash({"v": 1, "model": model(), "system": system, "task": task})
+    hit = llm.cache_get("summarize", key)
+    if hit:
+        return hit["text"]
+    out = llm.json_call(system, task, TEXT_SCHEMA, max_tokens=64000, effort="medium", model=model(), stream=True)
+    llm.cache_put("summarize", key, out)
+    return out["text"]
+
+
+# ------------------------------------------------------------------ first pass: an incident summary
+
+def summary(number: str) -> dict | None:
+    body = lake.get(ingest.key(number, "summary.json"))
+    return json.loads(body) if body else None
+
+
+def summarize_incident(number: str) -> dict:
+    """The incident's summary, redone only when its records, the prompt or the model change."""
+    recs = records(number)
+    stamp = _hash(recs, prompt("incident"), model())
+    have = summary(number)
+    if have and have.get("stamp") == stamp:
+        return {**have, "reused": True}
+    text = _call("You summarize past incidents from their records, saying only what the records show.",
+                 prompt("incident") + "\n\nTHE RECORDS:\n" + recs, "incident")
+    rec = {"incident": number, "summary": text, "model": model(), "prompt": _hash(prompt("incident")),
+           "stamp": stamp, "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(ingest.key(number, "summary.json"), json.dumps(rec, indent=1) + "\n")
+    return rec
+
+
+# ------------------------------------------------------------------ second pass: the group brief
+
+def _summaries_text(items: list[dict]) -> str:
+    return "\n\n".join(f"=== INCIDENT {s['incident']} ===\n{s['summary']}" for s in items)
+
+
+def write_brief(summaries: list[dict], progress=None) -> tuple[str, int]:
+    """The brief from the summaries, in stored order. A group too large to read at once is briefed in fixed-size
+    batches, then the partial briefs are merged by union. Returns the brief and the number of batches."""
+    system = "You collate incident summaries into a brief, saying only what the summaries show."
+    size = batch_size()
+    if len(summaries) <= size:
+        return _call(system, prompt("brief") + "\n\nTHE INCIDENT SUMMARIES:\n" + _summaries_text(summaries), "brief"), 1
+    batches = [summaries[i:i + size] for i in range(0, len(summaries), size)]
+    partial = []
+    for n, b in enumerate(batches, start=1):
+        if progress:
+            progress(f"writing the brief: batch {n} of {len(batches)}")
+        partial.append(_call(system, prompt("brief") + "\n\nTHE INCIDENT SUMMARIES:\n" + _summaries_text(b), "brief"))
+    if progress:
+        progress("merging the batch briefs")
+    merged = _call(system, prompt("merge") + "\n\nTHE PARTIAL BRIEFS:\n" +
+                   "\n\n".join(f"=== PARTIAL BRIEF {i} ===\n{p}" for i, p in enumerate(partial, start=1)), "merge")
+    return merged, len(batches)
+
+
+def current_brief() -> dict | None:
+    body = lake.get(BRIEF)
+    return json.loads(body) if body else None
+
+
+def run(group: dict, progress=None) -> dict:
+    """Summarize the group's selected incidents, then write its brief."""
+    numbers = group["selected"]
+    done = {"n": 0}
+
+    def one(n: str) -> dict:
+        r = summarize_incident(n)
+        done["n"] += 1
+        if progress:
+            progress(f"summarizing incidents: {done['n']} of {len(numbers)}")
+        return r
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        sums = list(pool.map(one, numbers))
+    if progress:
+        progress("writing the brief")
+    text, batches = write_brief(sums, progress)
+    prev = current_brief()
+    rec = {"group": group["id"], "label": group.get("label"), "incidents": numbers, "brief": text,
+           "batches": batches, "model": model(),
+           "prompts": {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")},
+           "summaries": {s["incident"]: s["stamp"] for s in sums},
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "version": (prev or {}).get("version", 0) + 1}
+    lake.put(f"{BRIEFS}v{rec['version']}.json", json.dumps(rec, indent=1) + "\n")
+    lake.put(BRIEF, json.dumps(rec, indent=1) + "\n")
+    return {"brief_version": rec["version"], "summarized": [s["incident"] for s in sums if not s.get("reused")],
+            "reused": [s["incident"] for s in sums if s.get("reused")], "batches": batches}
