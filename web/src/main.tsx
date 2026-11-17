@@ -4,6 +4,7 @@ import "./styles.css";
 import { useStatus } from "./components";
 import WalkScreen from "./screens/Walk";
 import LakeScreen from "./screens/Lake";
+import IngestScreen from "./screens/Ingest";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
@@ -20,6 +21,7 @@ export function go(path: string) {
 
 const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
+  ["ingest", "Ingest"],
   ["walk", "Runbook walk"],
 ];
 
@@ -35,7 +37,7 @@ function App() {
   const [navOpen, setNavOpen] = useState(localStorage.getItem("lore-nav") !== "closed");
   const toggleNav = () => { localStorage.setItem("lore-nav", navOpen ? "closed" : "open"); setNavOpen(!navOpen); };
 
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : <WalkScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : <WalkScreen />;
   return (
     <div className={`app ${navOpen ? "" : "navclosed"}`}>
       <nav className="nav">

@@ -340,3 +340,14 @@ tr.mine td { background: var(--accent-soft); }
 .app.navclosed .nav .navtoggle { right: 11px; }
 .app.navclosed .nav a { padding-left: 0; padding-right: 0; text-align: center; }
 .app.navclosed .nav .brand.small { font-size: 20px; padding: 0; text-align: center; margin-bottom: 10px; }
+
+/* The ingest panel */
+.stages { display: grid; gap: 10px; margin: 10px 0 18px; }
+.stage { border: 1px solid var(--line); padding: 10px 12px; }
+.stage.on { border-left: 4px solid var(--accent); }
+.stage.off { border-left: 4px solid var(--line); color: var(--muted); }
+.stage .sh { font-weight: 600; margin-bottom: 6px; }
+.stage .step { display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; background: var(--accent); color: #fff; font-size: 12px; margin-right: 4px; }
+.stage.off .step { background: var(--line); color: var(--muted); }
+.zone { font-size: 11px; padding: 0 5px; margin-right: 4px; border: 1px solid var(--line); color: var(--faint, #aaa); }
+.zone.in { border-color: var(--accent); color: var(--accent); }

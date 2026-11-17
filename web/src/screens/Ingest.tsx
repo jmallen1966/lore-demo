@@ -1,0 +1,92 @@
+import { useEffect, useState } from "react";
+import { post } from "../api";
+import { ErrorNote, useData } from "../components";
+
+// The ingest panel (DESIGN.md, "Ingest"): one button per stage, and the tickets with the zone each is in.
+
+type Source = { id: string; label: string; from: string; to: string; tickets: number };
+type Ticket = { number: string; zones: string[]; opened_at?: string; short_description?: string; cmdb_ci?: string;
+  priority?: string; state?: string; landing_key?: string };
+type Stage = { id: string; label: string; built: boolean };
+type Data = { sources: Source[]; tickets: Ticket[]; stages: Stage[] };
+type PullResult = { source: string; from: string; to: string; new: string[]; updated: string[]; unchanged: string[] };
+
+const ZONES = ["landing", "vector"];
+
+export default function IngestScreen() {
+  const d = useData<Data>("/api/ingest");
+  const [source, setSource] = useState("servicenow");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const [last, setLast] = useState<PullResult | null>(null);
+  const src = d.data?.sources.find((s) => s.id === source);
+
+  useEffect(() => {
+    if (src && !from && !to) { setFrom(src.from); setTo(src.to); }
+  }, [src, from, to]);
+
+  const pull = async () => {
+    setErr(null); setBusy(true);
+    try {
+      setLast(await post<PullResult>("/api/ingest/pull", { source, opened_from: from, opened_to: to }));
+      d.reload();
+    } catch (e) { setErr(e); }
+    setBusy(false);
+  };
+
+  const tickets = d.data?.tickets || [];
+  const inZone = (z: string) => tickets.filter((t) => t.zones.includes(z)).length;
+
+  return (
+    <>
+      <h1>Ingest</h1>
+      <p className="lede">Bring incidents into the Machine Data Lake, one stage at a time: pull the tickets from the source,
+        give each a vector, then group them into incident types.</p>
+      <ErrorNote error={d.error || err} />
+
+      <div className="stages">
+        <div className="stage on">
+          <div className="sh"><span className="step">1</span> Pull</div>
+          <div className="controls">
+            <label>Source</label>
+            <select value={source} onChange={(e) => { setSource(e.target.value); setFrom(""); setTo(""); }}>
+              {(d.data?.sources || []).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+            <label>Opened from</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <label>to</label><input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <button className="btn primary" disabled={busy || !from || !to} onClick={pull}>{busy ? "Pulling…" : "Pull"}</button>
+          </div>
+          {src && <div className="muted">The source holds {src.tickets} tickets, opened {src.from} to {src.to}.</div>}
+          {last && <div className="notice">Pulled {last.new.length + last.updated.length + last.unchanged.length} tickets opened {last.from} to {last.to}:
+            {" "}{last.new.length} new, {last.updated.length} updated, {last.unchanged.length} unchanged.</div>}
+        </div>
+        {(d.data?.stages || []).filter((s) => s.id !== "pull").map((s, i) => (
+          <div key={s.id} className={`stage ${s.built ? "on" : "off"}`}>
+            <div className="sh"><span className="step">{i + 2}</span> {s.label}</div>
+            <button className="btn" disabled={!s.built}>{s.label}</button>
+            {!s.built && <span className="muted"> not built yet</span>}
+          </div>
+        ))}
+      </div>
+
+      <h3>Tickets</h3>
+      <div className="muted">{tickets.length} tickets · {ZONES.map((z) => `${inZone(z)} in ${z}`).join(" · ")}</div>
+      {tickets.length === 0 ? <p className="muted">Nothing ingested yet. Choose a date range and press Pull.</p> : (
+        <table className="small">
+          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Zone</th></tr></thead>
+          <tbody>{tickets.map((t) => (
+            <tr key={t.number}>
+              <td><a href={`#/lake?prefix=${encodeURIComponent("servicenow/landing/")}&key=${encodeURIComponent(t.landing_key || "")}`}
+                title="Open in the Machine Data Lake">{t.number}</a></td>
+              <td>{t.opened_at?.slice(0, 16).replace("T", " ")}</td>
+              <td>{t.short_description}</td><td><code>{t.cmdb_ci}</code></td><td>{t.priority}</td><td>{t.state}</td>
+              <td>{ZONES.map((z) => <span key={z} className={`zone ${t.zones.includes(z) ? "in" : ""}`}>{z}</span>)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+    </>
+  );
+}
