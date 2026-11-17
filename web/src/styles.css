@@ -359,9 +359,6 @@ tr.dim td { color: var(--muted); }
 .fstat.updated { color: var(--partial); border-color: var(--partial); }
 .zone.miss { border-color: var(--mismatch); color: var(--mismatch); text-decoration: line-through; }
 .holds { white-space: nowrap; }
-.ingestlede p { margin: 0 0 6px; }
-.ingestlede ul { margin: 0 0 4px; padding-left: 20px; }
-.ingestlede li { margin: 3px 0; }
 .lrow.file, .lrow.lhead { display: grid; grid-template-columns: 1fr 64px 112px 112px; gap: 8px; }
 .lrow.lhead { cursor: default; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); background: var(--panel); }
 .lrow.lhead:hover { background: var(--panel); }

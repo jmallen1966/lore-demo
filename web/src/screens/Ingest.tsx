@@ -74,22 +74,12 @@ export default function IngestScreen() {
   return (
     <>
       <h1>Ingest</h1>
-      <div className="lede ingestlede">
-        <p>Ingest gathers the raw material Lore learns from: whole incidents, exactly as the team's tools recorded them.</p>
-        <ul>
-          <li><strong>Start from the ITSM system</strong> (e.g., ServiceNow). Find the incident tickets opened since a date and
-            choose which to bring in. Tickets already ingested are only brought again if they have been updated since.</li>
-          <li><strong>Gather the whole incident.</strong> Each ticket is followed to the rest of its story in the other tools: the
-            monitoring alert that raised it (e.g., ITSI), the page that called the team (e.g., PagerDuty), and the chat where they
-            worked it (e.g., Slack). All of it is kept together, unchanged, as one incident in the Machine Data Lake.</li>
-          <li><strong>Fingerprint how it started.</strong> Each incident gets a short description of what fired and what was seen
-            first, with no names, cause or fix, turned into a vector. Incidents that began the same way end up close together,
-            ready to be grouped into incident types.</li>
-          <li><strong>Summarize the incident.</strong> A model reads all of the incident's records and writes what happened, in
-            order: who responded, what they checked and did, the decisions and their reasons, and how it ended, citing the record
-            behind each point. It is kept with the incident and is the raw material for the group brief.</li>
-        </ul>
-      </div>
+      <p className="lede compact">Ingest brings in whole incidents, exactly as the team's tools recorded them. Find the tickets
+        opened since a date in the ITSM system (e.g., ServiceNow) and choose which to pull; one already ingested comes again only
+        if it has been updated. Each ticket is followed to the rest of its story: the monitoring alert, the page and the chat
+        (e.g., ITSI, PagerDuty, Slack), kept together as one incident in the Machine Data Lake. Each incident is then
+        fingerprinted by how it started, a vector for grouping incidents that began alike, and summarized by a model from all
+        its records, citing the record behind each point.</p>
       <ErrorNote error={d.error || err} />
 
       <div className="stages">
