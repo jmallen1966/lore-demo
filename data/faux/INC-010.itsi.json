@@ -1,0 +1,151 @@
+{
+ "incident": "INC-010",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-08-06T01:20:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 40,
+   "target": "",
+   "text": "connections 40% of max_connections"
+  },
+  {
+   "at": "2026-08-06T01:40:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 35,
+   "target": "",
+   "text": "pool usage 35% in use"
+  },
+  {
+   "at": "2026-08-06T01:50:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "payment error rate 0.1%"
+  },
+  {
+   "at": "2026-08-06T01:55:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 2,
+   "target": "",
+   "text": "storage latency 2 ms avg"
+  },
+  {
+   "at": "2026-08-06T02:00:30-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 40,
+   "target": "",
+   "text": "connections 40% of max_connections"
+  },
+  {
+   "at": "2026-08-06T02:01:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 90,
+   "target": "",
+   "text": "connections 90% of max_connections (was 40% at 02:00)"
+  },
+  {
+   "at": "2026-08-06T02:01:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 91,
+   "target": "",
+   "text": "pool usage 91% in use"
+  },
+  {
+   "at": "2026-08-06T02:02:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "payment error rate 0.1%; payment volume very low"
+  },
+  {
+   "at": "2026-08-06T02:03:30-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 2,
+   "target": "",
+   "text": "storage latency 2 ms avg; replication lag 0 s"
+  },
+  {
+   "at": "2026-08-06T02:03:30-04:00",
+   "entity": "payments-db",
+   "kpi": "replication_lag_s",
+   "value": 0,
+   "target": "",
+   "text": "storage latency 2 ms avg; replication lag 0 s"
+  },
+  {
+   "at": "2026-08-06T02:04:30-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "request_rate_rps",
+   "value": 120,
+   "target": "",
+   "text": "queries to payments-db 120/s, unchanged from prior hour"
+  },
+  {
+   "at": "2026-08-06T02:05:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 0,
+   "target": "",
+   "text": "replay lag 0 s, connections 22% of max"
+  },
+  {
+   "at": "2026-08-06T02:05:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "db_connections_pct",
+   "value": 22,
+   "target": "",
+   "text": "replay lag 0 s, connections 22% of max"
+  },
+  {
+   "at": "2026-08-06T02:09:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 31,
+   "target": "",
+   "text": "connections 31% of max, latency normal"
+  },
+  {
+   "at": "2026-08-06T02:11:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 74,
+   "target": "",
+   "text": "connections 74% of max_connections"
+  },
+  {
+   "at": "2026-08-06T02:12:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 70,
+   "target": "",
+   "text": "pool usage 70% in use"
+  },
+  {
+   "at": "2026-08-06T02:14:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 38,
+   "target": "",
+   "text": "pool usage 38% in use, below alert threshold"
+  },
+  {
+   "at": "2026-08-06T02:16:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 41,
+   "target": "",
+   "text": "connections 41% of max_connections"
+  }
+ ],
+ "problems": []
+}

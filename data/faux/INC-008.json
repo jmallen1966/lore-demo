@@ -1,0 +1,71 @@
+{
+ "incident": "INC-008",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4808,
+  "id": "QVPR2OS"
+ },
+ "acknowledged": {
+  "at": "13:49:10",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "13:53:00",
+  "by": "Priya",
+  "severity": "SEV3"
+ },
+ "responders_added": [
+  {
+   "at": "13:54:00",
+   "team": "Database",
+   "joined": "Marco",
+   "joined_at": "13:54:10",
+   "by": ""
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "13:51:15",
+   "by": "Priya",
+   "text": "No recent deploy: last payments-api deploy 4 days ago, request rate flat. DB storage, latency, replication normal."
+  },
+  {
+   "at": "13:56:10",
+   "by": "Ravi",
+   "text": "Fraud-scoring ruled out; its connection count is normal. Replication also clean."
+  },
+  {
+   "at": "13:59:00",
+   "by": "Priya",
+   "text": "Cause recorded: ~120 idle sessions from reporting-job, all one user, on payments-db."
+  },
+  {
+   "at": "14:03:30",
+   "by": "Marco",
+   "text": "Advised against raising pool (previously tipped DB over). Restart held, would drop in-flight payments. End idle sessions."
+  },
+  {
+   "at": "14:05:00",
+   "by": "Priya",
+   "text": "Ended idle sessions left by reporting-job."
+  },
+  {
+   "at": "14:11:00",
+   "by": "Ravi",
+   "text": "Connections dropped, alert cleared 14:10, error rate back to baseline. Marco to follow up with reporting team."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "13:52:20",
+   "by": "Ravi",
+   "text": "Payments-api connection pool is saturated and some customers are seeing failed payments. Team is investigating payments-db connection usage."
+  },
+  {
+   "at": "14:11:00",
+   "by": "Ravi",
+   "text": "Idle reporting-job sessions were ended, connections dropped, alert cleared and payment error rate is back to baseline. Follow-up with the reporting team is planned."
+  }
+ ],
+ "problems": []
+}

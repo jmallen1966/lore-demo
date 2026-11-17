@@ -1,0 +1,111 @@
+{
+ "incident": "INC-012",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-08-20T14:30:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "db_connections_pct",
+   "value": 41,
+   "target": "",
+   "text": "connections 41% of max_connections"
+  },
+  {
+   "at": "2026-08-20T14:50:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "db_connections_pct",
+   "value": 68,
+   "target": "",
+   "text": "connections 68% of max_connections"
+  },
+  {
+   "at": "2026-08-20T14:55:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 34,
+   "target": "",
+   "text": "db pool in use 34/100"
+  },
+  {
+   "at": "2026-08-20T15:00:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "db_connections_pct",
+   "value": 84,
+   "target": "",
+   "text": "connections 84% of max_connections"
+  },
+  {
+   "at": "2026-08-20T15:05:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 12,
+   "target": "",
+   "text": "replication lag 12s"
+  },
+  {
+   "at": "2026-08-20T15:09:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "db_connections_pct",
+   "value": 96,
+   "target": "",
+   "text": "connections 96% of max_connections"
+  },
+  {
+   "at": "2026-08-20T15:11:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.4,
+   "target": "",
+   "text": "write path p99 212ms, error rate 0.4%"
+  },
+  {
+   "at": "2026-08-20T15:14:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 41,
+   "target": "",
+   "text": "replication lag 41s"
+  },
+  {
+   "at": "2026-08-20T15:16:30-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 60,
+   "target": "",
+   "text": "replication lag 60s"
+  },
+  {
+   "at": "2026-08-20T15:22:30-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 90,
+   "target": "",
+   "text": "replication lag 90s"
+  },
+  {
+   "at": "2026-08-20T15:31:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "db_connections_pct",
+   "value": 9,
+   "target": "",
+   "text": "connections 9% of max_connections"
+  },
+  {
+   "at": "2026-08-20T15:40:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 1,
+   "target": "",
+   "text": "replication lag 1s"
+  },
+  {
+   "at": "2026-08-20T15:48:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.05,
+   "target": "",
+   "text": "error rate 0.05%"
+  }
+ ],
+ "problems": []
+}

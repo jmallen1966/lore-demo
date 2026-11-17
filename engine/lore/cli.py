@@ -52,7 +52,29 @@ def cmd_upload_lake(args: argparse.Namespace) -> int:
     return 1 if r["mismatched"] else 0
 
 
+def cmd_seed_servicenow(args: argparse.Namespace) -> int:
+    from .sources import servicenow
+    print(servicenow.seed())
+    return 0
+
+
+def cmd_seed_itsi(args: argparse.Namespace) -> int:
+    from .sources import itsi
+    print(itsi.seed())
+    return 0
+
+
+def cmd_seed_sources(args: argparse.Namespace) -> int:
+    from .sources import itsi, pagerduty, servicenow, slack
+    for mod in (servicenow, itsi, pagerduty, slack):
+        print(mod.__name__.rsplit(".", 1)[-1], mod.seed())
+    return 0
+
+
 COMMANDS: dict[str, tuple] = {
+    "seed-sources": (cmd_seed_sources, "write every faux source (ServiceNow, ITSI, PagerDuty, Slack) into the lake"),
+    "seed-itsi": (cmd_seed_itsi, "write the demo episodes into the faux ITSI in the lake"),
+    "seed-servicenow": (cmd_seed_servicenow, "write the demo tickets into the faux ServiceNow in the lake"),
     "upload-lake": (cmd_upload_lake, "copy data/records/ into the RustFS (S3) lake"),
     "serve": (cmd_serve, "serve the interface and the API on HOST:PORT"),
     "ping": (cmd_ping, "one small model call to check the key"),

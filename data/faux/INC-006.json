@@ -1,0 +1,80 @@
+{
+ "incident": "INC-006",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4806,
+  "id": "QCNEACA"
+ },
+ "acknowledged": {
+  "at": "11:21:10",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "11:25:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [
+  {
+   "at": "",
+   "team": "DBA",
+   "joined": "Tomas",
+   "joined_at": "11:22:40",
+   "by": ""
+  },
+  {
+   "at": "",
+   "team": "payments-api dev",
+   "joined": "Priya",
+   "joined_at": "11:28:30",
+   "by": ""
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "11:27:20",
+   "by": "Tomas",
+   "text": "reporting_job checked: 3 short sessions, no long-running. Ruled out."
+  },
+  {
+   "at": "11:30:50",
+   "by": "Tomas",
+   "text": "Replication lag ruled out: no replication errors, storage latency normal."
+  },
+  {
+   "at": "11:32:50",
+   "by": "Ravi",
+   "text": "fraud-scoring connection count steady, nothing unusual. Ruled out."
+  },
+  {
+   "at": "11:33:30",
+   "by": "Tomas",
+   "text": "Most payments-db connections are idle sessions from payments-api hosts; connection leak in application recorded as cause."
+  },
+  {
+   "at": "11:37:10",
+   "by": "Ravi",
+   "text": "Rolled back latest payments-api deploy; previous version rolling out, pods cycling."
+  },
+  {
+   "at": "11:43:40",
+   "by": "Ravi",
+   "text": "Pool saturation alert cleared, error rate back to baseline. Db connections falling."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "11:26:10",
+   "by": "Mei",
+   "text": "Payments-api connection pool saturated, payment error rate 2.4%. Team is investigating the cause; status page note drafted and held until more is known."
+  },
+  {
+   "at": "11:46:00",
+   "by": "Mei",
+   "text": "Status page updated: payments-api rolled back to previous version, alerts cleared, error rate back to baseline. Monitoring."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

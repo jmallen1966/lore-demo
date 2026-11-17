@@ -1,0 +1,11 @@
+# The faux ITSI's KPI configuration: what an ITSI service's KPIs and their severity thresholds would hold.
+# A reading at or above a level's value is at that level; below "medium" is normal.
+# KPIs with no thresholds are recorded as readings but never raise a notable event.
+kpis:
+  db_connections_pct:  {title: "Database connections (% of max_connections)", unit: "%",  medium: 80, high: 90,  critical: 95}
+  pool_in_use_pct:     {title: "Connection pool in use",                      unit: "%",  medium: 80, high: 90,  critical: 95}
+  error_rate_pct:      {title: "Error rate",                                  unit: "%",  medium: 1,  high: 2,   critical: 5}
+  storage_latency_ms:  {title: "Storage latency",                             unit: "ms", medium: 20, high: 100, critical: 180}
+  replication_lag_s:   {title: "Replication lag",                             unit: "s",  medium: 10, high: 30,  critical: 60}
+  client_db_connections: {title: "Connections held to a database",           unit: ""}
+  request_rate_rps:    {title: "Request rate",                                unit: "/s"}

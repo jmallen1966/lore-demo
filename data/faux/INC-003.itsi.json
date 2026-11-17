@@ -1,0 +1,167 @@
+{
+ "incident": "INC-003",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-06-18T01:20:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 45,
+   "target": "",
+   "text": "connections 45% of max_connections"
+  },
+  {
+   "at": "2026-06-18T01:40:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 38,
+   "target": "",
+   "text": "connection pool 38% in use"
+  },
+  {
+   "at": "2026-06-18T01:50:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 0.2333,
+   "target": "",
+   "text": "payment volume 14 req/min"
+  },
+  {
+   "at": "2026-06-18T02:01:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 91,
+   "target": "",
+   "text": "connections 91% of max_connections (was 45%)"
+  },
+  {
+   "at": "2026-06-18T02:01:10-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 92,
+   "target": "",
+   "text": "connection pool 92% in use"
+  },
+  {
+   "at": "2026-06-18T02:03:20-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "payment error rate 0.1%; payment volume 11 req/min"
+  },
+  {
+   "at": "2026-06-18T02:03:20-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 0.1833,
+   "target": "",
+   "text": "payment error rate 0.1%; payment volume 11 req/min"
+  },
+  {
+   "at": "2026-06-18T02:04:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 1.6,
+   "target": "",
+   "text": "storage latency read 1.2ms write 1.6ms; replication lag 0s, 0 replication errors"
+  },
+  {
+   "at": "2026-06-18T02:04:00-04:00",
+   "entity": "payments-db",
+   "kpi": "replication_lag_s",
+   "value": 0,
+   "target": "",
+   "text": "storage latency read 1.2ms write 1.6ms; replication lag 0s, 0 replication errors"
+  },
+  {
+   "at": "2026-06-18T02:05:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 8,
+   "target": "payments-db",
+   "text": "payments-db connections 8, unchanged from 01:30"
+  },
+  {
+   "at": "2026-06-18T02:06:00-04:00",
+   "entity": "reporting-job",
+   "kpi": "client_db_connections",
+   "value": 0,
+   "target": "",
+   "text": "idle, 0 active sessions for user reporting_job"
+  },
+  {
+   "at": "2026-06-18T02:07:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 0,
+   "target": "",
+   "text": "replay lag 0s, connections 12% of max"
+  },
+  {
+   "at": "2026-06-18T02:07:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "db_connections_pct",
+   "value": 12,
+   "target": "",
+   "text": "replay lag 0s, connections 12% of max"
+  },
+  {
+   "at": "2026-06-18T02:08:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 22,
+   "target": "",
+   "text": "connections 22% of max_connections"
+  },
+  {
+   "at": "2026-06-18T02:09:30-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 91,
+   "target": "",
+   "text": "connection pool 91% in use; payment error rate 0.1%"
+  },
+  {
+   "at": "2026-06-18T02:09:30-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "connection pool 91% in use; payment error rate 0.1%"
+  },
+  {
+   "at": "2026-06-18T02:11:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 90,
+   "target": "",
+   "text": "connections 90% of max_connections"
+  },
+  {
+   "at": "2026-06-18T02:14:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 74,
+   "target": "",
+   "text": "connections 74% of max_connections"
+  },
+  {
+   "at": "2026-06-18T02:16:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 71,
+   "target": "",
+   "text": "connection pool 71% in use, below alert threshold"
+  },
+  {
+   "at": "2026-06-18T02:19:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 47,
+   "target": "",
+   "text": "connections 47% of max_connections"
+  }
+ ],
+ "problems": []
+}

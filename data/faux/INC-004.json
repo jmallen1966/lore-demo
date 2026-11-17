@@ -1,0 +1,73 @@
+{
+ "incident": "INC-004",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4804,
+  "id": "QWUNV6M"
+ },
+ "acknowledged": {
+  "at": "16:20:40",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "16:24:00",
+  "by": "payments-sre",
+  "severity": "SEV1"
+ },
+ "responders_added": [
+  {
+   "at": "16:50:00",
+   "team": "dba",
+   "joined": "Dana",
+   "joined_at": "16:53:20",
+   "by": ""
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "16:25:45",
+   "by": "Mei",
+   "text": "reporting_job idle and fraud-scoring volume normal, both ruled out. No deploy shipped to payments-api."
+  },
+  {
+   "at": "16:27:25",
+   "by": "Ravi",
+   "text": "payments-db storage latency over 180ms, was 2ms at 16:17. CPU fine. Pool restart and pool bump would not help."
+  },
+  {
+   "at": "16:31:45",
+   "by": "Ravi",
+   "text": "Inside settlement window. Holding failover until treasury-ops approves; request sent."
+  },
+  {
+   "at": "16:49:00",
+   "by": "Ravi",
+   "text": "Opened ticket with storage provider for latency on payments-db."
+  },
+  {
+   "at": "17:33:30",
+   "by": "Ravi",
+   "text": "treasury-ops approved. Failover to standby started, completed 17:34. New primary taking writes."
+  },
+  {
+   "at": "17:41:10",
+   "by": "Jun",
+   "text": "Error rate below 0.5%, connections drained. Service recovered."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "16:38:00",
+   "by": "Jun",
+   "text": "Payments are failing at about 8% due to a degraded payments-db primary. Failover is on hold pending treasury-ops approval; errors are steady, no worse."
+  },
+  {
+   "at": "17:41:10",
+   "by": "Jun",
+   "text": "Payments recovered after failover to the standby. Error rate is below 0.5%. Storage provider ticket remains open."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

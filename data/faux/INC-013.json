@@ -1,0 +1,71 @@
+{
+ "incident": "INC-013",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4813,
+  "id": "QWWXWBA"
+ },
+ "acknowledged": {
+  "at": "16:10:30",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "16:14:00",
+  "by": "payments-sre",
+  "severity": "SEV1"
+ },
+ "responders_added": [
+  {
+   "at": "16:27:00",
+   "team": "dba on call",
+   "joined": "Priya",
+   "joined_at": "16:31:20",
+   "by": "payments-sre"
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "16:11:50",
+   "by": "Ravi",
+   "text": "No deploys in last day. Pool nearly full, errors are db call timeouts."
+  },
+  {
+   "at": "16:15:20",
+   "by": "Mei",
+   "text": "Ruled out fraud-scoring volume (normal) and reporting_job (idle)."
+  },
+  {
+   "at": "16:18:00",
+   "by": "payments-sre",
+   "text": "Cause: degraded primary db, storage latency 200ms+ since ~16:07. Standby healthy and in sync."
+  },
+  {
+   "at": "16:23:00",
+   "by": "payments-sre",
+   "text": "Failover held, settlement window. Approval requested from treasury-ops."
+  },
+  {
+   "at": "17:33:10",
+   "by": "Priya",
+   "text": "Treasury-ops approval received. Failover done, standby promoted."
+  },
+  {
+   "at": "17:40:10",
+   "by": "Ravi",
+   "text": "Error rate at baseline, alerts cleared. Monitoring continues."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "16:14:00",
+   "by": "payments-sre",
+   "text": "SEV1 declared: payments-api seeing payment errors (about 9%) from db connection saturation. Investigating degraded primary database storage."
+  },
+  {
+   "at": "17:40:00",
+   "by": "payments-sre",
+   "text": "Payments-db failed over to standby after treasury-ops approval. Payment error rate back to baseline, alerts cleared. Monitoring continues."
+  }
+ ],
+ "problems": []
+}

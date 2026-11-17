@@ -1,0 +1,159 @@
+{
+ "incident": "INC-014",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-09-10T11:05:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 62,
+   "target": "",
+   "text": "connections 62% of max_connections (58% at 11:00)"
+  },
+  {
+   "at": "2026-09-10T11:15:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 840,
+   "target": "",
+   "text": "request rate 840 req/s; connections to ledger-db-2: 118"
+  },
+  {
+   "at": "2026-09-10T11:15:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 118,
+   "target": "ledger-db-2",
+   "text": "request rate 840 req/s; connections to ledger-db-2: 118"
+  },
+  {
+   "at": "2026-09-10T11:20:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 70,
+   "target": "",
+   "text": "connections 70% of max_connections"
+  },
+  {
+   "at": "2026-09-10T11:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 838,
+   "target": "",
+   "text": "request rate 838 req/s; connections to ledger-db-2: 171"
+  },
+  {
+   "at": "2026-09-10T11:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 171,
+   "target": "ledger-db-2",
+   "text": "request rate 838 req/s; connections to ledger-db-2: 171"
+  },
+  {
+   "at": "2026-09-10T11:35:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 80,
+   "target": "",
+   "text": "connections 80% of max_connections"
+  },
+  {
+   "at": "2026-09-10T11:40:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 34,
+   "target": "",
+   "text": "connections 34% of max_connections"
+  },
+  {
+   "at": "2026-09-10T11:45:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 842,
+   "target": "",
+   "text": "request rate 842 req/s; connections to ledger-db-2: 226"
+  },
+  {
+   "at": "2026-09-10T11:45:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 226,
+   "target": "ledger-db-2",
+   "text": "request rate 842 req/s; connections to ledger-db-2: 226"
+  },
+  {
+   "at": "2026-09-10T11:49:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 2.3,
+   "target": "",
+   "text": "payment error rate 2.3%"
+  },
+  {
+   "at": "2026-09-10T11:50:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 96,
+   "target": "",
+   "text": "connections 96% of max_connections"
+  },
+  {
+   "at": "2026-09-10T11:52:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "request_rate_rps",
+   "value": 190,
+   "target": "",
+   "text": "requests to payments-db 190/s; no connections to ledger-db-2"
+  },
+  {
+   "at": "2026-09-10T12:09:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 74,
+   "target": "ledger-db-2",
+   "text": "connections to ledger-db-2: 74"
+  },
+  {
+   "at": "2026-09-10T12:11:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 52,
+   "target": "",
+   "text": "connections 52% of max_connections"
+  },
+  {
+   "at": "2026-09-10T12:13:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 38,
+   "target": "",
+   "text": "connections 38% of max_connections; 410 commits/s"
+  },
+  {
+   "at": "2026-09-10T12:20:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.2,
+   "target": "",
+   "text": "payment error rate 0.2%"
+  },
+  {
+   "at": "2026-09-10T12:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 845,
+   "target": "",
+   "text": "request rate 845 req/s; connections to ledger-db-2: 62"
+  },
+  {
+   "at": "2026-09-10T12:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 62,
+   "target": "ledger-db-2",
+   "text": "request rate 845 req/s; connections to ledger-db-2: 62"
+  }
+ ],
+ "problems": []
+}

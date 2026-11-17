@@ -1,0 +1,65 @@
+{
+ "incident": "INC-012",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4812,
+  "id": "Q54A55P"
+ },
+ "acknowledged": {
+  "at": "15:10:40",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "15:15:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [],
+ "engineer_notes": [
+  {
+   "at": "15:12:30",
+   "by": "Ravi",
+   "text": "Deploy history checked; no recent deploys in last day. Not deploy-related."
+  },
+  {
+   "at": "15:13:10",
+   "by": "Ravi",
+   "text": "Primary payments-db health normal, write path fine. Focus on replica payments-db-ro-1."
+  },
+  {
+   "at": "15:19:30",
+   "by": "Ravi",
+   "text": "Replica sessions pulled: many long selects from analyst_ro, some over 40 min. Replication lag ~90s."
+  },
+  {
+   "at": "15:21:00",
+   "by": "Ravi",
+   "text": "Cause recorded: read replica overloaded. Restart planned after notifying read-path consumers."
+  },
+  {
+   "at": "15:26:00",
+   "by": "Ravi",
+   "text": "Restarted payments-db-ro-1; long-running sessions cleared."
+  },
+  {
+   "at": "15:31:00",
+   "by": "Ravi",
+   "text": "Connections back to normal, alert cleared. Replication catching up, monitoring lag."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "15:23:10",
+   "by": "Dana",
+   "text": "Payments read replica overloaded; payment error rate slightly up (0.4%). Restarting replica shortly; read consumers may see a brief blip."
+  },
+  {
+   "at": "15:49:30",
+   "by": "Dana",
+   "text": "Replica restarted, connections, error rate and replication lag back to normal. Incident closing; follow-ups tracked."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

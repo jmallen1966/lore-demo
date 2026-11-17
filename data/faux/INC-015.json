@@ -1,0 +1,74 @@
+{
+ "incident": "INC-015",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4815,
+  "id": "QSH67MX"
+ },
+ "acknowledged": {
+  "at": "14:25:30",
+  "by": "payments-sre on-call"
+ },
+ "declared": {
+  "at": "14:30:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [
+  {
+   "at": "14:31:00",
+   "team": "Database engineer",
+   "joined": "Marco",
+   "joined_at": "14:31:10",
+   "by": ""
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "14:33:10",
+   "by": "Priya",
+   "text": "Ruled out: no recent deploy (last 8 days ago), storage latency normal, no replication errors."
+  },
+  {
+   "at": "14:35:40",
+   "by": "Marco",
+   "text": "About 130 idle sessions from reporting_job user, idle 35-80 min, holding payments-db connections."
+  },
+  {
+   "at": "14:38:00",
+   "by": "Priya",
+   "text": "Holding payments-api restart: would drop in-flight payments. Standby failover also not chosen, same connection problem would follow."
+  },
+  {
+   "at": "14:40:15",
+   "by": "Marco",
+   "text": "Decision: do not raise pool, previously tipped database over. End reporting_job idle sessions."
+  },
+  {
+   "at": "14:42:20",
+   "by": "Marco",
+   "text": "Idle reporting_job sessions ended; watching connection count."
+  },
+  {
+   "at": "14:48:00",
+   "by": "Tom",
+   "text": "Connections and pool usage fell, alert cleared, error rate at baseline. Monitoring; reporting job config review pending."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "14:30:20",
+   "by": "Priya",
+   "text": "SEV2: payments-api connection pool saturated, payment error rate 1.5% and rising. Team is investigating database connection usage. Next update when cause is confirmed."
+  },
+  {
+   "at": "14:48:00",
+   "by": "Tom",
+   "text": "Resolved: idle reporting job sessions were ended, connections recovered, error rate back to baseline. Monitoring continues; reporting job configuration to be reviewed."
+  }
+ ],
+ "problems": [
+  "acknowledged: 'payments-sre on-call' is not in the chat",
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

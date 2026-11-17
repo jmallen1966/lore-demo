@@ -1,0 +1,52 @@
+{
+ "incident": "INC-010",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4810,
+  "id": "QMVFBNV"
+ },
+ "acknowledged": {
+  "at": "02:01:20",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "02:01:20",
+  "by": "Ravi",
+  "severity": "none"
+ },
+ "responders_added": [],
+ "engineer_notes": [
+  {
+   "at": "02:03:10",
+   "by": "Ravi",
+   "text": "No deploy to payments-api since Tuesday; deploy ruled out as cause."
+  },
+  {
+   "at": "02:05:10",
+   "by": "Priya",
+   "text": "fraud-scoring query rate flat; payments-db storage latency and replication normal. Both ruled out."
+  },
+  {
+   "at": "02:07:05",
+   "by": "Ravi",
+   "text": "Lena advised leaving it unless still firing after 20 min. Monitor only, incident not declared."
+  },
+  {
+   "at": "02:08:30",
+   "by": "Priya",
+   "text": "Big queries traced to recon-batch, started 02:00:03."
+  },
+  {
+   "at": "02:09:20",
+   "by": "Ravi",
+   "text": "reporting-job not running; ruled out."
+  },
+  {
+   "at": "02:14:30",
+   "by": "Ravi",
+   "text": "Alert cleared, pool back to normal. No remediation done; resolving."
+  }
+ ],
+ "status_updates": [],
+ "problems": []
+}

@@ -1,0 +1,70 @@
+{
+ "incident": "INC-005",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4805,
+  "id": "QBBHM3V"
+ },
+ "acknowledged": {
+  "at": "09:15:30",
+  "by": "payments-sre on-call"
+ },
+ "declared": {
+  "at": "09:20:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [
+  {
+   "at": "09:34:00",
+   "team": "risk-platform",
+   "joined": "",
+   "joined_at": "",
+   "by": "Ana"
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "09:20:30",
+   "by": "Ravi",
+   "text": "API connection count normal; api ruled out as source of db connection exhaustion."
+  },
+  {
+   "at": "09:22:40",
+   "by": "Dmitri",
+   "text": "reporting_job sessions unremarkable, ruled out. Storage latency fine, no replication errors; not an IO problem."
+  },
+  {
+   "at": "09:28:30",
+   "by": "Dmitri",
+   "text": "Raising max_connections skipped, memory risk. Pod restart only buys time. Rolling back fraud-scoring deploy instead."
+  },
+  {
+   "at": "09:31:00",
+   "by": "Ravi",
+   "text": "Rollout of previous fraud-scoring version in progress after v2.14.0 connection leak identified."
+  },
+  {
+   "at": "09:38:50",
+   "by": "Mei",
+   "text": "Recovered: db connections below 50%, api error rate at baseline, alert cleared. Monitoring."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "09:20:00",
+   "by": "payments-sre",
+   "text": "SEV2 declared: payments-db connections at 94% of max and payments-api error rate above 1%. Responders investigating the cause, starting with the recent fraud-scoring deploy."
+  },
+  {
+   "at": "09:38:50",
+   "by": "Ana",
+   "text": "Fraud-scoring deploy rolled back. Payments-db connections and payments-api error rate are back to normal. Monitoring continues; Risk Platform paged for follow-up."
+  }
+ ],
+ "problems": [
+  "acknowledged: 'payments-sre on-call' is not in the chat",
+  "declared: 'payments-sre' is not in the chat",
+  "status_updates: 'payments-sre' is not in the chat"
+ ]
+}

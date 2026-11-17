@@ -1,0 +1,65 @@
+{
+ "incident": "INC-007",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4807,
+  "id": "QGRC2K2"
+ },
+ "acknowledged": {
+  "at": "13:31:10",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "13:35:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [],
+ "engineer_notes": [
+  {
+   "at": "13:36:45",
+   "by": "Ravi",
+   "text": "Reporting job holds a few connections, recon-batch not running until 02:00. Batch jobs ruled out."
+  },
+  {
+   "at": "13:39:50",
+   "by": "Ravi",
+   "text": "fraud-scoring flat and on payments-db. Ruled out."
+  },
+  {
+   "at": "13:42:10",
+   "by": "Priya",
+   "text": "Cause recorded: connection leak in payments-api; many connections idle in transaction, request rate flat."
+  },
+  {
+   "at": "13:46:20",
+   "by": "Tomas",
+   "text": "Advised against restarting ledger-db-2; bounce payments-api pool instead. Raising max_connections also needs restart, rejected."
+  },
+  {
+   "at": "13:48:30",
+   "by": "Ravi",
+   "text": "payments-api connection pool restarted. Watching connections."
+  },
+  {
+   "at": "13:53:10",
+   "by": "Ravi",
+   "text": "Alert cleared, connections below 90%, error rate at baseline. Follow-up ticket for leak."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "13:35:05",
+   "by": "Priya",
+   "text": "SEV2 declared: ledger-db-2 connections at 95%, payments error rate 1.9%, customers seeing failed payments. Investigating the cause of the connection growth."
+  },
+  {
+   "at": "13:54:00",
+   "by": "Priya",
+   "text": "Resolved: payments-api pool restarted at 13:48, connections dropped, error rate back to baseline. Monitoring continues; follow-up ticket opened for the connection leak."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

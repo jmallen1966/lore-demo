@@ -1,0 +1,75 @@
+{
+ "incident": "INC-001",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4801,
+  "id": "QSYD6M5"
+ },
+ "acknowledged": {
+  "at": "10:43:00",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "10:47:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [
+  {
+   "at": "10:53:00",
+   "team": "database engineering",
+   "joined": "Marco",
+   "joined_at": "10:53:00",
+   "by": ""
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "10:46:30",
+   "by": "Ravi",
+   "text": "Last payments-api deploy 6 days ago; deploy ruled out as cause."
+  },
+  {
+   "at": "10:50:30",
+   "by": "Ravi",
+   "text": "fraud-scoring volume normal; ruled out. recon-batch runs only at 02:00; ruled out."
+  },
+  {
+   "at": "10:55:40",
+   "by": "Ravi",
+   "text": "Not restarting payments-api pods; they would reconnect into the full db. Holding."
+  },
+  {
+   "at": "10:57:30",
+   "by": "Marco",
+   "text": "Cause: idle sessions from reporting-job. Do not raise pool; ending reporting job idle sessions."
+  },
+  {
+   "at": "10:59:00",
+   "by": "Tomas",
+   "text": "Ended idle reporting-job sessions on payments-db. Connections falling."
+  },
+  {
+   "at": "11:06:00",
+   "by": "Ravi",
+   "text": "Alert cleared, error rate at baseline. Monitoring before closure."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "10:48:30",
+   "by": "payments-sre",
+   "text": "Payments-api connection pool saturated; payment errors at 1.2% and merchants report failed checkouts. Investigating the database connection load; causes being ruled out."
+  },
+  {
+   "at": "11:06:00",
+   "by": "payments-sre",
+   "text": "Idle database sessions from reporting-job were ended. Connection pool and error rate are back to normal. Monitoring before closing the incident."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat",
+  "status_updates: 'payments-sre' is not in the chat",
+  "status_updates: 'payments-sre' is not in the chat"
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "incident": "INC-014",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4814,
+  "id": "QJCGBG5"
+ },
+ "acknowledged": {
+  "at": "11:51:10",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "11:55:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [
+  {
+   "at": "12:05:20",
+   "team": "Dana (senior SRE, ledger-db history)",
+   "joined": "Dana",
+   "joined_at": "12:06:30",
+   "by": "Mei"
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "11:53:50",
+   "by": "Mei",
+   "text": "reporting_job has nothing open on ledger-db-2. Ruled out."
+  },
+  {
+   "at": "11:58:10",
+   "by": "Ravi",
+   "text": "recon-batch not running, nightly 02:00 Eastern. Ruled out. fraud-scoring does not connect to ledger-db-2 either."
+  },
+  {
+   "at": "12:03:50",
+   "by": "Ravi",
+   "text": "Raising max_connections and killing idle sessions not taken: only delays, idle kills could hit live payments."
+  },
+  {
+   "at": "12:06:30",
+   "by": "Dana",
+   "text": "Do not restart ledger-db-2. Bounce payments-api pool instead."
+  },
+  {
+   "at": "12:08:00",
+   "by": "Mei",
+   "text": "Restarted payments-api connection pool. Connections to ledger-db-2 falling."
+  },
+  {
+   "at": "12:13:10",
+   "by": "Ravi",
+   "text": "ledger-db-2 connections below 90%, alert cleared. Error rate baseline 12:19. Connection leak not fixed."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "11:55:40",
+   "by": "payments-sre",
+   "text": "SEV2: ledger-db-2 connections at 96% of max, payments-api pool 92% used. Payment errors about 2.3%, some customers report failed payments. Investigating cause."
+  },
+  {
+   "at": "12:13:10",
+   "by": "payments-sre",
+   "text": "Payments-api pool restarted. ledger-db-2 connections back under control and alert cleared. Error rate returned to baseline. Monitoring continues."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat",
+  "status_updates: 'payments-sre' is not in the chat",
+  "status_updates: 'payments-sre' is not in the chat"
+ ]
+}

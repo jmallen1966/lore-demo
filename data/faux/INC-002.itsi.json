@@ -1,0 +1,111 @@
+{
+ "incident": "INC-002",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-06-11T13:20:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 60,
+   "target": "",
+   "text": "connections: 60% of max_connections"
+  },
+  {
+   "at": "2026-06-11T13:35:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 70,
+   "target": "",
+   "text": "connections: 70% of max_connections"
+  },
+  {
+   "at": "2026-06-11T13:50:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 80,
+   "target": "",
+   "text": "connections: 80% of max_connections"
+  },
+  {
+   "at": "2026-06-11T14:05:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 97,
+   "target": "",
+   "text": "connections: 97% of max_connections"
+  },
+  {
+   "at": "2026-06-11T14:05:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 91,
+   "target": "",
+   "text": "pool in use: 91%"
+  },
+  {
+   "at": "2026-06-11T14:07:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 2.1,
+   "target": "",
+   "text": "payment error rate: 2.1%"
+  },
+  {
+   "at": "2026-06-11T14:22:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 2.4,
+   "target": "",
+   "text": "payment error rate: 2.4%"
+  },
+  {
+   "at": "2026-06-11T14:24:30-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 61,
+   "target": "",
+   "text": "connections: 61% of max_connections and falling"
+  },
+  {
+   "at": "2026-06-11T14:26:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.6,
+   "target": "",
+   "text": "payment error rate: 0.6%"
+  },
+  {
+   "at": "2026-06-11T14:28:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 22,
+   "target": "",
+   "text": "pool in use: 22%; payment error rate: 0.1%"
+  },
+  {
+   "at": "2026-06-11T14:28:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "pool in use: 22%; payment error rate: 0.1%"
+  },
+  {
+   "at": "2026-06-11T14:40:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 24,
+   "target": "",
+   "text": "connections: 24% of max_connections"
+  },
+  {
+   "at": "2026-06-11T14:50:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 24,
+   "target": "",
+   "text": "pool in use: 24%; idle connections held over 30m: 0"
+  }
+ ],
+ "problems": []
+}

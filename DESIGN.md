@@ -90,24 +90,70 @@ out of scope for the demo.
 
 ## Ingest: replaying flows into the lake
 
-Ingest runs once per incident; everything after it works from the lake.
+Ingest moves records through **zones** in the lake, one stage at a time, each visible and re-runnable,
+driven from an **ingest panel** (one button per stage, and a list of tickets showing which zone each is
+in). Everything after ingest works from the lake.
 
-1. **Find the incidents (code).** List the ServiceNow tickets and keep those that opened an incident
-   response: a ticket with a linked PagerDuty incident. A ticket that paged nobody is not an incident.
-   (A page sent without a ticket is missed in this flow.)
-2. **Follow the ids to the other systems (code).** The ticket gives the ITSI episode and the PagerDuty
-   incident; PagerDuty gives its timeline and the Slack channel; ITSI gives the KPI values over the
-   incident's window. Add a snapshot of the CMDB entries for the CIs involved, as of the incident.
-3. **Package and tag (code, and one model call).**
-   - **One package per incident in the lake, keyed by the ticket number.** Every record keeps its
-     source, its original id and when it was fetched, so every line cited later traces back to a real
-     system.
-   - **The tag:** a **trigger statement** written by a model (Claude Haiku 5.5, one call) to a fixed
-     template (what fired and what was observed, the kind of asset, which signals moved, the early
-     symptoms; no cause, no fix, no people), and its vector (all-MiniLM-L6-v2 through fastembed, local,
-     no outside service), stored with the package.
-4. **The basis for the virtual runbook.** A similarity search over the tags proposes a set of
-   incidents; a person confirms it; the virtual runbook is built from those packages.
+| Zone | Path in the lake | Holds |
+| --- | --- | --- |
+| The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
+| Landing | `servicenow/landing/<number>.json` | Tickets exactly as pulled; no processing |
+| Vector | `servicenow/vector/<number>.json` | Each ticket with its trigger statement and vector |
+| Incident types | `servicenow/types.json` | The groups of tickets, their names and counts |
+
+1. **Pull (code).** In the panel, choose the source and a from and to date, and press **Pull**. The
+   tickets opened in that range are copied, as they are, into the landing zone, keyed by the ticket
+   number. Pulling a range again updates the tickets already there; nothing is duplicated.
+2. **Vectorize (one model call per ticket, then code).**
+   - A model (Claude Haiku 5.5) writes the ticket's **trigger statement** to a fixed template (what fired
+     and what was observed, the kind of asset, which signals moved, the early symptoms; no cause, no fix,
+     no people), from the ticket's **opening fields only**: short description, description, CI,
+     category, priority. The close-out (close code, close notes, who resolved it, problem and change
+     records) is never read, so similarity groups incidents by how they started, not how they were
+     fixed.
+   - Code embeds the statement (all-MiniLM-L6-v2 through fastembed, local, no outside service).
+   - The ticket, statement and vector move to the vector zone, with the models, the prompt version and
+     when it was made.
+3. **Incident types (code, then one model call per type).**
+   - Code clusters the vectors by cosine similarity, deterministically, set for **coarse** types: one
+     per kind of problem. Variations within a type (a different alert, a different asset) become the
+     branches of its virtual runbook; fine types would leave too few incidents per type to show a
+     pattern.
+   - A model names each type from its members' trigger statements.
+   - The panel shows a **dropdown of incident types with their counts** ("Database connections
+     exhausted (12)"). Picking a type selects its incidents for the stages that follow.
+
+**Next, not yet designed:** pulling the other sources (the ITSI episode by the ticket's correlation id,
+the PagerDuty incident, the Slack channel) into each incident's folder.
+
+**The faux sources.** For the demo, each tool is a folder in the lake under `sources/`, holding simple but
+realistic records: what an export from that tool contains, kept small. The four records of one incident
+are linked by their ids and agree on people and times. Each source sits behind a small faux API that
+answers what the real one would; swapping in a real tool later changes only its faux API.
+
+| Source | Path in the lake | What a record holds |
+| --- | --- | --- |
+| **ServiceNow** incident | `sources/servicenow/incidents/<number>.json` | The full ticket. **Fields:** number, CI, category, priority, impact and urgency, group, assignee, state, times, and what the ITSI integration writes on a ticket it opens: the episode's title and details in `description`, the episode id in `correlation_id`. **Resolution:** close code, close notes, resolved by and when; the linked problem and change. **Work notes:** the internal journal: the ITSI integration's note on opening, notes synced from PagerDuty (triggered, acknowledged, responder added, resolved), and a handful of engineer notes on the key moments (an approval, a rollback, a decision to monitor). **Additional comments:** one or two stakeholder status updates, on priority 1 and 2 tickets. **Activity history:** created by ITSI, assigned, state and priority changes, problem linked, resolved, closed |
+| **ITSI** episode | `sources/itsi/episodes/<id>.json` | **The episode:** id, title, severity, status, service, aggregation policy, first and last event, the linked ServiceNow ticket. **Its notable events:** the individual alerts grouped into it, each with time, severity, KPI, value and threshold (an early signal, such as storage latency rising, is a notable event). **Activity:** created, ticket opened, closed |
+| **PagerDuty** incident | `sources/pagerduty/incidents/<id>.json` | **The incident:** number, title, service, urgency, priority, escalation policy, status, the ServiceNow ticket as external reference, the Slack channel. **Log entries:** trigger, notify on-call, acknowledge, escalate or add responders, notes, status updates, resolve, each with its time and who |
+| **Slack** channel | `sources/slack/channels/<id>.json` | In Slack's export shape: channel name (`#inc-<number>-…`), created by PagerDuty, topic, members, and the messages (user ids, timestamps, text), including the PagerDuty bot's posts when the incident opens and resolves |
+
+- **Left out on purpose:** KPI history beyond the notable events, the CMDB, SLAs and attachments.
+- **The faux ServiceNow API:** list the tickets opened between two dates; get one ticket. The others get
+  theirs when ingest reaches them (get an episode, an incident, a channel by id).
+- **The held-back incidents need no rule in the sources:** they are dated September to October and the
+  working set June to August, so a date range separates them, as it would in real tools that know
+  nothing of a holdout.
+
+**How the demo's faux sources are made** (one-off, like the tickets, from each incident's own records,
+never the answer key):
+- **Code** sets every id, time and structure, and builds the activity histories and the ITSI notable
+  events (from the KPI values crossing their thresholds).
+- **A model** writes only the free text that must come from the incident's records: the engineer work
+  notes, the stakeholder comments, and the PagerDuty notes and status updates.
+- **The demo's mixed `timeline.json` is split by kind:** paging and status events go to PagerDuty,
+  engineers' notes to ServiceNow work notes, observations of the systems to ITSI notable events. The
+  Slack channel is the demo's chat in Slack's shape. The old incident folders are left as they are.
 
 **Runbooks are kept separate from incidents.** A runbook belongs to the team, not to an incident, and has
 versions. Runbooks are stored apart in the lake, each version kept.
@@ -138,9 +184,9 @@ written from that incident's own episode, timeline and chat only (never the answ
 summary, the runbook or the seed), with numbers, ids and times set by code and the close notes drafted
 by a model as the resolving engineer would write them.
 
-**The demo against ingest.** The demo's incident folders already sit in the lake as packages, so steps 1
-and 2 are done for us; step 3's tag is what is built. Each folder holds a copy of the runbook; ingest
-moves it out to the runbook store. Connectors to the real tools come later.
+**The demo against ingest.** The demo's incident folders (`incidents/<id>/`) already hold each
+incident's other records, standing in for the pulls not yet designed. Connectors to the real tools come
+later.
 
 ## The test data set
 

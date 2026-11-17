@@ -1,0 +1,73 @@
+{
+ "incident": "INC-009",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4809,
+  "id": "QFI234I"
+ },
+ "acknowledged": {
+  "at": "16:45:40",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "16:49:00",
+  "by": "payments-sre",
+  "severity": "SEV1"
+ },
+ "responders_added": [
+  {
+   "at": "17:02:00",
+   "team": "dba on call",
+   "joined": "Arjun",
+   "joined_at": "17:02:30",
+   "by": ""
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "16:50:40",
+   "by": "Mei",
+   "text": "Ruled out reporting_job (4 sessions, normal) and fraud-scoring (qps flat). No recent deploys."
+  },
+  {
+   "at": "16:55:50",
+   "by": "Ravi",
+   "text": "Restarted one payments-api pod; error rate unchanged. Pool recycle ruled out."
+  },
+  {
+   "at": "16:57:40",
+   "by": "Dana",
+   "text": "Failover held: settlement window, treasury-ops approval required. Requested approval from treasury-ops."
+  },
+  {
+   "at": "17:05:10",
+   "by": "Arjun",
+   "text": "Data volume io queue saturated; write latency matches primary storage degradation."
+  },
+  {
+   "at": "17:30:20",
+   "by": "Sam",
+   "text": "Treasury-ops approval given: settlement batch finished, clear to fail over."
+  },
+  {
+   "at": "17:33:10",
+   "by": "Ravi",
+   "text": "Standby promoted; payments-api reconnecting. Error rate back to baseline 17:39, alert cleared."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "16:48:20",
+   "by": "Dana",
+   "text": "Payment error rate at 6%, customers seeing failed payments. Investigating payments-db connection saturation."
+  },
+  {
+   "at": "17:33:10",
+   "by": "Dana",
+   "text": "Failover approved by treasury-ops; standby promoted and payments-api reconnecting. Monitoring error rate recovery."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

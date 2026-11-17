@@ -1,0 +1,52 @@
+{
+ "incident": "INC-003",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4803,
+  "id": "QM54332"
+ },
+ "acknowledged": {
+  "at": "02:03:30",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "02:03:30",
+  "by": "Ravi",
+  "severity": "none"
+ },
+ "responders_added": [],
+ "engineer_notes": [
+  {
+   "at": "02:04:25",
+   "by": "Ravi",
+   "text": "Error rate on payments-api 0.1%, volume low. No deploys in last 12h."
+  },
+  {
+   "at": "02:06:50",
+   "by": "Mei",
+   "text": "Storage latency and replication normal; fraud-scoring connections flat. Ruled out."
+  },
+  {
+   "at": "02:08:10",
+   "by": "Mei",
+   "text": "Connection jump at 02:01 matches recon-batch start at 02:00:05."
+  },
+  {
+   "at": "02:09:00",
+   "by": "Ravi",
+   "text": "Decision per Lena: monitor only, no incident declared; revisit if still firing after 20 min."
+  },
+  {
+   "at": "02:12:20",
+   "by": "Mei",
+   "text": "Cause recorded: batch job load."
+  },
+  {
+   "at": "02:17:00",
+   "by": "Ravi",
+   "text": "Connections declined from 02:14, alert cleared 02:16, recon-batch finished. Back near baseline."
+  }
+ ],
+ "status_updates": [],
+ "problems": []
+}

@@ -1,0 +1,175 @@
+{
+ "incident": "INC-006",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-07-09T10:35:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 41,
+   "target": "",
+   "text": "db pool in use: 41%; request rate 1,180 req/s"
+  },
+  {
+   "at": "2026-07-09T10:35:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1180,
+   "target": "",
+   "text": "db pool in use: 41%; request rate 1,180 req/s"
+  },
+  {
+   "at": "2026-07-09T10:35:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 31.2,
+   "target": "",
+   "text": "connections: 312 of 1000 max_connections"
+  },
+  {
+   "at": "2026-07-09T10:52:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1175,
+   "target": "",
+   "text": "connections checked out from pool: 410; returned to pool: 395; request rate 1,175 req/s"
+  },
+  {
+   "at": "2026-07-09T11:00:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1190,
+   "target": "",
+   "text": "connections checked out: 540; returned: 402; request rate 1,190 req/s"
+  },
+  {
+   "at": "2026-07-09T11:00:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 56.1,
+   "target": "",
+   "text": "connections: 561 of 1000 max_connections"
+  },
+  {
+   "at": "2026-07-09T11:08:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 77,
+   "target": "",
+   "text": "db pool in use: 77%; request rate 1,182 req/s"
+  },
+  {
+   "at": "2026-07-09T11:08:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1182,
+   "target": "",
+   "text": "db pool in use: 77%; request rate 1,182 req/s"
+  },
+  {
+   "at": "2026-07-09T11:12:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 80.4,
+   "target": "",
+   "text": "connections: 804 of 1000 max_connections; idle sessions 612"
+  },
+  {
+   "at": "2026-07-09T11:18:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 2.1,
+   "target": "",
+   "text": "storage latency p99 2.1ms; replication errors 0"
+  },
+  {
+   "at": "2026-07-09T11:19:30-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 92,
+   "target": "",
+   "text": "connections: 920 of 1000 max_connections"
+  },
+  {
+   "at": "2026-07-09T11:20:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 98,
+   "target": "",
+   "text": "db pool in use: 98%; request rate 1,185 req/s"
+  },
+  {
+   "at": "2026-07-09T11:20:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1185,
+   "target": "",
+   "text": "db pool in use: 98%; request rate 1,185 req/s"
+  },
+  {
+   "at": "2026-07-09T11:21:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 48,
+   "target": "payments-db",
+   "text": "payments-db connections: 48 (steady since 10:30)"
+  },
+  {
+   "at": "2026-07-09T11:22:00-04:00",
+   "entity": "reporting-job",
+   "kpi": "client_db_connections",
+   "value": 3,
+   "target": "payments-db",
+   "text": "payments-db sessions: 3; last run ended 10:15"
+  },
+  {
+   "at": "2026-07-09T11:24:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 2.4,
+   "target": "",
+   "text": "payment error rate 2.4%"
+  },
+  {
+   "at": "2026-07-09T11:34:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 98.1,
+   "target": "",
+   "text": "connections: 981 of 1000 max_connections"
+  },
+  {
+   "at": "2026-07-09T11:41:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 40.2,
+   "target": "",
+   "text": "connections: 402 of 1000 max_connections"
+  },
+  {
+   "at": "2026-07-09T11:43:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "payment error rate 0.1%; db pool in use: 38%"
+  },
+  {
+   "at": "2026-07-09T11:43:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 38,
+   "target": "",
+   "text": "payment error rate 0.1%; db pool in use: 38%"
+  },
+  {
+   "at": "2026-07-09T11:55:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 31.8,
+   "target": "",
+   "text": "connections: 318 of 1000 max_connections"
+  }
+ ],
+ "problems": []
+}

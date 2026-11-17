@@ -1,0 +1,55 @@
+{
+ "incident": "INC-017",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4817,
+  "id": "QZIJ3O3"
+ },
+ "acknowledged": {
+  "at": "02:02:30",
+  "by": "payments-sre on-call"
+ },
+ "declared": {
+  "at": "02:02:30",
+  "by": "payments-sre on-call",
+  "severity": "none"
+ },
+ "responders_added": [],
+ "engineer_notes": [
+  {
+   "at": "02:05:20",
+   "by": "Ravi",
+   "text": "Replication and storage latency checked, no anomalies. Not a DB health issue."
+  },
+  {
+   "at": "02:06:30",
+   "by": "Ravi",
+   "text": "Fraud-scoring connections flat, ruled out as source of new connections."
+  },
+  {
+   "at": "02:08:00",
+   "by": "Lena",
+   "text": "Decision: monitor only, no incident declared. Error rate 0.1%, volume low."
+  },
+  {
+   "at": "02:09:40",
+   "by": "Ravi",
+   "text": "recon-batch started 02:00:04 running big queries on payments-db; timing matches connection jump."
+  },
+  {
+   "at": "02:11:00",
+   "by": "Ravi",
+   "text": "Cause recorded: batch job load. No remediation performed."
+  },
+  {
+   "at": "02:15:40",
+   "by": "Mei",
+   "text": "recon-batch finished, pool back below threshold, alert cleared."
+  }
+ ],
+ "status_updates": [],
+ "problems": [
+  "acknowledged: 'payments-sre on-call' is not in the chat",
+  "declared: 'payments-sre on-call' is not in the chat"
+ ]
+}

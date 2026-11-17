@@ -1,0 +1,73 @@
+{
+ "incident": "INC-018",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4818,
+  "id": "Q54VRNI"
+ },
+ "acknowledged": {
+  "at": "02:04:10",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "02:32:00",
+  "by": "payments-sre",
+  "severity": "SEV1"
+ },
+ "responders_added": [
+  {
+   "at": "02:44:00",
+   "team": "dba",
+   "joined": "",
+   "joined_at": "",
+   "by": "Dana"
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "02:12:00",
+   "by": "Ravi",
+   "text": "No deploy in 24h; per-pod pool usage uniform (~92%). API pods ruled out, db side holding connections."
+  },
+  {
+   "at": "02:15:00",
+   "by": "Ravi",
+   "text": "reporting_job has few sessions, ruled out. fraud-scoring request rate flat, not the cause."
+  },
+  {
+   "at": "02:36:00",
+   "by": "Ravi",
+   "text": "Primary queries slow even for simple ones, disk queue deep. Cause: degraded primary database."
+  },
+  {
+   "at": "02:39:10",
+   "by": "Ravi",
+   "text": "Standby up, replication lag zero. Proceeding with failover."
+  },
+  {
+   "at": "02:41:20",
+   "by": "Ravi",
+   "text": "Failed over payments-db to standby. Watching api pools."
+  },
+  {
+   "at": "02:50:00",
+   "by": "Ravi",
+   "text": "Error rate back to baseline, pool alert cleared. Dba paged for follow-up on old primary."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "02:34:10",
+   "by": "Dana",
+   "text": "Payments are degraded; customers are seeing failures. SEV1 declared. Team is investigating the payments database and working to restore service."
+  },
+  {
+   "at": "02:43:00",
+   "by": "Dana",
+   "text": "Payments-db failed over to standby. New primary is taking writes and connections are dropping. Monitoring recovery of payments."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

@@ -1,0 +1,159 @@
+{
+ "incident": "INC-007",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-07-15T12:40:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 55,
+   "target": "",
+   "text": "connections 55% of max_connections"
+  },
+  {
+   "at": "2026-07-15T12:50:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 62,
+   "target": "",
+   "text": "connections 62% of max_connections"
+  },
+  {
+   "at": "2026-07-15T13:00:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 70,
+   "target": "",
+   "text": "connections 70% of max_connections"
+  },
+  {
+   "at": "2026-07-15T13:00:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 140,
+   "target": "ledger-db-2",
+   "text": "connections to ledger-db-2: 140; request rate 1,200 rps"
+  },
+  {
+   "at": "2026-07-15T13:00:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1200,
+   "target": "",
+   "text": "connections to ledger-db-2: 140; request rate 1,200 rps"
+  },
+  {
+   "at": "2026-07-15T13:10:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 78,
+   "target": "",
+   "text": "connections 78% of max_connections"
+  },
+  {
+   "at": "2026-07-15T13:15:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 205,
+   "target": "ledger-db-2",
+   "text": "connections to ledger-db-2: 205; request rate 1,195 rps"
+  },
+  {
+   "at": "2026-07-15T13:15:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1195,
+   "target": "",
+   "text": "connections to ledger-db-2: 205; request rate 1,195 rps"
+  },
+  {
+   "at": "2026-07-15T13:20:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 87,
+   "target": "",
+   "text": "connections 87% of max_connections"
+  },
+  {
+   "at": "2026-07-15T13:30:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 95,
+   "target": "",
+   "text": "connections 95% of max_connections"
+  },
+  {
+   "at": "2026-07-15T13:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 90,
+   "target": "",
+   "text": "pool 90% in use; connections to ledger-db-2: 270; request rate 1,205 rps"
+  },
+  {
+   "at": "2026-07-15T13:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 270,
+   "target": "ledger-db-2",
+   "text": "pool 90% in use; connections to ledger-db-2: 270; request rate 1,205 rps"
+  },
+  {
+   "at": "2026-07-15T13:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1205,
+   "target": "",
+   "text": "pool 90% in use; connections to ledger-db-2: 270; request rate 1,205 rps"
+  },
+  {
+   "at": "2026-07-15T13:32:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 1.9,
+   "target": "",
+   "text": "payment error rate 1.9%"
+  },
+  {
+   "at": "2026-07-15T13:36:00-04:00",
+   "entity": "reporting-job",
+   "kpi": "client_db_connections",
+   "value": 4,
+   "target": "ledger-db-2",
+   "text": "connections to ledger-db-2 from reporting_job: 4"
+  },
+  {
+   "at": "2026-07-15T13:38:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 32,
+   "target": "payments-db",
+   "text": "connections to payments-db: 32 (flat)"
+  },
+  {
+   "at": "2026-07-15T13:50:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 31,
+   "target": "",
+   "text": "connections 31% of max_connections"
+  },
+  {
+   "at": "2026-07-15T13:53:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.2,
+   "target": "",
+   "text": "payment error rate 0.2%"
+  },
+  {
+   "at": "2026-07-15T14:05:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 33,
+   "target": "",
+   "text": "connections 33% of max_connections; commits per second 380"
+  }
+ ],
+ "problems": []
+}

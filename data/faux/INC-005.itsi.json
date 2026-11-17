@@ -1,0 +1,175 @@
+{
+ "incident": "INC-005",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-07-02T08:52:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 20,
+   "target": "payments-db",
+   "text": "db_connections{target=payments-db}=20"
+  },
+  {
+   "at": "2026-07-02T08:55:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "request_rate_rps",
+   "value": 410,
+   "target": "",
+   "text": "request_rate=410 rps"
+  },
+  {
+   "at": "2026-07-02T09:00:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 120,
+   "target": "payments-db",
+   "text": "db_connections{target=payments-db}=120"
+  },
+  {
+   "at": "2026-07-02T09:05:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 71,
+   "target": "",
+   "text": "pool_in_use=71%"
+  },
+  {
+   "at": "2026-07-02T09:08:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 210,
+   "target": "payments-db",
+   "text": "db_connections{target=payments-db}=210; request_rate=408 rps"
+  },
+  {
+   "at": "2026-07-02T09:08:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "request_rate_rps",
+   "value": 408,
+   "target": "",
+   "text": "db_connections{target=payments-db}=210; request_rate=408 rps"
+  },
+  {
+   "at": "2026-07-02T09:10:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 87,
+   "target": "",
+   "text": "connections=870 / max_connections=1000"
+  },
+  {
+   "at": "2026-07-02T09:12:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 305,
+   "target": "payments-db",
+   "text": "db_connections{target=payments-db}=305"
+  },
+  {
+   "at": "2026-07-02T09:14:00-04:00",
+   "entity": "payments-api",
+   "kpi": "client_db_connections",
+   "value": 212,
+   "target": "",
+   "text": "db_connections=212 (7-day typical 200-220)"
+  },
+  {
+   "at": "2026-07-02T09:15:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 94,
+   "target": "",
+   "text": "connections=940 / max_connections=1000"
+  },
+  {
+   "at": "2026-07-02T09:16:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 2.1,
+   "target": "",
+   "text": "disk_read_latency_p99=2.1ms; replication_errors=0"
+  },
+  {
+   "at": "2026-07-02T09:16:30-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 0.4,
+   "target": "",
+   "text": "replication_lag=0.4s"
+  },
+  {
+   "at": "2026-07-02T09:17:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 1.8,
+   "target": "",
+   "text": "payment_error_rate=1.8%"
+  },
+  {
+   "at": "2026-07-02T09:19:00-04:00",
+   "entity": "reporting-job",
+   "kpi": "client_db_connections",
+   "value": 6,
+   "target": "",
+   "text": "db_sessions{user=reporting_job}=6"
+  },
+  {
+   "at": "2026-07-02T09:22:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 28,
+   "target": "",
+   "text": "connections=140 / 500"
+  },
+  {
+   "at": "2026-07-02T09:33:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 95,
+   "target": "payments-db",
+   "text": "db_connections{target=payments-db}=95"
+  },
+  {
+   "at": "2026-07-02T09:36:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 58,
+   "target": "",
+   "text": "pool_in_use=58%; payment_error_rate=0.6%"
+  },
+  {
+   "at": "2026-07-02T09:36:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.6,
+   "target": "",
+   "text": "pool_in_use=58%; payment_error_rate=0.6%"
+  },
+  {
+   "at": "2026-07-02T09:38:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 41,
+   "target": "",
+   "text": "connections=410 / max_connections=1000"
+  },
+  {
+   "at": "2026-07-02T09:45:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "payment_error_rate=0.1%"
+  },
+  {
+   "at": "2026-07-02T09:55:00-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "client_db_connections",
+   "value": 22,
+   "target": "payments-db",
+   "text": "db_connections{target=payments-db}=22"
+  }
+ ],
+ "problems": []
+}

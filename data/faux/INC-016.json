@@ -1,0 +1,73 @@
+{
+ "incident": "INC-016",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4816,
+  "id": "QGBQG7H"
+ },
+ "acknowledged": {
+  "at": "09:41:00",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "09:45:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [
+  {
+   "at": "10:00:00",
+   "team": "risk-platform",
+   "joined": "Tom",
+   "joined_at": "10:01:00",
+   "by": "Ana"
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "09:44:20",
+   "by": "Ravi",
+   "text": "Bouncing payments-api pods not needed; api connection count normal. Another client is holding DB connection slots."
+  },
+  {
+   "at": "09:48:35",
+   "by": "Ana",
+   "text": "reporting-job (3 connections) and recon-batch (02:00 run) ruled out as cause."
+  },
+  {
+   "at": "09:49:50",
+   "by": "Dana",
+   "text": "fraud-scoring at 280+ connections to payments-db, up from 20 at 09:27, request rate flat."
+  },
+  {
+   "at": "09:55:00",
+   "by": "Dana",
+   "text": "Rolling back latest fraud-scoring deploy v2.17.0 (connection leak suspected)."
+  },
+  {
+   "at": "10:02:10",
+   "by": "Mei",
+   "text": "payments-db connections below 50%, alert cleared. payments-api pool back to normal."
+  },
+  {
+   "at": "10:18:00",
+   "by": "Ravi",
+   "text": "Stable after rollback, error rate at baseline. Resolving; follow-ups to be assigned."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "09:46:40",
+   "by": "Ravi",
+   "text": "SEV2: payments-db connections at 93%, checkout calls timing out, payment error rate 1.7%. Investigating which client is holding connections."
+  },
+  {
+   "at": "10:04:30",
+   "by": "Ravi",
+   "text": "Rolled back fraud-scoring deploy; payments-db connections recovered and payment error rate back to baseline. Monitoring before closing."
+  }
+ ],
+ "problems": [
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

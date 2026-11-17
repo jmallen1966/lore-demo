@@ -1,0 +1,160 @@
+{
+ "number": "INC0010004",
+ "state": "Closed",
+ "opened_at": "2026-06-24T16:20:10-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-db connections above 90%",
+ "description": "ITSI episode: payments-db connections above 90%\nService: payments-api\nSource: pool-monitor\nFirst event: 2026-06-24T16:20:00-04:00\nDetails: payments-db connections 95% of max_connections; payments-api pool 97% in use; payment error rate 6.4%",
+ "priority": "1 - Critical",
+ "category": "Database",
+ "cmdb_ci": "payments-db",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Jun",
+ "resolved_at": "2026-06-24T17:41:10-04:00",
+ "closed_at": "2026-06-27T17:41:10-04:00",
+ "close_code": "Workaround provided",
+ "close_notes": "payments-db connections reached 95% of max_connections with the payments-api pool at 97% and payment error rate up to 8%, while storage latency on payments-db rose from 2 ms to over 180 ms. reporting-job and fraud-scoring were checked and ruled out, and no deploy had shipped. After treasury-ops approved the failover, the service was failed over to the standby, and the error rate dropped below 0.5% and was called recovered. A ticket with the storage provider remains open.",
+ "problem_id": "PRB0040004",
+ "problem_short_description": "Storage latency degradation on payments-db primary; ticket open with storage provider",
+ "caused_by": "",
+ "correlation_id": "2640f8ae-2669-503e-af12-65e74c0cba07",
+ "correlation_display": "Splunk ITSI",
+ "work_notes": [
+  {
+   "at": "2026-06-24T16:20:11-04:00",
+   "by": "Splunk ITSI integration",
+   "text": "Incident created from ITSI episode \"payments-db connections above 90%\" (episode 2640f8ae-2669-503e-af12-65e74c0cba07). Service: payments-api."
+  },
+  {
+   "at": "2026-06-24T16:20:25-04:00",
+   "by": "PagerDuty integration",
+   "text": "PagerDuty incident #4804 (QWUNV6M) triggered on payments-sre. Notifying the payments-sre on-call."
+  },
+  {
+   "at": "2026-06-24T16:20:40-04:00",
+   "by": "PagerDuty integration",
+   "text": "Acknowledged in PagerDuty by Ravi."
+  },
+  {
+   "at": "2026-06-24T16:24:00-04:00",
+   "by": "Ravi",
+   "text": "Declared SEV1. Priority set to 1 - Critical."
+  },
+  {
+   "at": "2026-06-24T16:25:45-04:00",
+   "by": "Mei",
+   "text": "reporting_job idle and fraud-scoring volume normal, both ruled out. No deploy shipped to payments-api."
+  },
+  {
+   "at": "2026-06-24T16:27:25-04:00",
+   "by": "Ravi",
+   "text": "payments-db storage latency over 180ms, was 2ms at 16:17. CPU fine. Pool restart and pool bump would not help."
+  },
+  {
+   "at": "2026-06-24T16:31:45-04:00",
+   "by": "Ravi",
+   "text": "Inside settlement window. Holding failover until treasury-ops approves; request sent."
+  },
+  {
+   "at": "2026-06-24T16:49:00-04:00",
+   "by": "Ravi",
+   "text": "Opened ticket with storage provider for latency on payments-db."
+  },
+  {
+   "at": "2026-06-24T16:50:00-04:00",
+   "by": "PagerDuty integration",
+   "text": "Responder request: dba on-call added."
+  },
+  {
+   "at": "2026-06-24T16:53:20-04:00",
+   "by": "PagerDuty integration",
+   "text": "Dana (dba) accepted the responder request."
+  },
+  {
+   "at": "2026-06-24T17:33:30-04:00",
+   "by": "Ravi",
+   "text": "treasury-ops approved. Failover to standby started, completed 17:34. New primary taking writes."
+  },
+  {
+   "at": "2026-06-24T17:41:10-04:00",
+   "by": "Jun",
+   "text": "Error rate below 0.5%, connections drained. Service recovered."
+  },
+  {
+   "at": "2026-06-24T17:41:10-04:00",
+   "by": "PagerDuty integration",
+   "text": "PagerDuty incident #4804 resolved by Jun."
+  }
+ ],
+ "comments": [
+  {
+   "at": "2026-06-24T16:38:00-04:00",
+   "by": "Jun",
+   "text": "Payments are failing at about 8% due to a degraded payments-db primary. Failover is on hold pending treasury-ops approval; errors are steady, no worse."
+  },
+  {
+   "at": "2026-06-24T17:41:10-04:00",
+   "by": "Jun",
+   "text": "Payments recovered after failover to the standby. Error rate is below 0.5%. Storage provider ticket remains open."
+  }
+ ],
+ "activity": [
+  {
+   "at": "2026-06-24T16:20:10-04:00",
+   "by": "Splunk ITSI integration",
+   "field": "created",
+   "from": "",
+   "to": "state New; priority 3 - Moderate; assignment group payments-sre; CI payments-db"
+  },
+  {
+   "at": "2026-06-24T16:20:40-04:00",
+   "by": "PagerDuty integration",
+   "field": "assigned_to",
+   "from": "",
+   "to": "Ravi"
+  },
+  {
+   "at": "2026-06-24T16:20:40-04:00",
+   "by": "PagerDuty integration",
+   "field": "state",
+   "from": "New",
+   "to": "In Progress"
+  },
+  {
+   "at": "2026-06-24T16:24:00-04:00",
+   "by": "Ravi",
+   "field": "priority",
+   "from": "3 - Moderate",
+   "to": "1 - Critical"
+  },
+  {
+   "at": "2026-06-24T17:41:10-04:00",
+   "by": "Jun",
+   "field": "state",
+   "from": "In Progress",
+   "to": "Resolved"
+  },
+  {
+   "at": "2026-06-24T17:41:10-04:00",
+   "by": "Jun",
+   "field": "close_code",
+   "from": "",
+   "to": "Workaround provided"
+  },
+  {
+   "at": "2026-06-24T17:41:40-04:00",
+   "by": "Jun",
+   "field": "problem_id",
+   "from": "",
+   "to": "PRB0040004"
+  },
+  {
+   "at": "2026-06-27T17:41:10-04:00",
+   "by": "system",
+   "field": "state",
+   "from": "Resolved",
+   "to": "Closed"
+  }
+ ]
+}

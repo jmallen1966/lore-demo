@@ -1,0 +1,223 @@
+{
+ "incident": "INC-004",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-06-24T15:40:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 2,
+   "target": "",
+   "text": "storage read latency 2 ms, connections 41% of max_connections"
+  },
+  {
+   "at": "2026-06-24T15:40:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 41,
+   "target": "",
+   "text": "storage read latency 2 ms, connections 41% of max_connections"
+  },
+  {
+   "at": "2026-06-24T15:55:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.2,
+   "target": "",
+   "text": "payment error rate 0.2%, pool 38% in use"
+  },
+  {
+   "at": "2026-06-24T15:55:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 38,
+   "target": "",
+   "text": "payment error rate 0.2%, pool 38% in use"
+  },
+  {
+   "at": "2026-06-24T16:10:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 2,
+   "target": "",
+   "text": "storage read latency 2 ms, connections 43% of max_connections"
+  },
+  {
+   "at": "2026-06-24T16:10:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 43,
+   "target": "",
+   "text": "storage read latency 2 ms, connections 43% of max_connections"
+  },
+  {
+   "at": "2026-06-24T16:17:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 14,
+   "target": "",
+   "text": "storage latency begins rising, 2 ms to 14 ms"
+  },
+  {
+   "at": "2026-06-24T16:18:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "storage_latency_ms",
+   "value": 2,
+   "target": "",
+   "text": "storage read latency 2 ms, replay lag 0.4 s"
+  },
+  {
+   "at": "2026-06-24T16:18:00-04:00",
+   "entity": "payments-db-ro-1",
+   "kpi": "replication_lag_s",
+   "value": 0.4,
+   "target": "",
+   "text": "storage read latency 2 ms, replay lag 0.4 s"
+  },
+  {
+   "at": "2026-06-24T16:19:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 46,
+   "target": "",
+   "text": "storage latency 46 ms, connections 78% of max_connections"
+  },
+  {
+   "at": "2026-06-24T16:19:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 78,
+   "target": "",
+   "text": "storage latency 46 ms, connections 78% of max_connections"
+  },
+  {
+   "at": "2026-06-24T16:20:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 95,
+   "target": "",
+   "text": "connections 95% of max_connections; new connections/min 12 (baseline 11); avg query duration 4.8 s"
+  },
+  {
+   "at": "2026-06-24T16:20:20-04:00",
+   "entity": "payments-db",
+   "kpi": "replication_lag_s",
+   "value": 0.6,
+   "target": "",
+   "text": "replication lag 0.6 s, sync state streaming"
+  },
+  {
+   "at": "2026-06-24T16:20:30-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 97,
+   "target": "",
+   "text": "pool 97% in use, payment error rate 6.4%"
+  },
+  {
+   "at": "2026-06-24T16:20:30-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 6.4,
+   "target": "",
+   "text": "pool 97% in use, payment error rate 6.4%"
+  },
+  {
+   "at": "2026-06-24T16:21:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 8.0,
+   "target": "",
+   "text": "payment error rate 8.0%"
+  },
+  {
+   "at": "2026-06-24T16:22:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 121,
+   "target": "",
+   "text": "storage latency 121 ms"
+  },
+  {
+   "at": "2026-06-24T16:25:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 183,
+   "target": "",
+   "text": "storage latency 183 ms, connections 95% of max_connections"
+  },
+  {
+   "at": "2026-06-24T16:25:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 95,
+   "target": "",
+   "text": "storage latency 183 ms, connections 95% of max_connections"
+  },
+  {
+   "at": "2026-06-24T16:26:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "storage_latency_ms",
+   "value": 3,
+   "target": "",
+   "text": "storage latency 3 ms, connections 52% of max_connections"
+  },
+  {
+   "at": "2026-06-24T16:26:00-04:00",
+   "entity": "ledger-db-2",
+   "kpi": "db_connections_pct",
+   "value": 52,
+   "target": "",
+   "text": "storage latency 3 ms, connections 52% of max_connections"
+  },
+  {
+   "at": "2026-06-24T16:45:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 191,
+   "target": "",
+   "text": "storage latency 191 ms, replication lag 0.5 s"
+  },
+  {
+   "at": "2026-06-24T16:45:00-04:00",
+   "entity": "payments-db",
+   "kpi": "replication_lag_s",
+   "value": 0.5,
+   "target": "",
+   "text": "storage latency 191 ms, replication lag 0.5 s"
+  },
+  {
+   "at": "2026-06-24T17:38:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 2.1,
+   "target": "",
+   "text": "payment error rate 2.1%, pool 61% in use"
+  },
+  {
+   "at": "2026-06-24T17:38:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 61,
+   "target": "",
+   "text": "payment error rate 2.1%, pool 61% in use"
+  },
+  {
+   "at": "2026-06-24T17:41:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.3,
+   "target": "",
+   "text": "payment error rate 0.3%, pool 40% in use"
+  },
+  {
+   "at": "2026-06-24T17:41:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 40,
+   "target": "",
+   "text": "payment error rate 0.3%, pool 40% in use"
+  }
+ ],
+ "problems": []
+}

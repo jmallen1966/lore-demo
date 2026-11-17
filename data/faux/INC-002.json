@@ -1,0 +1,66 @@
+{
+ "incident": "INC-002",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4802,
+  "id": "QZCSCMZ"
+ },
+ "acknowledged": {
+  "at": "14:05:20",
+  "by": "payments-sre primary on-call"
+ },
+ "declared": {
+  "at": "14:10:00",
+  "by": "payments-sre",
+  "severity": "SEV2"
+ },
+ "responders_added": [],
+ "engineer_notes": [
+  {
+   "at": "14:09:30",
+   "by": "Mei",
+   "text": "reporting-job idle, last run finished 13:10. Ruled out as source of ledger-db-2 connections."
+  },
+  {
+   "at": "14:13:10",
+   "by": "Mei",
+   "text": "recon-batch not scheduled until 02:00. Ruled out."
+  },
+  {
+   "at": "14:17:30",
+   "by": "Ravi",
+   "text": "Cause recorded: payments-api connection leak. Connections grow linearly, many idle 30+ min."
+  },
+  {
+   "at": "14:19:15",
+   "by": "Tomas",
+   "text": "Failover held: would drop in-flight writes. Avoid at 97%."
+  },
+  {
+   "at": "14:23:20",
+   "by": "Ravi",
+   "text": "payments-api connection pool restarted per Dana's guidance. ledger-db-2 not restarted."
+  },
+  {
+   "at": "14:28:10",
+   "by": "Ravi",
+   "text": "Recovered. ledger-db-2 connections and payment error rate normal. Monitoring."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "14:10:15",
+   "by": "Ravi",
+   "text": "SEV2 declared. ledger-db-2 connections at 97% of max and payment error rate at 2.1%. Investigating the cause; notes kept in the timeline."
+  },
+  {
+   "at": "14:28:10",
+   "by": "Ravi",
+   "text": "Recovered. payments-api connection pool restarted; ledger-db-2 connections and payment error rate back to normal. Monitoring for a bit."
+  }
+ ],
+ "problems": [
+  "acknowledged: 'payments-sre primary on-call' is not in the chat",
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

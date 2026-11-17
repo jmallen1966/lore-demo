@@ -1,0 +1,69 @@
+{
+ "incident": "INC-011",
+ "model": "claude-sonnet-5-5",
+ "pagerduty": {
+  "number": 4811,
+  "id": "QVTDP76"
+ },
+ "acknowledged": {
+  "at": "10:05:30",
+  "by": "payments-sre on-call"
+ },
+ "declared": {
+  "at": "10:09:00",
+  "by": "payments-sre",
+  "severity": "SEV1"
+ },
+ "responders_added": [
+  {
+   "at": "10:21:00",
+   "team": "dba",
+   "joined": "Dana",
+   "joined_at": "10:22:30",
+   "by": ""
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "10:11:20",
+   "by": "Mei",
+   "text": "reporting_job has no open sessions; recon-batch not scheduled until 02:00. Both ruled out. fraud-scoring volume normal, db storage and replication clean."
+  },
+  {
+   "at": "10:12:10",
+   "by": "Ravi",
+   "text": "Connections began climbing ~09:47 right after v5.34.0 deploy; never recede, request rate flat. Only change today."
+  },
+  {
+   "at": "10:15:40",
+   "by": "Mei",
+   "text": "Pod restart only buys minutes, pool refills. Not pursuing; revert is the option."
+  },
+  {
+   "at": "10:18:30",
+   "by": "Ravi",
+   "text": "Rolling back payments-api v5.34.0 to v5.33.2."
+  },
+  {
+   "at": "10:26:20",
+   "by": "Mei",
+   "text": "Connections falling, error rate under 1%, alert resolved. Holding open 15 min to monitor."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "10:09:20",
+   "by": "Priya",
+   "text": "Major incident: payments-api connection pool saturated, payment error rate up to 7%, merchants seeing failed checkouts. Team is investigating cause and options."
+  },
+  {
+   "at": "10:21:30",
+   "by": "Priya",
+   "text": "Rollback of latest payments-api deploy under way; connections falling and merchant tickets slowing. Continuing to monitor recovery."
+  }
+ ],
+ "problems": [
+  "acknowledged: 'payments-sre on-call' is not in the chat",
+  "declared: 'payments-sre' is not in the chat"
+ ]
+}

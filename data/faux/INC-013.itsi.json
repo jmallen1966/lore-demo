@@ -1,0 +1,143 @@
+{
+ "incident": "INC-013",
+ "model": "claude-sonnet-5-5",
+ "readings": [
+  {
+   "at": "2026-09-02T15:30:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 2,
+   "target": "",
+   "text": "storage latency 2 ms"
+  },
+  {
+   "at": "2026-09-02T15:45:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "payment error rate 0.1%"
+  },
+  {
+   "at": "2026-09-02T15:50:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 41,
+   "target": "",
+   "text": "connections 41% of max_connections"
+  },
+  {
+   "at": "2026-09-02T16:07:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 35,
+   "target": "",
+   "text": "storage latency 2 ms rising; 35 ms at 16:07:30"
+  },
+  {
+   "at": "2026-09-02T16:08:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 90,
+   "target": "",
+   "text": "storage latency 90 ms"
+  },
+  {
+   "at": "2026-09-02T16:09:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 210,
+   "target": "",
+   "text": "storage latency 210 ms"
+  },
+  {
+   "at": "2026-09-02T16:09:30-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 88,
+   "target": "",
+   "text": "connection pool in use 88%"
+  },
+  {
+   "at": "2026-09-02T16:10:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 96,
+   "target": "",
+   "text": "connections 96% of max_connections"
+  },
+  {
+   "at": "2026-09-02T16:10:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 7.1,
+   "target": "",
+   "text": "payment error rate 7.1%"
+  },
+  {
+   "at": "2026-09-02T16:12:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 9,
+   "target": "",
+   "text": "payment error rate 9%"
+  },
+  {
+   "at": "2026-09-02T16:12:30-04:00",
+   "entity": "fraud-scoring",
+   "kpi": "request_rate_rps",
+   "value": 410,
+   "target": "",
+   "text": "calls to payments-db 410/s, within usual range"
+  },
+  {
+   "at": "2026-09-02T16:16:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 230,
+   "target": "",
+   "text": "storage latency 230 ms; cpu 22%"
+  },
+  {
+   "at": "2026-09-02T16:25:00-04:00",
+   "entity": "payments-db",
+   "kpi": "storage_latency_ms",
+   "value": 240,
+   "target": "",
+   "text": "storage latency 240 ms; connections 97% of max_connections"
+  },
+  {
+   "at": "2026-09-02T16:25:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 97,
+   "target": "",
+   "text": "storage latency 240 ms; connections 97% of max_connections"
+  },
+  {
+   "at": "2026-09-02T17:20:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 9,
+   "target": "",
+   "text": "payment error rate 9%"
+  },
+  {
+   "at": "2026-09-02T17:38:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 2.4,
+   "target": "",
+   "text": "payment error rate 2.4%"
+  },
+  {
+   "at": "2026-09-02T17:40:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.1,
+   "target": "",
+   "text": "payment error rate 0.1%"
+  }
+ ],
+ "problems": []
+}

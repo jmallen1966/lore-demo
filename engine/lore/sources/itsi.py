@@ -1,0 +1,128 @@
+"""The faux ITSI (DESIGN.md, "Ingest", "The faux sources").
+
+For the demo, ITSI is a folder in the lake, `sources/itsi/episodes/<episode id>.json`, behind a small API that
+answers what the real one would: get one episode. Each episode holds the episode itself, its notable events,
+and its activity. Built by code from the incident's KPI readings (data/faux/<id>.itsi.json, extracted once from
+the telemetry), the faux ITSI's KPI thresholds (data/faux/itsi_kpis.yaml), the alert, and the incident's
+ServiceNow record (so the two sources agree on times).
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta
+
+import yaml
+
+from .. import config
+from . import lake, servicenow
+
+PREFIX = "sources/itsi/episodes/"
+FAUX = config.ROOT / "data" / "faux"
+LEVELS = ["normal", "medium", "high", "critical"]
+WINDOW_BEFORE = timedelta(minutes=30)   # notable events this long before the alert belong to the episode
+
+
+def kpis() -> dict:
+    return yaml.safe_load((FAUX / "itsi_kpis.yaml").read_text())["kpis"]
+
+
+def level(kpi: dict, value: float) -> str | None:
+    """The severity of a reading under the KPI's thresholds; None for a KPI with no thresholds."""
+    if "medium" not in kpi:
+        return None
+    for name in ("critical", "high", "medium"):
+        if value >= kpi[name]:
+            return name
+    return "normal"
+
+
+# ------------------------------------------------------------------ the faux API
+
+def get_episode(episode_id: str) -> dict | None:
+    body = lake.get(f"{PREFIX}{episode_id}.json")
+    return json.loads(body) if body else None
+
+
+# ------------------------------------------------------------------ making the faux environment
+
+def notable_events(readings: list[dict], kp: dict, start: datetime, end: datetime) -> list[dict]:
+    """A notable event each time a thresholded KPI changes severity on an entity, within the window. A KPI
+    starts at normal; returning to normal is an event too."""
+    current: dict[tuple, str] = {}
+    out = []
+    for r in sorted(readings, key=lambda r: r["at"]):
+        k = kp.get(r["kpi"])
+        lv = level(k, r["value"]) if k else None
+        if lv is None:
+            continue
+        key = (r["entity"], r["kpi"])
+        was = current.get(key, "normal")
+        current[key] = lv
+        at = datetime.fromisoformat(r["at"])
+        if lv == was or not (start <= at <= end):
+            continue
+        threshold = k[lv] if lv != "normal" else k["medium"]
+        verb = "back to normal" if lv == "normal" else f"{lv}: at or above {threshold}{k['unit']}"
+        out.append({"time": r["at"], "source": "ITSI KPI threshold", "entity": r["entity"], "kpi": r["kpi"],
+                    "kpi_title": k["title"], "value": r["value"], "unit": k["unit"], "threshold": threshold,
+                    "severity": lv, "title": f"{r['entity']} {k['title']} {r['value']:g}{k['unit']} ({verb})"})
+    return out
+
+
+def episode(incident_id: str) -> dict:
+    d = config.RECORDS_DIR / "incidents" / incident_id
+    alert = json.loads((d / "alert.json").read_text())
+    rd = json.loads((FAUX / f"{incident_id}.itsi.json").read_text())["readings"]
+    sn = servicenow.record(incident_id)
+    kp = kpis()
+    fired = datetime.fromisoformat(alert["at"])
+    resolved = datetime.fromisoformat(sn["resolved_at"])
+    events = notable_events(rd, kp, fired - WINDOW_BEFORE, resolved + timedelta(minutes=30))
+    # The correlation search that fired: the event the aggregation policy acted on (it opened the ticket).
+    trigger_sev = max((e["severity"] for e in events if e["time"] <= alert["at"] or abs(
+        (datetime.fromisoformat(e["time"]) - fired).total_seconds()) <= 60), key=LEVELS.index, default="high")
+    events.append({"time": alert["at"], "source": alert["source"], "entity": alert["service"], "kpi": "",
+                   "kpi_title": "", "value": None, "unit": "", "threshold": None, "severity": trigger_sev,
+                   "title": f"{alert['title']}: {alert['details']}"})
+    events.sort(key=lambda e: e["time"])
+    eid = servicenow.episode_id(incident_id)
+    for n, e in enumerate(events, start=1):
+        e["event_id"] = f"{eid[:8]}-{n:03d}"
+    severity = max((e["severity"] for e in events), key=LEVELS.index)
+    ack = next(a["at"] for a in sn["activity"] if a["field"] == "assigned_to")
+    first = events[0]["time"]
+    activity = [
+        {"time": first, "by": "ITSI", "action": "created",
+         "detail": f"episode created by aggregation policy \"{alert['service']} service health\""},
+        {"time": sn["opened_at"], "by": "Splunk Add-on for ServiceNow", "action": "ticket created",
+         "detail": f"ServiceNow incident {sn['number']}"},
+        {"time": ack, "by": "ServiceNow sync", "action": "status", "detail": "New -> In Progress"},
+        {"time": sn["resolved_at"], "by": "ServiceNow sync", "action": "status", "detail": "In Progress -> Resolved"},
+        {"time": sn["closed_at"], "by": "ServiceNow sync", "action": "status", "detail": "Resolved -> Closed"},
+    ]
+    return {
+        "episode_id": eid,
+        "title": alert["title"],
+        "description": alert["details"],
+        "severity": severity,
+        "status": "Closed",
+        "service": alert["service"],
+        "entities": sorted({e["entity"] for e in events}),
+        "aggregation_policy": f"{alert['service']} service health",
+        "first_event_time": first,
+        "last_event_time": events[-1]["time"],
+        "event_count": len(events),
+        "tickets": [{"system": "ServiceNow", "number": sn["number"]}],
+        "notable_events": events,
+        "activity": sorted(activity, key=lambda a: a["time"]),
+    }
+
+
+def seed() -> dict:
+    """Write every demo incident's ITSI episode into the faux ITSI in the lake."""
+    done = []
+    for d in sorted(p for p in (config.RECORDS_DIR / "incidents").iterdir() if (FAUX / f"{p.name}.itsi.json").exists()):
+        ep = episode(d.name)
+        where = lake.put(f"{PREFIX}{ep['episode_id']}.json", json.dumps(ep, indent=1) + "\n")
+        done.append(d.name)
+    return {"episodes": len(done), "at": where.rsplit("/", 1)[0] if done else None}
