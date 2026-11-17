@@ -6,10 +6,17 @@ import type { Route } from "../main";
 // The folder and file are in the address (#/lake?prefix=...&key=...), so a link opens the same view.
 
 type Info = { store: string; endpoint: string; bucket: string; prefix: string };
-type Listing = { prefix: string; where: string; info: Info; folders: string[]; files: { key: string; size: number; modified: string }[] };
+type Listing = { prefix: string; where: string; info: Info; folders: string[]; files: { key: string; size: number; modified: string; created: string | null }[] };
 type Obj = { key: string; uri: string; size: number; truncated: boolean; text: string };
 
 const name = (k: string) => k.replace(/\/$/, "").split("/").pop() || k;
+// A time shown in the browser's time zone, so records stored with different offsets read alike.
+const when = (iso: string) => {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso.slice(0, 16).replace("T", " ");
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 function nav(prefix: string, key?: string) {
@@ -44,7 +51,9 @@ export default function LakeScreen({ route }: { route: Route }) {
           ))}
           {(list.data?.files || []).map((f) => (
             <div key={f.key} className={`lrow file ${f.key === key ? "sel" : ""}`} onClick={() => nav(prefix, f.key)}>
-              <span>📄 {name(f.key)}</span><span className="muted">{size(f.size)} · {f.modified.slice(0, 16).replace("T", " ")}</span>
+              <span>📄 {name(f.key)}</span>
+              <span className="muted" title={`Written to the lake ${when(f.modified)}`}>{size(f.size)} · {f.created
+                ? <>created {when(f.created)}</> : <>written {when(f.modified)}</>}</span>
             </div>
           ))}
           {list.data && !list.data.folders.length && !list.data.files.length && <div className="muted">Empty.</div>}

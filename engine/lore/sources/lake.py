@@ -92,7 +92,7 @@ def list_dir(prefix: str = "") -> dict:
             r = st.s3.list_objects_v2(**kw)
             folders += [p["Prefix"][len(st.prefix):] for p in r.get("CommonPrefixes", [])]
             files += [{"key": o["Key"][len(st.prefix):], "size": o["Size"],
-                       "modified": o["LastModified"].isoformat()} for o in r.get("Contents", [])]
+                       "modified": o["LastModified"].isoformat(), "etag": o.get("ETag", "")} for o in r.get("Contents", [])]
             if not r.get("IsTruncated"):
                 break
             token = r["NextContinuationToken"]
@@ -107,7 +107,10 @@ def list_dir(prefix: str = "") -> dict:
                 else:
                     s = p.stat()
                     files.append({"key": k, "size": s.st_size,
-                                  "modified": datetime.fromtimestamp(s.st_mtime, timezone.utc).isoformat()})
+                                  "modified": datetime.fromtimestamp(s.st_mtime, timezone.utc).isoformat(),
+                                  "etag": str(s.st_mtime_ns)})
+    for f in files:
+        f["created"] = created(f["key"], f.pop("etag"))
     return {"prefix": prefix, "folders": sorted(folders), "files": sorted(files, key=lambda f: f["key"])}
 
 
@@ -119,3 +122,35 @@ def delete(key: str) -> None:
     p = _local(key)
     if p.exists():
         p.unlink()
+
+
+# ------------------------------------------------------------------ when a record's data was created
+
+_created_cache: dict[tuple[str, str], str | None] = {}
+
+
+def created_of(rec) -> str | None:
+    """When the data in a record was created, from the record itself: a ticket's opened time, an episode's first
+    event, a page's or a manifest's creation, a channel's creation (epoch seconds)."""
+    if not isinstance(rec, dict):
+        return None
+    for k in ("opened_at", "first_event_time", "created_at", "made_at", "pulled_at"):
+        if isinstance(rec.get(k), str) and rec[k]:
+            return rec[k]
+    ch = rec.get("channel")
+    if isinstance(ch, dict) and isinstance(ch.get("created"), (int, float)):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(ch["created"], timezone.utc).isoformat()
+    return None
+
+
+def created(key: str, version: str) -> str | None:
+    """The record's created time, read once per version of the object."""
+    import json
+    ck = (key, version)
+    if ck not in _created_cache:
+        try:
+            _created_cache[ck] = created_of(json.loads(get(key) or "null")) if key.endswith(".json") else None
+        except ValueError:
+            _created_cache[ck] = None
+    return _created_cache[ck]
