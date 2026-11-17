@@ -23,15 +23,24 @@ def ingest_get() -> dict:
                        {"id": "types", "label": "Find incident types", "built": False}]}
 
 
+@app.get("/api/ingest/find")
+def ingest_find(opened_from: str, source: str = "servicenow") -> dict:
+    try:
+        return {"source": source, "from": opened_from, "tickets": ingest.find(source, opened_from)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 class Pull(BaseModel):
     source: str = "servicenow"
     opened_from: str
+    numbers: list[str] | None = None
 
 
 @app.post("/api/ingest/pull", dependencies=[Depends(require_passcode)])
 def ingest_pull(body: Pull) -> dict:
     try:
-        return ingest.pull(body.source, body.opened_from)
+        return ingest.pull(body.source, body.opened_from, body.numbers)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

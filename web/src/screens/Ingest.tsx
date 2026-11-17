@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { post } from "../api";
+import { get, post } from "../api";
 import { ErrorNote, useData } from "../components";
 
 // The ingest panel (DESIGN.md, "Ingest"): one button per stage, and the tickets with the zone each is in.
@@ -12,7 +12,9 @@ type Job = { running: boolean; stage: string | null; done: number; total: number
   result: { vectorized: string[]; unchanged: string[]; failed: string[] } | null };
 type Data = { sources: Source[]; tickets: Ticket[]; stages: Stage[]; job: Job;
   models: { trigger: string; embed: string } };
-type PullResult = { source: string; from: string; new: string[]; updated: string[]; unchanged: string[] };
+type PullResult = { source: string; from: string; new: string[]; updated: string[]; unchanged: string[]; not_selected: string[] };
+type Found = { number: string; opened_at: string; short_description: string; cmdb_ci: string; priority: string;
+  status: "new" | "updated" | "unchanged" };
 
 const ZONES = ["landing", "vector"];
 
@@ -23,6 +25,8 @@ export default function IngestScreen() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [last, setLast] = useState<PullResult | null>(null);
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const src = d.data?.sources.find((s) => s.id === source);
   useEffect(() => { if (src && !from) setFrom(src.from); }, [src, from]);
   const job = d.data?.job;
@@ -38,10 +42,22 @@ export default function IngestScreen() {
   };
 
 
+  const findTickets = async () => {
+    setErr(null); setBusy(true); setLast(null);
+    try {
+      const r = await get<{ tickets: Found[] }>(`/api/ingest/find?source=${source}&opened_from=${from}`);
+      setFound(r.tickets);
+      setPicked(new Set(r.tickets.filter((t) => t.status !== "unchanged").map((t) => t.number)));
+    } catch (e) { setErr(e); }
+    setBusy(false);
+  };
+  const toggle = (n: string) => setPicked((p) => { const q = new Set(p); if (q.has(n)) q.delete(n); else q.add(n); return q; });
+  const selectable = (found || []).filter((t) => t.status !== "unchanged");
   const pull = async () => {
     setErr(null); setBusy(true);
     try {
-      setLast(await post<PullResult>("/api/ingest/pull", { source, opened_from: from }));
+      setLast(await post<PullResult>("/api/ingest/pull", { source, opened_from: from, numbers: [...picked] }));
+      setFound(null);
       d.reload();
     } catch (e) { setErr(e); }
     setBusy(false);
@@ -68,16 +84,33 @@ export default function IngestScreen() {
           <div className="sh"><span className="step">1</span> Pull</div>
           <div className="controls">
             <label>Source</label>
-            <select value={source} onChange={(e) => { setSource(e.target.value); setFrom(""); }}>
+            <select value={source} onChange={(e) => { setSource(e.target.value); setFrom(""); setFound(null); }}>
               {(d.data?.sources || []).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
-            <label>Opened from</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <button className="btn primary" disabled={busy || !from} onClick={pull}>{busy ? "Pulling…" : "Pull"}</button>
+            <label>Opened from</label><input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setFound(null); }} />
+            <button className="btn primary" disabled={busy || !from} onClick={findTickets}>{busy && !found ? "Finding…" : "Find tickets"}</button>
             <button className="btn" disabled={busy || !!job?.running || inZone("landing") === 0} onClick={() => clear("landing")}>Clear landing</button>
           </div>
-          <div className="muted">Brings across tickets opened since that date that are new or updated since they were landed.</div>
-          {last && <div className="notice">Tickets opened since {last.from}: {last.new.length} new,
-            {" "}{last.updated.length} updated{last.updated.length ? ` (${last.updated.join(", ")})` : ""}, {last.unchanged.length} unchanged.</div>}
+          <div className="muted">Finds the tickets opened since that date that are new or updated since they were landed; choose which to pull.</div>
+          {found && <div className="found">
+            <div className="controls">
+              <span className="muted">{found.length} tickets: {found.filter((t) => t.status === "new").length} new,
+                {" "}{found.filter((t) => t.status === "updated").length} updated, {found.filter((t) => t.status === "unchanged").length} unchanged</span>
+              <button className="btn small" disabled={!selectable.length} onClick={() => setPicked(new Set(selectable.map((t) => t.number)))}>Select all</button>
+              <button className="btn small" disabled={!picked.size} onClick={() => setPicked(new Set())}>Deselect all</button>
+              <button className="btn primary" disabled={busy || !picked.size} onClick={pull}>{busy ? "Pulling…" : `Pull selected (${picked.size})`}</button>
+            </div>
+            <table className="small"><thead><tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>Status</th></tr></thead>
+              <tbody>{found.map((t) => (
+                <tr key={t.number} className={t.status === "unchanged" ? "dim" : ""}>
+                  <td>{t.status !== "unchanged" && <input type="checkbox" checked={picked.has(t.number)} onChange={() => toggle(t.number)} />}</td>
+                  <td>{t.number}</td><td>{t.opened_at.slice(0, 16).replace("T", " ")}</td><td>{t.short_description}</td>
+                  <td><code>{t.cmdb_ci}</code></td><td>{t.priority}</td><td><span className={`fstat ${t.status}`}>{t.status}</span></td>
+                </tr>))}</tbody></table>
+          </div>}
+          {last && <div className="notice">Pulled {last.new.length + last.updated.length}: {last.new.length} new,
+            {" "}{last.updated.length} updated{last.updated.length ? ` (${last.updated.join(", ")})` : ""}. Not selected {last.not_selected.length};
+            {" "}unchanged {last.unchanged.length}.</div>}
         </div>
         <div className="stage on">
           <div className="sh"><span className="step">2</span> Vectorize</div>

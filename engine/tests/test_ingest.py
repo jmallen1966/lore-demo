@@ -85,3 +85,13 @@ def test_clearing_a_zone_leaves_the_source_and_the_other_zone(local_lake, monkey
     assert lake.keys(ingest.LANDING) == [] and len(lake.keys(servicenow.PREFIX)) == 18
     with pytest.raises(ValueError):
         ingest.clear("sources")
+
+
+def test_find_copies_nothing_and_pull_takes_only_the_selected(local_lake):
+    found = ingest.find("servicenow", "2026-06-01")
+    assert len(found) == 18 and {t["status"] for t in found} == {"new"} and lake.keys(ingest.LANDING) == []
+    working = [t["number"] for t in found if t["opened_at"] < "2026-09"]
+    r = ingest.pull("servicenow", "2026-06-01", working)
+    assert len(r["new"]) == 12 and len(r["not_selected"]) == 6 and len(lake.keys(ingest.LANDING)) == 12
+    again = {t["number"]: t["status"] for t in ingest.find("servicenow", "2026-06-01")}
+    assert list(again.values()).count("unchanged") == 12 and list(again.values()).count("new") == 6

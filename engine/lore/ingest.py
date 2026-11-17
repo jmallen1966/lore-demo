@@ -33,29 +33,49 @@ def source_range(source: str = "servicenow") -> dict:
     return {"from": min(dates) if dates else "", "to": max(dates) if dates else "", "tickets": len(recs)}
 
 
-def pull(source: str, opened_from: str) -> dict:
-    """Compare the source's tickets opened since a date with landing, and bring across the new ones and those the
-    source has updated since they were landed (later `sys_updated_on`); leave the rest alone."""
+def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
+    """The source's tickets opened since the date, each with its status against landing: new, updated (later
+    sys_updated_on in the source than the landed copy) or unchanged."""
     if source not in SOURCES:
         raise ValueError(f"unknown source {source}")
     if not opened_from:
         raise ValueError("choose a from date")
-    new, updated, unchanged = [], [], []
+    out = []
     for rec in SOURCES[source]["list"](opened_from, "9999-12-31"):
-        key = f"{LANDING}{rec['number']}.json"
-        have = lake.get(key)
+        have = lake.get(f"{LANDING}{rec['number']}.json")
         if have is None:
-            new.append(rec["number"])
+            status = "new"
+        elif (rec.get("sys_updated_on") or "") > (json.loads(have).get("sys_updated_on") or ""):
+            status = "updated"
         else:
-            landed = json.loads(have).get("sys_updated_on") or ""
-            if (rec.get("sys_updated_on") or "") > landed:
-                updated.append(rec["number"])
-            else:
-                unchanged.append(rec["number"])
-                continue
-        lake.put(key, json.dumps(rec, indent=1) + "\n")
-    return {"source": source, "from": opened_from, "new": new, "updated": updated,
-            "unchanged": unchanged, "pulled_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            status = "unchanged"
+        out.append((rec, status))
+    return out
+
+
+def find(source: str, opened_from: str) -> list[dict]:
+    """What a pull from that date would bring: each ticket with its status. Nothing is copied."""
+    return [{"number": r["number"], "opened_at": r["opened_at"], "short_description": r.get("short_description"),
+             "cmdb_ci": r.get("cmdb_ci"), "priority": r.get("priority"), "status": st}
+            for r, st in _compare(source, opened_from)]
+
+
+def pull(source: str, opened_from: str, numbers: list[str] | None = None) -> dict:
+    """Copy, as they are, the selected new or updated tickets opened since the date (all of them if no selection
+    is given). Unchanged tickets are never copied."""
+    chosen = set(numbers) if numbers is not None else None
+    new, updated, unchanged, skipped = [], [], [], []
+    for rec, status in _compare(source, opened_from):
+        if status == "unchanged":
+            unchanged.append(rec["number"])
+            continue
+        if chosen is not None and rec["number"] not in chosen:
+            skipped.append(rec["number"])
+            continue
+        lake.put(f"{LANDING}{rec['number']}.json", json.dumps(rec, indent=1) + "\n")
+        (new if status == "new" else updated).append(rec["number"])
+    return {"source": source, "from": opened_from, "new": new, "updated": updated, "unchanged": unchanged,
+            "not_selected": skipped, "pulled_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
 def tickets() -> list[dict]:
