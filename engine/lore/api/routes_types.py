@@ -27,6 +27,7 @@ def types_get() -> dict:
     for row in ingested:
         t = json.loads(lake.get(ingest.key(row["number"])) or "{}")
         incidents[row["number"]] = {**row, "statement": (t.get("trigger") or {}).get("statement"),
+                                    "signature": (t.get("trigger") or {}).get("signature"),
                                     "folder": f"{ingest.INCIDENTS}{row['number']}/"}
     return {"types": rec, "incidents": incidents, "graph": _graph_status(),
             "not_in_types": [n for n in incidents if rec and n not in members],

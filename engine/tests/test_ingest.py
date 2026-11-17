@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from lore import config, graph, incident_types, ingest
+from lore import config, embed, graph, incident_types, ingest
 from lore.sources import itsi, lake, pagerduty, servicenow, slack
 from lore.store import set_store
 from lore.store.local import LocalStore
@@ -28,7 +28,8 @@ def _stub(monkeypatch, fail=()):
         calls.append(opening)
         if any(f in (opening.get("short_description") or "") for f in fail):
             raise RuntimeError("model down")
-        return {"fired": "connections above the limit", "observed": "", "asset_kind": "a database",
+        return {"problem": "database connections exhausted", "fired": "connections above the limit", "observed": "",
+                "asset_kind": "a database",
                 "signals": ["saturation"], "early_symptoms": ""}
     monkeypatch.setattr(ingest, "_trigger", fake_trigger)
     monkeypatch.setenv("LORE_EMBED_FAKE", "1")
@@ -203,3 +204,19 @@ def test_types_are_the_groups_the_similarity_links_form(local_lake, monkeypatch)
     assert incident_types.current()["version"] == 1 and lake.get("incident-types/v1.json")
     assert len(g.types) == 2
     assert incident_types.find_types(threshold=0.0)["types"][0]["count"] == 3            # lower: coarser
+
+
+def test_the_vector_is_built_from_the_signature_and_a_new_recipe_is_offered_again(local_lake, monkeypatch):
+    calls = _stub(monkeypatch)
+    ingest.pull("servicenow", "2026-10-01")
+    rec = json.loads(lake.get(ingest.key("INC0010017")))
+    assert rec["trigger"]["signature"] == "database connections exhausted · a database · saturation"
+    assert rec["vector"]["values"] == [round(x, 6) for x in embed.fake(rec["trigger"]["signature"])]
+    assert {t["status"] for t in ingest.find("servicenow", "2026-10-01")} == {"unchanged"}
+    monkeypatch.setattr(ingest, "SIGNATURE_VERSION", 99)        # the way signatures are made changes
+    assert {t["status"] for t in ingest.find("servicenow", "2026-10-01")} == {"updated"}
+
+
+def test_the_signature_drops_numbers_and_keeps_kinds():
+    t = {"problem": "Pool 96% saturated", "asset_kind": "An application service", "signals": ["saturation"]}
+    assert ingest.signature(t) == "pool saturated · an application service · saturation"

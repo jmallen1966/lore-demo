@@ -40,10 +40,11 @@ PROMPT = Path(__file__).resolve().parent / "prompts" / "ingest" / "trigger.md"
 SIGNALS = yaml.safe_load((config.SEED_DIR / "team.yaml").read_text())["signals"]
 TRIGGER_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "properties": {"fired": {"type": "string"}, "observed": {"type": "string"}, "asset_kind": {"type": "string"},
+    "properties": {"problem": {"type": "string"}, "fired": {"type": "string"}, "observed": {"type": "string"},
+                   "asset_kind": {"type": "string"},
                    "signals": {"type": "array", "items": {"type": "string", "enum": SIGNALS}},
                    "early_symptoms": {"type": "string"}},
-    "required": ["fired", "observed", "asset_kind", "signals", "early_symptoms"],
+    "required": ["problem", "fired", "observed", "asset_kind", "signals", "early_symptoms"],
 }
 
 
@@ -69,6 +70,19 @@ def statement(t: dict) -> str:
     if t["early_symptoms"]:
         parts.append(f"Early symptoms: {t['early_symptoms'].rstrip('.')}.")
     return " ".join(parts)
+
+
+SIGNATURE_VERSION = 1   # how the signature is made; part of the stamp, so a change redoes every fingerprint
+
+
+def signature(t: dict) -> str:
+    """What the vector is built from: the kind of problem, the asset kind and the signals, in a fixed form, with any
+    numbers removed. Readings, observations and symptoms stay out: they are specific to each incident."""
+    def clean(x: str) -> str:
+        x = re.sub(r"[-+]?\d[\d.,]*\s*(%|ms|s|/s|/min)?", "", x or "")
+        return re.sub(r"\s+", " ", x).strip(" .,;:-").lower()
+    parts = [clean(t.get("problem", "")), clean(t.get("asset_kind", "")), ", ".join(t.get("signals") or [])]
+    return " · ".join(p for p in parts if p)
 
 
 def masked(opening: dict) -> dict:
@@ -106,7 +120,7 @@ def _trigger(opening: dict) -> dict:
 def stamp(opening: dict) -> str:
     """What a fingerprint depends on: the opening fields, the prompt and both models."""
     return _hash({"opening": opening, "prompt": prompt(), "trigger_model": trigger_model(),
-                  "embed_model": embed.model_name()})
+                  "embed_model": embed.model_name(), "signature": SIGNATURE_VERSION})
 
 
 def _has_fingerprint(rec: dict) -> bool:
@@ -169,7 +183,9 @@ def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
             copy = json.loads(have)
             later = (rec.get("sys_updated_on") or "") > (copy.get("sys_updated_on") or "")
             man = json.loads(lake.get(key(rec["number"], "manifest.json")) or "{}")
-            stale = not _has_fingerprint(copy) or not man.get("indexed", False)
+            recipe = stamp({f: rec.get(f) for f in OPENING_FIELDS})   # a fingerprint made another way is stale
+            stale = (not _has_fingerprint(copy) or not man.get("indexed", False)
+                     or (copy.get("trigger") or {}).get("stamp") != recipe)
             status = "updated" if later or stale else "unchanged"
         out.append((rec, status))
     return out
@@ -217,7 +233,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
             if progress:
                 progress(n, len(todo))
     to_embed = [r for r in done if r[3] is not None and r[4] is None]
-    vectors = dict(zip((r[0]["number"] for r in to_embed), embed.embed([statement(r[3]) for r in to_embed]))) \
+    vectors = dict(zip((r[0]["number"] for r in to_embed), embed.embed([signature(r[3]) for r in to_embed]))) \
         if to_embed else {}
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     new, updated, unlinked, unindexed = [], [], [], []
@@ -225,7 +241,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
         out = dict(rec)
         values = kept or vectors.get(rec["number"])
         if t is not None and values is not None:
-            out["trigger"] = {"statement": statement(t), "fields": t, "read": list(OPENING_FIELDS),
+            out["trigger"] = {"statement": statement(t), "signature": signature(t), "fields": t, "read": list(OPENING_FIELDS),
                               "model": trigger_model(), "prompt": _hash(prompt()), "stamp": st, "made_at": now}
             out["vector"] = {"model": embed.model_name(), "dimension": len(values),
                              "values": [round(x, 6) for x in values]}
@@ -327,6 +343,7 @@ def index(rec: dict) -> tuple[bool, str | None]:
         return False, "no fingerprint"
     node = {"number": rec["number"], "folder": f"{INCIDENTS}{rec['number']}/", "opened_at": rec.get("opened_at"),
             "short_description": rec.get("short_description"), "statement": rec["trigger"]["statement"],
+            "signature": rec["trigger"].get("signature", ""),
             "vector": rec["vector"]["values"]}
     try:
         graph.get().upsert(node)

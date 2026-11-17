@@ -7,6 +7,8 @@ already replaced by placeholders in square brackets; never write a placeholder o
 ticket's words for what was measured; give numbers only as the ticket states them.
 
 Report:
+- problem: the kind of problem, in two to six words, with no numbers and no names ("disk filling on a
+  database", "requests timing out on an application service").
 - fired: what alerted, in a few words (the condition that crossed its limit).
 - observed: what else the ticket says was observed at the start, in one sentence ("" if nothing).
 - asset_kind: the kind of asset the incident is on.

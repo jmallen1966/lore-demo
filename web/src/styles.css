@@ -370,3 +370,4 @@ tr.dim td { color: var(--muted); }
 .lake { grid-template-columns: minmax(420px, 42%) 1fr; }
 .btn.danger { border-color: var(--mismatch); color: var(--mismatch); }
 .btn.danger:disabled { opacity: 0.5; }
+.sig { font-size: 11.5px; color: var(--muted); margin-top: 3px; font-family: var(--mono, monospace); }

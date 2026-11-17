@@ -8,7 +8,8 @@ import { ErrorNote, useData } from "../components";
 type TypeRec = { id: string; name: string; members: string[]; count: number };
 type Rec = { made_at: string; threshold: number; incidents: number; version: number; types: TypeRec[];
   links: { a: string; b: string; similarity: number }[] };
-type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; folder: string };
+type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; signature: string | null;
+  folder: string };
 type Data = { types: Rec | null; incidents: Record<string, Inc>; not_in_types: string[]; default_threshold: number;
   graph: { reachable: boolean; indexed?: number; error?: string; name: string } };
 
@@ -94,7 +95,8 @@ export default function TypesScreen() {
                   <tr key={m}>
                     <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || "")}`} title="Open in the Machine Data Lake">{m}</a></td>
                     <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
-                    <td className="stmt">{i?.statement}</td>
+                    <td className="stmt">{i?.statement}
+                      <div className="sig" title="What the similarity search compares">compared as: {i?.signature || "not yet (pull again)"}</div></td>
                   </tr>);
               })}</tbody>
             </table>

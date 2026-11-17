@@ -113,13 +113,21 @@ works from the lake.
        people), from the ticket's **opening fields only** (short description, description, CI, category,
        priority), with the names the ticket gives masked by code first. The close-out is never read, so
        similarity groups incidents by how they started, not how they were fixed;
-     - code embeds the statement (all-MiniLM-L6-v2 through fastembed, local, no outside service).
+     - the model also names **the kind of problem** in a few words, with no numbers or names ("database
+       connections exhausted");
+     - the **trigger statement** is for people to read. The **vector** is built from a short
+       **signature** made for comparison: the kind of problem, the asset kind and the signals, assembled by
+       code in a fixed form with any numbers removed ("database connections exhausted · a database ·
+       saturation"). Readings, observations and symptoms stay out of the signature: they are specific to
+       each incident and would pull alike incidents apart;
+     - code embeds the signature (all-MiniLM-L6-v2 through fastembed, local, no outside service).
    - In the same pass, code **follows the ticket's links** and fetches the incident's other records into its
      folder: the ITSI episode by the ticket's `correlation_id`, the PagerDuty incident by the ticket's
      `pagerduty_incident` id, and the Slack channel from the PagerDuty incident. A link that cannot be
      followed does not stop the pull; it is recorded in the manifest and shown in the batch. Re-pulling an
      updated ticket fetches its linked records again.
-   - The fingerprint is redone only when the ticket's opening fields, the prompt or the models change;
+   - The fingerprint is redone only when the ticket's opening fields, the prompt, the models or the way the
+     signature is made change (Find tickets then shows the ticket as updated);
      a ticket whose fingerprint fails is still pulled, marked without one, and retried on the next pull.
    - The tickets pulled are the **batch**: the panel lists the batch with its statements and what each
      incident's folder holds (kept by the
