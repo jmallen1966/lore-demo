@@ -1,19 +1,25 @@
 // A diagram of clickable boxes: each box shows only its name; clicking one (or Enter on it) opens a callout beside it
 // with a short explanation. One callout at a time; click the box again, press Esc or use the × to close. Nothing is
-// open at first. On a phone the boxes become a list, each opening its explanation underneath. Used by the
+// open at first. On a phone the boxes become a list, each opening its explanation underneath. Optional bands (shaded
+// areas behind a set of boxes), rules (dashed dividers) and captions (small text) are drawn, not clicked; an optional
+// key above the diagram says what each kind of box means. Used by the
 // under-the-hood pages (Architecture, Watching the AI).
 import { useEffect, useState } from "react";
 
 export type MapBox = {
   id: string; label: string; x: number; y: number; w: number; h: number;
-  kind?: "outside" | "lake" | "future" | "people";
+  kind?: "outside" | "lake" | "future" | "people" | "label" | "tech";
   text: string; eg?: string;
 };
 
-export function BoxMap({ title, width, height, boxes, arrows, boundary }: {
+export function BoxMap({ title, width, height, boxes, arrows, boundary, bands = [], rules = [], captions = [], legend = [] }: {
   title: string; width: number; height: number; boxes: MapBox[];
   arrows: { d: string; two?: boolean; dashed?: boolean }[];
   boundary?: { x: number; y: number; w: number; h: number; label: string };
+  bands?: { x: number; y: number; w: number; h: number; plain?: boolean }[];
+  rules?: { d: string }[];
+  legend?: { kind: string; label: string }[];
+  captions?: { x: number; y: number; text: string; anchor?: "start" | "middle" | "end"; strong?: boolean }[];
 }) {
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -32,6 +38,9 @@ export function BoxMap({ title, width, height, boxes, arrows, boundary }: {
   return (
     <div className="bxwrap">
       <p className="bxhint">Click any box to see what it does.</p>
+      {legend.length > 0 && <ul className="bxlegend" aria-label="Key">
+        {legend.map((l) => <li key={l.kind}><span className={"bxswatch " + l.kind} aria-hidden="true" />{l.label}</li>)}
+      </ul>}
       <div className="bxmap">
         <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={title} className="bxsvg">
           <defs>
@@ -43,21 +52,26 @@ export function BoxMap({ title, width, height, boxes, arrows, boundary }: {
             <rect x={boundary.x} y={boundary.y} width={boundary.w} height={boundary.h} rx={14} className="bx-boundary" />
             <text x={boundary.x + 16} y={boundary.y + 26} className="bx-boundarylabel">{boundary.label}</text>
           </g>}
+          {bands.map((r, i) => <rect key={"band" + i} x={r.x} y={r.y} width={r.w} height={r.h} rx={12} className={"bx-band" + (r.plain ? " plain" : "")} />)}
+          {rules.map((r, i) => <path key={"rule" + i} d={r.d} className="bx-rule" />)}
+          {captions.map((c, i) => <text key={"cap" + i} x={c.x} y={c.y} textAnchor={c.anchor || "start"} className={"bx-caption" + (c.strong ? " strong" : "")}>{c.text}</text>)}
           {arrows.map((a, i) => <path key={i} d={a.d} className={"dg-line" + (a.dashed ? " dg-loop" : "")}
             markerEnd="url(#bx-arrow)" markerStart={a.two ? "url(#bx-arrow)" : undefined} />)}
           {boxes.map((x) => (
             <g key={x.id} className={"bx" + (x.kind ? " bx-" + x.kind : "") + (open === x.id ? " on" : "")} tabIndex={0} role="button"
-              aria-expanded={open === x.id} aria-label={x.label} onClick={() => toggle(x.id)}
+              aria-expanded={open === x.id} aria-label={x.label.replace("\n", " ")} onClick={() => toggle(x.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(x.id); } }}>
               <rect x={x.x} y={x.y} width={x.w} height={x.h} rx={8} />
-              <text x={x.x + x.w / 2} y={x.y + x.h / 2 + 5} textAnchor="middle">{x.label}</text>
+              <text x={x.x + x.w / 2} y={x.y + x.h / 2 + 5 - (x.label.split("\n").length - 1) * 9} textAnchor="middle">
+                {x.label.split("\n").map((l, i) => <tspan key={i} x={x.x + x.w / 2} dy={i ? 18 : 0}>{l}</tspan>)}
+              </text>
             </g>
           ))}
         </svg>
         {b && (
-          <div className={"bxcallout " + (right ? "toright" : "toleft")} style={style} role="dialog" aria-label={b.label}>
+          <div className={"bxcallout " + (right ? "toright" : "toleft")} style={style} role="dialog" aria-label={b.label.replace("\n", " ")}>
             <button className="bxclose" onClick={() => setOpen(null)} aria-label="Close">×</button>
-            <strong>{b.label}</strong>
+            <strong>{b.label.replace("\n", " ")}</strong>
             <p>{b.text}</p>
             {b.eg && <p className="bxeg">{b.eg}</p>}
           </div>
@@ -66,7 +80,7 @@ export function BoxMap({ title, width, height, boxes, arrows, boundary }: {
       <ul className="bxlist">
         {boxes.map((x) => (
           <li key={x.id} className={x.kind === "future" ? "future" : ""}>
-            <button onClick={() => toggle(x.id)} aria-expanded={open === x.id}>{x.label}</button>
+            <button onClick={() => toggle(x.id)} aria-expanded={open === x.id}>{x.label.replace("\n", " ")}</button>
             {open === x.id && <div className="bxlistbody"><p>{x.text}</p>{x.eg && <p className="bxeg">{x.eg}</p>}</div>}
           </li>
         ))}

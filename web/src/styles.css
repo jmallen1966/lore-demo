@@ -337,3 +337,22 @@ tr.dim td { color: var(--muted); }
 .bxlist li.future button { color: var(--muted); }
 .bxlistbody p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
 @media (max-width: 800px) { .bxmap, .bxhint { display: none; } .bxlist { display: block; } }
+.bx-label rect { fill: var(--accent); stroke: var(--accent); }
+.bx-label text { fill: #fff; font-size: 14px; letter-spacing: 0.02em; }
+.bx-label.on rect { fill: var(--accent); stroke: var(--ink); }
+.bx-tech rect { fill: var(--ink); stroke: var(--ink); }
+.bx-tech text { fill: var(--bg); }
+.bx-tech.on rect { fill: var(--accent); stroke: var(--accent); }
+.bxlegend { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 0 0 12px; padding: 0; font-size: 13.5px; color: var(--muted); }
+.bxlegend li { display: flex; align-items: center; gap: 7px; }
+.bxswatch { display: inline-block; width: 22px; height: 14px; border-radius: 3px; border: 1.5px solid var(--ink); background: var(--bg); }
+.bxswatch.tech { background: var(--ink); }
+.bxswatch.future { background: var(--panel); border-style: dashed; }
+.bxswatch.people { border: 2px solid var(--accent); }
+@media (max-width: 800px) { .bxlegend { display: none; } }
+.bx-band { fill: var(--accent-soft); stroke: var(--ink); stroke-width: 1.5; }
+.bx-band.plain { fill: none; }
+.bx-rule { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.bx-caption { font-size: 12px; font-style: italic; fill: var(--muted); letter-spacing: 0.02em; }
+.bx-caption.strong { font-size: 14px; font-style: normal; font-weight: 600; fill: var(--ink); letter-spacing: 0; }
+.bx text { font-size: 14px; }
