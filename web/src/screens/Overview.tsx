@@ -6,13 +6,14 @@ const STEPS: { n: number; title: string; text: string; tab?: string }[] = [
   { n: 3, title: "Synthesize", text: "Writes up how the team really handled each kind, step by step.", tab: "runbook" },
   { n: 4, title: "Capture the unwritten", text: "Surfaces the tribal knowledge: what never to do, what needs approval, and why.", tab: "runbook" },
   { n: 5, title: "Validate", text: "Checks every line against the records and asks the people involved to confirm.", tab: "runbook" },
-  { n: 6, title: "Learn, again and again", text: "Every new incident sharpens it." },
+  { n: 6, title: "Learn, again and again", text: "Every new incident sharpens the playbooks and grows the pattern library." },
 ];
 
 const GETS: [string, string][] = [
   ["A playbook", "For each kind of incident: what to check, how to find the cause, and what to do."],
   ["Guardrails", "The never-dos and the need-approvals, each signed off by a person."],
   ["A clear audit trail", "Where every line came from, and what's still unknown."],
+  ["A pattern library", "The best of every playbook, turned into reusable patterns, so new teams and services start from proven practice, not a blank page."],
 ];
 
 const USES: [string, string][] = [
