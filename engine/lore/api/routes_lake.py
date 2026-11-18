@@ -18,12 +18,13 @@ def lake_list(prefix: str = "") -> dict:
 
 
 @app.get("/api/lake/object")
-def lake_object(key: str) -> dict:
+def lake_object(key: str, full: bool = False) -> dict:
+    """An object's text: the first 2 MB for viewing, or all of it with full=true (for copying)."""
     if not key or ".." in key or key.startswith("/") or key.endswith("/"):
         raise HTTPException(400, "bad key")
     body = lake.get(key)
     if body is None:
         raise HTTPException(404, "no such object")
-    truncated = len(body) > MAX_BYTES
+    truncated = not full and len(body) > MAX_BYTES
     return {"key": key, "uri": lake.where() + key, "size": len(body.encode()), "truncated": truncated,
-            "text": body[:MAX_BYTES]}
+            "text": body if full else body[:MAX_BYTES]}

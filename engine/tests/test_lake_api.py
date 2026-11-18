@@ -14,3 +14,23 @@ def test_bad_paths_are_refused():
 def test_there_is_no_way_to_write():
     c = TestClient(app)
     assert c.post("/api/lake/object", params={"key": "x.json"}).status_code in (404, 405)
+
+
+def test_a_large_file_is_cut_for_viewing_and_whole_for_copying(tmp_path, monkeypatch):
+    from lore import config
+    from lore.api import routes_lake
+    from lore.sources import lake
+    from lore.store import set_store
+    from lore.store.local import LocalStore
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(routes_lake, "MAX_BYTES", 10)
+    set_store(LocalStore(tmp_path / "records"))
+    try:
+        lake.put("x/big.txt", "0123456789abcdef")
+        c = TestClient(app)
+        cut = c.get("/api/lake/object", params={"key": "x/big.txt"}).json()
+        assert cut["truncated"] and cut["text"] == "0123456789"
+        whole = c.get("/api/lake/object", params={"key": "x/big.txt", "full": "true"}).json()
+        assert not whole["truncated"] and whole["text"] == "0123456789abcdef"
+    finally:
+        set_store(None)

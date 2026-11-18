@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { get } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
+import { Md } from "./Types";
 
 // The data lake explorer: read-only. Folders and files at one level, and a viewer for the chosen file.
 // The folder and file are in the address (#/lake?prefix=...&key=...), so a link opens the same view.
 
 type Info = { store: string; endpoint: string; bucket: string; prefix: string };
-type Listing = { prefix: string; where: string; info: Info; folders: string[]; files: { key: string; size: number; modified: string; data_date: string | null }[] };
+type Listing = { prefix: string; where: string; info: Info; folders: string[]; files: { key: string; size: number; modified: string }[] };
 type Obj = { key: string; uri: string; size: number; truncated: boolean; text: string };
 
 const name = (k: string) => k.replace(/\/$/, "").split("/").pop() || k;
@@ -51,8 +53,55 @@ function usePanel() {
   return { width, collapsed, setCollapsed, start };
 }
 
+// The file list's columns, each widened or narrowed by dragging its heading's right edge; kept in the browser too.
+type Col = "name" | "size" | "written";
+const COLS: [Col, string][] = [["name", "Name"], ["size", "Size"], ["written", "Written"]];
+const COL_DEFAULT: Record<Col, number> = { name: 220, size: 72, written: 130 };
+function useColumns() {
+  const [cols, setCols] = useState<Record<Col, number>>(() => {
+    try { return { ...COL_DEFAULT, ...JSON.parse(store.get("lore-lake-cols") || "{}") }; } catch { return COL_DEFAULT; }
+  });
+  const drag = useRef<{ col: Col; x: number; w: number } | null>(null);
+  useEffect(() => {
+    const move = (e: MouseEvent) => {
+      const d = drag.current;
+      if (d) setCols((c) => ({ ...c, [d.col]: Math.max(40, Math.min(900, d.w + e.clientX - d.x)) }));
+    };
+    const up = () => { if (drag.current) { drag.current = null; document.body.style.cursor = ""; } };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+    return () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
+  }, []);
+  useEffect(() => { store.set("lore-lake-cols", JSON.stringify(cols)); }, [cols]);
+  const start = (col: Col) => (e: React.MouseEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    drag.current = { col, x: e.clientX, w: cols[col] };
+    document.body.style.cursor = "col-resize";
+  };
+  const grid = { gridTemplateColumns: COLS.map(([c]) => `${cols[c]}px`).join(" ") };
+  return { grid, start };
+}
+
+// Sorting by a column: click its heading, click again to reverse. Folders stay above files, sorted by name.
+type Sort = { col: Col; desc: boolean };
+function useSort() {
+  const [sort, setSort] = useState<Sort>(() => {
+    try { return { col: "name", desc: false, ...JSON.parse(store.get("lore-lake-sort") || "{}") }; } catch { return { col: "name", desc: false }; }
+  });
+  useEffect(() => { store.set("lore-lake-sort", JSON.stringify(sort)); }, [sort]);
+  const by = (col: Col) => setSort((s) => (s.col === col ? { col, desc: !s.desc } : { col, desc: col !== "name" }));
+  return { sort, by };
+}
+const cmp = (sort: Sort) => (a: { key: string; size: number; modified: string }, b: typeof a) => {
+  const v = sort.col === "size" ? a.size - b.size : sort.col === "written" ? a.modified.localeCompare(b.modified)
+    : name(a.key).localeCompare(name(b.key), undefined, { numeric: true });
+  return sort.desc ? -v : v;
+};
+
 export default function LakeScreen({ route }: { route: Route }) {
   const panel = usePanel();
+  const cols = useColumns();
+  const order = useSort();
   const prefix = route.params.get("prefix") || "";
   const key = route.params.get("key") || "";
   const list = useData<Listing>(`/api/lake/list?prefix=${encodeURIComponent(prefix)}`, [prefix]);
@@ -60,12 +109,7 @@ export default function LakeScreen({ route }: { route: Route }) {
   return (
     <>
       <h1>Machine Data Lake</h1>
-      <p className="lede compact">The Machine Data Lake holds everything Lore gathers and makes: the records from the team's
-        tools (<code>sources/</code>), each incident with its records, fingerprint and summary (<code>incidents/</code>), and
-        each saved incident group with its brief (<code>groups/</code>). It is S3-compatible object storage, with RustFS
-        standing in for Amazon S3{list.data && list.data.info.store !== "s3" && " (here a local folder)"}, in the Apache
-        Iceberg table format with records kept as JSON files. Read-only: browse the folders and open any file; nothing
-        here changes it.</p>
+      <p className="lede compact">Browse and open everything Lore has gathered and made: tool records, incidents, briefs and runbooks.</p>
       <div className="crumbs">
         <a onClick={() => nav("")}>{list.data?.where || "lake"}</a>
         {parts.map((p, i) => (
@@ -79,16 +123,18 @@ export default function LakeScreen({ route }: { route: Route }) {
           <div className="lpanelhead"><span className="muted">Files</span>
             <button className="btn small" onClick={() => panel.setCollapsed(true)} title="Hide the files">«</button></div>
           {prefix && <div className="lrow folder" onClick={() => nav(parts.slice(0, -1).join("/") + (parts.length > 1 ? "/" : ""))}>⬑ ..</div>}
-          {(list.data?.files || []).length > 0 && <div className="lrow lhead"><span>Name</span><span className="lsize">Size</span>
-            <span className="ldate" title="When the record's data was created">Data date</span><span className="ldate" title="When it was written to the lake">Written</span></div>}
+          {(list.data?.files || []).length > 0 && <div className="lrow lhead" style={cols.grid}>
+            {COLS.map(([c, label]) => <span key={c} className={`lcol ${c === "size" ? "lsize" : ""} ${order.sort.col === c ? "sorted" : ""}`}
+              onClick={() => order.by(c)} title={`Sort by ${label.toLowerCase()}`}>{label}
+              {order.sort.col === c && <span className="sortmark">{order.sort.desc ? " ▾" : " ▴"}</span>}
+              <i className="lcolgrip" onMouseDown={cols.start(c)} onClick={(e) => e.stopPropagation()} title="Drag to resize the column" /></span>)}</div>}
           {(list.data?.folders || []).map((f) => (
             <div key={f} className="lrow folder" onClick={() => nav(f)}>📁 {name(f)}/</div>
           ))}
-          {(list.data?.files || []).map((f) => (
-            <div key={f.key} className={`lrow file ${f.key === key ? "sel" : ""}`} onClick={() => nav(prefix, f.key)}>
+          {[...(list.data?.files || [])].sort(cmp(order.sort)).map((f) => (
+            <div key={f.key} className={`lrow file ${f.key === key ? "sel" : ""}`} style={cols.grid} onClick={() => nav(prefix, f.key)}>
               <span>📄 {name(f.key)}</span>
               <span className="muted lsize">{size(f.size)}</span>
-              <span className="ldate">{f.data_date ? when(f.data_date) : <span className="muted">–</span>}</span>
               <span className="ldate muted">{when(f.modified)}</span>
             </div>
           ))}
@@ -103,17 +149,27 @@ export default function LakeScreen({ route }: { route: Route }) {
   );
 }
 
+// What a file can be shown as besides its raw text: Markdown rendered, JSON and JSON Lines as a tree.
+const kindOf = (k: string) => (k.endsWith(".md") ? "md" : k.endsWith(".json") ? "json" : k.endsWith(".jsonl") ? "jsonl" : "text");
+
 function Viewer({ k }: { k: string }) {
   const o = useData<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}`, [k]);
   const [raw, setRaw] = useState(false);
+  const [all, setAll] = useState<{ key: string; obj: Obj | null; error: unknown } | null>(null);   // the whole file, once asked for
   if (o.error) return <ErrorNote error={o.error} />;
   if (!o.data || o.data.key !== k) return <div className="muted">Loading…</div>;
-  const d = o.data;
+  const whole = all && all.key === k ? all : null;
+  const d = whole?.obj || o.data;
+  const showAll = async () => {
+    setAll({ key: k, obj: null, error: null });
+    try { setAll({ key: k, obj: await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`), error: null }); }
+    catch (e) { setAll({ key: k, obj: null, error: e }); }
+  };
+  const kind = kindOf(k);
   let parsed: unknown[] | null = null;
-  if (!raw) {
+  if (!raw && (kind === "json" || kind === "jsonl")) {
     try {
-      if (k.endsWith(".json")) parsed = [JSON.parse(d.text)];
-      else if (k.endsWith(".jsonl")) parsed = d.text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+      parsed = kind === "json" ? [JSON.parse(d.text)] : d.text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
     } catch {
       parsed = null;
     }
@@ -121,12 +177,22 @@ function Viewer({ k }: { k: string }) {
   return (
     <div>
       <div className="vhead">
-        <code>{d.uri}</code> <span className="muted">{size(d.size)}</span>
-        <button className="btn small" onClick={() => navigator.clipboard?.writeText(d.uri)}>Copy path</button>
-        {(k.endsWith(".json") || k.endsWith(".jsonl")) && <button className="btn small" onClick={() => setRaw(!raw)}>{raw ? "Tree" : "Raw"}</button>}
+        <span className="muted">{size(d.size)}</span>
+        <button className="btn small" title="Copy the file's whole contents to the clipboard" onClick={async () => {
+          const text = d.truncated ? (await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`)).text : d.text;
+          await navigator.clipboard?.writeText(text);
+        }}>Copy file</button>
+        {kind !== "text" && <span className="seg">
+          <button className={raw ? "" : "on"} onClick={() => setRaw(false)}>Rendered</button>
+          <button className={raw ? "on" : ""} onClick={() => setRaw(true)}>Raw</button>
+        </span>}
       </div>
-      {d.truncated && <div className="warn">Showing the first 2 MB only.</div>}
-      {parsed ? parsed.map((v, i) => <div key={i} className="jtree"><Node v={v} depth={0} /></div>)
+      {d.truncated && <div className="warn">Showing the first 2 MB only.{" "}
+        {whole && !whole.obj && !whole.error ? <span className="muted">Loading the rest…</span>
+          : <button className="btn small" onClick={showAll}>Show all</button>}</div>}
+      {whole?.error ? <ErrorNote error={whole.error} /> : null}
+      {!raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
+        : parsed ? parsed.map((v, i) => <div key={i} className="jtree"><Node v={v} depth={0} /></div>)
         : <pre className="rawtext">{d.text}</pre>}
     </div>
   );
@@ -136,6 +202,9 @@ function Viewer({ k }: { k: string }) {
 function Node({ v, depth, label }: { v: unknown; depth: number; label?: string }) {
   const [open, setOpen] = useState(depth < 2);
   const lab = label !== undefined ? <span className="jk">{label}: </span> : null;
+  if (typeof v === "string" && v.includes("\n")) {     // long text (a summary, a brief, a part): shown as read
+    return <div className="jline">{lab}<div className="jtext"><Md text={v} /></div></div>;
+  }
   if (v === null || typeof v !== "object") {
     const cls = typeof v === "string" ? "js" : typeof v === "number" ? "jn" : "jb";
     return <div className="jline">{lab}<span className={cls}>{typeof v === "string" ? JSON.stringify(v) : String(v)}</span></div>;
