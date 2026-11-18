@@ -155,19 +155,20 @@ tr.dim td { color: var(--muted); }
 .md h2.mdsection { margin: 28px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--ink); font-size: 20px; }
 
 /* The Overview landing page: a short teaser per section, with the detail one click away */
-.ov { max-width: 1120px; padding-bottom: 24px; }
-.ovwithpanel { max-width: 1340px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 44px; align-items: start; }
+.ov { max-width: 1340px; padding-bottom: 24px; }
+.ovwithpanel { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 44px; align-items: start; }
 .ovmain { min-width: 0; }
-.ovhero { padding: 28px 0 8px; }
-.ovpanel { position: sticky; top: 56px; margin-top: 28px; border: 1px solid var(--line); background: var(--panel); padding: 14px 16px 12px; }
+.ovhero { padding: 24px 0 6px; }
+.ovtitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 22px; }
+.ovpanel { position: sticky; top: 56px; margin-top: 30px; border: 1px solid var(--line); background: var(--panel); padding: 14px 16px 12px; }
 .ovpanel h2 { font-family: var(--sans); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 0 0 6px; }
 .ovpanel ul { list-style: none; margin: 0; padding: 0; }
 .ovpanel a { display: block; padding: 8px 0; font-size: 14.5px; font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line); }
 .ovpanel li:last-child a { border-bottom: 0; }
 .ovpanel a:hover { text-decoration: underline; }
-.ovhero h1 { font-family: var(--serif); font-size: 52px; line-height: 1.05; margin: 0; }
-.ovtag { font-family: var(--serif); font-size: 26px; line-height: 1.25; margin: 8px 0 0; max-width: 30ch; text-wrap: balance; }
-.ovproblem { font-size: 17px; line-height: 1.6; color: var(--muted); max-width: 62ch; margin: 18px 0 0; }
+.ovhero h1 { font-family: var(--serif); font-size: 48px; line-height: 1.05; margin: 0; }
+.ovtag { font-family: var(--serif); font-size: 20px; line-height: 1.3; margin: 0; color: var(--muted); }
+.ovproblem { font-family: var(--serif); font-size: 22px; line-height: 1.45; color: var(--ink); margin: 14px 0 0; text-wrap: pretty; }
 .ovsec { margin-top: 30px; }
 .ovteaser { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 28px; padding-top: 18px; border-top: 1px solid var(--line); }
 .ovsec > h2 { font-family: var(--sans); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 4px 0 0; }
@@ -183,7 +184,8 @@ tr.dim td { color: var(--muted); }
   .ovpanel { position: static; }
   .ovteaser { grid-template-columns: minmax(0, 1fr); }
   .ovhero h1 { font-size: 40px; }
-  .ovtag { font-size: 21px; }
+  .ovtag { font-size: 17px; }
+  .ovproblem { font-size: 18px; }
 }
 
 /* How it works: the journey as one diagram, with numbered captions beneath */

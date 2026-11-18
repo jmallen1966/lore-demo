@@ -29,20 +29,18 @@ const SECTIONS: Section[] = [
 
 export default function OverviewScreen() {
   return (
-    <div className="ov ovwithpanel">
+    <div className="ov">
+      <header className="ovhero">
+        <div className="ovtitle"><h1>Lore</h1><p className="ovtag">Your team's incident know-how, captured, checked and put to work.</p></div>
+        <p className="ovproblem">When systems break, your best people know what to do. Most of what they know isn't written down.
+          Manuals go stale, people move on, and AI assistants don't know your team's unwritten rules.</p>
+      </header>
+      <div className="ovwithpanel">
       <nav className="ovpanel" aria-label="Learn more">
         <h2>Learn more</h2>
         <ul>{SECTIONS.map((s) => <li key={s.title}><a href={`#/${s.panel}`}>{s.title}</a></li>)}</ul>
       </nav>
       <div className="ovmain">
-      <header className="ovhero">
-        <div>
-          <h1>Lore</h1>
-          <p className="ovtag">Your team's incident know-how, captured, checked and put to work.</p>
-          <p className="ovproblem">When systems break, your best people know what to do. Most of what they know isn't written down.
-            Manuals go stale, people move on, and AI assistants don't know your team's unwritten rules.</p>
-        </div>
-      </header>
 
       {SECTIONS.map((s) => (
         <section key={s.title} className="ovsec ovteaser">
@@ -58,6 +56,7 @@ export default function OverviewScreen() {
           </div>
         </section>
       ))}
+      </div>
       </div>
     </div>
   );
