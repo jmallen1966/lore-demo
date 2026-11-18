@@ -10,8 +10,8 @@ Every build is a folder of its own, named by when it was built, and never change
 A part can be written new or taken from an earlier build, as long as it was built from the same inputs: the gates
 from the same brief, the procedure from the same gates, the audit from the same procedure. A part taken over keeps
 its own id and time, so it says which build made it. Code does plumbing only: it copies the brief in, runs or copies
-each part, checks the parts fit together (refused, never fixed), and joins the procedure and the audit, in that
-order and unchanged, under a header naming every input, into virtual-runbook.md.
+each part, checks the parts fit together (refused, never fixed), and joins the parts unchanged into
+virtual-runbook.md: a header naming the brief, then three labelled sections, Procedure, Gates and Audit.
 """
 from __future__ import annotations
 
@@ -70,21 +70,28 @@ def load(gid: str, name: str | None = None) -> dict | None:
     return out
 
 
-def _header(group: dict, brief: dict, parts: dict, name: str) -> str:
-    def line(part: str) -> str:
-        p = parts[part]
-        took = "" if made_in(p["id"]) == name else f", taken from {made_in(p['id'])}"
-        return f"- {part.capitalize()}: `{p['id']}` ({p['model']}{took})"
-    return "\n".join([f"# Virtual runbook: {group.get('label')}", "",
-                      f"Built `{name}` from `{brief['id']}`, {len(brief['incidents'])} incident"
-                      f"{'' if len(brief['incidents']) == 1 else 's'} ({', '.join(brief['incidents'])}).", ""]
-                     + [line(p) for p in PARTS])
+LABELS = (("procedure", "Procedure"), ("gates", "Gates"), ("audit", "Audit"))   # the sections, in this order
+
+
+def _label(part: str, p: dict, name: str) -> str:
+    """The line under a section's heading: the part's id, its model, and the build it was taken from."""
+    took = "" if made_in(p["id"]) == name else f", taken from `{made_in(p['id'])}`"
+    return f"`{p['id']}` · {p['model']}{took}"
 
 
 def assemble(group: dict, brief: dict, parts: dict, name: str) -> str:
-    """The consolidated runbook: the header, then the procedure, then the audit, each unchanged."""
-    return (_header(group, brief, parts, name) + "\n\n---\n\n" + parts["procedure"]["procedure"].strip()
-            + "\n\n---\n\n" + parts["audit"]["audit"].strip() + "\n")
+    """The consolidated runbook: a header naming the brief, then one labelled section per part, each part's text
+    unchanged (the gates' YAML in a code block). The header is plain lines, so the sections are the only level-1
+    headings and each part's own headings sit inside its section."""
+    texts = {"procedure": parts["procedure"]["procedure"].strip(),
+             "gates": "```yaml\n" + parts["gates"]["gates"].strip() + "\n```",
+             "audit": parts["audit"]["audit"].strip()}
+    n = len(brief["incidents"])
+    out = [f"**Virtual runbook: {group.get('label')}**", "",
+           f"Built `{name}` from `{brief['id']}`, {n} incident{'' if n == 1 else 's'} ({', '.join(brief['incidents'])})."]
+    for part, label in LABELS:
+        out += ["", f"# {label}", "", _label(part, parts[part], name), "", texts[part]]
+    return "\n".join(out) + "\n"
 
 
 def build(gid: str, brief_name: str | None = None, take: dict | None = None, progress=None) -> dict:

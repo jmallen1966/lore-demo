@@ -405,17 +405,17 @@ Each prompt is that part's full specification.
   inputs: the gates from the same brief, the procedure from the same gates, the audit from the same
   procedure. A part taken over keeps its own id and time (`gates-<time>` was written by the build of that
   time), so the folder shows where each part came from without a separate manifest.
-- **The consolidated runbook** (`virtual-runbook.md`) is joined by code in a fixed order, each part
-  unchanged: a header naming the brief, its incidents and each part (its id, its model, and the build it
-  was taken from), then the procedure, then the audit. The gates are not repeated: the procedure's
-  Constraints section reproduces them.
+- **The consolidated runbook** (`virtual-runbook.md`) is joined by code, each part unchanged: a header
+  naming the build, the brief and its incidents, then three labelled sections in this order, **Procedure**,
+  **Gates** (the YAML as extracted) and **Audit**, each with the part's id, its model and, if it was taken
+  from an earlier build, which one.
 - **Code does plumbing only:** it copies the brief in, runs or copies each part, refuses parts that do not
   fit together (never fixes them), checks the procedure for incident identifiers (shown, never fixed), and
   joins the consolidated runbook. Model replies are cached on their input, so gates extracted again from
   an unchanged brief, prompt and model are the same reply.
 - **On screen: its own tab, Virtual runbook:** pick a saved group and one of its briefs, choose for each
   part to write it new or take it from an earlier build that fits, **Build**, and read any build's
-  consolidated runbook, with the check and the gates YAML. The brief on the Summarize page links to it.
+  consolidated runbook, with the check. The brief on the Summarize page links to it.
 
 ### The bar for a rule
 

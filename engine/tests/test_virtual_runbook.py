@@ -64,8 +64,11 @@ def test_a_build_is_one_folder_with_the_brief_the_parts_and_the_consolidated_run
     full = virtual_runbook.load("G1")
     assert full["name"] == name and full["gates"]["parsed"] == {"group": "A group", "constraints": []}
     md = full["virtual_runbook"]
-    assert md.startswith("# Virtual runbook: A group") and b["id"] in md and "INC0010001, INC0010002" in md
-    assert md.index("## Triage") < md.index("## Appendix A. Why")                  # procedure, then audit
+    assert md.startswith("**Virtual runbook: A group**") and b["id"] in md and "INC0010001, INC0010002" in md
+    heads = [line for line in md.splitlines() if line.startswith("# ")]
+    assert heads == ["# Procedure", "# Gates", "# Audit"]                            # three labelled sections, in order
+    assert md.index("# Procedure") < md.index("## Triage") < md.index("# Gates") < md.index("```yaml\ngroup: A group")
+    assert md.index("# Audit") < md.index("## Appendix A. Why")
     assert full["procedure"]["check"] == {"cited": [], "outside_group": []}
 
 
@@ -77,7 +80,7 @@ def test_parts_can_be_taken_from_an_earlier_build_only_when_they_fit(group):
     again = virtual_runbook.build("G1", take={"gates": first["name"], "procedure": first["name"]})
     assert [k for k, _ in calls[n:]] == ["audit"]                                   # only the audit written new
     assert again["name"] != first["name"] and again["gates"]["id"] == first["gates"]["id"]
-    assert f"taken from {first['name']}" in virtual_runbook.load("G1", again["name"])["virtual_runbook"]
+    assert f"taken from `{first['name']}`" in virtual_runbook.load("G1", again["name"])["virtual_runbook"]
     assert virtual_runbook.names("G1") == [again["name"], first["name"]]           # newest first; the first unchanged
     with pytest.raises(ValueError):                                                 # an audit of another procedure
         virtual_runbook.build("G1", take={"gates": first["name"], "audit": first["name"]})

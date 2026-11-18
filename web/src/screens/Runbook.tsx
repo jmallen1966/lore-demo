@@ -144,8 +144,6 @@ export default function RunbookScreen({ route }: { route: Route }) {
                 {named.length ? <>The procedure names incidents, which it must not: {named.join(", ")}.</> : <>The procedure names no incidents.</>}
               </div>; })()}
             {b.gates?.error && <div className="warn">The gates are not readable YAML: {b.gates.error}</div>}
-            {b.gates && <details><summary className="muted">The gates, as extracted ({b.gates.id})</summary>
-              <pre className="rawtext">{b.gates.gates}</pre></details>}
             <Md text={b.virtual_runbook} />
           </div>}
         </>}
