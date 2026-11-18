@@ -43,12 +43,6 @@ function App() {
           <input placeholder="Passcode" type="password" value={pass} style={{ width: 110 }}
             onChange={(e) => { setPass(e.target.value); localStorage.setItem("lore-passcode", e.target.value); }} />
         )}
-        {status && (
-          <span className="usage" title={`${status.usage.input_tokens.toLocaleString()} input, ${status.usage.output_tokens.toLocaleString()} output tokens`}>
-            {status.model} · {status.store} store · model calls {status.usage.calls.toLocaleString()} / {status.usage.cap.toLocaleString()}
-            {status.usage.reached && <strong style={{ color: "var(--mismatch)" }}> · cap reached, no further calls</strong>}
-          </span>
-        )}
       </header>
       <nav className="tabs">
         {MENU.map(([id, label], i) => (

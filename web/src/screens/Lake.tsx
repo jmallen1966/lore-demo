@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
 
@@ -26,7 +26,33 @@ function nav(prefix: string, key?: string) {
   window.location.hash = "#/lake" + (q.toString() ? "?" + q.toString() : "");
 }
 
+// The file panel on the left: dragged wider or narrower by its edge, or collapsed to a strip. Both are kept in the
+// browser, so the panel opens as it was left.
+const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* not kept */ } } };
+function usePanel() {
+  const [width, setWidth] = useState(() => Number(store.get("lore-lake-width")) || 460);
+  const [collapsed, setCollapsed] = useState(() => store.get("lore-lake-collapsed") === "1");
+  const drag = useRef<{ x: number; w: number } | null>(null);
+  useEffect(() => {
+    const move = (e: MouseEvent) => {
+      if (!drag.current) return;
+      const w = Math.max(240, Math.min(window.innerWidth * 0.8, drag.current.w + e.clientX - drag.current.x));
+      setWidth(w);
+    };
+    const up = () => { if (drag.current) { drag.current = null; document.body.style.cursor = ""; } };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+    return () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
+  }, []);
+  useEffect(() => { store.set("lore-lake-width", String(Math.round(width))); }, [width]);
+  useEffect(() => { store.set("lore-lake-collapsed", collapsed ? "1" : "0"); }, [collapsed]);
+  const start = (e: React.MouseEvent) => { e.preventDefault(); drag.current = { x: e.clientX, w: width }; document.body.style.cursor = "col-resize"; };
+  return { width, collapsed, setCollapsed, start };
+}
+
 export default function LakeScreen({ route }: { route: Route }) {
+  const panel = usePanel();
   const prefix = route.params.get("prefix") || "";
   const key = route.params.get("key") || "";
   const list = useData<Listing>(`/api/lake/list?prefix=${encodeURIComponent(prefix)}`, [prefix]);
@@ -48,7 +74,10 @@ export default function LakeScreen({ route }: { route: Route }) {
       </div>
       <ErrorNote error={list.error} />
       <div className="lake">
-        <div className="lakelist">
+        {panel.collapsed ? <button className="lakestrip" onClick={() => panel.setCollapsed(false)} title="Show the files">»</button> : <>
+        <div className="lakelist" style={{ width: panel.width }}>
+          <div className="lpanelhead"><span className="muted">Files</span>
+            <button className="btn small" onClick={() => panel.setCollapsed(true)} title="Hide the files">«</button></div>
           {prefix && <div className="lrow folder" onClick={() => nav(parts.slice(0, -1).join("/") + (parts.length > 1 ? "/" : ""))}>⬑ ..</div>}
           {(list.data?.files || []).length > 0 && <div className="lrow lhead"><span>Name</span><span className="lsize">Size</span>
             <span className="ldate" title="When the record's data was created">Data date</span><span className="ldate" title="When it was written to the lake">Written</span></div>}
@@ -66,6 +95,8 @@ export default function LakeScreen({ route }: { route: Route }) {
           {list.data && !list.data.folders.length && !list.data.files.length && <div className="muted">Empty.</div>}
           {list.data && <div className="muted lcount">{list.data.folders.length} folders · {list.data.files.length} files</div>}
         </div>
+        <div className="lakegrip" onMouseDown={panel.start} title="Drag to resize" />
+        </>}
         <div className="lakeview">{key ? <Viewer k={key} /> : <div className="muted">Choose a file to view it.</div>}</div>
       </div>
     </>
