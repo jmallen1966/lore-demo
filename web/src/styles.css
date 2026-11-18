@@ -161,7 +161,7 @@ tr.dim td { color: var(--muted); }
 .ovpanel a { display: block; padding: 8px 0; font-size: 14.5px; font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line); }
 .ovpanel li:last-child a { border-bottom: 0; }
 .ovpanel a:hover { text-decoration: underline; }
-.ovproblem { font-family: var(--serif); font-size: 15.5px; line-height: 1.45; color: var(--ink); margin: 10px 0 0; text-wrap: pretty; }
+.ovproblem { font-family: var(--serif); font-size: 22px; line-height: 1.45; color: var(--ink); margin: 10px 0 0; text-wrap: pretty; }
 .ovsec { margin-top: 30px; }
 .ovteaser { padding-top: 16px; border-top: 1px solid var(--line); }
 .ovrowhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }
@@ -175,7 +175,7 @@ tr.dim td { color: var(--muted); }
 @media (max-width: 700px) {
   .ovwithpanel { grid-template-columns: minmax(0, 1fr); }
   .ovpanel { position: static; }
-      .ovproblem { font-size: 13px; }
+      .ovproblem { font-size: 18px; }
 }
 
 /* How it works: the journey as one diagram, with numbered captions beneath */
@@ -192,7 +192,6 @@ tr.dim td { color: var(--muted); }
 .dg-head { fill: var(--muted); }
 .dg-label { font-size: 14px; font-weight: 600; fill: var(--ink); }
 .dg-title { font-size: 13px; font-weight: 700; fill: var(--ink); }
-.dg-n { font-size: 11px; font-weight: 700; fill: var(--accent); }
 .dg-arrowlabel { font-size: 12px; fill: var(--muted); font-style: italic; }
 .dg-accent { font-size: 12px; font-weight: 600; fill: var(--accent); }
 .dg-link { cursor: pointer; }
@@ -201,12 +200,9 @@ tr.dim td { color: var(--muted); }
 .hiwcaps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px 28px; }
 .hiwcaps > li { border-top: 2px solid var(--line); padding-top: 10px; }
 .hiwhead { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.hiwn { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .hiwtags { font-size: 12px; font-style: italic; color: var(--accent); margin: 3px 0 6px 32px; }
 .hiwcaps p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .hiwcaps ul { margin: 0 0 6px; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.hiwsee { font-size: 13px; font-weight: 600; text-decoration: none; }
-.hiwsee:hover { text-decoration: underline; }
 @media (max-width: 700px) { .hiwfig { display: none; } }
 
 /* Architecture: the hub diagram, the blocks explained, the design principles */
@@ -272,3 +268,8 @@ tr.dim td { color: var(--muted); }
 .tabbrand span { font-size: 12.5px; color: var(--muted); font-weight: normal; }
 .ovproblemtop { margin-top: 4px; }
 @media (max-width: 900px) { .tabbrand span { display: none; } }
+.dg-bracket { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.dg-stepdot { fill: var(--accent); }
+.dg-stepnum { font-size: 11px; font-weight: 700; fill: #fff; }
+.dg-steplabel { font-size: 13px; font-weight: 700; fill: var(--accent); }
+.dg-person circle, .dg-person path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
