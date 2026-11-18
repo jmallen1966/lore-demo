@@ -30,9 +30,9 @@ const USES: Item[] = [
 
 const MEASURES: Item[] = [
   { title: "Faster recovery", text: "Repeat incidents fixed sooner, starting from a proven playbook." },
-  { title: "AI proven on real incidents", text: "Its actions are checked against what your team really did." },
-  { title: "AI you can trust", text: "Guardrails block the moves your team would never make." },
-  { title: "More automation, safely", text: "As the AI proves itself, it handles more of each incident." },
+  { title: "AI assistants proven on real incidents", text: "Their actions are checked against what your team really did." },
+  { title: "AI assistants you can trust", text: "Guardrails block the moves your team would never make." },
+  { title: "More automation, safely", text: "As an AI assistant proves itself, it handles more of each incident." },
   { title: "Know-how captured", text: "More kinds of incident with an approved playbook, fewer rules living only in people's heads." },
 ];
 

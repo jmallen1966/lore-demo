@@ -262,3 +262,24 @@ tr.dim td { color: var(--muted); }
 .arprinciples strong { font-size: 15px; }
 .arprinciples p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
 @media (max-width: 560px) { .arblocks > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* AI and agents: the AI inside Lore, then the team's AI assistants and the path of a proposed step */
+.ailead { font-size: 15px; line-height: 1.55; max-width: 72ch; margin: 0 0 14px; }
+.aijobs { border-collapse: collapse; width: 100%; max-width: 980px; font-size: 14px; }
+.aijobs caption { text-align: left; font-weight: 700; font-size: 15px; padding-bottom: 6px; }
+.aijobs th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border-bottom: 1px solid var(--ink); padding: 6px 10px 6px 0; }
+.aijobs td { border-bottom: 1px solid var(--line); padding: 8px 14px 8px 0; vertical-align: top; line-height: 1.45; }
+.aijobs td:first-child { font-weight: 600; width: 38%; }
+.aijobs td:last-child { color: var(--muted); }
+.ainote { font-size: 13.5px; color: var(--muted); margin: 10px 0 0; max-width: 72ch; }
+.aitag { display: inline; margin-left: 8px; text-transform: none; letter-spacing: 0; }
+.aisvg { min-width: 760px; max-width: 1000px; }
+.ai-blocked { fill: none; stroke: var(--mismatch); stroke-width: 1.6; stroke-dasharray: 6 4; }
+.ai-blockhead { fill: var(--mismatch); }
+.ai-blockedlabel { font-size: 12px; font-style: italic; fill: var(--mismatch); }
+.aikeeps { margin: 16px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px 28px; }
+.aikeeps dt { font-weight: 700; font-size: 15px; }
+.aikeeps dd { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.aitrust { margin-top: 22px; border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; max-width: 72ch; }
+.aitrust p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
+@media (max-width: 560px) { .aijobs td:first-child { width: auto; } }
