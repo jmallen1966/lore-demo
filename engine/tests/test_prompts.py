@@ -32,7 +32,7 @@ def test_the_summarize_prompts_carry_no_words_from_the_test_incidents_or_product
 
 
 def test_the_virtual_runbook_prompt_carries_no_words_from_the_test_incidents():
-    from lore import runbook
-    text = runbook.prompt("write") + runbook.prompt("audit")
+    from lore import audit, procedure
+    text = procedure.prompt() + audit.prompt()
     hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)]
     assert hits == []

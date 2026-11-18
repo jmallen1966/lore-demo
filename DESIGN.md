@@ -84,7 +84,7 @@ works from the lake.
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
 | Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
 | Incident summary | `incidents/<number>/summary.json` | The first pass: the incident's summary as structured prose |
-| Incident groups | `groups/<name>-<id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `brief.json` (the second pass: the brief for the runbook writer), with every earlier brief kept as `brief.v<n>.json`. `runbook.json` (the virtual runbook), with every earlier version kept as `runbook.v<n>.json`. Later steps add theirs here (the comparison with the written runbook, the review) |
+| Incident groups | `groups/<name>-<id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `briefs/brief-<time>.json` (the second pass: the briefs, one file each, the newest being the latest); `virtual-runbooks/virtual-runbook-<time>/` (one folder per virtual runbook build: the brief it used, its three parts and the consolidated runbook). Later steps add theirs here (the comparison with the written runbook, the review) |
 
 1. **Pull, fingerprint, link and summarize, one step (code, and model calls per ticket).**
    - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
@@ -203,8 +203,8 @@ works from the lake.
      model never reads the runbook itself in this step.
    - **Stored in the lake:** each incident's `summary.json` in its folder (the summary, the model, the
      prompt version, and a stamp of its records so it is redone only when they change); the brief in its
-     group's folder (`groups/<name>-<id>/brief.json`, earlier ones as `brief.v<n>.json`), naming the
-     incidents it covers and the summary stamps it was written from.
+     group's folder (`groups/<name>-<id>/briefs/brief-<time>.json`, one file per brief, the newest being
+     the latest), naming the incidents it covers and the summary stamps it was written from.
 
 **The graph index (FalkorDB).** Searching incidents by how they started runs on FalkorDB (lore-coldstart's
 graph and vector store, port 6380). **The lake stays the record of truth; the graph is an index built
@@ -366,8 +366,9 @@ runbook and the audit are model passes alone, with no code-computed counts, orde
 
 ### The virtual runbook
 
-The team's procedure **as practised** for one saved incident group, as three artifacts, each one model
-pass (Opus) run in this order. Each prompt is that artifact's full specification.
+The team's procedure **as practised** for one saved incident group, built from one of its briefs in
+three parts, each one model pass (Opus) run in this order, and joined into one consolidated runbook.
+Each prompt is that part's full specification.
 
 1. **The gates** (`engine/lore/prompts/gates/extract.md`). From the brief: the constraints responders
    hold to, as YAML. A constraint is a **never** or an **approval** (an action allowed only with a recorded
@@ -376,8 +377,8 @@ pass (Opus) run in this order. Each prompt is that artifact's full specification
    do Y instead"), is a **decline** for that path, not a constraint. Every constraint is a `candidate`
    until a person approves it. The YAML also lists conflicts (a constrained action performed against its
    constraint) and gaps.
-2. **The runbook** (`engine/lore/prompts/runbook/write.md`). From the brief and the group's current
-   gates: the procedure for a responder paged into a live incident to read top to bottom and act on.
+2. **The procedure** (`engine/lore/prompts/procedure/write.md`). From the brief and the gates: what a
+   responder paged into a live incident reads top to bottom and acts on.
    - **Layout:** a version line (group, brief version and incident count, gates version, runbook
      version), then when it applies; constraints (the gates reproduced word for word, marked "not yet
      approved" until they are); roles; severity and communication; before you start; triage; decide; act
@@ -389,21 +390,32 @@ pass (Opus) run in this order. Each prompt is that artifact's full specification
      stated in that incident, or "actor not recorded". Provenance lives in tags and the not-recorded
      list, never inside an instruction.
    - **No people's names, dates, clock times of past events or incident identifiers.**
-3. **The audit** (`engine/lore/prompts/runbook/audit.md`). From the brief, the gates and the runbook as
-   stored: it reports and corrects nothing. A. why, for every step, branch, decline and constraint;
+3. **The audit** (`engine/lore/prompts/audit/audit.md`). From the brief, the gates and the procedure: it
+   reports and corrects nothing. A. why, for every step, branch, decline and constraint;
    B. written procedures referred to, and whether they were followed; C. open questions by who can answer,
    naming people (the interview agenda, and the only place names appear); D. coverage, and the gaps no
    one could close by being asked; E. every place the runbook or the gates do not match the records or
    each other.
 
-- **Code does plumbing only:** it hands each pass its inputs as stored, checks the runbook for incident
-  identifiers (shown, never fixed), and stores each output. Building again from unchanged inputs, prompt
-  and model returns the stored one.
-- **Stored in the group's folder:** `gates.json`, `runbook.json` and `audit.json`, every earlier version
-  kept as `<name>.v<n>.json`.
-- **On screen: its own tab, Virtual runbook,** built on saved groups: a dropdown with each group's brief and
-  runbook status, a **Build** button, the stage while it runs, and the runbook with its header and the
-  check. The brief on the Summarize page links to it. The gates and the audit have no screen yet.
+- **Each build is a folder of its own,** named by when it was built and never changed afterwards:
+  `groups/<group>/virtual-runbooks/virtual-runbook-<time>/` holding `brief.json` (a copy of the brief
+  used), `gates.json`, `procedure.json`, `audit.json` and `virtual-runbook.md`. No version numbers: the
+  newest folder is the latest.
+- **A part can be written new or taken from an earlier build,** only where it was built from the same
+  inputs: the gates from the same brief, the procedure from the same gates, the audit from the same
+  procedure. A part taken over keeps its own id and time (`gates-<time>` was written by the build of that
+  time), so the folder shows where each part came from without a separate manifest.
+- **The consolidated runbook** (`virtual-runbook.md`) is joined by code in a fixed order, each part
+  unchanged: a header naming the brief, its incidents and each part (its id, its model, and the build it
+  was taken from), then the procedure, then the audit. The gates are not repeated: the procedure's
+  Constraints section reproduces them.
+- **Code does plumbing only:** it copies the brief in, runs or copies each part, refuses parts that do not
+  fit together (never fixes them), checks the procedure for incident identifiers (shown, never fixed), and
+  joins the consolidated runbook. Model replies are cached on their input, so gates extracted again from
+  an unchanged brief, prompt and model are the same reply.
+- **On screen: its own tab, Virtual runbook:** pick a saved group and one of its briefs, choose for each
+  part to write it new or take it from an earlier build that fits, **Build**, and read any build's
+  consolidated runbook, with the check and the gates YAML. The brief on the Summarize page links to it.
 
 ### The bar for a rule
 
@@ -432,12 +444,12 @@ Decided by testing each stage's alternatives on the same input (`docs/review/vir
 | Group label | Claude Haiku 5.5 | 1 per group, cached | A label and a sentence |
 | Incident summary | Claude Sonnet 5.5 | 1 per incident | Opus was only slightly better, and this cost grows with every incident |
 | Group brief | Claude Opus 5.5 | 1 per group | Opus carried facts a Sonnet brief dropped |
-| Gates | Claude Opus 5.5 | 1 per brief | Followed the prompt's format more closely than Sonnet on the same brief, for a few cents more |
-| Virtual runbook: write | Claude Opus 5.5 | 1 per build | The faults that reach a responder come from the writer; Opus fixed them |
-| Virtual runbook: audit | Claude Opus 5.5 | 1 per build | The user's choice when the audit became its own pass |
+| Gates | Claude Opus 5.5 | 1 per build | Followed the prompt's format more closely than Sonnet on the same brief, for a few cents more |
+| Procedure | Claude Opus 5.5 | 1 per build | The faults that reach a responder come from the writer; Opus fixed them |
+| Audit | Claude Opus 5.5 | 1 per build | The user's choice when the audit became its own pass |
 
 Each is a setting (`LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`,
-`LORE_GATES_MODEL`, `LORE_RUNBOOK_MODEL`, `LORE_RUNBOOK_AUDIT_MODEL`). Every model reply is cached on its input, so a rebuild
+`LORE_GATES_MODEL`, `LORE_PROCEDURE_MODEL`, `LORE_AUDIT_MODEL`). Every model reply is cached on its input, so a rebuild
 from unchanged input costs nothing.
 
 ## Gaps in the demo data, for when it is enriched

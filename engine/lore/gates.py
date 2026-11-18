@@ -1,24 +1,20 @@
 """The gates (DESIGN.md, "The virtual runbook"): the constraints, declines, conflicts and gaps for one saved group,
-extracted in one model pass from the group's brief. They run before the runbook, which reads them.
+extracted in one model pass from a brief. The first part of a virtual runbook build; the procedure reads them.
 
-Code does plumbing only: it hands the model the brief, checks that the reply is YAML (shown, never fixed), and
-stores it in the group's folder. Every constraint is a candidate until a person approves it.
+Code does plumbing only: it hands the model the brief and checks that the reply is YAML (shown, never fixed).
+Every constraint is a candidate until a person approves it. Storage is the build folder's (virtual_runbook.py).
 """
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
-from . import config, incident_types, llm, summarize
-from .sources import lake
+from . import config, llm, summarize
 
 PROMPT = Path(__file__).resolve().parent / "prompts" / "gates" / "extract.md"
-GATES = "gates.json"          # in the group's folder; every earlier version kept as gates.v<n>.json
 
 
 def model() -> str:
@@ -30,10 +26,6 @@ def model() -> str:
 
 def prompt() -> str:
     return PROMPT.read_text()
-
-
-def _hash(*parts: str) -> str:
-    return hashlib.sha256("\n\x00".join(parts).encode()).hexdigest()[:12]
 
 
 def _call(system: str, task: str) -> str:
@@ -57,40 +49,11 @@ def parse(text: str) -> tuple[dict | None, str | None]:
     return (data, None) if isinstance(data, dict) else (None, "the reply is not a YAML mapping")
 
 
-def current(gid: str) -> dict | None:
-    """The group's current gates."""
-    try:
-        body = lake.get(incident_types.key(gid, GATES))
-    except ValueError:   # no such saved group
-        return None
-    return json.loads(body) if body else None
-
-
-def build(gid: str, progress=None) -> dict:
-    """Extract the group's gates from its brief, and store them. An unchanged brief, prompt and model returns the
-    stored gates."""
-    group = incident_types.saved(gid)
-    if group is None:
-        raise ValueError(f"no saved group {gid}")
-    brief = summarize.brief(gid)
-    if brief is None:
-        raise ValueError("this group has no brief yet; summarize it first")
-    stamp = _hash(str(brief.get("version")), brief["brief"], prompt(), model())
-    have = current(gid)
-    if have and have.get("stamp") == stamp:
-        return {**have, "reused": True}
-    task = (f"\n\nTHE GROUP: {group.get('label')}. Brief version: {brief.get('version')}."
-            "\n\nTHE BRIEF:\n" + brief["brief"])
-    if progress:
-        progress("extracting the gates")
+def write(group: dict, brief: dict, name: str) -> dict:
+    """Extract the gates from the brief. `name` is this part's id (gates-<time>)."""
+    task = f"\n\nTHE GROUP: {group.get('label')}. The brief: {brief['id']}.\n\nTHE BRIEF:\n" + brief["brief"]
     text = _call("You extract the constraints a team holds to, saying only what the brief shows.", prompt() + task)
     data, error = parse(text)
-    rec = {"group": gid, "name": group.get("name"), "label": group.get("label"), "incidents": brief["incidents"],
-           "brief_version": brief.get("version"), "gates": text.strip() + "\n", "parsed": data, "error": error,
-           "model": model(), "prompt": _hash(prompt()), "stamp": stamp,
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "version": (have or {}).get("version", 0) + 1}
-    body = json.dumps(rec, indent=1) + "\n"
-    lake.put(incident_types.key(gid, f"gates.v{rec['version']}.json"), body)
-    lake.put(incident_types.key(gid, GATES), body)
-    return rec
+    return {"id": name, "brief": brief["id"], "gates": text.strip() + "\n", "parsed": data, "error": error,
+            "model": model(), "prompt": llm.stable_hash(prompt())[:12],
+            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}

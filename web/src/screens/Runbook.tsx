@@ -4,34 +4,51 @@ import { ErrorNote } from "../components";
 import type { Route } from "../main";
 import { Md } from "./Types";
 
-// The virtual runbook (DESIGN.md, "The virtual runbook"): pick a saved group, build its runbook from its brief
-// and its gate list, read it with its header and the check that it names no incident.
+// The virtual runbook (DESIGN.md, "The virtual runbook"): pick a saved group and one of its briefs, build the three
+// parts (gates, procedure, audit) into a new folder, each written new or taken from an earlier build built from the
+// same inputs, and read the consolidated runbook.
 
-type GroupRow = { id: string; name: string; label: string; count: number; selected: string[];
-  brief: { version: number; made_at: string; incidents: string[] } | null;
-  runbook: { version: number; made_at: string; brief_version: number } | null };
-type Check = { cited: string[]; outside_group: string[]; not_cited: string[] };
-type Runbook = { group: string; name: string; label: string; incidents: string[]; brief_version: number; runbook: string;
-  check: Check; model: string; models?: { write: string; audit?: string }; made_at: string; version: number };
+type GroupRow = { id: string; name: string; label: string; count: number; briefs: string[]; builds: string[] };
+type Check = { cited: string[]; outside_group: string[] };
+type PartInfo = { id?: string; brief?: string; gates?: string; procedure?: string; model?: string; made_at?: string;
+  check?: Check; error?: string | null };
+type BuildSummary = { name: string; brief: string | null; gates: PartInfo; procedure: PartInfo; audit: PartInfo };
+type BuildFull = { name: string; brief: { id: string; incidents: string[] } | null;
+  gates: { id: string; gates: string; error: string | null } | null;
+  procedure: { id: string; check: Check } | null; audit: { id: string } | null; virtual_runbook: string };
 type Job = { running: boolean; group: string | null; stage: string | null; error: string | null;
-  result: { version: number; reused: boolean; check: Check } | null };
-type Data = { groups: GroupRow[]; job: Job; model: string; runbook: Runbook | null };
+  result: { name: string } | null };
+type Data = { groups: GroupRow[]; job: Job; builds: BuildSummary[]; build: BuildFull | null };
 
-const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
+// The builds a part can be taken from: those whose part was built from what is chosen above it, one per part.
+function sources(builds: BuildSummary[], part: "gates" | "procedure" | "audit", fits: (p: PartInfo) => boolean) {
+  const seen = new Set<string>();
+  return builds.filter((b) => {
+    const p = b[part];
+    if (!p.id || !fits(p) || seen.has(p.id)) return false;
+    seen.add(p.id);
+    return true;
+  });
+}
 
 export default function RunbookScreen({ route }: { route: Route }) {
   const [gid, setGid] = useState(route.params.get("group") || "");
+  const [view, setView] = useState("");            // the build shown; "" is the newest
+  const [brief, setBrief] = useState("");          // "" is the newest
+  const [take, setTake] = useState({ gates: "", procedure: "", audit: "" });   // "" writes the part new
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<unknown>(null);
-  const cur = useRef(gid);
+  const cur = useRef({ gid, view });
   const load = async () => {
-    const id = cur.current;
+    const { gid: id, view: v } = cur.current;
     try {
-      const d = await get<Data>(`/api/runbook${id ? `?group=${encodeURIComponent(id)}` : ""}`);
-      if (id === cur.current) setData(d);
+      const q = id ? `?group=${encodeURIComponent(id)}${v ? `&build=${encodeURIComponent(v)}` : ""}` : "";
+      const d = await get<Data>(`/api/runbook${q}`);
+      if (id === cur.current.gid && v === cur.current.view) setData(d);
     } catch (e) { setErr(e); }
   };
-  useEffect(() => { cur.current = gid; load(); }, [gid]);
+  useEffect(() => { cur.current = { gid, view }; load(); }, [gid, view]);
+  useEffect(() => { setView(""); setBrief(""); setTake({ gates: "", procedure: "", audit: "" }); }, [gid]);
   useEffect(() => {
     if (!data?.job.running) return;
     const t = setInterval(load, 3000);
@@ -40,21 +57,43 @@ export default function RunbookScreen({ route }: { route: Route }) {
   }, [data?.job.running]);
 
   const g = data?.groups.find((x) => x.id === gid);
-  const rb = data?.runbook;
+  const builds = data?.builds || [];
+  const b = data?.build;
   const job = data?.job;
   const mine = !!(job && job.group === gid);
+  const chosenBrief = brief || g?.briefs[0] || "";
+  const gatesFrom = sources(builds, "gates", (p) => p.brief === chosenBrief);
+  const gatesId = take.gates ? builds.find((x) => x.name === take.gates)?.gates.id : undefined;
+  const procFrom = gatesId ? sources(builds, "procedure", (p) => p.gates === gatesId) : [];
+  const procId = take.procedure ? builds.find((x) => x.name === take.procedure)?.procedure.id : undefined;
+  const auditFrom = procId ? sources(builds, "audit", (p) => p.procedure === procId) : [];
+  const pick = (part: "gates" | "procedure" | "audit", v: string) => setTake((t) =>
+    part === "gates" ? { gates: v, procedure: "", audit: "" } : part === "procedure" ? { ...t, procedure: v, audit: "" }
+      : { ...t, audit: v });
   const build = async () => {
     setErr(null);
-    try { await post(`/api/runbook/${encodeURIComponent(gid)}/build`); await load(); } catch (e) { setErr(e); }
+    try {
+      await post(`/api/runbook/${encodeURIComponent(gid)}/build`, { brief: chosenBrief || null, gates: take.gates || null,
+        procedure: take.procedure || null, audit: take.audit || null });
+      setView("");
+      await load();
+    } catch (e) { setErr(e); }
   };
+  const partSelect = (part: "gates" | "procedure" | "audit", from: BuildSummary[]) => (
+    <label className="inline">{part[0].toUpperCase() + part.slice(1)}{" "}
+      <select value={take[part]} disabled={!from.length} onChange={(e) => pick(part, e.target.value)}>
+        <option value="">write new</option>
+        {from.map((x) => <option key={x.name} value={x.name}>take {x[part].id}</option>)}
+      </select>
+    </label>);
 
   return (
     <>
       <h1>Virtual runbook</h1>
-      <p className="lede compact">The team's procedure as practised for one saved group of incidents, written by a model from
-        the group's brief: every step and branch with the incidents that did it, declined it or never mentioned it, and
-        nothing the brief does not show. It is the base for comparing with the written runbook and for the people who
-        did the work to review.</p>
+      <p className="lede compact">The team's procedure as practised for one saved group of incidents, built from one of the
+        group's briefs in three parts, each written by a model: the gates (what responders may not do, or only with
+        approval), the procedure a responder follows, and an audit of both against the records with the questions for the
+        people who did the work. Each build is kept in its own folder.</p>
       <ErrorNote error={err} />
 
       {!data ? <p className="muted">Loading…</p> : data.groups.length === 0
@@ -63,38 +102,51 @@ export default function RunbookScreen({ route }: { route: Route }) {
           <select className="groupsel" value={gid} onChange={(e) => setGid(e.target.value)}>
             <option value="">Choose a saved group…</option>
             {data.groups.map((x) => <option key={x.id} value={x.id}>
-              {x.label} ({x.count}){!x.brief ? " · no brief yet" : x.runbook ? ` · runbook v${x.runbook.version}` : " · no runbook yet"}
+              {x.label} ({x.count}){!x.briefs.length ? " · no brief yet"
+                : ` · ${x.builds.length} build${x.builds.length === 1 ? "" : "s"}`}
             </option>)}
           </select>
+          {g && <span className="muted">Saved as <a href={`#/lake?prefix=${encodeURIComponent(`groups/${g.name}/`)}`}>{g.name}</a></span>}
         </div>
-        {g && <>
+        {g && !g.briefs.length && <p className="muted">This group has no brief yet. Summarize it on the <a href="#/types">Summarize</a> page.</p>}
+        {g && g.briefs.length > 0 && <>
           <div className="controls">
-            <span className="muted">Saved as <a href={`#/lake?prefix=${encodeURIComponent(`groups/${g.name}/`)}`}>{g.name}</a></span>
-            <button className="btn primary" disabled={!g.brief || !!job?.running} onClick={build}
-              title={g.brief ? "Write the virtual runbook from the group's brief" : "Summarize the group first"}>
-              {g.runbook ? "Build again" : "Build the virtual runbook"}</button>
+            <label className="inline">Brief{" "}
+              <select value={chosenBrief} onChange={(e) => { setBrief(e.target.value); pick("gates", ""); }}>
+                {g.briefs.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            {partSelect("gates", gatesFrom)}
+            {partSelect("procedure", procFrom)}
+            {partSelect("audit", auditFrom)}
+            <button className="btn primary" disabled={!!job?.running} onClick={build}
+              title="Build a new virtual runbook: each part written new or taken from the build chosen">Build</button>
+          </div>
+          <div className="controls">
             {mine && job?.running && <span className="notice inline">{job.stage ? job.stage[0].toUpperCase() + job.stage.slice(1) : "Starting"}… this takes a few minutes</span>}
-            {!mine && job?.running && <span className="muted">another group's runbook is being written</span>}
-            {mine && !job?.running && job?.result?.reused && <span className="muted">Nothing changed since the last build; showing it.</span>}
+            {!mine && job?.running && <span className="muted">another group's runbook is being built</span>}
             {mine && job?.error && <span className="warn">{job.error}</span>}
           </div>
-          {!g.brief && <p className="muted">This group has no brief yet. Summarize it on the <a href="#/types">Summarize</a> page.</p>}
-          {g.brief && !rb && !job?.running && <p className="muted">No runbook yet for this group.</p>}
-          {rb && <div className="brief">
-            <h3>{rb.label}</h3>
-            <div className="muted">
-              Built from the brief (version {rb.brief_version}) of {rb.incidents.length} incident{rb.incidents.length === 1 ? "" : "s"}
-              {" "}({rb.incidents.join(", ")}) · written {when(rb.made_at)} by {rb.models?.audit && rb.models.audit !== rb.models.write
-                ? <>{rb.models.write}, audited by {rb.models.audit}</> : rb.model} · version {rb.version}
-              {g.brief && g.brief.version !== rb.brief_version && <span className="warn"> · the brief is now version {g.brief.version}; build again</span>}
-            </div>
-            {rb.incidents.length === 1 && <div className="warn">Written from one incident. This is one incident's path, not a
-              procedure seen across incidents.</div>}
-            {(() => { const named = [...rb.check.cited, ...rb.check.outside_group];
+          {!builds.length && !job?.running && <p className="muted">No virtual runbook yet for this group.</p>}
+          {builds.length > 0 && <div className="controls">
+            <label className="inline">Showing{" "}
+              <select value={view || b?.name || ""} onChange={(e) => setView(e.target.value)}>
+                {builds.map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
+              </select>
+            </label>
+            {b && <a href={`#/lake?prefix=${encodeURIComponent(`groups/${g.name}/virtual-runbooks/${b.name}/`)}`}>its folder</a>}
+          </div>}
+          {b && <div className="brief">
+            {b.brief && b.brief.incidents.length === 1 && <div className="warn">Written from one incident. This is one
+              incident's path, not a procedure seen across incidents.</div>}
+            {b.procedure && (() => { const named = [...b.procedure.check.cited, ...b.procedure.check.outside_group];
               return <div className={named.length ? "warn" : "muted"}>
-                {named.length ? <>Names incidents, which a runbook must not: {named.join(", ")}.</> : <>Names no incidents.</>}
+                {named.length ? <>The procedure names incidents, which it must not: {named.join(", ")}.</> : <>The procedure names no incidents.</>}
               </div>; })()}
-            <Md text={rb.runbook} />
+            {b.gates?.error && <div className="warn">The gates are not readable YAML: {b.gates.error}</div>}
+            {b.gates && <details><summary className="muted">The gates, as extracted ({b.gates.id})</summary>
+              <pre className="rawtext">{b.gates.gates}</pre></details>}
+            <Md text={b.virtual_runbook} />
           </div>}
         </>}
       </>}

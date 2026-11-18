@@ -24,7 +24,7 @@ chmod 600 .env
 | --- | --- | --- |
 | `LORE_ANTHROPIC_API_KEY` | (required) | The Anthropic API key the demo uses. If unset, `ANTHROPIC_API_KEY` is used. Never printed or logged. |
 | `ANTHROPIC_API_KEY` | | Fallback key. |
-| `LORE_MODEL` | `claude-sonnet-5-5` | Default model for calls that do not set their own. Each stage's model is in DESIGN.md ("Which model does what") and overridable with `LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`, `LORE_GATES_MODEL`, `LORE_RUNBOOK_MODEL` and `LORE_RUNBOOK_AUDIT_MODEL`. |
+| `LORE_MODEL` | `claude-sonnet-5-5` | Default model for calls that do not set their own. Each stage's model is in DESIGN.md ("Which model does what") and overridable with `LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`, `LORE_GATES_MODEL`, `LORE_PROCEDURE_MODEL` and `LORE_AUDIT_MODEL`. |
 | `LORE_EFFORT` | `medium` | Default reasoning effort. Part of the cache key. |
 | `LORE_MAX_MODEL_CALLS` | `4000` | Hard cap on model calls, counted across every process. When reached, the interface says so and no further calls are made. |
 | `LORE_CONCURRENCY` | `6` | Model calls in parallel. |
@@ -99,7 +99,7 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 
 ```
 engine/lore/store/     record store interface, local and S3 lake stores
-engine/lore/           ingest, incident_types (groups), summarize (summaries, brief), gates, runbook, audit
+engine/lore/           ingest, incident_types (groups), summarize (summaries, briefs), virtual_runbook (gates, procedure, audit)
 engine/lore/sources/   the lake and the faux tool sources
 engine/lore/prompts/   the prompts, as Markdown
 engine/lore/api/       FastAPI app

@@ -20,7 +20,7 @@ type Data = { threshold: number; groups: Group[]; saved: number; incidents: Reco
 const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
 type Brief = { group: string; label: string | null; incidents: string[]; brief: string; batches: number; model: string;
-  made_at: string; version: number };
+  made_at: string; id: string };
 type SumJob = { running: boolean; group: string | null; stage: string | null; error: string | null;
   result: { summarized: string[]; reused: string[]; batches: number } | null };
 
@@ -243,7 +243,7 @@ export default function TypesScreen() {
             <h3>Brief for the runbook writer</h3>
             <div className="muted">{sum.brief.label} · {sum.brief.incidents.length} incident{sum.brief.incidents.length === 1 ? "" : "s"}
               ({sum.brief.incidents.join(", ")}) · written {when(sum.brief.made_at)} by {sum.brief.model}
-              {sum.brief.batches > 1 && <> in {sum.brief.batches} batches, merged</>} · version {sum.brief.version}</div>
+              {sum.brief.batches > 1 && <> in {sum.brief.batches} batches, merged</>} · {sum.brief.id}</div>
             <div><a href={`#/runbook?group=${encodeURIComponent(sum.brief.group)}`}>Build the virtual runbook →</a></div>
             <Md text={sum.brief.brief} />
           </div>}

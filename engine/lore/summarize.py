@@ -17,7 +17,7 @@ from . import config, incident_types, ingest, llm
 from .sources import lake
 
 PROMPTS = Path(__file__).resolve().parent / "prompts" / "summarize"
-BRIEF = "brief.json"               # in the group's folder; every earlier brief kept as brief.v<n>.json
+BRIEFS = "briefs/"                 # in the group's folder: one brief-<time>.json per brief; the newest is the latest
 TEXT_SCHEMA = {"type": "object", "additionalProperties": False,
                "properties": {"text": {"type": "string"}}, "required": ["text"]}
 # Each record kind, as the prompts name it, and the file it is kept in. Never a product name in a prompt.
@@ -138,9 +138,29 @@ def write_brief(summaries: list[dict], progress=None) -> tuple[str, int]:
     return merged, len(batches)
 
 
-def brief(gid: str) -> dict | None:
-    """The group's current brief, kept in its folder."""
-    body = lake.get(incident_types.key(gid, BRIEF))
+def stamp_now() -> str:
+    """A UTC time for naming what a build makes: compact, sortable and safe in a key."""
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def brief_names(gid: str) -> list[str]:
+    """The group's briefs by name (brief-<time>), newest first."""
+    try:
+        pfx = incident_types.key(gid, BRIEFS)
+    except ValueError:   # no such saved group
+        return []
+    return sorted((k[len(pfx):-len(".json")] for k in lake.keys(pfx) if k.endswith(".json") and "/" not in k[len(pfx):]),
+                  reverse=True)
+
+
+def brief(gid: str, name: str | None = None) -> dict | None:
+    """One of the group's briefs by name, or the newest."""
+    names = brief_names(gid)
+    if name is None:
+        name = names[0] if names else None
+    if name is None or name not in names:
+        return None
+    body = lake.get(incident_types.key(gid, f"{BRIEFS}{name}.json"))
     return json.loads(body) if body else None
 
 
@@ -161,15 +181,13 @@ def run(group: dict, progress=None) -> dict:
     if progress:
         progress("writing the brief")
     text, batches = write_brief(sums, progress)
-    prev = brief(group["id"])
-    rec = {"group": group["id"], "label": group.get("label"), "incidents": numbers, "brief": text,
+    name, taken = f"brief-{stamp_now()}", set(brief_names(group["id"]))
+    name = next(n for n in [name] + [f"{name}-{i}" for i in range(2, 100)] if n not in taken)
+    rec = {"id": name, "group": group["id"], "label": group.get("label"), "incidents": numbers, "brief": text,
            "batches": batches, "model": brief_model(), "summary_model": model(),
            "prompts": {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")},
            "summaries": {s["incident"]: s["stamp"] for s in sums},
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "version": (prev or {}).get("version", 0) + 1}
-    body = json.dumps(rec, indent=1) + "\n"
-    lake.put(incident_types.key(group["id"], f"brief.v{rec['version']}.json"), body)
-    lake.put(incident_types.key(group["id"], BRIEF), body)
-    return {"brief_version": rec["version"], "summarized": [s["incident"] for s in sums if not s.get("reused")],
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(incident_types.key(group["id"], f"{BRIEFS}{name}.json"), json.dumps(rec, indent=1) + "\n")
+    return {"brief": name, "summarized": [s["incident"] for s in sums if not s.get("reused")],
             "reused": [s["incident"] for s in sums if s.get("reused")], "batches": batches}

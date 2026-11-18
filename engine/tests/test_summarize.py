@@ -50,13 +50,16 @@ def test_summaries_are_stored_and_reused_until_the_records_change(pulled):
     r = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
     assert r["summarized"] == ["INC0010002"] and r["reused"] == ["INC0010001"] and r["batches"] == 1
     assert summarize.summary("INC0010001")["summary"].startswith("incident text")
-    assert summarize.brief("G1")["incidents"] == ["INC0010001", "INC0010002"] and lake.get("groups/test-group-G1/brief.v1.json")
+    first = summarize.brief("G1")
+    assert first["incidents"] == ["INC0010001", "INC0010002"] and r["brief"] == first["id"]
+    assert lake.get(f"groups/test-group-G1/briefs/{first['id']}.json") and first["id"].startswith("brief-")
     n = len(calls)
     r2 = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
     assert r2["reused"] == ["INC0010001", "INC0010002"] and len(calls) == n + 1   # only the brief again
-    assert summarize.brief("G1")["version"] == 2 and lake.get("groups/test-group-G1/brief.v2.json")
+    assert summarize.brief_names("G1") == [r2["brief"], first["id"]]               # newest first, both kept
+    assert summarize.brief("G1")["id"] == r2["brief"] and summarize.brief("G1", first["id"]) == first
     summarize.run({"id": "G2", "label": "M", "selected": ["INC0010003"]})            # another group: its own brief
-    assert summarize.brief("G2")["incidents"] == ["INC0010003"] and summarize.brief("G1")["version"] == 2
+    assert summarize.brief("G2")["incidents"] == ["INC0010003"] and len(summarize.brief_names("G1")) == 2
 
 
 def test_a_large_group_is_briefed_in_batches_then_merged(pulled, monkeypatch):
