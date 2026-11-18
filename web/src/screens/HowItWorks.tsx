@@ -9,16 +9,16 @@ import { WithLearnMore } from "./Explain";
 type Step = { n: number; name: string; person?: boolean; makes: string; makesIcons: LucideIcon[]; does: string; passes: string };
 
 export const STEPS: Step[] = [
-  { n: 1, name: "Reconstruct", passes: "A summary of each incident, to Correlate.", makes: "A comprehensive summary of each incident", makesIcons: [FileText],
-    does: "Starts from each ticket and follows its links across your tools to the matching alert, on-call call-out and chat, then writes one summary of what happened and how it started." },
-  { n: 2, name: "Correlate", passes: "The consolidated brief, to Synthesize.", person: true, makes: "A consolidated brief of similar incidents", makesIcons: [Files],
-    does: "Finds incidents that started the same way, using a similarity search. Once a person confirms the group, Lore writes one brief of what the incidents share and where they differ." },
-  { n: 3, name: "Synthesize", passes: "The guardrails and the playbook, to Validate.", makes: "Guardrails and a playbook", makesIcons: [ShieldCheck, ListChecks],
-    does: "From the brief, Lore first draws out the rules your team follows but never wrote down: what never to do, and what needs approval first. Then it writes the playbook within them: what to check, and what to do for each cause." },
-  { n: 4, name: "Validate", passes: "The expert-validated virtual runbook, ready for your team to use.", person: true, makes: "An expert-validated virtual runbook", makesIcons: [FileCheck],
-    does: "Checks every line of the guardrails and playbook against the records and lists the gaps as questions. An expert who handled the incidents answers them, adding the tribal knowledge the records never held, and confirms each part." },
+  { n: 1, name: "Reconstruct", passes: "A summary of each incident, with how it started, to Correlate.", makes: "A comprehensive summary of each incident", makesIcons: [FileText],
+    does: "Lore starts from each ticket in your service desk and follows its links across your tools: the monitoring alert that fired, the on-call call-outs, and the chat where the team worked the problem. It reads them together and writes one summary of the incident: what happened, what the team checked and did, and how it ended. It also notes how the incident started, the fingerprint the next step uses to find similar ones." },
+  { n: 2, name: "Correlate", passes: "The group's consolidated brief, to Synthesize.", person: true, makes: "A consolidated brief of similar incidents", makesIcons: [Files],
+    does: "Lore runs a similarity search on how each incident started, to find the ones that are really the same kind of problem, even when the alert or the server differs. A person reviews the set, sets how close a match must be, and confirms which incidents belong. Lore then reads every summary in the group and writes one consolidated brief: what the incidents share, where they differed, and what each one showed." },
+  { n: 3, name: "Synthesize", passes: "The guardrails and the playbook, still awaiting approval, to Validate.", makes: "Guardrails and a playbook", makesIcons: [ShieldCheck, ListChecks],
+    does: "From the brief, Lore first draws out the rules your team follows but never wrote down: what never to do, and what needs approval first, from whom and when. Each one waits for a person to approve it. Then it writes the playbook within those guardrails: the checks to run, how to tell the causes apart, and what to do for each cause, with a count of how many incidents took each step." },
+  { n: 4, name: "Validate", passes: "The expert-validated virtual runbook, ready for your team and its AI assistants to use.", person: true, makes: "An expert-validated virtual runbook", makesIcons: [FileCheck],
+    does: "Lore's audit checks every line of the guardrails and playbook against the records: where each came from, what the records don't support, and what's still unknown. It turns the gaps into questions, grouped by who can answer them. An expert who handled the incidents answers them in an interview, adding the tribal knowledge the records never held, and confirms or corrects each part." },
   { n: 5, name: "Learn, again and again", passes: "Each new incident, back through Correlate, Synthesize and Validate.", makes: "Growing confidence in every playbook", makesIcons: [TrendingUp],
-    does: "Runs each new incident through steps 2 to 4 again and counts the incidents behind every guardrail and playbook step, so you can see which parts are proven and confidence grows with the evidence. Proven playbooks also join the pattern library." },
+    does: "Each new incident is reconstructed and correlated into its group, and the brief, guardrails and playbook are written and validated again. Lore counts how many incidents back each step and guardrail, so you can see which parts are proven and which rest on a single incident, and confidence grows with the evidence. Proven playbooks also join the pattern library, ready for other teams and organizations." },
 ];
 
 // The five steps as cards, like the other section pages: each carries its number, name and what it produces (its
@@ -49,6 +49,7 @@ export default function HowItWorksScreen() {
       <div className="wlloop wlloopcards" aria-hidden="true">
         <span className="wllooppill"><RefreshCw size={16} strokeWidth={2.2} /> Every new incident goes round again</span>
       </div>
+      <p className="wlkey"><span className="wlbadge wlkeybadge"><UserRound size={13} strokeWidth={2.2} aria-hidden="true" /></span> A person decides at this step.</p>
       <div id="step-detail" role="tabpanel" className="dlvex dlvsheet wlsheet" style={{ ["--at" as string]: `${at}%` }}>
         <div><div className="dlvsub">What Lore does</div><p>{s.does}</p></div>
         <div><div className="dlvsub">Passes to</div><p>{s.passes}</p></div>

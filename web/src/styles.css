@@ -326,3 +326,5 @@ tr.dim td { color: var(--muted); }
 .wlsheet p { margin: 0; font-size: 14.5px; line-height: 1.55; }
 .wlsheet .dlvsub { margin-top: 0; }
 @media (max-width: 800px) { .wlcard + .wlcard::before { display: none; } .wlloopcards { display: none; } .wlsheet { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+.wlkey { display: flex; align-items: center; gap: 8px; margin: 26px 0 0; font-size: 13px; color: var(--muted); }
+.wlkeybadge { position: static !important; background: var(--accent) !important; color: #fff !important; width: 22px; height: 22px; }
