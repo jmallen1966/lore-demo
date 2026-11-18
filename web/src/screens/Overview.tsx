@@ -5,35 +5,35 @@
 type Item = { title: string; text: string; tab?: string };
 
 const STEPS: Item[] = [
-  { title: "Gather", text: "Pulls in what past incidents left behind: alerts, tickets, pages, chat.", tab: "ingest" },
+  { title: "Gather", text: "Collects the records past incidents left behind: alerts, tickets, on-call call-outs, chat.", tab: "ingest" },
   { title: "Group", text: "Spots incidents that started the same way.", tab: "types" },
-  { title: "Synthesize", text: "Writes up how the team really handled each kind.", tab: "runbook" },
-  { title: "Capture the unwritten", text: "Surfaces the tribal knowledge: never-dos, approvals, and why.", tab: "runbook" },
+  { title: "Synthesize", text: "Writes a playbook for each kind: how the team really handled it.", tab: "runbook" },
+  { title: "Capture the unwritten", text: "Surfaces the tribal knowledge: the team's unwritten rules, and the reasons behind them.", tab: "runbook" },
   { title: "Validate", text: "Checks every line against the records and the people involved.", tab: "runbook" },
   { title: "Learn, again and again", text: "Every incident sharpens the playbooks and grows the pattern library." },
 ];
 
 const GETS: Item[] = [
-  { title: "A playbook", text: "What to check, how to find the cause, what to do." },
-  { title: "Guardrails", text: "The never-dos and need-approvals, each signed off by a person." },
-  { title: "A clear audit trail", text: "Where every line came from, and what's still unknown." },
-  { title: "A pattern library", text: "Proven patterns, so new teams start from practice, not a blank page." },
+  { title: "Playbooks", text: "What to check, how to find the cause, what to do." },
+  { title: "Guardrails", text: "Rules for what never to do and what needs approval first, each signed off by a person." },
+  { title: "Audit trail", text: "Where every line came from, and what's still unknown." },
+  { title: "Pattern library", text: "Proven ways to handle common incidents, so other teams and organizations start from what works, not a blank page." },
 ];
 
 const USES: Item[] = [
-  { title: "Responders", text: "Check, find the cause, act, and know what not to touch." },
-  { title: "AI assistants", text: "The right steps at each moment, and the guardrails to pass first." },
+  { title: "On-call staff", text: "Follow the playbook, and know what not to touch." },
+  { title: "AI assistants", text: "Get the right step at each moment, and pass the guardrails before acting." },
   { title: "New team members", text: "Learn how the team really works, not just the manual." },
-  { title: "Team leads", text: "See where practice differs from the procedure, and what's unwritten." },
-  { title: "New organizations", text: "Measure up against proven patterns, and build from them." },
+  { title: "Team leads", text: "See where practice differs from the manual, and what's never been written down." },
+  { title: "New organizations", text: "Compare their practice with proven patterns, and build on them." },
 ];
 
 const MEASURES: Item[] = [
-  { title: "Faster recovery", text: "Known incidents resolved sooner, starting from a proven playbook." },
-  { title: "AI proven on real incidents", text: "AI actions checked against what your team did in real incidents." },
-  { title: "AI you can trust", text: "Guardrails stop the moves your team never makes." },
-  { title: "More automation, safely", text: "As the AI proves itself, more of each incident is handed to it." },
-  { title: "Know-how captured", text: "More incidents with an approved playbook, fewer rules in people's heads." },
+  { title: "Faster recovery", text: "Repeat incidents fixed sooner, starting from a proven playbook." },
+  { title: "AI proven on real incidents", text: "Its actions are checked against what your team really did." },
+  { title: "AI you can trust", text: "Guardrails block the moves your team would never make." },
+  { title: "More automation, safely", text: "As the AI proves itself, it handles more of each incident." },
+  { title: "Know-how captured", text: "More kinds of incident with an approved playbook, fewer rules living only in people's heads." },
 ];
 
 const TRUST: Item[] = [
@@ -52,8 +52,8 @@ export default function OverviewScreen() {
       <header className="ovhero">
         <h1>Lore</h1>
         <p className="ovtag">Your team's incident know-how, captured, checked and put to work.</p>
-        <p className="ovproblem">When systems break, your best people know what to do. Most of that isn't written down.
-          Manuals go stale, people move on, and AI assistants don't know the team's unwritten rules.</p>
+        <p className="ovproblem">When systems break, your best people know what to do. Most of what they know isn't written down.
+          Manuals go stale, people move on, and AI assistants don't know your team's unwritten rules.</p>
       </header>
 
       <section className="ovsec">
@@ -75,7 +75,7 @@ export default function OverviewScreen() {
 
       <div className="ovpair">
         <section className="ovsec">
-          <h2>How it's used</h2>
+          <h2>Who uses it</h2>
           <List items={USES} />
         </section>
         <section className="ovsec">
