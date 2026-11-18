@@ -11,6 +11,7 @@ import HowItWorksScreen from "./screens/HowItWorks";
 import ArchitectureScreen from "./screens/Architecture";
 import AiAgentsScreen from "./screens/AiAgents";
 import DeliverablesScreen from "./screens/Deliverables";
+import WhoUsesScreen from "./screens/WhoUses";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
@@ -37,11 +38,11 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "get" ? <DeliverablesScreen /> : <OverviewScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : <OverviewScreen />;
   return (
     <div className="app">
       <nav className="tabs">
-        <a href="#/overview" className={["overview", "how", "architecture", "ai", "get"].includes(route.screen) ? "active" : ""}>Overview</a>
+        <a href="#/overview" className={["overview", "how", "architecture", "ai", "get", "who"].includes(route.screen) ? "active" : ""}>Overview</a>
         {MENU.map(([id, label], i) => (
           <a key={id} href={`#/${id}`} className={route.screen === id ? "active" : ""}>
             <span className="step">{i + 1}</span>{label}

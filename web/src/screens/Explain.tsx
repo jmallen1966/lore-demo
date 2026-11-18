@@ -8,7 +8,7 @@ import { useState } from "react";
 export const LEARN: [string, string][] = [
   ["What Lore does", "how"],
   ["What you get", "get"],
-  ["Who uses it", "how"],
+  ["Who uses it", "who"],
   ["How you'll know it's working", "ai"],
   ["Why trust it", "architecture"],
 ];
