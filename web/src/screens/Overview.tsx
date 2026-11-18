@@ -16,7 +16,7 @@ const SECTIONS: Section[] = [
     items: ["Playbooks", "Guardrails", "Audit trail", "Pattern library"] },
   { title: "Who uses it",
     headline: "Everyone who keeps your systems running, people and AI alike.",
-    items: ["On-call staff", "AI assistants", "New team members", "Team leads", "New organizations"] },
+    items: ["On-call staff", "Experts", "AI assistants", "New team members", "Team leads", "New organizations"] },
   { title: "How you'll know it's working",
     headline: "Measured in recovery time, in trust you can test, and in know-how that stays when people leave.",
     items: ["Faster recovery", "AI assistants proven on real incidents", "AI assistants you can trust", "More automation, safely", "Know-how captured"] },

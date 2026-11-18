@@ -326,8 +326,8 @@ tr.dim td { color: var(--muted); }
 .dlvsheet { position: relative; margin-top: 16px; padding: 18px 22px; }
 .dlvsheet::before { content: ""; position: absolute; top: -9px; left: var(--at, 12.5%); width: 16px; height: 16px; margin-left: -8px;
   background: var(--bg); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
-.dtiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dtiles6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .whosheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
 .whosheet p { margin: 0; font-size: 14.5px; line-height: 1.55; }
 .whosheet .dlvsub { margin-top: 0; }
-@media (max-width: 800px) { .dtiles5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .whosheet { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+@media (max-width: 800px) { .dtiles6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .whosheet { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
