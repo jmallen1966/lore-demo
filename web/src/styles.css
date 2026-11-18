@@ -181,36 +181,13 @@ tr.dim td { color: var(--muted); }
 .dg-label { font-size: 14px; font-weight: 600; fill: var(--ink); }
 .dg-arrowlabel { font-size: 12px; fill: var(--muted); font-style: italic; }
 .dg-accent { font-size: 12px; font-weight: 600; fill: var(--accent); }
-.dg-link { cursor: pointer; }
-.dg-link:focus-visible { outline: 2px solid var(--accent); }
 @media (max-width: 700px) { .hiwfig { display: none; } }
 
 /* Architecture: the hub diagram, the blocks explained, the design principles */
-.arsvg { min-width: 960px; }
 .dg-future { stroke-dasharray: 6 4; fill: var(--panel); }
-.dg-lake { fill: var(--accent-soft); stroke: var(--ink); stroke-width: 1.6; }
-.dg-eg { font-size: 11.5px; fill: var(--muted); }
-.ar-boundary { fill: none; stroke: var(--ink); stroke-width: 1.5; rx: 14; }
-.ar-boundarylabel { font-family: var(--serif); font-size: 18px; fill: var(--ink); }
-.ar-accentline { stroke: var(--accent); }
 .arkey { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
 .arkeydash { display: inline-block; width: 28px; height: 0; border-top: 2px dashed var(--muted); }
 .arkeypurple { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--accent); margin-left: 14px; }
-.arblocks { margin: 18px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 32px; }
-.arblocks > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
-.arblocks dt { font-weight: 700; font-size: 14px; }
-.arblocks dt a { color: var(--ink); text-decoration: none; }
-.arblocks dt a:hover { color: var(--accent); text-decoration: underline; }
-.arblocks dd { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.arblocks .future dt { color: var(--muted); }
-.artag { display: block; font-size: 11px; font-weight: 600; font-style: italic; color: var(--faint); }
-.areg { display: block; font-size: 12.5px; font-style: italic; color: var(--faint); margin-top: 2px; }
-.arsec { margin-top: 36px; }
-.arsec > h2 { font-family: var(--sans); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 0 0 14px; }
-.arprinciples { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px 28px; }
-.arprinciples strong { font-size: 15px; }
-.arprinciples p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
-@media (max-width: 560px) { .arblocks > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 
 /* AI and agents: the AI inside Lore, then the team's AI assistants and the path of a proposed step */
 .ailead { font-size: 15px; line-height: 1.55; max-width: 72ch; margin: 0 0 14px; }
@@ -324,3 +301,39 @@ tr.dim td { color: var(--muted); }
 .dlvwhat { margin: 0 0 12px; font-size: 15px; line-height: 1.55; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .agpath { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .agpath .hiwfig { margin: 0; }
+/* BoxMap: a diagram of clickable boxes, each opening a callout beside it */
+.bxwrap { margin-top: 30px; }
+.bxhint { margin: 0 0 10px; font-size: 13.5px; font-style: italic; color: var(--muted); }
+.bxmap { position: relative; }
+.bxsvg { display: block; width: 100%; height: auto; font-family: var(--sans); }
+.bx-boundary { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.bx-boundarylabel { font-family: var(--serif); font-size: 20px; fill: var(--ink); }
+.bx { cursor: pointer; outline: none; }
+.bx rect { fill: var(--bg); stroke: var(--ink); stroke-width: 1.5; }
+.bx text { font-size: 15px; font-weight: 600; fill: var(--ink); pointer-events: none; }
+.bx-outside rect { fill: var(--panel); }
+.bx-lake rect { fill: var(--accent-soft); stroke-width: 2; }
+.bx-lake text { font-size: 17px; }
+.bx-future rect { fill: var(--panel); stroke-dasharray: 6 4; }
+.bx-people rect { stroke: var(--accent); stroke-width: 2; }
+.bx:hover rect { stroke: var(--accent); }
+.bx:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
+.bx.on rect { stroke: var(--accent); stroke-width: 3; fill: var(--accent-soft); }
+.bxcallout { position: absolute; width: 300px; max-width: 44%; background: var(--bg); border: 1px solid var(--ink); padding: 12px 34px 12px 14px;
+  box-shadow: 0 10px 24px -14px rgba(0,0,0,0.45); z-index: 2; }
+.bxcallout.toright { margin-left: 14px; }
+.bxcallout.toleft { margin-right: 14px; }
+.bxcallout::before { content: ""; position: absolute; top: 18px; width: 12px; height: 12px; background: var(--bg); border-left: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.bxcallout.toright::before { left: -7px; transform: rotate(45deg); }
+.bxcallout.toleft::before { right: -7px; transform: rotate(-135deg); }
+.bxcallout strong { display: block; font-family: var(--serif); font-size: 17px; font-weight: normal; margin-bottom: 4px; }
+.bxcallout p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.bxeg { font-style: italic; color: var(--muted); }
+.bxclose { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; }
+.bxclose:hover { color: var(--accent); }
+.bxlist { display: none; list-style: none; margin: 0; padding: 0; }
+.bxlist li { border-top: 1px solid var(--line); }
+.bxlist button { width: 100%; text-align: left; background: none; border: 0; padding: 10px 0; font: inherit; font-weight: 600; cursor: pointer; color: var(--ink); }
+.bxlist li.future button { color: var(--muted); }
+.bxlistbody p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+@media (max-width: 800px) { .bxmap, .bxhint { display: none; } .bxlist { display: block; } }

@@ -16,6 +16,7 @@ export const LEARN: [string, string][] = [
 export const UNDER_THE_HOOD: [string, string][] = [
   ["Architecture", "architecture"],
   ["The AI Lore uses", "ai"],
+  ["Watching the AI", "watching"],
   ["The agents Lore serves", "agents"],
 ];
 export const learnTarget = (title: string) => LEARN.find(([t]) => t === title)?.[1] || "overview";
