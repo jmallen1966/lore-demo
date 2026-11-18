@@ -302,7 +302,9 @@ tr.dim td { color: var(--muted); }
 .agpath { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .agpath .hiwfig { margin: 0; }
 /* BoxMap: a diagram of clickable boxes, each opening a callout beside it */
-.bxwrap { margin-top: 30px; }
+.bxwrap { margin-top: 14px; }
+.bxtop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; margin-bottom: 8px; }
+.bxtop .bxhint, .bxtop .bxlegend { margin: 0; }
 .bxhint { margin: 0 0 10px; font-size: 13.5px; font-style: italic; color: var(--muted); }
 .bxmap { position: relative; }
 .bxsvg { display: block; width: 100%; height: auto; font-family: var(--sans); }
@@ -342,6 +344,7 @@ tr.dim td { color: var(--muted); }
 .bx-label.on rect { fill: var(--accent); stroke: var(--ink); }
 .bx-tech rect { fill: var(--ink); stroke: var(--ink); }
 .bx-tech text { fill: var(--bg); }
+.bx-tech.planned rect { fill: var(--muted); stroke-dasharray: 6 4; }
 .bx-tech.on rect { fill: var(--accent); stroke: var(--accent); }
 .bxlegend { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 0 0 12px; padding: 0; font-size: 13.5px; color: var(--muted); }
 .bxlegend li { display: flex; align-items: center; gap: 7px; }

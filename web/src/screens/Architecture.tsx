@@ -1,27 +1,32 @@
 // Architecture (#/architecture): how Lore is built, drawn bottom up and built one layer at a time with the user. Each
 // box shows only its name; clicking it opens a callout with what it holds and examples. From the bottom: the incident
 // sources Lore reads from; collection (the integration methods and the three steps); storage (the stores below, what
-// they hold above); and the Lore engine.
+// they hold above); the Lore engine; communication (how people, agents and tools reach it); and, at the top, the users.
 import { BoxMap, type MapBox } from "./BoxMap";
 import { WithLearnMore } from "./Explain";
 
 // The diagram is drawn bottom up. Every band has a purple label box on the left and its boxes to the right of it.
-const H = 64, W = 124, GAP = 10, LW = 104, LEFT = 12;
+const H = 50, W = 124, GAP = 10, LW = 122, LEFT = 12;
 const START = LEFT + LW + 16;                         // where a band's boxes begin
 const x = (i: number) => START + i * (W + GAP);        // the bottom row's columns
 const RIGHT = x(7) - GAP;                              // where every band ends
 const FULL = RIGHT - START;
 
 // Rows, top to bottom (the page will grow upward as layers are added).
-const Y_ENGINE = 24, ENGINE_H = 80;                    // layer 4: the Lore engine band
-const Y_ENGINEBOX = Y_ENGINE + 12, ENGINEBOX_H = 56;
-const Y_STORE = Y_ENGINE + ENGINE_H + 40, STOREBOX_H = 52; // layer 3, upper tier: what storage holds
-const Y_STORE_TECH = Y_STORE + STOREBOX_H + 12;        // layer 3, lower tier: the stores
+const BH = 46, TIER = 8, LAYER = 28;                   // box height, the gap between a layer's tiers, between layers
+const Y_USERS = 12, USERS_H = BH;                      // layer 6: the users
+const Y_COMMS = Y_USERS + USERS_H + LAYER, COMMS_H = BH; // layer 5, upper tier: what communication does
+const Y_COMMS_TECH = Y_COMMS + COMMS_H + TIER;         // layer 5, lower tier: the technology
+const Y_ACCESS = Y_COMMS_TECH + COMMS_H + TIER, ACCESS_H = 24; // layer 5, under it all: access control
+const Y_ENGINE = Y_ACCESS + ACCESS_H + LAYER, ENGINE_H = BH + 16; // layer 4: the Lore engine band
+const Y_ENGINEBOX = Y_ENGINE + 8, ENGINEBOX_H = BH;
+const Y_STORE = Y_ENGINE + ENGINE_H + LAYER, STOREBOX_H = BH; // layer 3, upper tier: what storage holds
+const Y_STORE_TECH = Y_STORE + STOREBOX_H + TIER;      // layer 3, lower tier: the stores
 const STORE_H = Y_STORE_TECH + STOREBOX_H - Y_STORE;
-const Y_STEPS = Y_STORE + STORE_H + 44;                  // layer 2, upper tier: the three collection steps
-const Y_METHODS = Y_STEPS + 56 + 12;                   // layer 2, lower tier: the integration methods
-const Y_SOURCES = Y_METHODS + 56 + 44;                 // layer 1: the incident sources
-const HEIGHT = Y_SOURCES + H + 24;
+const Y_STEPS = Y_STORE + STORE_H + LAYER + 8;         // layer 2, upper tier: the three collection steps
+const Y_METHODS = Y_STEPS + BH + TIER;                 // layer 2, lower tier: the integration methods
+const Y_SOURCES = Y_METHODS + BH + LAYER;              // layer 1: the incident sources
+const HEIGHT = Y_SOURCES + H + 12;
 
 // Layer 1: the incident sources.
 const SOURCES: MapBox[] = [
@@ -54,7 +59,7 @@ const METHODS: MapBox[] = [
     eg: "E.g., Splunk HTTP Event Collector, Kafka, OpenTelemetry Collector." },
   { id: "bulk", label: "Bulk export", text: "History and documents that change rarely, such as past incidents, runbooks and post-mortems, are exported in bulk, often as files dropped into object storage.",
     eg: "E.g., scheduled exports, files in S3, documentation space exports." },
-].map((b, i) => ({ ...b, x: START + i * (MW + GAP), y: Y_METHODS, w: MW, h: 56, kind: "tech" as const }));
+].map((b, i) => ({ ...b, x: START + i * (MW + GAP), y: Y_METHODS, w: MW, h: BH, kind: "tech" as const }));
 
 // Layer 2, upper tier: what collection does with what comes in.
 const SW = (FULL - 2 * GAP - 2 * 28) / 3;
@@ -63,7 +68,7 @@ const STEPS: MapBox[] = [
   { id: "pull", label: "Pull", text: "Finds the tickets opened since a chosen date and brings in the new or updated ones. One already collected comes in again only if it has changed." },
   { id: "piece", label: "Piece together", text: "Starts from each ticket and follows its links to the matching alert, call-out and chat, so each incident arrives whole." },
   { id: "store", label: "Store as recorded", text: "Writes each record into the incident's folder exactly as the tool recorded it, stamped with when the data was created, with a list of what was found and any link that couldn't be followed." },
-].map((b, i) => ({ ...b, x: sx(i), y: Y_STEPS, w: SW, h: 56 }));
+].map((b, i) => ({ ...b, x: sx(i), y: Y_STEPS, w: SW, h: BH }));
 
 // Layer 3: storage, two tiers like collection. Lower tier, the technology: the Machine Data Lake, then the vector and
 // graph databases built from it. Upper tier, what they hold, each over its store: six boxes over the lake (raw MELT
@@ -101,9 +106,51 @@ const STORES: MapBox[] = [
     eg: "E.g., Neo4j, Amazon Neptune, FalkorDB." },
 ];
 
-// Layer 5: the Lore engine, five boxes across the band.
-const EW = (FULL - 24 - 4 * GAP) / 5;
-const ex = (i: number) => START + 12 + i * (EW + GAP);
+// Layer 5: communication, two tiers like collection and storage. Three technologies below, in groups, with what each
+// does above it; the MCP server carries two. Under them all, a thin access control bar every request passes through.
+// Only the REST API exists today; the rest are planned, so drawn dashed.
+const CG = 28;                                         // the gap between groups
+const CW = (FULL - 2 * CG - GAP) / 4;
+const cx = [START, START + CW + CG];
+cx.push(cx[1] + CW + GAP, cx[1] + 2 * CW + GAP + CG);
+const COMMS: MapBox[] = [
+  { id: "review", label: "Review and\napprove", x: cx[0], y: Y_COMMS, w: CW, h: COMMS_H,
+    text: "People browse the lake and the runbooks, choose which incidents belong together, and approve guardrails." },
+  { id: "check", label: "Guardrail\ncheck", x: cx[1], y: Y_COMMS, w: CW, h: COMMS_H, kind: "future",
+    text: "Planned: an agent sends a step it proposes, and ordinary code, not AI, answers allowed or blocked against the approved guardrails, before the agent acts." },
+  { id: "briefing", label: "Briefing and\nlook-up", x: cx[2], y: Y_COMMS, w: CW, h: COMMS_H, kind: "future",
+    text: "Planned: at each decision, an agent gets the current step and the guardrails that apply, and can look up the playbooks and the audit trail." },
+  { id: "notify", label: "Notify", x: cx[3], y: Y_COMMS, w: CW, h: COMMS_H, kind: "future",
+    text: "Planned: Lore tells the right people when something needs them, such as a runbook ready for review, a guardrail waiting for approval, or an expert interview due." },
+  { id: "rest", label: "REST API", x: cx[0], y: Y_COMMS_TECH, w: CW, h: COMMS_H, kind: "tech",
+    text: "The engine's web API. The Lore web app is built on it, and other tools can call it too.",
+    eg: "E.g., HTTPS and JSON." },
+  { id: "mcpserver", label: "MCP server", x: cx[1], y: Y_COMMS_TECH, w: 2 * CW + GAP, h: COMMS_H, kind: "tech", planned: true,
+    text: "Planned: a Model Context Protocol server, so any AI agent that speaks MCP can reach Lore through a small set of tools.",
+    eg: "E.g., agents built on Claude or other models, or in agent frameworks." },
+  { id: "events", label: "Events and\nnotifications", x: cx[3], y: Y_COMMS_TECH, w: CW, h: COMMS_H, kind: "tech", planned: true,
+    text: "Planned: Lore sends events to tools and messages to people, so work that needs someone reaches them where they already are.",
+    eg: "E.g., Slack, Microsoft Teams, email, webhooks." },
+  { id: "access", label: "Access control: sign-in and roles", x: START, y: Y_ACCESS, w: FULL, h: ACCESS_H, kind: "tech", planned: true,
+    text: "Planned: every request, from people, agents or tools, signs in through your identity provider and is checked against its role, which decides who can see, approve or change what.",
+    eg: "E.g., single sign-on through Microsoft Entra ID or Okta." },
+];
+
+// Layer 6, at the top: the users, outside Lore like the sources at the bottom. Each sits over the way in it uses.
+const USERS: MapBox[] = [
+  { id: "people", label: "People", x: cx[0], y: Y_USERS, w: CW, h: USERS_H,
+    text: "On-call staff, experts, team leads and new team members, using the Lore web app in a browser, and administrators, who set up the sources, roles and AI usage limit. Experts confirm each runbook in an interview." },
+  { id: "agents", label: "AI agents", x: cx[1], y: Y_USERS, w: 2 * CW + GAP, h: USERS_H,
+    text: "Your team's AI assistants. At each decision they get a briefing, and each step they propose is checked against the guardrails before they act.",
+    eg: "E.g., agents built on Claude or other models." },
+  { id: "tools", label: "Your tools", x: cx[3], y: Y_USERS, w: CW, h: USERS_H,
+    text: "Ticketing, chat and dashboards that receive Lore's events, or call its API.",
+    eg: "E.g., ServiceNow, Slack, Microsoft Teams." },
+].map((b) => ({ ...b, kind: "outside" as const }));
+
+// Layer 4: the Lore engine, five boxes across the band.
+const EW = (FULL - 16 - 4 * GAP) / 5;
+const ex = (i: number) => START + 8 + i * (EW + GAP);
 const WIDTH = RIGHT + 12;
 const ENGINE: MapBox[] = [
   { id: "reconstruct", label: "Reconstruct", text: "Reads each incident's records from the lake and writes one summary of it: what happened, in order, and what the team did. An AI job." },
@@ -113,6 +160,10 @@ const ENGINE: MapBox[] = [
   { id: "gateway", label: "AI gateway", text: "Every AI job goes through here. It stamps the job's inputs and instructions, reuses a saved reply when neither has changed, counts the text read and written against a set limit, and writes a run record for each job. The only part of Lore that calls the AI service outside your environment, sending only the records each job needs." },
 ].map((b, i) => ({ ...b, x: ex(i), y: Y_ENGINEBOX, w: EW, h: ENGINEBOX_H })) as MapBox[];
 const LABELS: MapBox[] = [
+  { id: "users", label: "Users", x: LEFT, y: Y_USERS + 6, w: LW, h: USERS_H - 12, kind: "label",
+    text: "Who uses Lore: people, AI agents and other tools. Each reaches it through the communication layer below." },
+  { id: "communication", label: "Communication", x: LEFT, y: Y_COMMS, w: LW, h: Y_ACCESS + ACCESS_H - Y_COMMS, kind: "label",
+    text: "How people, AI agents and other tools reach the Lore engine, and how Lore tells them when something needs them. Every request passes through access control." },
   { id: "engine", label: "Lore engine", x: LEFT, y: Y_ENGINE, w: LW, h: ENGINE_H, kind: "label",
     text: "Lore's own software, running in your environment. It reads from the Machine Data Lake, does each step's work, and writes what it makes back to the lake." },
   { id: "sources", label: "Incident\nsources", x: LEFT, y: Y_SOURCES + 6, w: LW, h: H - 12, kind: "label",
@@ -120,11 +171,11 @@ const LABELS: MapBox[] = [
   { id: "storage", label: "Storage", x: LEFT, y: Y_STORE, w: LW, h: STORE_H, kind: "label",
     text: "Where Lore keeps everything, in your own environment. The Machine Data Lake is the record of truth: records are kept as they came in, and what Lore makes is named by the time it was made, with earlier versions kept. The indexes are built from the lake and can be rebuilt from it at any time; they let the engine search instead of reading every record. Below, the stores; above, what they hold. Graph and vector can share one database or each have their own.",
     eg: "E.g., Amazon S3, Azure Blob Storage or a Splunk MDL for the lake; a graph store with a vector index, or a graph database alongside a vector database." },
-  { id: "collection", label: "Collection", x: LEFT, y: Y_STEPS, w: LW, h: Y_METHODS + 56 - Y_STEPS, kind: "label",
+  { id: "collection", label: "Collection", x: LEFT, y: Y_STEPS, w: LW, h: Y_METHODS + BH - Y_STEPS, kind: "label",
     text: "How records get from your tools into the Machine Data Lake: the integration methods below, and the three collection steps above them. Read-only throughout: nothing goes back to the tools." },
 ];
 
-const BOXES = [...LABELS, ...ENGINE, ...HOLDS, ...STORES, ...STEPS, ...METHODS, ...SOURCES];
+const BOXES = [...LABELS, ...USERS, ...COMMS, ...ENGINE, ...HOLDS, ...STORES, ...STEPS, ...METHODS, ...SOURCES];
 
 const BANDS = [{ x: START, y: Y_ENGINE, w: FULL, h: ENGINE_H, plain: true }];
 
@@ -137,6 +188,10 @@ const LEGEND = [
 ];
 
 const ARROWS = [
+  // each user reaches Lore through what sits below it
+  ...USERS.map((b) => ({ d: `M${b.x + b.w / 2},${Y_USERS + USERS_H + 2} V${Y_COMMS - 2}`, two: true })),
+  // each way in or out talks to the engine
+  ...COMMS.filter((b) => b.y === Y_COMMS_TECH && b.id !== "access").map((b) => ({ d: `M${b.x + b.w / 2},${Y_COMMS_TECH + COMMS_H + 2} V${Y_ENGINE - 2}`, two: true })),
   // the engine reads from and writes to the lake
   { d: `M${(lx(0) + LAKE_END) / 2},${Y_ENGINE + ENGINE_H + 2} V${Y_STORE - 2}`, two: true },
   // and the indexes
@@ -146,10 +201,10 @@ const ARROWS = [
   // every source up into the integration methods
   ...SOURCES.map((s) => ({ d: `M${s.x + s.w / 2},${Y_SOURCES} V${Y_METHODS + 58}` })),
   // the steps in order
-  { d: `M${sx(0) + SW},${Y_STEPS + 28} H${sx(1) - 2}` },
-  { d: `M${sx(1) + SW},${Y_STEPS + 28} H${sx(2) - 2}` },
+  { d: `M${sx(0) + SW},${Y_STEPS + BH / 2} H${sx(1) - 2}` },
+  { d: `M${sx(1) + SW},${Y_STEPS + BH / 2} H${sx(2) - 2}` },
   // stored records go up into the Machine Data Lake
-  { d: `M${sx(2) + SW / 2},${Y_STEPS} V${Y_STORE + STORE_H + 22} H${lx(0) + SB / 2} V${Y_STORE + STORE_H + 2}` },
+  { d: `M${sx(2) + SW / 2},${Y_STEPS} V${Y_STORE + STORE_H + 18} H${lx(0) + SB / 2} V${Y_STORE + STORE_H + 2}` },
 ];
 
 export default function ArchitectureScreen() {

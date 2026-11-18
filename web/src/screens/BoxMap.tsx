@@ -10,6 +10,7 @@ export type MapBox = {
   id: string; label: string; x: number; y: number; w: number; h: number;
   kind?: "outside" | "lake" | "future" | "people" | "label" | "tech";
   text: string; eg?: string;
+  planned?: boolean;                                   // a technology box not built yet: drawn dashed
 };
 
 export function BoxMap({ title, width, height, boxes, arrows, boundary, bands = [], rules = [], captions = [], legend = [] }: {
@@ -37,10 +38,12 @@ export function BoxMap({ title, width, height, boxes, arrows, boundary, bands = 
   } : {};
   return (
     <div className="bxwrap">
-      <p className="bxhint">Click any box to see what it does.</p>
-      {legend.length > 0 && <ul className="bxlegend" aria-label="Key">
-        {legend.map((l) => <li key={l.kind}><span className={"bxswatch " + l.kind} aria-hidden="true" />{l.label}</li>)}
-      </ul>}
+      <div className="bxtop">
+        <p className="bxhint">Click any box to see what it does.</p>
+        {legend.length > 0 && <ul className="bxlegend" aria-label="Key">
+          {legend.map((l) => <li key={l.kind}><span className={"bxswatch " + l.kind} aria-hidden="true" />{l.label}</li>)}
+        </ul>}
+      </div>
       <div className="bxmap">
         <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={title} className="bxsvg">
           <defs>
@@ -58,7 +61,7 @@ export function BoxMap({ title, width, height, boxes, arrows, boundary, bands = 
           {arrows.map((a, i) => <path key={i} d={a.d} className={"dg-line" + (a.dashed ? " dg-loop" : "")}
             markerEnd="url(#bx-arrow)" markerStart={a.two ? "url(#bx-arrow)" : undefined} />)}
           {boxes.map((x) => (
-            <g key={x.id} className={"bx" + (x.kind ? " bx-" + x.kind : "") + (open === x.id ? " on" : "")} tabIndex={0} role="button"
+            <g key={x.id} className={"bx" + (x.kind ? " bx-" + x.kind : "") + (x.planned ? " planned" : "") + (open === x.id ? " on" : "")} tabIndex={0} role="button"
               aria-expanded={open === x.id} aria-label={x.label.replace("\n", " ")} onClick={() => toggle(x.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(x.id); } }}>
               <rect x={x.x} y={x.y} width={x.w} height={x.h} rx={8} />
@@ -79,7 +82,7 @@ export function BoxMap({ title, width, height, boxes, arrows, boundary, bands = 
       </div>
       <ul className="bxlist">
         {boxes.map((x) => (
-          <li key={x.id} className={x.kind === "future" ? "future" : ""}>
+          <li key={x.id} className={x.kind === "future" || x.planned ? "future" : ""}>
             <button onClick={() => toggle(x.id)} aria-expanded={open === x.id}>{x.label.replace("\n", " ")}</button>
             {open === x.id && <div className="bxlistbody"><p>{x.text}</p>{x.eg && <p className="bxeg">{x.eg}</p>}</div>}
           </li>
