@@ -1,7 +1,6 @@
 """The SQLite index: the model-call counter (the cap and token totals). WAL mode, one connection per process, all writes serialized by a lock."""
 from __future__ import annotations
 
-import json
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -15,7 +14,6 @@ CREATE TABLE IF NOT EXISTS usage (
   id INTEGER PRIMARY KEY CHECK (id = 1), calls INTEGER, input_tokens INTEGER,
   output_tokens INTEGER, cache_hits INTEGER
 );
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 INSERT OR IGNORE INTO usage (id, calls, input_tokens, output_tokens, cache_hits) VALUES (1, 0, 0, 0, 0);
 """
 
@@ -55,13 +53,6 @@ class Index:
         with self.lock:
             row = self.conn.execute(sql, params).fetchone()
             return dict(row) if row else None
-
-    def get_meta(self, key: str, default: Any = None) -> Any:
-        row = self.one("SELECT value FROM meta WHERE key=?", (key,))
-        return json.loads(row["value"]) if row else default
-
-    def set_meta(self, key: str, value: Any) -> None:
-        self.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, json.dumps(value)))
 
 
 _index: Index | None = None

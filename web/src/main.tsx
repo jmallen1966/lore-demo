@@ -16,10 +16,6 @@ function parse(): Route {
   return { screen: parts[0] || "ingest", rest: parts.slice(1), params: new URLSearchParams(query || "") };
 }
 
-export function go(path: string) {
-  window.location.hash = "#/" + path;
-}
-
 const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
   ["ingest", "Ingest"],

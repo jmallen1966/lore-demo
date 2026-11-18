@@ -1,29 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, get, Status } from "./api";
 
-export function VerdictLabel({ verdict, blocked }: { verdict: string | null | undefined; blocked?: boolean }) {
-  if (blocked) return <span className="verdict blocked">Blocked</span>;
-  if (verdict === "match") return <span className="verdict match">Match</span>;
-  if (verdict === "partial") return <span className="verdict partial">Partial</span>;
-  if (verdict === "mismatch") return <span className="verdict mismatch">Mismatch</span>;
-  if (verdict === null) return <span className="verdict skip">Not scored</span>;
-  return <span className="faint">No run yet</span>;
-}
-
-export function Seg<T extends string>({ value, options, onChange, labels }: {
-  value: T; options: T[]; onChange: (v: T) => void; labels?: Record<string, string>;
-}) {
-  return (
-    <span className="seg">
-      {options.map((o) => (
-        <button key={o} className={o === value ? "on" : ""} onClick={() => onChange(o)}>
-          {labels?.[o] ?? o}
-        </button>
-      ))}
-    </span>
-  );
-}
-
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null;
   const msg = error instanceof ApiError ? error.message : String(error);

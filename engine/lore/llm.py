@@ -72,16 +72,6 @@ def _record_tokens(resp: Any) -> None:
         (inp, u.output_tokens or 0))
 
 
-def count_external_call(input_tokens: int, output_tokens: int) -> None:
-    """A model request made on our behalf elsewhere (Managed Agents), counted against the same cap."""
-    get_index().execute("UPDATE usage SET calls = calls + 1, input_tokens = input_tokens + ?, "
-                        "output_tokens = output_tokens + ? WHERE id=1", (input_tokens, output_tokens))
-
-
-def note_cache_hit() -> None:
-    get_index().execute("UPDATE usage SET cache_hits = cache_hits + 1 WHERE id=1")
-
-
 # ---------------------------------------------------------------- calls
 
 def create(**kwargs: Any) -> Any:
@@ -133,32 +123,6 @@ def json_call(system: str, user: str, schema: dict, max_tokens: int = 16000,
     if resp.stop_reason == "max_tokens":
         raise RuntimeError(f"reply cut off at max_tokens={max_tokens}")
     return json.loads(text_of(resp))
-
-
-def json_call_cached(system: str, cached: str, task: str, schema: dict, max_tokens: int = 16000,
-                     effort: str | None = None, model: str | None = None, cache: bool = True) -> tuple[dict, dict]:
-    """A structured call whose long shared prefix (system + `cached`) is marked for prompt caching.
-    Returns the parsed reply and the call's usage."""
-    t0 = time.monotonic()
-    resp = create(
-        model=model or config.model(), stream_final=True, max_tokens=max_tokens,
-        system=[{"type": "text", "text": system}],
-        messages=[{"role": "user", "content": [
-            ({"type": "text", "text": cached, "cache_control": {"type": "ephemeral"}} if cache
-             else {"type": "text", "text": cached}),
-            {"type": "text", "text": task}]}],
-        output_config={"effort": effort or config.effort(),
-                       "format": {"type": "json_schema", "schema": schema}},
-    )
-    if resp.stop_reason == "refusal":
-        raise RuntimeError("model refused the request")
-    if resp.stop_reason == "max_tokens":
-        raise RuntimeError(f"reply cut off at max_tokens={max_tokens}")
-    u = resp.usage
-    usage = {"input": u.input_tokens or 0, "cache_write": getattr(u, "cache_creation_input_tokens", 0) or 0,
-             "cache_read": getattr(u, "cache_read_input_tokens", 0) or 0, "output": u.output_tokens or 0,
-             "seconds": round(time.monotonic() - t0, 1)}
-    return json.loads(text_of(resp)), usage
 
 
 # ---------------------------------------------------------------- disk cache

@@ -27,7 +27,6 @@ chmod 600 .env
 | `LORE_MODEL` | `claude-sonnet-5-5` | Default model for calls that do not set their own. Each stage's model is in DESIGN.md ("Which model does what") and overridable with `LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`, `LORE_GATES_MODEL`, `LORE_PROCEDURE_MODEL` and `LORE_AUDIT_MODEL`. |
 | `LORE_EFFORT` | `medium` | Default reasoning effort. Part of the cache key. |
 | `LORE_MAX_MODEL_CALLS` | `4000` | Hard cap on model calls, counted across every process. When reached, the interface says so and no further calls are made. |
-| `LORE_CONCURRENCY` | `6` | Model calls in parallel. |
 | `LORE_STORE` | `local` (`.env`: `s3`) | Record store: `s3`, the RustFS lake, which the demo serves from (run `make upload-lake` once; `lore serve` stops with a message if the lake is unreachable), or `local` (`data/records/`). `make test` always uses `local`; `make test-lake` runs the suite against the lake. |
 | `HOST` | `127.0.0.1` | Address the server binds to. Anything other than localhost requires `DEMO_PASSCODE`. |
 | `PORT` | `8000` | Port for the interface and the API (one process, one port). |

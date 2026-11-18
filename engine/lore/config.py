@@ -50,10 +50,6 @@ def max_model_calls() -> int:
     return int(env("LORE_MAX_MODEL_CALLS", "4000"))
 
 
-def concurrency() -> int:
-    return int(env("LORE_CONCURRENCY", "6"))
-
-
 def store_kind() -> str:
     return env("LORE_STORE", "local")
 
