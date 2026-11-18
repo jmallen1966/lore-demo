@@ -52,16 +52,18 @@ export default function OverviewScreen() {
   return (
     <div className="ov">
       <header className="ovhero">
-        <h1>Lore</h1>
+        <div className="ovtitle">
+          <h1>Lore</h1>
+          <nav className="ovmore" aria-label="Learn more">
+            <span className="ovmorelabel">Learn more</span>
+            {EXPLAINERS.map((e) => <a key={e.id} href={`#/${e.id}`}>{e.title}</a>)}
+          </nav>
+        </div>
         <p className="ovtag">Your team's incident know-how, captured, checked and put to work.</p>
         <p className="ovproblem">When systems break, your best people know what to do. Most of what they know isn't written down.
           Manuals go stale, people move on, and AI assistants don't know your team's unwritten rules.</p>
       </header>
 
-      <nav className="ovmore" aria-label="Learn more">
-        <span className="ovmorelabel">Learn more</span>
-        {EXPLAINERS.map((e) => <a key={e.id} href={`#/${e.id}`}><strong>{e.title} →</strong><span>{e.text}</span></a>)}
-      </nav>
 
       <section className="ovsec">
         <h2>What Lore does <a className="ovsee" href="#/how">How it works →</a></h2>

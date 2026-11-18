@@ -1,10 +1,10 @@
 // The explanation pages (How it works, Architecture, AI and agents) are reached from the Overview, not the tab bar.
 // Each opens with a short path back to the Overview and links to the other two.
 
-export const EXPLAINERS: { id: string; title: string; text: string }[] = [
-  { id: "how", title: "How it works", text: "The journey from your team's records to a virtual runbook." },
-  { id: "architecture", title: "Architecture", text: "What Lore is built from, where your data lives, and how it stays safe." },
-  { id: "ai", title: "AI and agents", text: "The AI inside Lore, and how it keeps your AI assistants in check." },
+export const EXPLAINERS: { id: string; title: string }[] = [
+  { id: "how", title: "How it works" },
+  { id: "architecture", title: "Architecture" },
+  { id: "ai", title: "AI and agents" },
 ];
 
 export function ExplainPath({ here }: { here: string }) {
