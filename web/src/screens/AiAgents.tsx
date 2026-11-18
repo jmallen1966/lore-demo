@@ -13,6 +13,13 @@ const JOBS: [string, string][] = [
   ["Audit each group's guardrails and playbook", "Where each line came from, what's unknown, and who to ask"],
 ];
 
+// Moved here from the Overview, which now shows only their names.
+const MEASURES: [string, string][] = [
+  ["AI assistants proven on real incidents", "Their actions are checked against what your team really did."],
+  ["AI assistants you can trust", "Guardrails block the moves your team would never make."],
+  ["More automation, safely", "As an AI assistant proves itself, it handles more of each incident."],
+];
+
 const KEEPS: [string, string][] = [
   ["Live briefing", "At each moment of an incident, the assistant gets the steps that fit that moment and the guardrails it must follow."],
   ["Guardrail check", "Every step the assistant proposes is checked before it reaches your team's tools. The check is ordinary software, not AI, so a step a guardrail forbids, or one that lacks the approval it needs, is blocked, however the assistant reasoned."],
@@ -91,11 +98,13 @@ export default function AiAgentsScreen() {
       <section className="arsec">
         <h2>Your team's AI assistants <span className="artag aitag">still to come</span></h2>
         <p className="ailead">AI assistants that help your team during incidents are often called agents. Lore holds them to the playbook
-          and guardrails your team approved.</p>
+          and guardrails your team approved: they get the right step at each moment, and pass the guardrails before acting.</p>
         <StepPath />
         <dl className="aikeeps">
           {KEEPS.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}
         </dl>
+        <h3 className="aisub">How you'll know it's working</h3>
+        <dl className="aikeeps">{MEASURES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
         <div className="aitrust"><strong>How trust grows</strong>
           <p>As an assistant proves itself, your team can hand it more of each incident, a little at a time, and the guardrails still
             apply to every step.</p></div>

@@ -117,6 +117,18 @@ function Diagram() {
   );
 }
 
+// Moved here from the Overview, which now shows only their names.
+const USES: [string, string][] = [
+  ["On-call staff", "Follow the playbook, and know what not to touch."],
+  ["New team members", "Learn how the team really works, not just the manual."],
+  ["Team leads", "See where practice differs from the manual, and what's never been written down."],
+  ["New organizations", "Compare their practice with proven patterns, and build on them."],
+];
+const MEASURES: [string, string][] = [
+  ["Faster recovery", "Repeat incidents fixed sooner, starting from a proven playbook."],
+  ["Know-how captured", "More kinds of incident with an approved playbook, fewer rules living only in people's heads."],
+];
+
 export default function HowItWorksScreen() {
   return (
     <div className="hiw">
@@ -136,6 +148,15 @@ export default function HowItWorksScreen() {
           </li>
         ))}
       </ol>
+      <section className="arsec">
+        <h2>Who uses it</h2>
+        <dl className="aikeeps">{USES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+        <p className="ainote">For AI assistants, see <a href="#/ai">AI and agents</a>.</p>
+      </section>
+      <section className="arsec">
+        <h2>How you'll know it's working</h2>
+        <dl className="aikeeps">{MEASURES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+      </section>
     </div>
   );
 }
