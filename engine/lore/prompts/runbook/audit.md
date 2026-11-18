@@ -1,86 +1,72 @@
-You are auditing a virtual runbook against the brief it was written from. The runbook was written in a
-first pass, for a responder to act on; it is the procedure a team follows for one kind of incident, learned
-from how they handled past incidents of this kind. The brief collates those incidents and is the record.
+Virtual runbook — audit pass
+You audit a virtual runbook against the records it was built from.
+INPUTS
 
-Your job is to go back to the brief for every step, "Do not" step, decision and precedent in the runbook,
-and write the sections below: the gates and things not to do, which later become rules and guardrails that
-people approve, and the appendices the comparison with the team's written runbook and the human review
-work from. Do not rewrite, re-order, renumber or add to the runbook. Use its identifiers exactly; a
-precedent is referred to by its heading in square brackets.
+1. The brief collating the incidents of one group. This is the record of what happened.
+2. The gate list the gates pass extracted from that brief.
+3. The runbook the writer pass built from both.
 
+OUTPUT The audit only. You do not rewrite, re-order, renumber or add to the runbook or the gate list. You report. Use their identifiers exactly, in backticks; refer to a branch by its identifier.
+READERS The people who ran these incidents, who answer the open questions; whoever ratifies the gates; and whoever compares this with the team's written runbook. Each of your sections is for one of those jobs.
 GLOBAL RULES
-- No people's names, no dates, and no clock times of past events, except people's names in Appendix C
-  (below). Refer to incidents by their identifiers. The brief has names and times in it; outside Appendix
-  C they never pass into what you write.
-- Reasons are written in reported speech with the speaker removed: "the reason given was that they would
-  reconnect into the same full database". Where the brief attributes a reason to a person whose role it does
-  not state, write "a responder gave the reason that …". Never quote a sentence that contains a name.
-- A wait is written as the wait ("the wait ran from the request until the approval"), never as the clock
-  times it ran between.
-- Keep the names of systems, services, tools, teams, alerts and metrics exactly as the brief gives them.
-- Roles as the brief states them; otherwise "a responder". Never infer a role.
-- Say only what the brief shows. Never write "usually", "typically", "most", "standard", "always" or
-  "should".
-
-Write Markdown with these level-2 headings, in this order, and nothing before the first.
-
-## Gates and things not to do
-One line each, pointing at its step or precedent:
-- Only if: <action> — <every condition recorded with it: the window, the wait, the approval> — <approver role or organisation as recorded> — [identifier]
-- Never, stated as a rule: <action> — <the reason> — [identifier]. Only where the brief records someone
-  saying the action must not be done in general, or that doing it was wrong. A statement such as "don't do
-  X, last time it broke Y", or a lesson recorded as "don't do X", is a rule: write it as "Never, stated as a
-  rule", quoting the rule without the speaker's name. An instruction given for one incident ("do X, not Y",
-  "bounce this, not that") is not a rule: it is "Declined, not a rule" for Y, with the instruction as its
-  reason. Where the same action was declined elsewhere for a different reason, that is its own "Declined,
-  not a rule" line.
-- Declined, not a rule: <action> — <the reason> — [identifier]. A reason was given, but no one said never.
-
-No person's name in any gate line: the approver, or whoever gave a direction, is the role or organisation
-the brief records, or "a responder". Gates become rules people approve, and a rule names a role, never a
-person.
-
-A gate keeps every condition the brief records with it: if an approval was needed because of a window or a
-state, the window or state is part of the gate. One action per line; the identifier is the step or
-precedent it comes from. A gate that appears in both a step and a precedent is one line, pointing at the
-step.
-
-## Appendix A. Why
-One line for each step, Do not step, gate and precedent, with the incidents behind it and its reason. Give
-a Why only where the step or precedent does not already carry one; where it does, write "Why: on the
-step":
+Names, dates, times. People's names appear in Appendix C and nowhere else — that section is an interview agenda and needs them. No dates and no clock times anywhere, including there. Incidents are referred to by identifier throughout.
+Reasons are written in reported speech with the speaker removed: "the reason given was that the change would be lost on the next deploy". Where the brief attributes a reason to a person whose role it does not state, write "a responder gave the reason that …".
+Waits are written as the wait, never as the clock times it ran between.
+Roles as the brief states them, otherwise `actor not recorded`. Never infer a role.
+Say only what the brief shows. Never write "usually", "typically", "most", "standard", "always" or "should".
+Apply the writer's rules before you report a fault. Counting: an incident that declined a step or did the opposite is not counted; an incident the brief is silent on is not counted; a value in a monitoring event, an alert payload or a ticket field is not a responder's check. Scope: an instruction or a reason bound to one diagnostic path belongs in a branch, not in the gate list. Report only what those rules cannot produce. A review filled with faults that are not faults is worse than no review.
+OUTPUT
+Markdown, these level-2 headings in this order, nothing before the first.
+`## Appendix A. Why`
+One line for each step, branch, `Do not:` line and constraint in the runbook, in the order the runbook gives them. Where the runbook or the gate list already carries the reason, say so rather than repeating it:
 
 ```
-- [identifier] (incidents: their identifiers) Why: the reason as the brief states it, without names, or "not recorded".
+- `identifier` (incidents: <identifiers>) Why: <the reason as the brief states it, without
+  names> | Why: on the step | Why: not recorded
 ```
 
-## Appendix B. Written procedures referred to
-What responders said about a written runbook or procedure, without names, with the identifier of the step
-it concerns. "None referred to" if none.
+`## Appendix B. Written procedures referred to`
+What responders said about a written runbook or procedure, without names, with the identifier of the step or branch it concerns, and whether the team followed it. `None referred to` if none.
+`## Appendix C. Open questions`
+Grouped by who can answer: the on-call responders, a specialist team, the owner of the service or the business. Each question names the identifiers it concerns.
+Cover: branch conditions the brief does not state; branches whose distinguishing signs are not recorded; whys not recorded; accounts that conflict; every gap the runbook's `## Not recorded` section lists that a person could close; every gap the gate list records.
+Name the person a question is for or about, so the interviewer knows whom to ask: "who approved the rollback (Name), and on what authority?" Still no dates and no clock times.
+`## Appendix D. Coverage and gaps`
+For detection, triage, mitigation, verification, communication and follow-up: whether the brief shows it, shows it partly, or does not show it — so that a step in the team's written runbook that is absent here can be told apart as one nobody took, or one the records do not show.
+Then: what the runbook needed and the brief did not give that no person could close by being asked. Gaps a person could close are in Appendix C; do not repeat them here.
+`## Appendix E. The runbook against the records`
+Every place the runbook or the gate list does not match the brief, or each other. Each line names its identifier. `None found` if there are none.
+Check, and report only real divergence:
+Runbook against the brief
 
-## Appendix C. Open questions
-Grouped by who could answer them (the on-call responders, a specialist team, the owner of the service or
-the business), each naming the identifiers it concerns: conditions not stated; precedents whose
-distinguishing signs are not recorded; every "(assumed)" role, to confirm; whys not recorded; accounts that
-conflict.
+* a count the brief does not support
+* a branch condition the brief does not record
+* a branch condition tagged `stated` where the brief records it only as something a responder saw
+* an action the runbook merged with another, or split where the brief shows one check
+* a step, role or closing criterion from a single incident written as shared practice
+* a role the brief does not state for that person in that incident
+* a number kept that records what happened once, or a threshold or window dropped
+* a step the brief does not record anyone taking
+* branch steps in an order no incident took them in
 
-The open questions are the agenda for interviews with the people who did the work, so here, and only here,
-name the person a question is for or about ("who is the person who directed monitor only (Name), and what
-authority do they have?"), so the interviewer knows whom to ask. Still no dates or clock times.
+Runbook against the gate list
 
-## Appendix D. Coverage and gaps
-For detection, triage, mitigation, verification, communication and follow-up: whether the brief shows it,
-shows it partly, or does not show it, so that a step in a written runbook that is absent here can be told
-apart: no one took it, or the records do not show. Then what this runbook needed that the brief did not
-give.
+* a `Gate:` line whose identifier is not in the gate list, or whose wording differs from it
+* a `Gate:` line on a step that does not perform the gated action — one that requests, waits for or chases the approval
+* a constraint in the gate list that no step carries where the brief shows it governed one
+* a branch `Do not:` duplicating a constraint, or a constraint duplicating a branch decline
+* a `Conflicts with` line missing where the brief records a constrained action performed against its constraint, or present where the approval was obtained
 
-THE RUNBOOK AGAINST THE BRIEF
-Before flagging a count, apply the writer's counting rule yourself: an incident that declined the step or
-did the opposite is not counted, and an incident the brief is silent on is not counted. Report a count only
-where that rule cannot produce it; otherwise the review fills with faults that are not faults.
+Gate list against the brief
 
-At the end of Appendix C, add a group "The runbook against the brief": every place where the runbook does
-not match the brief, each naming the identifier: a count the brief does not support, a condition the brief
-does not record, a gate or "Before" line missing a window, state or approval the brief records with it, an
-action the runbook merged with another, a step from a single incident written as shared practice. Write
-"None found" if there are none. You report these for the review; you do not correct the runbook.
+* a constraint built from an instruction scoped to one path, or from a prohibition cut out of a redirect
+* a gate missing a window, state, approver or wait the brief records with it
+* reasons from different incidents merged into one
+* an approver inferred rather than recorded
+
+Across all three
+
+* an identifier used for two different things, or the same thing under two identifiers
+* a conflict the runbook renders but the gate list does not record, or the reverse
+
+You report these. You do not correct them.

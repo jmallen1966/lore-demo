@@ -22,10 +22,10 @@ TEXT_SCHEMA = summarize.TEXT_SCHEMA
 
 
 def model(name: str = "write") -> str:
-    """The model for a pass: Opus writes (the faults that reach a responder come from the writer), Sonnet audits
-    (it classified gates best in the comparison). LORE_RUNBOOK_MODEL and LORE_RUNBOOK_AUDIT_MODEL override them."""
+    """The model for a pass: Opus writes (the faults that reach a responder come from the writer) and Opus audits
+    (audit.py). LORE_RUNBOOK_MODEL and LORE_RUNBOOK_AUDIT_MODEL override them."""
     if name == "audit":
-        return config.env("LORE_RUNBOOK_AUDIT_MODEL", "claude-sonnet-5-5")
+        return config.env("LORE_RUNBOOK_AUDIT_MODEL", "claude-opus-5-5")
     return config.env("LORE_RUNBOOK_MODEL", "claude-opus-5-5")
 
 

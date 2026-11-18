@@ -70,7 +70,7 @@ def test_the_check_flags_incidents_cited_outside_the_group_and_those_never_cited
 def test_the_audit_pass_can_use_its_own_model(monkeypatch):
     monkeypatch.delenv("LORE_RUNBOOK_MODEL", raising=False)
     monkeypatch.delenv("LORE_RUNBOOK_AUDIT_MODEL", raising=False)
-    assert (runbook.model("write"), runbook.model("audit")) == ("claude-opus-5-5", "claude-sonnet-5-5")   # defaults
+    assert (runbook.model("write"), runbook.model("audit")) == ("claude-opus-5-5", "claude-opus-5-5")   # defaults
     monkeypatch.setenv("LORE_RUNBOOK_MODEL", "model-a")
     monkeypatch.setenv("LORE_RUNBOOK_AUDIT_MODEL", "model-b")
     assert (runbook.model("write"), runbook.model("audit")) == ("model-a", "model-b")
