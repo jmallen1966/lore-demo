@@ -184,26 +184,15 @@ tr.dim td { color: var(--muted); }
 .hiwfig { margin: 18px 0 8px; overflow-x: auto; }
 .hiwsvg { display: block; width: 100%; min-width: 900px; height: auto; color: var(--ink); font-family: var(--sans); }
 .dg-box { fill: var(--bg); stroke: var(--ink); stroke-width: 1.2; }
-.dg-back { fill: var(--panel); stroke: var(--faint); }
-.dg-doc { fill: var(--bg); }
 .dg-accentbox { stroke: var(--accent); stroke-width: 2; }
-.dg-mini { fill: var(--panel); stroke: var(--faint); stroke-width: 1; }
 .dg-line { fill: none; stroke: var(--muted); stroke-width: 1.4; }
 .dg-loop { stroke-dasharray: 5 4; }
 .dg-head { fill: var(--muted); }
 .dg-label { font-size: 14px; font-weight: 600; fill: var(--ink); }
-.dg-title { font-size: 13px; font-weight: 700; fill: var(--ink); }
 .dg-arrowlabel { font-size: 12px; fill: var(--muted); font-style: italic; }
 .dg-accent { font-size: 12px; font-weight: 600; fill: var(--accent); }
 .dg-link { cursor: pointer; }
-.dg-link:hover .dg-label, .dg-link:hover .dg-title { fill: var(--accent); text-decoration: underline; }
 .dg-link:focus-visible { outline: 2px solid var(--accent); }
-.hiwcaps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px 28px; }
-.hiwcaps > li { border-top: 2px solid var(--line); padding-top: 10px; }
-.hiwhead { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.hiwtags { font-size: 12px; font-style: italic; color: var(--accent); margin: 3px 0 6px 32px; }
-.hiwcaps p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.hiwcaps ul { margin: 0 0 6px; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 @media (max-width: 700px) { .hiwfig { display: none; } }
 
 /* Architecture: the hub diagram, the blocks explained, the design principles */
@@ -264,11 +253,6 @@ tr.dim td { color: var(--muted); }
 .tabbrand span { font-size: 12.5px; color: var(--muted); font-weight: normal; }
 .ovproblemtop { margin-top: 4px; }
 @media (max-width: 900px) { .tabbrand span { display: none; } }
-.dg-bracket { fill: none; stroke: var(--accent); stroke-width: 1.5; }
-.dg-stepdot { fill: var(--accent); }
-.dg-stepnum { font-size: 11px; font-weight: 700; fill: #fff; }
-.dg-steplabel { font-size: 13px; font-weight: 700; fill: var(--accent); }
-.dg-person circle, .dg-person path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
 
 /* The Learn more panel, shared by the Overview and the explanation pages; it collapses to a thin strip */
 .ovpanel { width: 220px; }
@@ -281,3 +265,45 @@ tr.dim td { color: var(--muted); }
 .ovpanel ul { margin-top: 6px !important; }
 .exh1 { font-family: var(--serif); font-size: 34px; margin: 0; }
 .ovmain > .hiw > :first-child { margin-top: 30px; }
+
+/* What Lore does: the six steps drawn on one line, each explained in the column beneath it */
+.wlfig { margin: 30px 0 0; }
+.wlsvg { display: block; width: 100%; height: auto; font-family: var(--sans); }
+.wl-doc { fill: var(--bg); stroke: var(--ink); stroke-width: 1.8; }
+.wl-back { fill: var(--panel); stroke: var(--faint); }
+.wl-src { fill: var(--bg); stroke: var(--ink); stroke-width: 1.8; }
+.wl-ink { stroke: var(--faint); stroke-width: 2; stroke-linecap: round; }
+.wl-thin { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.wl-flow { fill: none; stroke: var(--line); stroke-width: 2.5; }
+.wl-head { fill: var(--muted); }
+.wl-ring { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+.wl-dot { fill: var(--ink); }
+.wl-dotfaint { fill: var(--line); }
+.wl-person circle, .wl-person path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
+.wl-check { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wl-checkaccent { stroke: var(--accent); stroke-width: 2.6; }
+.wl-fill { fill: var(--muted); }
+.wl-shield { fill: var(--bg); stroke: var(--ink); stroke-width: 2; }
+.wl-bar { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.wl-lens { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+.wl-handle { stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; }
+.wl-cycle { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+.wl-bar2 { fill: var(--accent-soft); stroke: var(--ink); stroke-width: 1.4; }
+.wl-num { fill: var(--accent); }
+.wl-numtext { font-size: 13px; font-weight: 700; fill: #fff; }
+.wl-name { font-size: 15px; font-weight: 700; fill: var(--ink); }
+.wl-loop { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.wl-looptext { font-size: 12px; font-style: italic; fill: var(--muted); }
+.wlsteps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.wlsteps > li { padding: 12px 14px 0; border-top: 2px solid var(--line); }
+.wlsteps > li + li { border-left: 1px solid var(--line); }
+.wlhead { display: none; }
+.wlsteps p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.wlpasses { font-size: 12.5px; font-style: italic; color: var(--accent); margin-top: 4px; }
+@media (max-width: 900px) {
+  .wlfig { display: none; }
+  .wlsteps { grid-template-columns: minmax(0, 1fr); }
+  .wlsteps > li + li { border-left: 0; }
+  .wlhead { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: 6px; }
+  .wlnum { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+}
