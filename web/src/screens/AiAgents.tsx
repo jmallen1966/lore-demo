@@ -77,10 +77,9 @@ function StepPath() {
 
 export default function AiAgentsScreen() {
   return (
-    <WithLearnMore here="ai" title="How you'll know it's working"
-      intro="Measured in recovery time, in trust you can test, and in know-how that stays when people leave.">
+    <WithLearnMore here="ai" title="AI and agents"
+      intro="Two different AIs: the one inside Lore, which reads and writes, and your team's AI assistants, which Lore keeps in check.">
     <div className="hiw">
-      <p className="ailead">Two different AIs: the one inside Lore, which reads and writes, and your team's AI assistants, which Lore keeps in check.</p>
 
       <section className="arsec">
         <h2>The AI inside Lore</h2>

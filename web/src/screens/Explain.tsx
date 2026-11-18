@@ -9,7 +9,7 @@ export const LEARN: [string, string][] = [
   ["What Lore does", "how"],
   ["What you get", "get"],
   ["Who uses it", "who"],
-  ["How you'll know it's working", "ai"],
+  ["What gets better", "better"],
   ["Why trust it", "architecture"],
 ];
 export const learnTarget = (title: string) => LEARN.find(([t]) => t === title)?.[1] || "overview";
