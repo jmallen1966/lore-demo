@@ -266,34 +266,27 @@ tr.dim td { color: var(--muted); }
 .exh1 { font-family: var(--serif); font-size: 34px; margin: 0; }
 .ovmain > .hiw > :first-child { margin-top: 30px; }
 
-/* What Lore does: the six steps drawn on one line, each explained in the column beneath it */
+/* What Lore does: a bold band of six numbered steps, each explained in the column beneath it */
 .wlfig { margin: 30px 0 0; }
-.wlsvg { display: block; width: 100%; height: auto; font-family: var(--sans); }
-.wl-doc { fill: var(--bg); stroke: var(--ink); stroke-width: 1.8; }
-.wl-back { fill: var(--panel); stroke: var(--faint); }
-.wl-src { fill: var(--bg); stroke: var(--ink); stroke-width: 1.8; }
-.wl-ink { stroke: var(--faint); stroke-width: 2; stroke-linecap: round; }
-.wl-thin { fill: none; stroke: var(--muted); stroke-width: 1.5; }
-.wl-flow { fill: none; stroke: var(--line); stroke-width: 2.5; }
-.wl-head { fill: var(--muted); }
-.wl-ring { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
-.wl-dot { fill: var(--ink); }
-.wl-dotfaint { fill: var(--line); }
-.wl-person circle, .wl-person path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
-.wl-check { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.wl-checkaccent { stroke: var(--accent); stroke-width: 2.6; }
-.wl-fill { fill: var(--muted); }
-.wl-shield { fill: var(--bg); stroke: var(--ink); stroke-width: 2; }
-.wl-bar { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
-.wl-lens { fill: none; stroke: var(--ink); stroke-width: 2.2; }
-.wl-handle { stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; }
-.wl-cycle { fill: none; stroke: var(--ink); stroke-width: 2.2; }
-.wl-bar2 { fill: var(--accent-soft); stroke: var(--ink); stroke-width: 1.4; }
-.wl-num { fill: var(--accent); }
-.wl-numtext { font-size: 13px; font-weight: 700; fill: #fff; }
-.wl-name { font-size: 15px; font-weight: 700; fill: var(--ink); }
-.wl-loop { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.wl-looptext { font-size: 12px; font-style: italic; fill: var(--muted); }
+.wlband { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+.wlchev { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px;
+  padding: 18px 26px 16px 34px; color: #fff; text-align: center;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%); margin-right: -14px; }
+.wlchev:first-child { clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); padding-left: 18px; }
+.wlchev:last-child { margin-right: 0; }
+.wlchev:nth-child(1) { background: color-mix(in srgb, var(--accent) 55%, #fff); }
+.wlchev:nth-child(2) { background: color-mix(in srgb, var(--accent) 64%, #fff); }
+.wlchev:nth-child(3) { background: color-mix(in srgb, var(--accent) 73%, #fff); }
+.wlchev:nth-child(4) { background: color-mix(in srgb, var(--accent) 82%, #fff); }
+.wlchev:nth-child(5) { background: color-mix(in srgb, var(--accent) 91%, #fff); }
+.wlchev:nth-child(6) { background: var(--accent); }
+.wlicon { color: #fff; }
+.wlchevnum { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85; }
+.wlchevname { font-family: var(--serif); font-size: 18px; line-height: 1.2; text-wrap: balance; }
+.wlbadge { position: absolute; top: 10px; right: 30px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--accent); display: grid; place-items: center; }
+.wlloop { position: relative; height: 26px; margin: 4px 30px 0 60px; border: 1.5px dashed var(--muted); border-top: 0; }
+.wlloop::before { content: ""; position: absolute; left: -6px; top: -2px; border: 6px solid transparent; border-bottom: 8px solid var(--muted); transform: translateY(-8px); }
+.wlloop span { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); background: var(--bg); padding: 0 8px; font-size: 12px; font-style: italic; color: var(--muted); }
 .wlsteps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .wlsteps > li { padding: 12px 14px 0; border-top: 2px solid var(--line); }
 .wlsteps > li + li { border-left: 1px solid var(--line); }
