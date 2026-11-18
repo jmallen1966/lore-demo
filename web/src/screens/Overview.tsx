@@ -9,8 +9,8 @@ type Section = { title: string; headline?: string; items: string[]; numbered?: b
 
 const SECTIONS: Section[] = [
   { title: "What Lore does", numbered: true,
-    headline: "Lore gathers your incident records and writes up how your team really works, unwritten rules included.",
-    items: ["Gather", "Group", "Synthesize", "Capture the unwritten", "Validate", "Learn, again and again"] },
+    headline: "Lore reconstructs your past incidents and writes up how your team really works, unwritten rules included.",
+    items: ["Reconstruct", "Correlate", "Synthesize", "Validate", "Learn, again and again"] },
   { title: "What you get",
     headline: "A virtual runbook for each kind of incident.",
     items: ["Playbooks", "Guardrails", "Audit trail", "Pattern library"] },
