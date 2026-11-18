@@ -166,7 +166,7 @@ export default function TypesScreen() {
 
   return (
     <>
-      <h1>Summarize</h1>
+      <h1>Incident groups</h1>
       <p className="lede compact">Find a group of incidents that started the same way, an <strong>incident type</strong>, then
         choose which of them to summarize. Lore compares how each incident began; slide to make the groups broader or tighter.
         Small differences, like another alert or another server, stay inside a group rather than splitting it.</p>

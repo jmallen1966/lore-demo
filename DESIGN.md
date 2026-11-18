@@ -144,7 +144,7 @@ works from the lake.
      appear at once, labelled from their most typical member, and each summary replaces that label when it
      arrives. Summaries are cached per set of members, so revisiting a likeness is instant and free.
    - **Selecting an entry shows the group's incidents below,** with their details.
-   - **This is the start of the Summarize page,** not a page of its own: finding the group is how
+   - **This is the start of the Incident groups tab,** not a page of its own: finding the group is how
      summarizing begins. The selected group's table has a checkbox per incident (all ticked by default,
      with select and deselect all) and a column showing whether each is summarized yet.
    - **Moving the slider is exploring; only what is summarized is saved.** **Summarize selected**
@@ -415,7 +415,7 @@ Each prompt is that part's full specification.
   an unchanged brief, prompt and model are the same reply.
 - **On screen: its own tab, Virtual runbook:** pick a saved group and one of its briefs, choose for each
   part to write it new or take it from an earlier build that fits, **Build**, and read any build's
-  consolidated runbook, with the check. The brief on the Summarize page links to it.
+  consolidated runbook, with the check. The brief on the Incident groups tab links to it.
 
 ### The bar for a rule
 

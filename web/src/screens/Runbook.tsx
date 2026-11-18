@@ -97,7 +97,7 @@ export default function RunbookScreen({ route }: { route: Route }) {
       <ErrorNote error={err} />
 
       {!data ? <p className="muted">Loading…</p> : data.groups.length === 0
-        ? <p className="muted">No saved groups yet. Summarize a group first, on the <a href="#/types">Summarize</a> page.</p> : <>
+        ? <p className="muted">No saved groups yet. Save a group first, on the <a href="#/types">Incident groups</a> tab.</p> : <>
         <div className="controls">
           <select className="groupsel" value={gid} onChange={(e) => setGid(e.target.value)}>
             <option value="">Choose a saved group…</option>
@@ -108,7 +108,7 @@ export default function RunbookScreen({ route }: { route: Route }) {
           </select>
           {g && <span className="muted">Saved as <a href={`#/lake?prefix=${encodeURIComponent(`groups/${g.name}/`)}`}>{g.name}</a></span>}
         </div>
-        {g && !g.briefs.length && <p className="muted">This group has no brief yet. Summarize it on the <a href="#/types">Summarize</a> page.</p>}
+        {g && !g.briefs.length && <p className="muted">This group has no brief yet. Summarize it on the <a href="#/types">Incident groups</a> tab.</p>}
         {g && g.briefs.length > 0 && <>
           <div className="controls">
             <label className="inline">Brief{" "}

@@ -6,20 +6,21 @@ import LakeScreen from "./screens/Lake";
 import IngestScreen from "./screens/Ingest";
 import TypesScreen from "./screens/Types";
 import RunbookScreen from "./screens/Runbook";
+import OverviewScreen from "./screens/Overview";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
 function parse(): Route {
   const h = window.location.hash.replace(/^#\/?/, "");
   const [path, query] = h.split("?");
-  const parts = (path || "ingest").split("/");
-  return { screen: parts[0] || "ingest", rest: parts.slice(1), params: new URLSearchParams(query || "") };
+  const parts = (path || "overview").split("/");
+  return { screen: parts[0] || "overview", rest: parts.slice(1), params: new URLSearchParams(query || "") };
 }
 
 const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
   ["ingest", "Ingest"],
-  ["types", "Summarize"],
+  ["types", "Incident groups"],
   ["runbook", "Virtual runbook"],
 ];
 
@@ -32,7 +33,7 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : <IngestScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : <OverviewScreen />;
   return (
     <div className="app">
       <header className="topbar">
@@ -45,6 +46,7 @@ function App() {
         )}
       </header>
       <nav className="tabs">
+        <a href="#/overview" className={route.screen === "overview" ? "active" : ""}>Overview</a>
         {MENU.map(([id, label], i) => (
           <a key={id} href={`#/${id}`} className={route.screen === id ? "active" : ""}>
             <span className="step">{i + 1}</span>{label}
