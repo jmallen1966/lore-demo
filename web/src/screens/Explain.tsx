@@ -7,7 +7,7 @@ import { useState } from "react";
 // The Overview's sections and the page each opens; the Overview's section titles link to the same pages.
 export const LEARN: [string, string][] = [
   ["What Lore does", "how"],
-  ["What you get", "runbook"],
+  ["What you get", "get"],
   ["Who uses it", "how"],
   ["How you'll know it's working", "ai"],
   ["Why trust it", "architecture"],
