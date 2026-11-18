@@ -1,5 +1,5 @@
-"""The virtual runbook: plumbing only (the brief handed over, the header and the citation check written by code,
-the runbook stored in the group's folder and versioned), with the model stubbed."""
+"""The virtual runbook: plumbing only (the brief, the empty gate list and the version line values handed over,
+the citation check, the runbook stored in the group's folder and versioned), with the model stubbed."""
 import json
 
 import pytest
@@ -47,14 +47,14 @@ def test_the_runbook_is_written_from_the_brief_and_kept_in_the_group_folder(grou
     calls = group
     summarize.run({"id": "G1", "label": "A group", "selected": ["INC0010001", "INC0010002"]})
     r = runbook.build("G1")
-    assert "THE BRIEF:\nbrief text" in calls[0] and "INC0010001, INC0010002" in calls[0]   # the brief alone
-    assert "THE RUNBOOK:\n## Procedure" in calls[1] and "THE BRIEF:\nbrief text" in calls[1]   # audit reads both
-    assert r["parts"]["write"] and r["parts"]["audit"] and set(r["prompts"]) == {"write", "audit"}
+    assert "THE BRIEF:\nbrief text" in calls[0] and "THE GATE LIST:\n(empty)" in calls[0]
+    assert "brief version: 1; incidents in the group: 2; gates version: none; runbook version: 1." in calls[0]
+    assert len(calls) == 1 and r["parts"]["write"] and set(r["prompts"]) == {"write"}
     assert r["version"] == 1 and r["brief_version"] == 1 and r["incidents"] == ["INC0010001", "INC0010002"]
     assert lake.get("groups/a-group-G1/runbook.json") and lake.get("groups/a-group-G1/runbook.v1.json")
     assert r["check"] == {"cited": ["INC0010001", "INC0010002"], "outside_group": [], "not_cited": []}
     again = runbook.build("G1")                                    # nothing changed: the stored one, no new version
-    assert again["reused"] and again["version"] == 1 and len(calls) == 2
+    assert again["reused"] and again["version"] == 1 and len(calls) == 1
     summarize.run({"id": "G1", "label": "A group", "selected": ["INC0010001", "INC0010002"]})   # a new brief
     assert runbook.build("G1")["version"] == 2 and lake.get("groups/a-group-G1/runbook.v2.json")
     rows = runbook.groups()

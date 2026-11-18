@@ -1,10 +1,8 @@
 """The virtual runbook (DESIGN.md, "The virtual runbook"): the team's procedure as practised for one saved group,
-written from the group's brief in two chained model passes: write (the runbook a responder reads), then audit
-(reads the brief and that runbook; writes the gates, the reasons, the open questions and the coverage).
+written in one model pass from the group's brief and its current gates (gates.py), read as stored.
 
-Code does plumbing only: it hands the brief to the model, writes the header (which group, which incidents, which
-brief, model and prompts), appends the audit after the runbook in a fixed order without editing either, checks
-that every incident cited belongs to the group (shown, never fixed), and stores the result in the group's folder.
+Code does plumbing only: it hands the model the brief, the gate list and the values for the version line,
+checks the runbook for incident identifiers (shown, never fixed), and stores it in the group's folder.
 """
 from __future__ import annotations
 
@@ -14,11 +12,11 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import config, incident_types, llm, summarize
+from . import config, gates, incident_types, llm, summarize
 from .sources import lake
 
 PROMPTS = Path(__file__).resolve().parent / "prompts" / "runbook"
-PASSES = ("write", "audit")
+PASSES = ("write",)
 RUNBOOK = "runbook.json"      # in the group's folder; every earlier version kept as runbook.v<n>.json
 TEXT_SCHEMA = summarize.TEXT_SCHEMA
 
@@ -78,28 +76,29 @@ def build(gid: str, progress=None) -> dict:
     brief = summarize.brief(gid)
     if brief is None:
         raise ValueError("this group has no brief yet; summarize it first")
-    stamp = _hash(str(brief.get("version")), brief["brief"], *(prompt(p) for p in PASSES), *(model(p) for p in PASSES))
+    g = gates.current(gid)       # the group's current gates, read as stored; none yet means an empty gate list
+    stamp = _hash(str(brief.get("version")), brief["brief"], g["stamp"] if g else "no gates",
+                  *(prompt(p) for p in PASSES), *(model(p) for p in PASSES))
     have = current(gid)
     if have and have.get("stamp") == stamp:
         return {**have, "reused": True}
-    about = (f"\n\nTHE GROUP: {group.get('label')}. Its brief covers these incidents: "
-             + ", ".join(brief["incidents"]) + ".\n\nTHE BRIEF:\n" + brief["brief"])
+    version = (have or {}).get("version", 0) + 1
+    task = (f"\n\nTHE VERSION LINE VALUES: group label: {group.get('label')}; brief version: {brief.get('version')}; "
+            f"incidents in the group: {len(brief['incidents'])}; gates version: {g['version'] if g else 'none'}; "
+            f"runbook version: {version}."
+            "\n\nTHE GATE LIST:\n" + (g["gates"] if g else "(empty)\n") + "\nTHE BRIEF:\n" + brief["brief"])
     if progress:
         progress("writing the runbook")
     written = _call("You write a team's procedure as practised, saying only what the brief shows.",
-                    prompt("write") + about)
-    if progress:
-        progress("auditing it against the brief")
-    audited = _call("You audit a runbook against the brief it was written from, saying only what the brief shows.",
-                    prompt("audit") + about + "\n\nTHE RUNBOOK:\n" + written, "audit")
-    text = written.rstrip() + "\n\n" + audited.strip() + "\n"
+                    prompt("write") + task)
+    text = written.strip() + "\n"
     rec = {"group": gid, "name": group.get("name"), "label": group.get("label"), "incidents": brief["incidents"],
-           "brief_version": brief.get("version"), "runbook": text, "parts": {"write": written, "audit": audited},
+           "brief_version": brief.get("version"), "gates_version": g["version"] if g else None, "runbook": text, "parts": {"write": written},
            "check": check(text, brief["incidents"]), "model": model(),
            "models": {p: model(p) for p in PASSES},
            "prompts": {p: _hash(prompt(p)) for p in PASSES}, "stamp": stamp,
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "version": (have or {}).get("version", 0) + 1}
+           "version": version}
     body = json.dumps(rec, indent=1) + "\n"
     lake.put(incident_types.key(gid, f"runbook.v{rec['version']}.json"), body)
     lake.put(incident_types.key(gid, RUNBOOK), body)

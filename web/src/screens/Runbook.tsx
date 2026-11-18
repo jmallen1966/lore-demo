@@ -5,14 +5,14 @@ import type { Route } from "../main";
 import { Md } from "./Types";
 
 // The virtual runbook (DESIGN.md, "The virtual runbook"): pick a saved group, build its runbook from its brief
-// (written, then audited against the brief), read it with its header and the citation check.
+// and its gate list, read it with its header and the check that it names no incident.
 
 type GroupRow = { id: string; name: string; label: string; count: number; selected: string[];
   brief: { version: number; made_at: string; incidents: string[] } | null;
   runbook: { version: number; made_at: string; brief_version: number } | null };
 type Check = { cited: string[]; outside_group: string[]; not_cited: string[] };
 type Runbook = { group: string; name: string; label: string; incidents: string[]; brief_version: number; runbook: string;
-  check: Check; model: string; models?: { write: string; audit: string }; made_at: string; version: number };
+  check: Check; model: string; models?: { write: string; audit?: string }; made_at: string; version: number };
 type Job = { running: boolean; group: string | null; stage: string | null; error: string | null;
   result: { version: number; reused: boolean; check: Check } | null };
 type Data = { groups: GroupRow[]; job: Job; model: string; runbook: Runbook | null };
@@ -84,18 +84,16 @@ export default function RunbookScreen({ route }: { route: Route }) {
             <h3>{rb.label}</h3>
             <div className="muted">
               Built from the brief (version {rb.brief_version}) of {rb.incidents.length} incident{rb.incidents.length === 1 ? "" : "s"}
-              {" "}({rb.incidents.join(", ")}) · written {when(rb.made_at)} by {rb.models && rb.models.audit !== rb.models.write
+              {" "}({rb.incidents.join(", ")}) · written {when(rb.made_at)} by {rb.models?.audit && rb.models.audit !== rb.models.write
                 ? <>{rb.models.write}, audited by {rb.models.audit}</> : rb.model} · version {rb.version}
               {g.brief && g.brief.version !== rb.brief_version && <span className="warn"> · the brief is now version {g.brief.version}; build again</span>}
             </div>
             {rb.incidents.length === 1 && <div className="warn">Written from one incident. This is one incident's path, not a
               procedure seen across incidents.</div>}
-            <div className={rb.check.outside_group.length ? "warn" : "muted"}>
-              {rb.check.outside_group.length
-                ? <>Cites incidents outside the group: {rb.check.outside_group.join(", ")}.</>
-                : <>Every incident it cites is in the group.</>}
-              {rb.check.not_cited.length > 0 && <> Not cited anywhere: {rb.check.not_cited.join(", ")}.</>}
-            </div>
+            {(() => { const named = [...rb.check.cited, ...rb.check.outside_group];
+              return <div className={named.length ? "warn" : "muted"}>
+                {named.length ? <>Names incidents, which a runbook must not: {named.join(", ")}.</> : <>Names no incidents.</>}
+              </div>; })()}
             <Md text={rb.runbook} />
           </div>}
         </>}

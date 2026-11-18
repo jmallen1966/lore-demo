@@ -343,7 +343,7 @@ step at a time.
 | **Ingest** | Pulls each incident's records, fingerprints how it started, summarizes it | An incident folder with its summary | Built |
 | **Group** | Groups incidents that started alike; a person saves a group | A group folder with its vector | Built |
 | **Brief** | Collates the group's incident summaries | The brief | Built |
-| **Virtual runbook** | Writes the procedure as practised from the brief, then audits it | The virtual runbook | Built |
+| **Virtual runbook** | Writes the procedure as practised from the brief and the gate list | The runbook (built); the audit and the gates are next | Building |
 | **Compare** | Reads the team's written runbook for the first time and marks where practice differs | The comparison | Next |
 | **Review** | People who did the work confirm, correct or reject; the open questions are the agenda | Confirmed practice | Later |
 | **Rules and guardrails** | Proposes rules from confirmed practice, at the bar below | The rule set, guardrails | Later |
@@ -366,42 +366,33 @@ runbook are model passes alone, with no code-computed counts, order or assembly 
 
 ### The virtual runbook
 
-The team's procedure **as practised** for one saved incident group, written from the group's brief: short
-and imperative, for a responder to act on, with the reasons behind it kept apart for the comparison, the
-review and the rules. The prompts (`engine/lore/prompts/runbook/write.md`, `audit.md`) are the full
-specification; the decisions and the evidence behind them are in `docs/review/virtual-runbook-design.md`.
+The team's procedure **as practised** for one saved incident group, for a responder paged into a live
+incident to read top to bottom and act on. It is now three artifacts, built one at a time:
 
-- **Two chained passes from the brief alone.** **Write** (Opus): the runbook a responder reads. **Audit**
-  (Sonnet): reads the brief and that runbook, goes back to the brief for every condition, approval,
-  window and reason, and writes the gates and the appendices using the runbook's identifiers. It never
-  rewrites the runbook; it lists where the runbook does not match the brief, for the review. Code appends
-  the audit after the runbook.
-- **No people's names, dates or clock times of past events,** except names in the open questions (the
-  interview agenda); never in a gate. Systems, services, tools, teams and alerts keep their names. A person
-  is their stated role or organisation, otherwise "a responder"; "(assumed)" only where the records imply
-  the role, never as an approver. A number stays only if a future responder would act on it (a threshold,
-  a wait, a window).
-- **A step is short:** `N. [identifier] one imperative sentence (3 of 4)`, then only the lines with
-  something to say: **How** (or "not recorded"), **Before** (a gate, whole: window, approval, wait),
-  **Expect**, **Varied** (one sentence, no incidents). One step, one action. Checks first, then "Do not"
-  steps, then the decision, then actions. The identifier is made from the action, for rules to attach to.
-- **A branch needs a stated condition,** in the brief's words. Otherwise the path is a **precedent**, a
-  short paragraph after the procedure (what set it apart, where it diverged, what was done, any gate, what
-  was not done and why, the outcome), and the decision step lists what responders saw for each. A group of
-  one incident: its path is the procedure, declines included.
-- **Declines** seen in two or more incidents are "Do not" steps with their reasons. **Gates and things not
-  to do** lists each as **only if**, **never, stated as a rule** (a general prohibition or a recorded
-  lesson; a one-off instruction is not one), or **declined, not a rule**.
-- **Layout:** when it applies; roles; severity and communication; before you start; procedure;
-  precedents; if it doesn't resolve (only when shown); closing; gates and things not to do. Appendices:
-  A. why; B. written procedures referred to; C. open questions, by who could answer; D. coverage and gaps.
-- **Code does plumbing only:** it writes the header (group, incidents, brief version, models, prompts),
-  checks that every incident cited belongs to the group (shown, never fixed), and stores it. Building again
-  from an unchanged brief, prompts and models returns the stored runbook.
+1. **The runbook** (built): the procedure itself.
+2. **The audit** (next): reads the brief and the runbook and writes the reasons, open questions, coverage
+   and where the runbook does not match the brief.
+3. **The gates** (later): the constraints and prohibitions taken from the brief, each with an identifier,
+   its wording, its approver and its approval state. The runbook reads them; it authors none.
+
+The runbook's prompt (`engine/lore/prompts/runbook/write.md`) is its full specification. In brief:
+
+- **One pass (Opus) from the brief and the gate list.** Until the gates exist, the gate list is empty and
+  the runbook says "No constraints recorded."
+- **Layout:** a version line (group, brief version and incident count, gates version, runbook version),
+  then when it applies; constraints; roles; severity and communication; before you start; triage; decide;
+  act (one subsection per branch); if it doesn't resolve (only when shown); closing; not recorded.
+- **Every path out of the decision is a branch,** its condition tagged `stated` or `observed · N of M`.
+  Steps carry an identifier, `N of M` and who did them (the role stated in that incident, or "actor not
+  recorded"). Provenance lives in tags and the not-recorded list, never inside an instruction.
+- **No people's names, dates, clock times of past events or incident identifiers.**
+- **Code does plumbing only:** it hands the model the brief, the gate list and the version line values,
+  checks the runbook for incident identifiers (shown, never fixed), and stores it. Building again from an
+  unchanged brief, prompt and model returns the stored runbook.
 - **Stored in the group's folder:** `runbook.json`, every earlier version kept as `runbook.v<n>.json`.
 - **On screen: its own tab, Virtual runbook,** built on saved groups: a dropdown with each group's brief and
   runbook status, a **Build** button, the stage while it runs, and the runbook with its header and the
-  citation check. The brief on the Summarize page links to it.
+  check. The brief on the Summarize page links to it.
 
 ### The bar for a rule
 
@@ -431,7 +422,7 @@ Decided by testing each stage's alternatives on the same input (`docs/review/vir
 | Incident summary | Claude Sonnet 5.5 | 1 per incident | Opus was only slightly better, and this cost grows with every incident |
 | Group brief | Claude Opus 5.5 | 1 per group | Opus carried facts a Sonnet brief dropped |
 | Virtual runbook: write | Claude Opus 5.5 | 1 per build | The faults that reach a responder come from the writer; Opus fixed them |
-| Virtual runbook: audit | Claude Sonnet 5.5 | 1 per build | Classified the gates as well or better; cheaper |
+| Virtual runbook: audit | Claude Sonnet 5.5 | Not run until the audit artifact is built | Classified the gates as well or better; cheaper |
 
 Each is a setting (`LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`,
 `LORE_RUNBOOK_MODEL`, `LORE_RUNBOOK_AUDIT_MODEL`). Every model reply is cached on its input, so a rebuild
