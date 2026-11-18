@@ -21,6 +21,15 @@ const USES: [string, string][] = [
   ["AI assistants", "Get the right steps and rules at each moment, and must pass the guardrails before they act."],
   ["New team members", "Learn how the team really works, not just what the manual says."],
   ["Team leads", "See where practice differs from the written procedure, and what's never been written down."],
+  ["New organizations", "Check how their incident handling measures up against proven patterns, and build from those patterns where little is written down."],
+];
+
+const MEASURES: [string, string][] = [
+  ["Faster recovery", "Incidents of a known kind are resolved sooner, because responders start from a proven playbook."],
+  ["AI proven on real incidents", "Every action an AI assistant would take is checked against what your team actually did in real past incidents."],
+  ["AI you can trust", "Guardrails stop the moves your team knows never to make, so the AI can't take them either."],
+  ["More automation, safely", "As the AI proves itself, more of each incident can be handed to it, and that share grows."],
+  ["Know-how captured", "More kinds of incident have an approved playbook, and fewer rules live only in people's heads."],
 ];
 
 const TRUST: [string, string][] = [
@@ -64,8 +73,15 @@ export default function OverviewScreen() {
 
       <section className="ovsec">
         <h2>How it's used</h2>
-        <div className="ovgrid">
+        <div className="ovgrid ovrow">
           {USES.map(([t, d]) => <div key={t} className="ovcard"><h3>By {t.toLowerCase().startsWith("ai") ? t : t.toLowerCase()}</h3><p>{d}</p></div>)}
+        </div>
+      </section>
+
+      <section className="ovsec">
+        <h2>How you'll know it's working</h2>
+        <div className="ovgrid ovrow">
+          {MEASURES.map(([t, d]) => <div key={t} className="ovcard"><h3>{t}</h3><p>{d}</p></div>)}
         </div>
       </section>
 

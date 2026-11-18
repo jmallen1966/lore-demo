@@ -166,8 +166,12 @@ tr.dim td { color: var(--muted); }
 .ovsteps .ovcard { padding: 12px 12px; }
 .ovsteps .ovcard h3 { font-size: 15px; }
 .ovsteps .ovcard p { font-size: 13px; }
-@media (max-width: 900px) { .ovsteps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .ovsteps { grid-template-columns: 1fr; } }
+.ovgrid.ovrow { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.ovrow .ovcard { padding: 12px 12px; }
+.ovrow .ovcard h3 { font-size: 15px; }
+.ovrow .ovcard p { font-size: 13px; }
+@media (max-width: 900px) { .ovsteps, .ovgrid.ovrow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ovsteps, .ovgrid.ovrow { grid-template-columns: 1fr; } }
 .ovgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .ovcard { border: 1px solid var(--line); background: #fff; padding: 14px 16px; color: var(--ink); text-decoration: none; display: block; }
 .ovcard h3 { font-size: 16px; margin: 0 0 6px; }

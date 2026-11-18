@@ -38,7 +38,7 @@ function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">Lore</div>
-        <div className="sub">Learn the team's practice from past incidents.</div>
+        <div className="sub">Your team's incident know-how, captured, checked and put to work.</div>
         <span className="spacer" />
         {status?.passcode_required && (
           <input placeholder="Passcode" type="password" value={pass} style={{ width: 110 }}
