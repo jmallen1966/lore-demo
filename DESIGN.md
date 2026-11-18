@@ -328,8 +328,8 @@ step at a time.
 
 ### The artifacts
 
-1. **The virtual runbook.** One per saved incident group: the team's procedure as practised, with its
-   decisions, precedents, gates and the reasons behind them.
+1. **The virtual runbook.** One per saved incident group: the team's procedure as practised, as three
+   artifacts: its gates, the runbook itself, and its audit (the reasons, open questions and coverage).
 2. **The rule set.** Small rules people approve, from the virtual runbook once it has been compared with
    the written runbook and reviewed; guardrails are the rules marked "never".
 3. **The briefing.** For a live incident: what applies right now at this step, and why.
@@ -343,7 +343,7 @@ step at a time.
 | **Ingest** | Pulls each incident's records, fingerprints how it started, summarizes it | An incident folder with its summary | Built |
 | **Group** | Groups incidents that started alike; a person saves a group | A group folder with its vector | Built |
 | **Brief** | Collates the group's incident summaries | The brief | Built |
-| **Virtual runbook** | Writes the procedure as practised from the brief and the gate list | The runbook (built); the audit and the gates are next | Building |
+| **Virtual runbook** | Extracts the gates from the brief, writes the procedure as practised from the brief and the gates, then audits it | The gates, the runbook, the audit | Built |
 | **Compare** | Reads the team's written runbook for the first time and marks where practice differs | The comparison | Next |
 | **Review** | People who did the work confirm, correct or reject; the open questions are the agenda | Confirmed practice | Later |
 | **Rules and guardrails** | Proposes rules from confirmed practice, at the bar below | The rule set, guardrails | Later |
@@ -361,38 +361,49 @@ change with the agent tested.
 the guardrails, to check that they now act as the team would. Where one still goes wrong, a rule may be
 missing or unclear.
 
-**Code and models.** Code gathers, links, checks and stores; summarizing, the brief and the virtual
-runbook are model passes alone, with no code-computed counts, order or assembly in them.
+**Code and models.** Code gathers, links, checks and stores; summarizing, the brief, the gates, the
+runbook and the audit are model passes alone, with no code-computed counts, order or assembly in them.
 
 ### The virtual runbook
 
-The team's procedure **as practised** for one saved incident group, for a responder paged into a live
-incident to read top to bottom and act on. It is now three artifacts, built one at a time:
+The team's procedure **as practised** for one saved incident group, as three artifacts, each one model
+pass (Opus) run in this order. Each prompt is that artifact's full specification.
 
-1. **The runbook** (built): the procedure itself.
-2. **The audit** (next): reads the brief and the runbook and writes the reasons, open questions, coverage
-   and where the runbook does not match the brief.
-3. **The gates** (later): the constraints and prohibitions taken from the brief, each with an identifier,
-   its wording, its approver and its approval state. The runbook reads them; it authors none.
+1. **The gates** (`engine/lore/prompts/gates/extract.md`). From the brief: the constraints responders
+   hold to, as YAML. A constraint is a **never** or an **approval** (an action allowed only with a recorded
+   approver, inside a recorded window or state), and only where the brief records someone saying it. An
+   instruction scoped to one diagnostic path, including a prohibition cut out of a redirect ("don't do X,
+   do Y instead"), is a **decline** for that path, not a constraint. Every constraint is a `candidate`
+   until a person approves it. The YAML also lists conflicts (a constrained action performed against its
+   constraint) and gaps.
+2. **The runbook** (`engine/lore/prompts/runbook/write.md`). From the brief and the group's current
+   gates: the procedure for a responder paged into a live incident to read top to bottom and act on.
+   - **Layout:** a version line (group, brief version and incident count, gates version, runbook
+     version), then when it applies; constraints (the gates reproduced word for word, marked "not yet
+     approved" until they are); roles; severity and communication; before you start; triage; decide; act
+     (one subsection per branch); if it doesn't resolve (only when shown); closing; not recorded.
+   - **Every path out of the decision is a branch,** its condition tagged `stated` (someone gave it as
+     the reason to take that path) or `observed · N of M`. A declined action is a `Do not:` line in its
+     branch, never a constraint. A `Gate:` line goes only in the step that performs the gated action.
+   - **Steps** carry an identifier (never the same as a gate's), `N of M`, and who did them: the role
+     stated in that incident, or "actor not recorded". Provenance lives in tags and the not-recorded
+     list, never inside an instruction.
+   - **No people's names, dates, clock times of past events or incident identifiers.**
+3. **The audit** (`engine/lore/prompts/runbook/audit.md`). From the brief, the gates and the runbook as
+   stored: it reports and corrects nothing. A. why, for every step, branch, decline and constraint;
+   B. written procedures referred to, and whether they were followed; C. open questions by who can answer,
+   naming people (the interview agenda, and the only place names appear); D. coverage, and the gaps no
+   one could close by being asked; E. every place the runbook or the gates do not match the records or
+   each other.
 
-The runbook's prompt (`engine/lore/prompts/runbook/write.md`) is its full specification. In brief:
-
-- **One pass (Opus) from the brief and the gate list.** Until the gates exist, the gate list is empty and
-  the runbook says "No constraints recorded."
-- **Layout:** a version line (group, brief version and incident count, gates version, runbook version),
-  then when it applies; constraints; roles; severity and communication; before you start; triage; decide;
-  act (one subsection per branch); if it doesn't resolve (only when shown); closing; not recorded.
-- **Every path out of the decision is a branch,** its condition tagged `stated` or `observed · N of M`.
-  Steps carry an identifier, `N of M` and who did them (the role stated in that incident, or "actor not
-  recorded"). Provenance lives in tags and the not-recorded list, never inside an instruction.
-- **No people's names, dates, clock times of past events or incident identifiers.**
-- **Code does plumbing only:** it hands the model the brief, the gate list and the version line values,
-  checks the runbook for incident identifiers (shown, never fixed), and stores it. Building again from an
-  unchanged brief, prompt and model returns the stored runbook.
-- **Stored in the group's folder:** `runbook.json`, every earlier version kept as `runbook.v<n>.json`.
+- **Code does plumbing only:** it hands each pass its inputs as stored, checks the runbook for incident
+  identifiers (shown, never fixed), and stores each output. Building again from unchanged inputs, prompt
+  and model returns the stored one.
+- **Stored in the group's folder:** `gates.json`, `runbook.json` and `audit.json`, every earlier version
+  kept as `<name>.v<n>.json`.
 - **On screen: its own tab, Virtual runbook,** built on saved groups: a dropdown with each group's brief and
   runbook status, a **Build** button, the stage while it runs, and the runbook with its header and the
-  check. The brief on the Summarize page links to it.
+  check. The brief on the Summarize page links to it. The gates and the audit have no screen yet.
 
 ### The bar for a rule
 
@@ -421,11 +432,12 @@ Decided by testing each stage's alternatives on the same input (`docs/review/vir
 | Group label | Claude Haiku 5.5 | 1 per group, cached | A label and a sentence |
 | Incident summary | Claude Sonnet 5.5 | 1 per incident | Opus was only slightly better, and this cost grows with every incident |
 | Group brief | Claude Opus 5.5 | 1 per group | Opus carried facts a Sonnet brief dropped |
+| Gates | Claude Opus 5.5 | 1 per brief | Followed the prompt's format more closely than Sonnet on the same brief, for a few cents more |
 | Virtual runbook: write | Claude Opus 5.5 | 1 per build | The faults that reach a responder come from the writer; Opus fixed them |
-| Virtual runbook: audit | Claude Sonnet 5.5 | Not run until the audit artifact is built | Classified the gates as well or better; cheaper |
+| Virtual runbook: audit | Claude Opus 5.5 | 1 per build | The user's choice when the audit became its own pass |
 
 Each is a setting (`LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`,
-`LORE_RUNBOOK_MODEL`, `LORE_RUNBOOK_AUDIT_MODEL`). Every model reply is cached on its input, so a rebuild
+`LORE_GATES_MODEL`, `LORE_RUNBOOK_MODEL`, `LORE_RUNBOOK_AUDIT_MODEL`). Every model reply is cached on its input, so a rebuild
 from unchanged input costs nothing.
 
 ## Gaps in the demo data, for when it is enriched
