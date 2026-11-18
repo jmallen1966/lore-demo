@@ -1,6 +1,7 @@
 // AI and agents: the two AIs readers mix up, kept apart. First the AI inside Lore (what each job produces), then the
 // team's AI assistants, which Lore holds to the playbook and guardrails (still to come): one diagram of a proposed
 // step's path, where the guardrail check lets it through or blocks it.
+import { ExplainPath } from "./Explain";
 
 const JOBS: [string, string][] = [
   ["Note how each incident started", "A fingerprint of how it started, used to find incidents that started the same way"],
@@ -70,6 +71,7 @@ function StepPath() {
 export default function AiAgentsScreen() {
   return (
     <div className="hiw">
+      <ExplainPath here="ai" />
       <h1>AI and agents</h1>
       <p className="lede compact">Two different AIs: the one inside Lore, which reads and writes, and your team's AI assistants, which Lore keeps in check.</p>
 

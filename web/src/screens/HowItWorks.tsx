@@ -2,6 +2,7 @@
 // become one incident; many incidents become a group; a group gives one brief; a brief gives three parts; new
 // incidents loop back), with the explanations as numbered captions underneath. Purple marks where people decide.
 // Each stage links to the tab where it happens.
+import { ExplainPath } from "./Explain";
 
 type Caption = { n: number; title: string; tags: string; text: string; parts?: [string, string][]; after?: string; tab?: string };
 
@@ -119,6 +120,7 @@ function Diagram() {
 export default function HowItWorksScreen() {
   return (
     <div className="hiw">
+      <ExplainPath here="how" />
       <h1>How it works</h1>
       <p className="lede compact">How Lore turns the records past incidents leave behind into a virtual runbook your team can use.</p>
       <Diagram />

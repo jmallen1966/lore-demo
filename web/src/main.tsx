@@ -49,10 +49,7 @@ function App() {
         )}
       </header>
       <nav className="tabs">
-        <a href="#/overview" className={route.screen === "overview" ? "active" : ""}>Overview</a>
-        <a href="#/how" className={route.screen === "how" ? "active" : ""}>How it works</a>
-        <a href="#/architecture" className={route.screen === "architecture" ? "active" : ""}>Architecture</a>
-        <a href="#/ai" className={route.screen === "ai" ? "active" : ""}>AI and agents</a>
+        <a href="#/overview" className={["overview", "how", "architecture", "ai"].includes(route.screen) ? "active" : ""}>Overview</a>
         {MENU.map(([id, label], i) => (
           <a key={id} href={`#/${id}`} className={route.screen === id ? "active" : ""}>
             <span className="step">{i + 1}</span>{label}

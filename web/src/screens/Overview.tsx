@@ -1,4 +1,6 @@
-// The landing page: what Lore is and what it delivers, for someone new to it, in plain words.
+// The landing page: what Lore is and what it delivers, for someone new to it, in plain words. The explanation pages
+// (How it works, Architecture, AI and agents) are reached from here, not from the tab bar.
+import { EXPLAINERS } from "./Explain";
 // One calm column. The steps are a real sequence, so they are numbered along a line; what you get is the product, so it
 // is the one part set off as tiles; uses and measures are lists to read; trust closes the page.
 
@@ -56,8 +58,13 @@ export default function OverviewScreen() {
           Manuals go stale, people move on, and AI assistants don't know your team's unwritten rules.</p>
       </header>
 
+      <nav className="ovmore" aria-label="Learn more">
+        <span className="ovmorelabel">Learn more</span>
+        {EXPLAINERS.map((e) => <a key={e.id} href={`#/${e.id}`}><strong>{e.title} →</strong><span>{e.text}</span></a>)}
+      </nav>
+
       <section className="ovsec">
-        <h2>What Lore does</h2>
+        <h2>What Lore does <a className="ovsee" href="#/how">How it works →</a></h2>
         <ol className="ovsteps">
           {STEPS.map((s, i) => {
             const body = <><span className="ovdot">{i + 1}</span><strong>{s.title}</strong><span className="ovtext">{s.text}</span></>;
@@ -75,7 +82,7 @@ export default function OverviewScreen() {
 
       <div className="ovpair">
         <section className="ovsec">
-          <h2>Who uses it</h2>
+          <h2>Who uses it <a className="ovsee" href="#/ai">AI and agents →</a></h2>
           <List items={USES} />
         </section>
         <section className="ovsec">
@@ -85,7 +92,7 @@ export default function OverviewScreen() {
       </div>
 
       <section className="ovsec ovtrust">
-        <h2>Why trust it</h2>
+        <h2>Why trust it <a className="ovsee" href="#/architecture">Architecture →</a></h2>
         <div className="ovtrustrow">
           {TRUST.map((t) => <p key={t.title}><strong>{t.title}.</strong> {t.text}</p>)}
         </div>

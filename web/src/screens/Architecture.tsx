@@ -2,6 +2,7 @@
 // readable by a non-engineer). One hub diagram: the Machine Data Lake at the centre, Lore's boundary drawn around its
 // own parts, the team's tools, people and AI assistants outside it, the AI service on the line. Arrows name what
 // moves; dashed is still to come; purple is where people decide. Then the design principles.
+import { ExplainPath } from "./Explain";
 
 type Block = { name: string; text: string; eg?: string; future?: boolean; tab?: string };
 
@@ -123,6 +124,7 @@ function Diagram() {
 export default function ArchitectureScreen() {
   return (
     <div className="hiw">
+      <ExplainPath here="architecture" />
       <h1>Architecture</h1>
       <p className="lede compact">What Lore is built from, where your data lives, and how the pieces work together.</p>
       <Diagram />
