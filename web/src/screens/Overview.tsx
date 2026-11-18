@@ -1,97 +1,95 @@
-// The landing page: what Lore is and what it delivers, for someone new to it. Plain words only.
+// The landing page: what Lore is and what it delivers, for someone new to it, in plain words.
+// One calm column. The steps are a real sequence, so they are numbered along a line; what you get is the product, so it
+// is the one part set off as tiles; uses and measures are lists to read; trust closes the page.
 
-const STEPS: { n: number; title: string; text: string; tab?: string }[] = [
-  { n: 1, title: "Gather", text: "Pulls in everything past incidents left behind: alerts, tickets, pages and chat.", tab: "ingest" },
-  { n: 2, title: "Group", text: "Spots incidents that started the same way, one kind of problem at a time.", tab: "types" },
-  { n: 3, title: "Synthesize", text: "Writes up how the team really handled each kind, step by step.", tab: "runbook" },
-  { n: 4, title: "Capture the unwritten", text: "Surfaces the tribal knowledge: what never to do, what needs approval, and why.", tab: "runbook" },
-  { n: 5, title: "Validate", text: "Checks every line against the records and asks the people involved to confirm.", tab: "runbook" },
-  { n: 6, title: "Learn, again and again", text: "Every new incident sharpens the playbooks and grows the pattern library." },
+type Item = { title: string; text: string; tab?: string };
+
+const STEPS: Item[] = [
+  { title: "Gather", text: "Pulls in what past incidents left behind: alerts, tickets, pages, chat.", tab: "ingest" },
+  { title: "Group", text: "Spots incidents that started the same way.", tab: "types" },
+  { title: "Synthesize", text: "Writes up how the team really handled each kind.", tab: "runbook" },
+  { title: "Capture the unwritten", text: "Surfaces the tribal knowledge: never-dos, approvals, and why.", tab: "runbook" },
+  { title: "Validate", text: "Checks every line against the records and the people involved.", tab: "runbook" },
+  { title: "Learn, again and again", text: "Every incident sharpens the playbooks and grows the pattern library." },
 ];
 
-const GETS: [string, string][] = [
-  ["A playbook", "For each kind of incident: what to check, how to find the cause, and what to do."],
-  ["Guardrails", "The never-dos and the need-approvals, each signed off by a person."],
-  ["A clear audit trail", "Where every line came from, and what's still unknown."],
-  ["A pattern library", "The best of every playbook, turned into reusable patterns, so new teams and services start from proven practice, not a blank page."],
+const GETS: Item[] = [
+  { title: "A playbook", text: "What to check, how to find the cause, what to do." },
+  { title: "Guardrails", text: "The never-dos and need-approvals, each signed off by a person." },
+  { title: "A clear audit trail", text: "Where every line came from, and what's still unknown." },
+  { title: "A pattern library", text: "Proven patterns, so new teams start from practice, not a blank page." },
 ];
 
-const USES: [string, string][] = [
-  ["Responders", "Open the playbook when an incident starts: check, find the cause, act, and know what not to touch."],
-  ["AI assistants", "Get the right steps and rules at each moment, and must pass the guardrails before they act."],
-  ["New team members", "Learn how the team really works, not just what the manual says."],
-  ["Team leads", "See where practice differs from the written procedure, and what's never been written down."],
-  ["New organizations", "Check how their incident handling measures up against proven patterns, and build from those patterns where little is written down."],
+const USES: Item[] = [
+  { title: "Responders", text: "Check, find the cause, act, and know what not to touch." },
+  { title: "AI assistants", text: "The right steps at each moment, and the guardrails to pass first." },
+  { title: "New team members", text: "Learn how the team really works, not just the manual." },
+  { title: "Team leads", text: "See where practice differs from the procedure, and what's unwritten." },
+  { title: "New organizations", text: "Measure up against proven patterns, and build from them." },
 ];
 
-const MEASURES: [string, string][] = [
-  ["Faster recovery", "Incidents of a known kind are resolved sooner, because responders start from a proven playbook."],
-  ["AI proven on real incidents", "Every action an AI assistant would take is checked against what your team actually did in real past incidents."],
-  ["AI you can trust", "Guardrails stop the moves your team knows never to make, so the AI can't take them either."],
-  ["More automation, safely", "As the AI proves itself, more of each incident can be handed to it, and that share grows."],
-  ["Know-how captured", "More kinds of incident have an approved playbook, and fewer rules live only in people's heads."],
+const MEASURES: Item[] = [
+  { title: "Faster recovery", text: "Known incidents resolved sooner, starting from a proven playbook." },
+  { title: "AI proven on real incidents", text: "AI actions checked against what your team did in real incidents." },
+  { title: "AI you can trust", text: "Guardrails stop the moves your team never makes." },
+  { title: "More automation, safely", text: "As the AI proves itself, more of each incident is handed to it." },
+  { title: "Know-how captured", text: "More incidents with an approved playbook, fewer rules in people's heads." },
 ];
 
-const TRUST: [string, string][] = [
-  ["Traceable", "Every line points back to the record it came from."],
-  ["People decide", "Every rule is approved by a person."],
-  ["Honest about gaps", "It says what it doesn't know."],
+const TRUST: Item[] = [
+  { title: "Traceable", text: "Every line points back to the record it came from." },
+  { title: "People decide", text: "Every rule is approved by a person." },
+  { title: "Honest about gaps", text: "It says what it doesn't know." },
 ];
+
+function List({ items }: { items: Item[] }) {
+  return <dl className="ovlist">{items.map((i) => <div key={i.title}><dt>{i.title}</dt><dd>{i.text}</dd></div>)}</dl>;
+}
 
 export default function OverviewScreen() {
   return (
     <div className="ov">
-      <section className="ovhero">
+      <header className="ovhero">
         <h1>Lore</h1>
         <p className="ovtag">Your team's incident know-how, captured, checked and put to work.</p>
-      </section>
-
-      <section className="ovsec">
-        <h2>The problem</h2>
-        <p className="ovlead">When systems break, your best people know what to do. Most of that isn't written down. Manuals go
-          stale, people move on, and AI assistants don't know the team's unwritten rules.</p>
-      </section>
+        <p className="ovproblem">When systems break, your best people know what to do. Most of that isn't written down.
+          Manuals go stale, people move on, and AI assistants don't know the team's unwritten rules.</p>
+      </header>
 
       <section className="ovsec">
         <h2>What Lore does</h2>
-        <div className="ovsteps">
-          {STEPS.map((s) => {
-            const body = <><div className="ovn">{s.n}</div><h3>{s.title}</h3><p>{s.text}</p></>;
-            return s.tab
-              ? <a key={s.n} className="ovcard ovstep" href={`#/${s.tab}`} title="Open this step">{body}</a>
-              : <div key={s.n} className="ovcard ovstep">{body}</div>;
+        <ol className="ovsteps">
+          {STEPS.map((s, i) => {
+            const body = <><span className="ovdot">{i + 1}</span><strong>{s.title}</strong><span className="ovtext">{s.text}</span></>;
+            return <li key={s.title}>{s.tab ? <a href={`#/${s.tab}`} title="Open this step">{body}</a> : <div>{body}</div>}</li>;
           })}
-        </div>
+        </ol>
       </section>
 
       <section className="ovsec">
         <h2>What you get</h2>
-        <div className="ovgrid">
-          {GETS.map(([t, d]) => <div key={t} className="ovcard"><h3>{t}</h3><p>{d}</p></div>)}
+        <div className="ovgets">
+          {GETS.map((g) => <div key={g.title} className="ovget"><h3>{g.title}</h3><p>{g.text}</p></div>)}
         </div>
       </section>
 
-      <section className="ovsec">
-        <h2>How it's used</h2>
-        <div className="ovgrid ovrow">
-          {USES.map(([t, d]) => <div key={t} className="ovcard"><h3>By {t.toLowerCase().startsWith("ai") ? t : t.toLowerCase()}</h3><p>{d}</p></div>)}
-        </div>
-      </section>
+      <div className="ovpair">
+        <section className="ovsec">
+          <h2>How it's used</h2>
+          <List items={USES} />
+        </section>
+        <section className="ovsec">
+          <h2>How you'll know it's working</h2>
+          <List items={MEASURES} />
+        </section>
+      </div>
 
-      <section className="ovsec">
-        <h2>How you'll know it's working</h2>
-        <div className="ovgrid ovrow">
-          {MEASURES.map(([t, d]) => <div key={t} className="ovcard"><h3>{t}</h3><p>{d}</p></div>)}
-        </div>
-      </section>
-
-      <section className="ovsec">
+      <section className="ovsec ovtrust">
         <h2>Why trust it</h2>
-        <div className="ovtrust">
-          {TRUST.map(([t, d]) => <div key={t}><strong>{t}.</strong> {d}</div>)}
+        <div className="ovtrustrow">
+          {TRUST.map((t) => <p key={t.title}><strong>{t.title}.</strong> {t.text}</p>)}
         </div>
       </section>
-
     </div>
   );
 }
