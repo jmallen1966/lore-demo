@@ -204,3 +204,34 @@ tr.dim td { color: var(--muted); }
   .ovsteps, .ovgets, .ovtrustrow { grid-template-columns: minmax(0, 1fr); }
   .ovlist > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+
+/* How it works: the journey as one diagram, with numbered captions beneath */
+.hiw { max-width: 1400px; }
+.hiwfig { margin: 18px 0 8px; overflow-x: auto; }
+.hiwsvg { display: block; width: 100%; min-width: 900px; height: auto; color: var(--ink); font-family: var(--sans); }
+.dg-box { fill: var(--bg); stroke: var(--ink); stroke-width: 1.2; }
+.dg-back { fill: var(--panel); stroke: var(--faint); }
+.dg-doc { fill: var(--bg); }
+.dg-accentbox { stroke: var(--accent); stroke-width: 2; }
+.dg-mini { fill: var(--panel); stroke: var(--faint); stroke-width: 1; }
+.dg-line { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+.dg-loop { stroke-dasharray: 5 4; }
+.dg-head { fill: var(--muted); }
+.dg-label { font-size: 14px; font-weight: 600; fill: var(--ink); }
+.dg-title { font-size: 13px; font-weight: 700; fill: var(--ink); }
+.dg-n { font-size: 11px; font-weight: 700; fill: var(--accent); }
+.dg-arrowlabel { font-size: 12px; fill: var(--muted); font-style: italic; }
+.dg-accent { font-size: 12px; font-weight: 600; fill: var(--accent); }
+.dg-link { cursor: pointer; }
+.dg-link:hover .dg-label, .dg-link:hover .dg-title { fill: var(--accent); text-decoration: underline; }
+.dg-link:focus-visible { outline: 2px solid var(--accent); }
+.hiwcaps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px 28px; }
+.hiwcaps > li { border-top: 2px solid var(--line); padding-top: 10px; }
+.hiwhead { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.hiwn { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.hiwtags { font-size: 12px; font-style: italic; color: var(--accent); margin: 3px 0 6px 32px; }
+.hiwcaps p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.hiwcaps ul { margin: 0 0 6px; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.hiwsee { font-size: 13px; font-weight: 600; text-decoration: none; }
+.hiwsee:hover { text-decoration: underline; }
+@media (max-width: 700px) { .hiwfig { display: none; } }
