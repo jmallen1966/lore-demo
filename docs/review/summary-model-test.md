@@ -24,7 +24,7 @@ summaries are in `examples/summary-test/`.
 
 - **Neither model dropped a core procedure fact** in any incident: every check, decline with its reason,
   decider, doer, value and outcome survived in both. That is why an Opus brief could recover facts from
-  the Sonnet summaries (see `virtual-runbook-redesign.md`, "The brief on Opus").
+  the Sonnet summaries (see `virtual-runbook-design.md`, "The brief on Opus").
 - **The gain is slight and the cost scales.** The brief went to Opus because its gain was large and it is one
   call per group; summaries are one call per incident, at ingest, and Opus's are also 30–80% longer.
 - **The risk being accepted:** Sonnet introduced errors in three of four summaries (one invention), at the

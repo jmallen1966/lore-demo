@@ -1,6 +1,6 @@
 # Incident summary and group brief: revised proposal
 
-Built from three reviews of `summary-and-brief-review-pack.md` (two independent agents and an outside
+Built from three reviews of an earlier draft (two independent agents and an outside
 reviewer). Where all three agreed, the change is in. Where they differed, the choice and the reason are
 noted at the end.
 

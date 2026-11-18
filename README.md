@@ -6,9 +6,8 @@ timeline and the Slack channel), and turns that into a virtual runbook: the team
 practised, with branches, guardrail candidates and the evidence behind every line. The incident history
 is invented; the model calls and the code are real.
 
-The design, and every decision behind it, is in [DESIGN.md](DESIGN.md). [BRIEF.md](BRIEF.md) and
-[PROGRESS.md](PROGRESS.md) are the history of the first build, which was removed (see DESIGN.md, "No
-answer key").
+The design is in [DESIGN.md](DESIGN.md); the evidence behind the main decisions is in
+[docs/review/](docs/review/).
 
 ## Set the environment
 
@@ -25,7 +24,7 @@ chmod 600 .env
 | --- | --- | --- |
 | `LORE_ANTHROPIC_API_KEY` | (required) | The Anthropic API key the demo uses. If unset, `ANTHROPIC_API_KEY` is used. Never printed or logged. |
 | `ANTHROPIC_API_KEY` | | Fallback key. |
-| `LORE_MODEL` | `claude-sonnet-5-5` | Default model for calls that do not set their own. The walk, virtual runbook and judge models are in DESIGN.md ("Which model does what") and overridable with `LORE_WALK_MODEL_*`, `LORE_VIRTUAL_MODEL` and `LORE_VIRTUAL_JUDGE_MODEL`. |
+| `LORE_MODEL` | `claude-sonnet-5-5` | Default model for calls that do not set their own. Each stage's model is in DESIGN.md ("Which model does what") and overridable with `LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`, `LORE_RUNBOOK_MODEL` and `LORE_RUNBOOK_AUDIT_MODEL`. |
 | `LORE_EFFORT` | `medium` | Default reasoning effort. Part of the cache key. |
 | `LORE_MAX_MODEL_CALLS` | `4000` | Hard cap on model calls, counted across every process. When reached, the interface says so and no further calls are made. |
 | `LORE_CONCURRENCY` | `6` | Model calls in parallel. |
@@ -100,7 +99,8 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 
 ```
 engine/lore/store/     record store interface, local and S3 lake stores
-engine/lore/rules/     the walk (walk.py) and the virtual runbook (virtual.py)
+engine/lore/           ingest, incident_types (groups), summarize (summaries, brief), runbook
+engine/lore/sources/   the lake and the faux tool sources
 engine/lore/prompts/   the prompts, as Markdown
 engine/lore/api/       FastAPI app
 engine/lore/cli.py     the `lore` command
