@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { useStatus } from "./components";
-import WalkScreen from "./screens/Walk";
 import LakeScreen from "./screens/Lake";
 import IngestScreen from "./screens/Ingest";
 import TypesScreen from "./screens/Types";
@@ -13,8 +12,8 @@ export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 function parse(): Route {
   const h = window.location.hash.replace(/^#\/?/, "");
   const [path, query] = h.split("?");
-  const parts = (path || "walk").split("/");
-  return { screen: parts[0] || "walk", rest: parts.slice(1), params: new URLSearchParams(query || "") };
+  const parts = (path || "ingest").split("/");
+  return { screen: parts[0] || "ingest", rest: parts.slice(1), params: new URLSearchParams(query || "") };
 }
 
 export function go(path: string) {
@@ -26,7 +25,6 @@ const MENU: [string, string][] = [
   ["ingest", "Ingest"],
   ["types", "Summarize"],
   ["runbook", "Virtual runbook"],
-  ["walk", "Runbook walk"],
 ];
 
 function App() {
@@ -41,7 +39,7 @@ function App() {
   const [navOpen, setNavOpen] = useState(localStorage.getItem("lore-nav") !== "closed");
   const toggleNav = () => { localStorage.setItem("lore-nav", navOpen ? "closed" : "open"); setNavOpen(!navOpen); };
 
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : <WalkScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : <IngestScreen />;
   return (
     <div className={`app ${navOpen ? "" : "navclosed"}`}>
       <nav className="nav">

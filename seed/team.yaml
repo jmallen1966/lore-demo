@@ -1,6 +1,3 @@
-# The team's own lists (DESIGN.md, "Where the prompts and the team's lists live").
-# The walk's prompts name them by placeholder and its reply schemas take their allowed values from here.
-# Edit this file, not the prompts or the code, to point the walk at another team. Restart after editing.
+# The team's own list of signals. The trigger prompt (prompts/ingest/trigger.md) names them by placeholder and its
+# reply schema takes its allowed values from here. Edit this file, not the prompt or the code. Restart after editing.
 signals: [latency, traffic, errors, saturation]
-roles: [incident_commander, sre_on_call, sre, senior_sre, dba_on_call, approver, communications_support, automation, other]
-asset_types: [service, database, job, other]

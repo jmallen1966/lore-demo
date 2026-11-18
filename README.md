@@ -106,7 +106,7 @@ engine/lore/api/       FastAPI app
 engine/lore/cli.py     the `lore` command
 engine/tests/          pytest (no model calls)
 web/                   Vite, React, TypeScript interface
-seed/                  team.yaml (roles, signals, asset types); incidents.yaml, runbook.md and
+seed/                  team.yaml (the signals); incidents.yaml, runbook.md and
                        catalog.json are how the synthetic data was made (read by nothing)
 data/records/          the incident records (committed)
 data/holdout.yaml      the held-back incidents
