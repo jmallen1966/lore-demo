@@ -267,40 +267,17 @@ tr.dim td { color: var(--muted); }
 .ovmain > .hiw > :first-child { margin-top: 30px; }
 
 /* What Lore does: a bold band of six numbered steps, each explained in the column beneath it */
-.wlfig { margin: 30px 0 0; }
-.wlband { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
-.wlchev { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 104px;
-  padding: 18px 26px 16px 34px; color: #fff; text-align: center;
-  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%); margin-right: -14px; }
-.wlchev:first-child { clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); padding-left: 18px; }
-.wlchev:last-child { margin-right: 0; }
-.wlchev:nth-child(1) { background: color-mix(in srgb, var(--accent) 55%, #fff); }
-.wlchev:nth-child(2) { background: color-mix(in srgb, var(--accent) 66%, #fff); }
-.wlchev:nth-child(3) { background: color-mix(in srgb, var(--accent) 77%, #fff); }
-.wlchev:nth-child(4) { background: color-mix(in srgb, var(--accent) 88%, #fff); }
-.wlchev:nth-child(5) { background: var(--accent); }
-.wlchevnum { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85; }
-.wlchevname { font-family: var(--serif); font-size: 19px; line-height: 1.2; text-wrap: balance; }
 .wlbadge { position: absolute; top: 10px; right: 30px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--accent); display: grid; place-items: center; }
 .wlloop { position: relative; height: 34px; margin: 6px 40px 0 48px; border: 3px solid var(--accent); border-top: 0; border-radius: 0 0 14px 14px; }
 .wlloop::before { content: ""; position: absolute; left: -10px; top: -14px; border: 8px solid transparent; border-bottom: 12px solid var(--accent); }
 .wllooppill { position: absolute; left: 50%; bottom: -15px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px;
   background: var(--accent); color: #fff; padding: 5px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.wlsteps { list-style: none; margin: 30px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.wlsteps > li { padding: 12px 14px 0; border-top: 2px solid var(--line); }
-.wlsteps > li + li { border-left: 1px solid var(--line); }
-.wlhead { display: none; }
 .wlmakes { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; margin: 4px 0 10px; }
 .wlmakeicons { display: flex; gap: 8px; }
 .wlmakeicon { width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; color: var(--ink); background: var(--bg); }
 .wlmakes strong { font-size: 15px; line-height: 1.3; }
-.wlsteps p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 @media (max-width: 900px) {
-  .wlfig { display: none; }
-  .wlsteps { grid-template-columns: minmax(0, 1fr); }
-  .wlsteps > li + li { border-left: 0; }
-  .wlhead { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: 6px; }
-  .wlnum { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+          .wlnum { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 }
 
 /* What you get: each deliverable the same shape, what it is on the left and the real thing on the right */
@@ -335,18 +312,17 @@ tr.dim td { color: var(--muted); }
 .dtiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 800px) { .dtiles5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* What Lore does: chevrons you can choose, and the chosen step on one sheet below */
-.wlchev { cursor: pointer; }
-.wlchev:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
-.wlchev:not(.on) { filter: saturate(0.75) brightness(1.05); }
-.wlchev.on { filter: none; box-shadow: inset 0 -5px 0 var(--ink); }
-.wlchev:hover .wlchevname { text-decoration: underline; }
-.wlsheet { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr) minmax(0, 0.9fr); gap: 0 28px; margin-top: 34px; }
+@media (max-width: 900px) {
+    }
+/* What Lore does: the steps as cards, arrows between them, the chosen step's sheet below */
+.wlcards { position: relative; }
+.wlcard { position: relative; }
+.wlcard + .wlcard::before { content: "›"; position: absolute; left: -12px; top: 50%; transform: translate(-50%, -50%); font-size: 26px; line-height: 1; color: var(--accent); }
+.wlcardnum { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-family: var(--sans); font-size: 12px; font-weight: 700; margin-right: 4px; vertical-align: 2px; }
+.wlcard .wlbadge { top: 8px; right: 8px; background: var(--accent); color: #fff; }
+.wlcard .wlmakeicons { display: flex; gap: 6px; justify-content: center; }
+.wlloopcards { margin: 6px 8% 0 8%; }
+.wlsheet { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 28px; margin-top: 34px; }
 .wlsheet p { margin: 0; font-size: 14.5px; line-height: 1.55; }
 .wlsheet .dlvsub { margin-top: 0; }
-.wlsheet .wlmakes { align-items: flex-start; text-align: left; }
-.wlsteps { display: none !important; }
-.wlpass { font-size: 13px; font-style: italic; color: var(--accent); }
-@media (max-width: 900px) {
-  .wlsheet { display: none; }
-  .wlsteps { display: grid !important; }
-}
+@media (max-width: 800px) { .wlcard + .wlcard::before { display: none; } .wlloopcards { display: none; } .wlsheet { grid-template-columns: minmax(0, 1fr); gap: 14px; } }

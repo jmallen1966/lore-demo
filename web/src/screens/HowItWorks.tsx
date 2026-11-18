@@ -21,38 +21,9 @@ export const STEPS: Step[] = [
     does: "Runs each new incident through steps 2 to 4 again and counts the incidents behind every guardrail and playbook step, so you can see which parts are proven and confidence grows with the evidence. Proven playbooks also join the pattern library." },
 ];
 
-// The band: five bold numbered steps flowing left to right as chevrons; the steps where a person decides carry a small
-// person badge. Choosing a chevron shows that step on the sheet below, as on the other section pages; the chevrons stay
-// a band, not tiles, because the steps are a sequence. New incidents loop back from the last step to the first.
-function Band({ pick, onPick }: { pick: number; onPick: (n: number) => void }) {
-  return (
-    <figure className="wlfig" aria-label="The five steps, in order: Reconstruct, Correlate, Synthesize, Validate, and Learn, again and again; a person decides at Correlate and Validate; new incidents loop back to the start.">
-      <ol className="wlband" role="tablist" aria-label="The five steps">
-        {STEPS.map((s) => (
-          <li key={s.n} className={"wlchev" + (s.n === pick ? " on" : "")} role="tab" aria-selected={s.n === pick} aria-controls="step-detail"
-            tabIndex={0} onClick={() => onPick(s.n)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(s.n); } }}>
-            <span className="wlchevnum">{s.n}</span>
-            <span className="wlchevname">{s.name}</span>
-            {s.person && <span className="wlbadge" title="A person decides here"><UserRound size={14} strokeWidth={2.2} aria-hidden="true" /></span>}
-          </li>
-        ))}
-      </ol>
-      <div className="wlloop" aria-hidden="true">
-        <span className="wllooppill"><RefreshCw size={16} strokeWidth={2.2} /> Every new incident goes round again</span>
-      </div>
-    </figure>
-  );
-}
-
-function Makes({ s }: { s: Step }) {
-  return (
-    <div className="wlmakes">
-      <div className="wlmakeicons">{s.makesIcons.map((I, k) => <span key={k} className="wlmakeicon"><I size={26} strokeWidth={1.75} aria-hidden="true" /></span>)}</div>
-      <strong>{s.makes}</strong>
-    </div>
-  );
-}
-
+// The five steps as cards, like the other section pages: each carries its number, name and what it produces (its
+// icon and name), and small arrows between the cards keep the order visible. The steps where a person decides carry a
+// person badge. Choosing a card shows that step on the sheet below. New incidents loop back from the last step.
 export default function HowItWorksScreen() {
   const [pick, setPick] = useState(1);
   const s = STEPS.find((x) => x.n === pick) || STEPS[0];
@@ -61,23 +32,27 @@ export default function HowItWorksScreen() {
     <WithLearnMore here="how" title="What Lore does"
       intro="Lore reconstructs your past incidents and writes up how your team really works, unwritten rules included.">
     <div className="hiw">
-      <Band pick={pick} onPick={setPick} />
+      <div className="dtiles dtiles5 wlcards" role="tablist" aria-label="The five steps, in order">
+        {STEPS.map((x) => {
+          const on = x.n === s.n;
+          return (
+            <button key={x.n} role="tab" aria-selected={on} aria-controls="step-detail" className={"dtile wlcard" + (on ? " on" : "")}
+              onClick={() => setPick(x.n)}>
+              {x.person && <span className="wlbadge" title="A person decides here"><UserRound size={14} strokeWidth={2.2} aria-hidden="true" /></span>}
+              <span className="wlmakeicons">{x.makesIcons.map((I, k) => <span key={k} className="wlmakeicon"><I size={26} strokeWidth={1.75} aria-hidden="true" /></span>)}</span>
+              <strong><span className="wlcardnum">{x.n}</span> {x.name}</strong>
+              <span className="dtilewhat">{x.makes}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="wlloop wlloopcards" aria-hidden="true">
+        <span className="wllooppill"><RefreshCw size={16} strokeWidth={2.2} /> Every new incident goes round again</span>
+      </div>
       <div id="step-detail" role="tabpanel" className="dlvex dlvsheet wlsheet" style={{ ["--at" as string]: `${at}%` }}>
-        <div><div className="dlvsub">What it produces</div><Makes s={s} /></div>
         <div><div className="dlvsub">What Lore does</div><p>{s.does}</p></div>
         <div><div className="dlvsub">Passes to</div><p>{s.passes}</p></div>
       </div>
-      {/* On a phone the band is hidden, so every step is listed in full. */}
-      <ol className="wlsteps">
-        {STEPS.map((x) => (
-          <li key={x.n}>
-            <div className="wlhead"><span className="wlnum">{x.n}</span><strong>{x.name}</strong></div>
-            <Makes s={x} />
-            <p>{x.does}</p>
-            <p className="wlpass">Passes to: {x.passes}</p>
-          </li>
-        ))}
-      </ol>
     </div>
     </WithLearnMore>
   );
