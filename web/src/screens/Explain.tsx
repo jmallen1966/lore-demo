@@ -15,7 +15,8 @@ export const LEARN: [string, string][] = [
 // The technical pages, listed in the panel as their own group under the sections.
 export const UNDER_THE_HOOD: [string, string][] = [
   ["Architecture", "architecture"],
-  ["AI and agents", "ai"],
+  ["The AI Lore uses", "ai"],
+  ["The agents Lore serves", "agents"],
 ];
 export const learnTarget = (title: string) => LEARN.find(([t]) => t === title)?.[1] || "overview";
 

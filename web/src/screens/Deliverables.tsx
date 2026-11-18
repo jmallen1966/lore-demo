@@ -58,15 +58,15 @@ function Guardrail({ c }: { c: Constraint }) {
 
 // The four deliverables as a row of tiles, each with its icon, name and what it is, always on screen. Choosing a tile
 // shows its example, the real thing, on a sheet below; Playbooks is chosen first.
-type Item = { id: string; icon: LucideIcon; title: string; what: string; empty: string };
-const ITEMS: Item[] = [
-  { id: "playbooks", icon: ListChecks, title: "Playbooks", empty: "Build a virtual runbook to see one here.",
+type Item = { id: string; icon: LucideIcon; title: string; line: string; what: string; empty: string };
+export const ITEMS: Item[] = [
+  { id: "playbooks", icon: ListChecks, title: "Playbooks", line: "The steps to follow for each kind of incident.", empty: "Build a virtual runbook to see one here.",
     what: "The steps a responder follows for one kind of incident: what to check, how to find the cause, and what to do for each cause." },
-  { id: "guardrails", icon: ShieldCheck, title: "Guardrails", empty: "Build a virtual runbook to see one here.",
+  { id: "guardrails", icon: ShieldCheck, title: "Guardrails", line: "What never to do, and what needs approval first.", empty: "Build a virtual runbook to see one here.",
     what: "What never to do, and what needs approval first, each with who approves. Each one waits for a person to approve it." },
-  { id: "audit", icon: FileSearch, title: "Audit trail", empty: "Build a virtual runbook to see one here.",
+  { id: "audit", icon: FileSearch, title: "Audit trail", line: "Where every line came from, and what's still unknown.", empty: "Build a virtual runbook to see one here.",
     what: "Where every line came from, what the records don't show, and the questions for the experts who handled the incidents." },
-  { id: "patterns", icon: Library, title: "Pattern library", empty: "Grows with every expert-validated virtual runbook.",
+  { id: "patterns", icon: Library, title: "Pattern library", line: "Proven playbooks other teams can start from.", empty: "Grows with every expert-validated virtual runbook.",
     what: "Proven playbooks, generalized so other teams and organizations can start from what works, not a blank page." },
 ];
 
@@ -115,12 +115,13 @@ export default function DeliverablesScreen() {
               onClick={() => setPick(i.id)}>
               <span className="wlmakeicon"><Icon size={26} strokeWidth={1.75} aria-hidden="true" /></span>
               <strong>{i.title}</strong>
-              <span className="dtilewhat">{i.what}</span>
+              <span className="dtilewhat">{i.line}</span>
             </button>
           );
         })}
       </div>
       <div id="dlv-example" role="tabpanel" className="dlvex dlvsheet" style={{ ["--at" as string]: `${(ITEMS.indexOf(chosen) + 0.5) * 25}%` }}>
+        <p className="dlvwhat">{chosen.what}</p>
         {shown || <p className="dlvempty">{chosen.empty}</p>}
       </div>
       <p className="ainote">Playbooks, guardrails and the audit trail together make the virtual runbook.</p>

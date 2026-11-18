@@ -8,7 +8,7 @@ import { WithLearnMore } from "./Explain";
 
 type Point = { id: string; icon: LucideIcon; name: string; line: string; means: string; how: string; see: string };
 
-const POINTS: Point[] = [
+export const POINTS: Point[] = [
   { id: "traceable", icon: Link, name: "Traceable", line: "Every step and guardrail points back to the incidents behind it.",
     means: "You can follow any step, rule or reason back to the alerts, tickets, call-outs and chat behind it.",
     how: "The audit trail names the incidents behind every step and guardrail, and the reason as recorded. An automatic check marks, in plain view, any cited incident that doesn't belong to that runbook.",

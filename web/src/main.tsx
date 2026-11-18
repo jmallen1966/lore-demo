@@ -10,6 +10,7 @@ import OverviewScreen from "./screens/Overview";
 import HowItWorksScreen from "./screens/HowItWorks";
 import ArchitectureScreen from "./screens/Architecture";
 import AiAgentsScreen from "./screens/AiAgents";
+import AgentsScreen from "./screens/Agents";
 import DeliverablesScreen from "./screens/Deliverables";
 import WhoUsesScreen from "./screens/WhoUses";
 import MeasuresScreen from "./screens/Measures";
@@ -40,11 +41,11 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : <OverviewScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : <OverviewScreen />;
   return (
     <div className="app">
       <nav className="tabs">
-        <a href="#/overview" className={["overview", "how", "architecture", "ai", "get", "who", "better", "trust"].includes(route.screen) ? "active" : ""}>Overview</a>
+        <a href="#/overview" className={["overview", "how", "architecture", "ai", "get", "who", "better", "trust", "agents"].includes(route.screen) ? "active" : ""}>Overview</a>
         {MENU.map(([id, label], i) => (
           <a key={id} href={`#/${id}`} className={route.screen === id ? "active" : ""}>
             <span className="step">{i + 1}</span>{label}

@@ -1,28 +1,31 @@
-// The landing page: what Lore is and what it delivers, for someone new to it, in plain words. Each section is a short
-// teaser (a headline and the names of its items) whose title links to the detail, one click away: How it works, the Virtual
-// runbook tab, AI and agents, and Architecture.
-
+// The landing page: what Lore is and what it delivers, for someone new to it, in plain words. Five sections, each a
+// header (its title, which links to its detail page, and its headline) over one row of the same cards its detail page
+// shows. The cards come from the detail pages' own lists, so they always match; on the Overview they are only shown,
+// never clicked: the title is the one way in.
+import type { LucideIcon } from "lucide-react";
 import { LearnMore, learnTarget } from "./Explain";
+import { STEPS } from "./HowItWorks";
+import { ITEMS } from "./Deliverables";
+import { ROLES } from "./WhoUses";
+import { BETTER_HEADLINE, OUTCOMES } from "./Measures";
+import { POINTS } from "./Trust";
 
-// Each section: a headline and its items; its title opens the same detail page as the Learn more panel.
-type Section = { title: string; headline?: string; items: string[]; numbered?: boolean };
+type Card = { key: string; icons: LucideIcon[]; name: string; line: string; n?: number };
 
-const SECTIONS: Section[] = [
-  { title: "What Lore does", numbered: true,
+const SECTIONS: { title: string; headline: string; cards: Card[] }[] = [
+  { title: "What Lore does",
     headline: "Lore reconstructs your past incidents and writes up how your team really works, unwritten rules included.",
-    items: ["Reconstruct", "Correlate", "Synthesize", "Validate", "Learn, again and again"] },
-  { title: "What you get",
-    headline: "A virtual runbook for each kind of incident.",
-    items: ["Playbooks", "Guardrails", "Audit trail", "Pattern library"] },
-  { title: "Who uses it",
-    headline: "Everyone who keeps your systems running, people and AI alike.",
-    items: ["On-call staff", "Experts", "AI assistants", "New team members", "Team leads", "New organizations"] },
+    cards: STEPS.map((s) => ({ key: s.name, icons: s.makesIcons, name: s.name, line: s.makes, n: s.n })) },
+  { title: "What you get", headline: "A virtual runbook for each kind of incident.",
+    cards: ITEMS.map((i) => ({ key: i.id, icons: [i.icon], name: i.title, line: i.line })) },
+  { title: "Who uses it", headline: "Everyone who keeps your systems running, people and AI alike.",
+    cards: ROLES.map((r) => ({ key: r.id, icons: [r.icon], name: r.name, line: r.line })) },
   { title: "What gets better",
-    headline: "Faster recovery, fewer costly mistakes and know-how that stays, with AI you can test before you trust it.",
-    items: ["Faster recovery", "Fewer costly mistakes", "One way of responding", "Know-how that stays", "Less reliance on a few people", "AI assistants ready for real work"] },
+    headline: BETTER_HEADLINE,
+    cards: OUTCOMES.map((o) => ({ key: o.id, icons: [o.icon], name: o.name, line: o.line })) },
   { title: "Why trust it",
     headline: "Every line is traceable, people approve every rule, and Lore says what it doesn't know.",
-    items: ["Traceable", "People decide", "Honest about gaps", "Guardrails that hold", "Your data stays yours"] },
+    cards: POINTS.map((p) => ({ key: p.id, icons: [p.icon], name: p.name, line: p.line })) },
 ];
 
 export default function OverviewScreen() {
@@ -35,22 +38,23 @@ export default function OverviewScreen() {
       <div className="ovwithpanel">
       <LearnMore here="overview" />
       <div className="ovmain">
-
-      {SECTIONS.map((s) => (
-        <section key={s.title} className="ovsec ovteaser">
-          <div className="ovrowhead">
-            <h2><a href={`#/${learnTarget(s.title)}`} title="Learn more">{s.title} →</a></h2>
-            {s.headline && <p className="ovsub">{s.headline}</p>}
-          </div>
-          <div>
-            {s.items.length > 0 && (
-              <ul className={"ovchips" + (s.numbered ? " numbered" : "")}>
-                {s.items.map((i, n) => <li key={i}>{s.numbered && <span className="ovn">{n + 1}</span>}{i}</li>)}
-              </ul>
-            )}
-          </div>
-        </section>
-      ))}
+        {SECTIONS.map((s) => (
+          <section key={s.title} className="ovband2">
+            <div className="ovbandhead">
+              <h2><a href={`#/${learnTarget(s.title)}`}>{s.title} →</a></h2>
+              <p>{s.headline}</p>
+            </div>
+            <ul className="ovrow" style={{ gridTemplateColumns: `repeat(${s.cards.length}, minmax(0, 1fr))` }}>
+              {s.cards.map((c) => (
+                <li key={c.key} className="dtile ovstatic">
+                  <span className="wlmakeicons">{c.icons.map((I, k) => <span key={k} className="wlmakeicon"><I size={24} strokeWidth={1.75} aria-hidden="true" /></span>)}</span>
+                  <strong>{c.n && <span className="wlcardnum">{c.n}</span>}{c.n ? " " : ""}{c.name}</strong>
+                  <span className="dtilewhat">{c.line}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
       </div>
     </div>

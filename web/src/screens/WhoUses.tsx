@@ -8,7 +8,7 @@ import { WithLearnMore } from "./Explain";
 
 type Role = { id: string; icon: LucideIcon; name: string; line: string; uses: string; when: string; changes: string };
 
-const ROLES: Role[] = [
+export const ROLES: Role[] = [
   { id: "oncall", icon: BellRing, name: "On-call staff", line: "Follow the playbook, and know what not to touch.",
     uses: "The playbook and the guardrails for the kind of incident in front of them.",
     when: "From the first alert to closing the ticket.",
