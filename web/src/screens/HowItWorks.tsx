@@ -1,7 +1,7 @@
-// How it works: the journey the information takes, for a lay reader. One diagram read left to right (four sources
+// What Lore does (its page id stays "how"): the journey the information takes, for a lay reader. One diagram read left to right (four sources
 // become one incident; many incidents become a group; a group gives one brief; a brief gives three parts; new
 // incidents loop back), with the explanations as numbered captions underneath. Purple marks where people decide.
-import { ExplainPath } from "./Explain";
+import { WithLearnMore } from "./Explain";
 
 type Caption = { n: number; title: string; tags: string; text: string; parts?: [string, string][]; after?: string };
 
@@ -141,10 +141,9 @@ function Diagram() {
 
 export default function HowItWorksScreen() {
   return (
+    <WithLearnMore here="how" title="What Lore does"
+      intro="Lore gathers your incident records and writes up how your team really works, unwritten rules included.">
     <div className="hiw">
-      <ExplainPath here="how" />
-      <h1>How it works</h1>
-      <p className="lede compact">How Lore turns the records past incidents leave behind into a virtual runbook your team can use.</p>
       <Diagram />
       <ol className="hiwcaps">
         {CAPTIONS.map((c) => (
@@ -158,5 +157,6 @@ export default function HowItWorksScreen() {
         ))}
       </ol>
     </div>
+    </WithLearnMore>
   );
 }

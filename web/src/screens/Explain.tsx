@@ -1,20 +1,56 @@
-// The explanation pages (How it works, Architecture, AI and agents) are reached from the Overview, not the tab bar.
-// Each opens with a short path back to the Overview and links to the other two.
+import { useState } from "react";
 
-export const EXPLAINERS: { id: string; title: string }[] = [
-  { id: "how", title: "How it works" },
-  { id: "architecture", title: "Architecture" },
-  { id: "ai", title: "AI and agents" },
+// The explanation pages (Overview, How it works, Architecture, AI and agents) share one Learn more panel down their
+// left side: the Overview's sections by their exact titles, each opening its detail page. It collapses to a thin
+// strip, and stays as the viewer left it.
+
+// The Overview's sections and the page each opens; the Overview's section titles link to the same pages.
+export const LEARN: [string, string][] = [
+  ["What Lore does", "how"],
+  ["What you get", "runbook"],
+  ["Who uses it", "how"],
+  ["How you'll know it's working", "ai"],
+  ["Why trust it", "architecture"],
 ];
+export const learnTarget = (title: string) => LEARN.find(([t]) => t === title)?.[1] || "overview";
 
-export function ExplainPath({ here }: { here: string }) {
-  const page = EXPLAINERS.find((e) => e.id === here);
+const KEY = "lore-learnmore";
+const kept = () => { try { return localStorage.getItem(KEY) === "closed"; } catch { return false; } };
+
+export function LearnMore({ here }: { here: string }) {
+  const [closed, setClosed] = useState(kept);
+  const toggle = () => {
+    const next = !closed;
+    setClosed(next);
+    try { localStorage.setItem(KEY, next ? "closed" : "open"); } catch { /* not kept */ }
+  };
+  if (closed) {
+    return <button className="lmstrip" onClick={toggle} title="Show Learn more" aria-label="Show Learn more">»</button>;
+  }
   return (
-    <nav className="expath" aria-label="Where you are">
-      <a href="#/overview">Overview</a> <span className="faintsep">›</span> <span>{page?.title}</span>
-      <span className="exalso">Also:{" "}
-        {EXPLAINERS.filter((e) => e.id !== here).map((e, i) => <span key={e.id}>{i ? " · " : ""}<a href={`#/${e.id}`}>{e.title}</a></span>)}
-      </span>
+    <nav className="ovpanel" aria-label="Learn more">
+      <div className="lmhead">
+        <h2>Learn more</h2>
+        <button className="lmtoggle" onClick={toggle} title="Hide Learn more" aria-label="Hide Learn more">«</button>
+      </div>
+      <ul>
+        <li><a href="#/overview" className={here === "overview" ? "here" : ""}>Overview</a></li>
+        {LEARN.map(([t, id]) => <li key={t}><a href={`#/${id}`} className={here === id ? "here" : ""}>{t}</a></li>)}
+      </ul>
     </nav>
+  );
+}
+
+// An explanation page, laid out like the Overview: its title and introduction across the top, then the Learn more
+// panel on the left and the page on the right, the panel level with the content.
+export function WithLearnMore({ here, title, intro, children }: { here: string; title: string; intro: string; children: React.ReactNode }) {
+  return (
+    <div className="ov">
+      <header className="ovhero">
+        <h1 className="exh1">{title}</h1>
+        <p className="ovproblem">{intro}</p>
+      </header>
+      <div className="ovwithpanel"><LearnMore here={here} /><div className="ovmain">{children}</div></div>
+    </div>
   );
 }

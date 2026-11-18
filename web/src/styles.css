@@ -152,7 +152,7 @@ tr.dim td { color: var(--muted); }
 
 /* The Overview landing page: a short teaser per section, with the detail one click away */
 .ov { max-width: 1340px; padding-bottom: 24px; }
-.ovwithpanel { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 44px; align-items: start; }
+.ovwithpanel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 44px; align-items: start; }
 .ovmain { min-width: 0; }
 .ovhero { padding: 17px 0 4px; }
 .ovpanel { position: sticky; top: 56px; margin-top: 30px; border: 1px solid var(--line); background: var(--panel); padding: 14px 16px 12px; }
@@ -174,7 +174,8 @@ tr.dim td { color: var(--muted); }
 .ovn { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 700; }
 @media (max-width: 700px) {
   .ovwithpanel { grid-template-columns: minmax(0, 1fr); }
-  .ovpanel { position: static; }
+  .ovpanel { position: static; width: auto; }
+  .lmstrip { position: static; }
       .ovproblem { font-size: 18px; }
 }
 
@@ -253,11 +254,6 @@ tr.dim td { color: var(--muted); }
 .aitrust p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
 @media (max-width: 560px) { .aijobs td:first-child { width: auto; } }
 
-/* The explanation pages' path line back to the Overview */
-.expath { font-size: 13px; color: var(--muted); margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
-.expath a { text-decoration: none; font-weight: 600; }
-.expath a:hover { text-decoration: underline; }
-.exalso { margin-left: 18px; }
 .aisub { font-family: var(--sans); font-size: 15px; font-weight: 700; margin: 24px 0 0; }
 
 .tabpass { margin: 0 0 6px 18px; width: 120px; font: inherit; padding: 4px 8px; border: 1px solid var(--line); }
@@ -273,3 +269,15 @@ tr.dim td { color: var(--muted); }
 .dg-stepnum { font-size: 11px; font-weight: 700; fill: #fff; }
 .dg-steplabel { font-size: 13px; font-weight: 700; fill: var(--accent); }
 .dg-person circle, .dg-person path { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
+
+/* The Learn more panel, shared by the Overview and the explanation pages; it collapses to a thin strip */
+.ovpanel { width: 220px; }
+.lmhead { display: flex; justify-content: space-between; align-items: center; }
+.lmhead h2 { margin: 0 !important; }
+.lmtoggle, .lmstrip { border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; line-height: 1; padding: 3px 7px; font-size: 13px; }
+.lmtoggle:hover, .lmstrip:hover { color: var(--accent); border-color: var(--accent); }
+.lmstrip { position: sticky; top: 56px; margin-top: 30px; width: 26px; padding: 10px 0; }
+.ovpanel a.here { color: var(--ink); }
+.ovpanel ul { margin-top: 6px !important; }
+.exh1 { font-family: var(--serif); font-size: 34px; margin: 0; }
+.ovmain > .hiw > :first-child { margin-top: 30px; }
