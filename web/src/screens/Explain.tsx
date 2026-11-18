@@ -10,7 +10,12 @@ export const LEARN: [string, string][] = [
   ["What you get", "get"],
   ["Who uses it", "who"],
   ["What gets better", "better"],
-  ["Why trust it", "architecture"],
+  ["Why trust it", "trust"],
+];
+// The technical pages, listed in the panel as their own group under the sections.
+export const UNDER_THE_HOOD: [string, string][] = [
+  ["Architecture", "architecture"],
+  ["AI and agents", "ai"],
 ];
 export const learnTarget = (title: string) => LEARN.find(([t]) => t === title)?.[1] || "overview";
 
@@ -36,6 +41,10 @@ export function LearnMore({ here }: { here: string }) {
       <ul>
         <li><a href="#/overview" className={here === "overview" ? "here" : ""}>Overview</a></li>
         {LEARN.map(([t, id]) => <li key={t}><a href={`#/${id}`} className={here === id ? "here" : ""}>{t}</a></li>)}
+      </ul>
+      <h3 className="lmgroup">Under the hood</h3>
+      <ul>
+        {UNDER_THE_HOOD.map(([t, id]) => <li key={t}><a href={`#/${id}`} className={here === id ? "here" : ""}>{t}</a></li>)}
       </ul>
     </nav>
   );

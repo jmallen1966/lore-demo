@@ -22,7 +22,7 @@ const SECTIONS: Section[] = [
     items: ["Faster recovery", "Fewer costly mistakes", "One way of responding", "Know-how that stays", "Less reliance on a few people", "AI assistants ready for real work"] },
   { title: "Why trust it",
     headline: "Every line is traceable, people approve every rule, and Lore says what it doesn't know.",
-    items: [] },
+    items: ["Traceable", "People decide", "Honest about gaps", "Guardrails that hold", "Your data stays yours"] },
 ];
 
 export default function OverviewScreen() {

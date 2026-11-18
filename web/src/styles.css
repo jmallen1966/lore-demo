@@ -331,3 +331,6 @@ tr.dim td { color: var(--muted); }
 .whosheet p { margin: 0; font-size: 14.5px; line-height: 1.55; }
 .whosheet .dlvsub { margin-top: 0; }
 @media (max-width: 800px) { .dtiles6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .whosheet { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+.lmgroup { font-family: var(--sans); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.dtiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 800px) { .dtiles5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

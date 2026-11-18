@@ -123,10 +123,9 @@ function Diagram() {
 
 export default function ArchitectureScreen() {
   return (
-    <WithLearnMore here="architecture" title="Why trust it"
-      intro="Every line is traceable, people approve every rule, and Lore says what it doesn't know.">
+    <WithLearnMore here="architecture" title="Architecture"
+      intro="What Lore is built from, where your data lives, and how the pieces work together.">
     <div className="hiw">
-      <p className="ailead">What Lore is built from, where your data lives, and how the pieces work together.</p>
       <Diagram />
       <dl className="arblocks">
         {BLOCKS.map((b) => (
