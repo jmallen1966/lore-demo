@@ -156,7 +156,13 @@ tr.dim td { color: var(--muted); }
 
 /* The Overview landing page: a short teaser per section, with the detail one click away */
 .ov { max-width: 1120px; padding-bottom: 24px; }
-.ovhero { padding: 28px 0 8px; }
+.ovhero { padding: 28px 0 8px; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px 48px; align-items: start; }
+.ovpanel { border: 1px solid var(--line); background: var(--panel); padding: 14px 18px 16px; margin-top: 10px; }
+.ovpanel h2 { font-family: var(--sans); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 0 0 8px; }
+.ovpanel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ovpanel a { display: block; padding: 6px 0; font-size: 15px; font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line); }
+.ovpanel li:last-child a { border-bottom: 0; }
+.ovpanel a:hover { text-decoration: underline; }
 .ovhero h1 { font-family: var(--serif); font-size: 52px; line-height: 1.05; margin: 0; }
 .ovtag { font-family: var(--serif); font-size: 26px; line-height: 1.25; margin: 8px 0 0; max-width: 30ch; text-wrap: balance; }
 .ovproblem { font-size: 17px; line-height: 1.6; color: var(--muted); max-width: 62ch; margin: 18px 0 0; }
@@ -171,6 +177,7 @@ tr.dim td { color: var(--muted); }
 .ovlinks a { font-size: 14px; font-weight: 600; text-decoration: none; }
 .ovlinks a:hover { text-decoration: underline; }
 @media (max-width: 700px) {
+  .ovhero { grid-template-columns: minmax(0, 1fr); }
   .ovteaser { grid-template-columns: minmax(0, 1fr); }
   .ovhero h1 { font-size: 40px; }
   .ovtag { font-size: 21px; }
