@@ -26,11 +26,7 @@ button { font: inherit; cursor: pointer; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 
 .app { min-height: 100vh; }
-.topbar { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; padding: 12px 24px 8px; background: #fff; }
-.topbar .brand { font-family: var(--serif); font-size: 24px; }
-.topbar .sub { color: var(--muted); font-size: 12px; }
-.topbar .spacer { flex: 1; }
-.tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 24px; border-bottom: 1px solid var(--ink); position: sticky; top: 0; background: #fff; z-index: 5; }
+.tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; padding: 10px 24px 0; border-bottom: 1px solid var(--ink); position: sticky; top: 0; background: #fff; z-index: 5; }
 .tabs a { padding: 8px 16px; color: var(--ink); text-decoration: none; border: 1px solid transparent; border-bottom: 0; margin-bottom: -1px; }
 .tabs a:hover { background: var(--panel); }
 .tabs a.active { border-color: var(--ink); background: #fff; font-weight: 600; box-shadow: inset 0 3px 0 var(--accent); }
@@ -158,33 +154,28 @@ tr.dim td { color: var(--muted); }
 .ov { max-width: 1340px; padding-bottom: 24px; }
 .ovwithpanel { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 44px; align-items: start; }
 .ovmain { min-width: 0; }
-.ovhero { padding: 24px 0 6px; }
-.ovtitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 22px; }
+.ovhero { padding: 17px 0 4px; }
 .ovpanel { position: sticky; top: 56px; margin-top: 30px; border: 1px solid var(--line); background: var(--panel); padding: 14px 16px 12px; }
 .ovpanel h2 { font-family: var(--sans); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 0 0 6px; }
 .ovpanel ul { list-style: none; margin: 0; padding: 0; }
 .ovpanel a { display: block; padding: 8px 0; font-size: 14.5px; font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line); }
 .ovpanel li:last-child a { border-bottom: 0; }
 .ovpanel a:hover { text-decoration: underline; }
-.ovhero h1 { font-family: var(--serif); font-size: 48px; line-height: 1.05; margin: 0; }
-.ovtag { font-family: var(--serif); font-size: 20px; line-height: 1.3; margin: 0; color: var(--muted); }
-.ovproblem { font-family: var(--serif); font-size: 22px; line-height: 1.45; color: var(--ink); margin: 14px 0 0; text-wrap: pretty; }
+.ovproblem { font-family: var(--serif); font-size: 15.5px; line-height: 1.45; color: var(--ink); margin: 10px 0 0; text-wrap: pretty; }
 .ovsec { margin-top: 30px; }
-.ovteaser { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 28px; padding-top: 18px; border-top: 1px solid var(--line); }
-.ovsec > h2 a { color: inherit; text-decoration: none; }
-.ovsec > h2 a:hover { text-decoration: underline; }
-.ovsec > h2 { font-family: var(--sans); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 4px 0 0; }
-.ovhead2 { font-size: 18px; line-height: 1.45; margin: 0 0 10px; max-width: 64ch; }
+.ovteaser { padding-top: 16px; border-top: 1px solid var(--line); }
+.ovrowhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }
+.ovrowhead h2 { font-family: var(--sans); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 0; white-space: nowrap; }
+.ovrowhead h2 a { color: inherit; text-decoration: none; }
+.ovrowhead h2 a:hover { text-decoration: underline; }
+.ovsub { font-size: 14px; color: var(--muted); margin: 0; }
 .ovchips { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .ovchips li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 .ovn { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 700; }
 @media (max-width: 700px) {
   .ovwithpanel { grid-template-columns: minmax(0, 1fr); }
   .ovpanel { position: static; }
-  .ovteaser { grid-template-columns: minmax(0, 1fr); }
-  .ovhero h1 { font-size: 40px; }
-  .ovtag { font-size: 17px; }
-  .ovproblem { font-size: 18px; }
+      .ovproblem { font-size: 13px; }
 }
 
 /* How it works: the journey as one diagram, with numbered captions beneath */
@@ -272,3 +263,12 @@ tr.dim td { color: var(--muted); }
 .expath a:hover { text-decoration: underline; }
 .exalso { margin-left: 18px; }
 .aisub { font-family: var(--sans); font-size: 15px; font-weight: 700; margin: 24px 0 0; }
+
+.tabpass { margin: 0 0 6px 18px; width: 120px; font: inherit; padding: 4px 8px; border: 1px solid var(--line); }
+
+/* Lore and its tagline at the right end of the tab row, on every tab */
+.tabbrand { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px auto; padding: 0 !important; border: 0 !important; color: var(--ink) !important; text-decoration: none; background: none !important; box-shadow: none !important; }
+.tabbrand strong { font-family: var(--serif); font-size: 22px; font-weight: normal; }
+.tabbrand span { font-size: 12.5px; color: var(--muted); font-weight: normal; }
+.ovproblemtop { margin-top: 4px; }
+@media (max-width: 900px) { .tabbrand span { display: none; } }

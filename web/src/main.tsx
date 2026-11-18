@@ -39,15 +39,6 @@ function App() {
   const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : <OverviewScreen />;
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="brand">Lore</div>
-        <div className="sub">Your team's incident know-how, captured, checked and put to work.</div>
-        <span className="spacer" />
-        {status?.passcode_required && (
-          <input placeholder="Passcode" type="password" value={pass} style={{ width: 110 }}
-            onChange={(e) => { setPass(e.target.value); localStorage.setItem("lore-passcode", e.target.value); }} />
-        )}
-      </header>
       <nav className="tabs">
         <a href="#/overview" className={["overview", "how", "architecture", "ai"].includes(route.screen) ? "active" : ""}>Overview</a>
         {MENU.map(([id, label], i) => (
@@ -55,6 +46,11 @@ function App() {
             <span className="step">{i + 1}</span>{label}
           </a>
         ))}
+        <a href="#/overview" className="tabbrand" title="Overview"><strong>Lore</strong><span>Your team's incident know-how, captured, checked and put to work.</span></a>
+        {status?.passcode_required && (
+          <input className="tabpass" placeholder="Passcode" type="password" value={pass}
+            onChange={(e) => { setPass(e.target.value); localStorage.setItem("lore-passcode", e.target.value); }} />
+        )}
       </nav>
       <div className="page">{body}</div>
     </div>
