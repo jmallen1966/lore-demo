@@ -8,6 +8,7 @@ import TypesScreen from "./screens/Types";
 import RunbookScreen from "./screens/Runbook";
 import OverviewScreen from "./screens/Overview";
 import HowItWorksScreen from "./screens/HowItWorks";
+import ArchitectureScreen from "./screens/Architecture";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
@@ -34,7 +35,7 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : <OverviewScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : <OverviewScreen />;
   return (
     <div className="app">
       <header className="topbar">
@@ -49,6 +50,7 @@ function App() {
       <nav className="tabs">
         <a href="#/overview" className={route.screen === "overview" ? "active" : ""}>Overview</a>
         <a href="#/how" className={route.screen === "how" ? "active" : ""}>How it works</a>
+        <a href="#/architecture" className={route.screen === "architecture" ? "active" : ""}>Architecture</a>
         {MENU.map(([id, label], i) => (
           <a key={id} href={`#/${id}`} className={route.screen === id ? "active" : ""}>
             <span className="step">{i + 1}</span>{label}
