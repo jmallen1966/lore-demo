@@ -192,31 +192,44 @@ function Viewer({ k }: { k: string }) {
           : <button className="btn small" onClick={showAll}>Show all</button>}</div>}
       {whole?.error ? <ErrorNote error={whole.error} /> : null}
       {!raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
-        : parsed ? parsed.map((v, i) => <div key={i} className="jtree"><Node v={v} depth={0} /></div>)
+        : parsed ? <div className="jdoc">{parsed.length === 1 ? <Doc v={parsed[0]} depth={0} />
+          : parsed.map((v, i) => <section key={i}><h3 className="jdh">Record {i + 1}</h3><Doc v={v} depth={1} /></section>)}</div>
         : <pre className="rawtext">{d.text}</pre>}
     </div>
   );
 }
 
-// A collapsible JSON tree, open two levels deep.
-function Node({ v, depth, label }: { v: unknown; depth: number; label?: string }) {
-  const [open, setOpen] = useState(depth < 2);
-  const lab = label !== undefined ? <span className="jk">{label}: </span> : null;
-  if (typeof v === "string" && v.includes("\n")) {     // long text (a summary, a brief, a part): shown as read
-    return <div className="jline">{lab}<div className="jtext"><Md text={v} /></div></div>;
+// JSON laid out as a document to read: keys as labels, nested objects as indented sections under their label,
+// lists as bullet lists (a list of records as numbered sections), long text rendered as Markdown. Nothing folds.
+const labelOf = (k: string) => { const s = k.replace(/[_-]+/g, " ").trim(); return s ? s[0].toUpperCase() + s.slice(1) : k; };
+const isPlain = (v: unknown) => v === null || typeof v !== "object";
+const isLong = (v: unknown) => typeof v === "string" && (v.includes("\n") || v.length > 160);
+const plain = (v: unknown) => v === null ? <span className="muted">none</span> : typeof v === "boolean" ? (v ? "yes" : "no") : String(v);
+
+function Doc({ v, depth }: { v: unknown; depth: number }) {
+  if (isLong(v)) return <div className="jtext"><Md text={v as string} /></div>;
+  if (isPlain(v)) return <span>{plain(v)}</span>;
+  if (Array.isArray(v)) {
+    if (!v.length) return <span className="muted">none</span>;
+    if (v.length > 6 && v.every((x) => typeof x === "number")) {   // a vector: the numbers as one wrapped line
+      return <div className="jnums">{v.length} numbers: {v.map((x) => String(x)).join(", ")}</div>;
+    }
+    if (v.every((x) => isPlain(x) && !isLong(x))) {
+      const items = v.map(plain);
+      return v.length <= 6 && v.every((x) => String(x).length < 40)
+        ? <span>{items.map((x, i) => <span key={i}>{i ? ", " : ""}{x}</span>)}</span>
+        : <ul className="jlist">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
+    }
+    return <div>{v.map((x, i) => <section key={i} className="jsec"><div className="jdh small muted">{i + 1}</div><Doc v={x} depth={depth + 1} /></section>)}</div>;
   }
-  if (v === null || typeof v !== "object") {
-    const cls = typeof v === "string" ? "js" : typeof v === "number" ? "jn" : "jb";
-    return <div className="jline">{lab}<span className={cls}>{typeof v === "string" ? JSON.stringify(v) : String(v)}</span></div>;
-  }
-  const arr = Array.isArray(v);
-  const entries = arr ? (v as unknown[]).map((x, i) => [String(i), x] as const) : Object.entries(v as object);
-  const summary = arr ? `[${entries.length}]` : `{${entries.length}}`;
+  const entries = Object.entries(v as object);
+  if (!entries.length) return <span className="muted">none</span>;
   return (
-    <div className="jline">
-      <span className="jtoggle" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"}</span>{lab}
-      <span className="muted">{summary}</span>
-      {open && <div className="jkids">{entries.map(([k, x]) => <Node key={k} v={x} depth={depth + 1} label={k} />)}</div>}
+    <div className={depth ? "jsec" : ""}>
+      {entries.map(([k, x]) => isPlain(x) && !isLong(x)
+        || (Array.isArray(x) && (!x.length || (x.every((y) => isPlain(y) && !isLong(y)) && x.length <= 6 && x.every((y) => String(y).length < 40))))
+        ? <div key={k} className="jrow"><span className="jlabel">{labelOf(k)}</span><span><Doc v={x} depth={depth + 1} /></span></div>
+        : <div key={k} className="jblock"><div className="jdh">{labelOf(k)}</div><Doc v={x} depth={depth + 1} /></div>)}
     </div>
   );
 }
