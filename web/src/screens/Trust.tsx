@@ -1,8 +1,8 @@
-// Why trust it (#/trust): the Overview's five trust points as a row of tiles (icon, name, one line), always on screen,
+// Why trust it (#/trust): the Overview's four trust points as a row of tiles (icon, name, one line), always on screen,
 // like the other section pages. Choosing one shows a sheet below with what it means, how Lore does it, and how to see
 // it for yourself; Traceable is chosen first.
 import { useState } from "react";
-import { Database, Link, MessageCircleQuestion, OctagonX, UserCheck } from "lucide-react";
+import { Database, Link, OctagonX, UserCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { WithLearnMore } from "./Explain";
 
@@ -17,10 +17,6 @@ export const POINTS: Point[] = [
     means: "Lore drafts; people decide.",
     how: "An expert who handled the incidents checks each runbook in an interview. A person approves every guardrail; until then, it is marked \"not yet approved\".",
     see: "See whether each guardrail has been approved." },
-  { id: "gaps", icon: MessageCircleQuestion, name: "Honest about gaps", line: "Lore says what it doesn't know.",
-    means: "Where the records are silent, the runbook says so.",
-    how: "Every runbook lists what wasn't recorded, shows how many incidents took each step (such as \"3 of 4\"), and turns the gaps into questions for the experts.",
-    see: "Read the \"Not recorded\" list and the counts in each runbook." },
   { id: "guardrails", icon: OctagonX, name: "Guardrails that hold", line: "Ordinary software, not AI, stops forbidden steps.",
     means: "Whether a step is allowed never depends on what an AI assistant says.",
     how: "Ordinary software, not AI, checks each step an AI assistant proposes against the approved guardrails.",
@@ -37,9 +33,9 @@ export default function TrustScreen() {
   const at = ((POINTS.indexOf(chosen) + 0.5) * 100) / POINTS.length;
   return (
     <WithLearnMore here="trust" title="Why trust it"
-      intro="Every line is traceable, people approve every rule, and Lore says what it doesn't know.">
+      intro="Built from your own records, checked by your own experts, and proven again with every incident.">
     <div className="hiw">
-      <div className="dtiles dtiles5" role="tablist" aria-label="Why trust it">
+      <div className="dtiles" role="tablist" aria-label="Why trust it">
         {POINTS.map((p) => {
           const Icon = p.icon;
           const on = p.id === chosen.id;

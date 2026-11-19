@@ -36,7 +36,7 @@ export const OUTCOMES: Outcome[] = [
     from: "Past incidents played back step by step, and your team's sign-off on each step." },
 ];
 
-export const BETTER_HEADLINE = "Faster recovery, fewer costly mistakes and know-how that stays, with AI you can test before you trust it.";
+export const BETTER_HEADLINE = "Faster fixes, fewer costly mistakes, and no more waiting for the one person who knows.";
 
 export default function MeasuresScreen() {
   const [pick, setPick] = useState(OUTCOMES[0].id);

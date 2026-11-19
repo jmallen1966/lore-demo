@@ -54,7 +54,7 @@ function App() {
           </a>
         ))}
         <a href="#/traces" className={route.screen === "traces" ? "active" : ""}>Traces</a>
-        <a href="#/overview" className="tabbrand" title="Overview"><strong>Lore</strong><span>Your team's incident know-how, captured, checked and put to work.</span></a>
+        <a href="#/overview" className="tabbrand" title="Overview"><strong>Lore</strong><span>Your experts' know-how, captured, checked and on every shift.</span></a>
         {status?.passcode_required && (
           <input className="tabpass" placeholder="Passcode" type="password" value={pass}
             onChange={(e) => { setPass(e.target.value); localStorage.setItem("lore-passcode", e.target.value); }} />

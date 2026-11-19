@@ -40,7 +40,7 @@ export default function WhoUsesScreen() {
   const chosen = ROLES.find((r) => r.id === pick) || ROLES[0];
   const at = ((ROLES.indexOf(chosen) + 0.5) * 100) / ROLES.length;
   return (
-    <WithLearnMore here="who" title="Who uses it" intro="Everyone who keeps your systems running, people and AI alike.">
+    <WithLearnMore here="who" title="Who uses it" intro="Your experts teach it once. Everyone else, from new hires to AI assistants, uses it from then on.">
     <div className="hiw">
       <div className="dtiles dtiles6" role="tablist" aria-label="Who uses it">
         {ROLES.map((r) => {

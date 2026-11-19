@@ -205,6 +205,8 @@ tr.dim td { color: var(--muted); }
 .tabbrand strong { font-family: var(--serif); font-size: 22px; font-weight: normal; }
 .tabbrand span { font-size: 12.5px; color: var(--muted); font-weight: normal; }
 .ovproblemtop { margin-top: 4px; }
+.ovheadline { font-family: var(--serif); font-weight: normal; font-size: 40px; line-height: 1.15; color: var(--ink); margin: 6px 0 0; text-wrap: balance; }
+@media (max-width: 800px) { .ovheadline { font-size: 28px; } }
 @media (max-width: 900px) { .tabbrand span { display: none; } }
 
 /* The Learn more panel, shared by the Overview and the explanation pages; it collapses to a thin strip */
@@ -275,7 +277,7 @@ tr.dim td { color: var(--muted); }
 .wlcard .wlbadge { top: 8px; right: 8px; background: var(--accent); color: #fff; }
 .wlcard .wlmakeicons { display: flex; gap: 6px; justify-content: center; }
 .wlloopcards { margin: 6px 8% 0 8%; }
-.wlsheet { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 28px; margin-top: 34px; }
+.wlsheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 28px; margin-top: 34px; }
 .wlsheet p { margin: 0; font-size: 14.5px; line-height: 1.55; }
 .wlsheet .dlvsub { margin-top: 0; }
 @media (max-width: 800px) { .wlcard + .wlcard::before { display: none; } .wlloopcards { display: none; } .wlsheet { grid-template-columns: minmax(0, 1fr); gap: 14px; } }

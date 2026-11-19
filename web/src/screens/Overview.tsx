@@ -14,17 +14,17 @@ type Card = { key: string; icons: LucideIcon[]; name: string; line: string; n?: 
 
 const SECTIONS: { title: string; headline: string; cards: Card[] }[] = [
   { title: "What Lore does",
-    headline: "Lore reconstructs your past incidents and writes up how your team really works, unwritten rules included.",
-    cards: STEPS.map((s) => ({ key: s.name, icons: s.makesIcons, name: s.name, line: s.makes, n: s.n })) },
-  { title: "What you get", headline: "A virtual runbook for each kind of incident.",
+    headline: "Learn from your past. Keep what your experts know.",
+    cards: STEPS.map((s) => ({ key: s.name, icons: s.makesIcons, name: s.name, line: s.line, n: s.n })) },
+  { title: "What you get", headline: "What to do, what never to do, and why, plus proven patterns any team can start from.",
     cards: ITEMS.map((i) => ({ key: i.id, icons: [i.icon], name: i.title, line: i.line })) },
-  { title: "Who uses it", headline: "Everyone who keeps your systems running, people and AI alike.",
+  { title: "Who uses it", headline: "Your experts teach it once. Everyone else, from new hires to AI assistants, uses it from then on.",
     cards: ROLES.map((r) => ({ key: r.id, icons: [r.icon], name: r.name, line: r.line })) },
   { title: "What gets better",
     headline: BETTER_HEADLINE,
     cards: OUTCOMES.map((o) => ({ key: o.id, icons: [o.icon], name: o.name, line: o.line })) },
   { title: "Why trust it",
-    headline: "Every line is traceable, people approve every rule, and Lore says what it doesn't know.",
+    headline: "Built from your own records, checked by your own experts, and proven again with every incident.",
     cards: POINTS.map((p) => ({ key: p.id, icons: [p.icon], name: p.name, line: p.line })) },
 ];
 
@@ -32,8 +32,8 @@ export default function OverviewScreen() {
   return (
     <div className="ov">
       <header className="ovhero">
-        <p className="ovproblem ovproblemtop">When systems break, your best people know what to do. Most of what they know isn't written down.
-          Manuals go stale, people move on, and AI assistants don't know your team's unwritten rules.</p>
+        <h1 className="ovheadline">When your expert is off shift, their know-how shouldn't be.</h1>
+        <p className="ovproblem ovproblemtop">Lore turns what your team learned the hard way into playbooks and guardrails anyone can follow, person or AI.</p>
       </header>
       <div className="ovwithpanel">
       <LearnMore here="overview" />

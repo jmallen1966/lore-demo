@@ -104,7 +104,7 @@ export default function DeliverablesScreen() {
   const chosen = ITEMS.find((i) => i.id === pick) || ITEMS[0];
   const shown = Example({ id: chosen.id, ex });
   return (
-    <WithLearnMore here="get" title="What you get" intro="A virtual runbook for each kind of incident.">
+    <WithLearnMore here="get" title="What you get" intro="What to do, what never to do, and why, plus proven patterns any team can start from.">
     <div className="hiw">
       <div className="dtiles" role="tablist" aria-label="Deliverables">
         {ITEMS.map((i) => {
