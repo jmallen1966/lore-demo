@@ -72,13 +72,9 @@ def _text(msg: Any) -> str:
     return str(msg.text)   # the reply's text blocks, joined (any thinking left out)
 
 
-def call(system: str | None, user: str, model: str, max_tokens: int,
-         output_config: dict | None = None, stream: bool = False) -> tuple[str, str | None]:
-    """One model call on the current route: the reply's text and why it stopped."""
-    from langchain_core.messages import HumanMessage, SystemMessage
+def _invoke(chat: Any, messages: list, model: str, max_tokens: int, output_config: dict | None) -> Any:
+    """One model call, counted against the limit, traced and retried; the reply as the chat model gives it."""
     route = model_route.name()
-    chat = model_route.chat_model(model, max_tokens, output_config, stream)
-    messages = ([SystemMessage(system)] if system else []) + [HumanMessage(user)]
     attrs = {"gen_ai.operation.name": "chat", "gen_ai.provider.name": model_route.provider(),
              "gen_ai.request.model": model, "gen_ai.request.max_tokens": max_tokens, "lore.route": route,
              "lore.effort": (output_config or {}).get("effort")}
@@ -115,8 +111,27 @@ def call(system: str | None, user: str, model: str, max_tokens: int,
                          **{**base, "gen_ai.token.type": "output"})
         telemetry.record("gen_ai.client.operation.duration", seconds, "s", "time per model call", **base)
         telemetry.count("lore.ai.calls", description="model calls made", **base)
-        return _text(msg), stop
+        return msg
     raise RuntimeError("model call failed")
+
+
+def call(system: str | None, user: str, model: str, max_tokens: int,
+         output_config: dict | None = None, stream: bool = False) -> tuple[str, str | None]:
+    """One model call on the current route: the reply's text and why it stopped."""
+    from langchain_core.messages import HumanMessage, SystemMessage
+    chat = model_route.chat_model(model, max_tokens, output_config, stream)
+    messages = ([SystemMessage(system)] if system else []) + [HumanMessage(user)]
+    msg = _invoke(chat, messages, model, max_tokens, output_config)
+    return _text(msg), (msg.response_metadata or {}).get("stop_reason")
+
+
+def converse(messages: list, model: str, tools: list[dict], max_tokens: int = 8000, effort: str = "medium") -> Any:
+    """One turn of a conversation that can use tools (the expert interview): the model's reply, its tool calls
+    included, on the current route. `messages` are LangChain messages, the system message first; `tools` are tool
+    definitions (name, description, input schema). Counted, traced and retried like every other call."""
+    output_config = {"effort": effort}
+    chat = model_route.chat_model(model, max_tokens, output_config).bind_tools(tools)
+    return _invoke(chat, messages, model, max_tokens, output_config)
 
 
 def json_call(system: str, user: str, schema: dict, max_tokens: int = 16000,

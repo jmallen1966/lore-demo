@@ -275,6 +275,7 @@ function CapturePage({ gid }: { gid: string }) {
           </div>}
         </span>
         <a className="muted" href={`#/lake?prefix=${encodeURIComponent(g.folder)}`}>its folder</a>
+        {data.built.length > 0 && <a className="btn small" href={`#/experts/${gid}`}>Ask the experts</a>}
       </div>
       {g.sentence && <p className="groupsentence">{g.sentence}</p>}
 

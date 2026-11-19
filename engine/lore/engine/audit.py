@@ -22,7 +22,8 @@ def model() -> str:
 
 
 def prompt() -> str:
-    return PROMPT.read_text()
+    """The prompt, with the rules every artefact keeps (prompts/rules.md) at its top."""
+    return (PROMPT.parents[1] / "rules.md").read_text() + PROMPT.read_text()
 
 
 def write(brief: dict, gates: dict, proc: dict, name: str) -> dict:

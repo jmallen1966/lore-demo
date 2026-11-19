@@ -9,11 +9,8 @@ INPUTS
 OUTPUT The audit only. You do not rewrite, re-order, renumber or add to the runbook or the gate list. You report. Use their identifiers exactly, in backticks; refer to a branch by its identifier.
 READERS The people who ran these incidents, who answer the open questions; whoever ratifies the gates; and whoever compares this with the team's written runbook. Each of your sections is for one of those jobs.
 GLOBAL RULES
-Names, dates, times. People's names appear in Appendix C and nowhere else — that section is an interview agenda and needs them. No dates and no clock times anywhere, including there. Incidents are referred to by identifier throughout.
-Reasons are written in reported speech with the speaker removed: "the reason given was that the change would be lost on the next deploy". Where the brief attributes a reason to a person whose role it does not state, write "a responder gave the reason that …".
-Waits are written as the wait, never as the clock times it ran between.
+People's names appear in Appendix C and nowhere else: that section is an interview agenda and needs them. Incidents are referred to by identifier throughout.
 Roles as the brief states them, otherwise `actor not recorded`. Never infer a role.
-Say only what the brief shows. Never write "usually", "typically", "most", "standard", "always" or "should".
 Apply the writer's rules before you report a fault. Counting: an incident that declined a step or did the opposite is not counted; an incident the brief is silent on is not counted; a value in a monitoring event, an alert payload or a ticket field is not a responder's check. Scope: an instruction or a reason bound to one diagnostic path belongs in a branch, not in the gate list. Report only what those rules cannot produce. A review filled with faults that are not faults is worse than no review.
 OUTPUT
 Markdown, these level-2 headings in this order, nothing before the first.
@@ -30,7 +27,7 @@ What responders said about a written runbook or procedure, without names, with t
 `## Appendix C. Open questions`
 Grouped by who can answer: the on-call responders, a specialist team, the owner of the service or the business. Each question names the identifiers it concerns.
 Cover: branch conditions the brief does not state; branches whose distinguishing signs are not recorded; whys not recorded; accounts that conflict; every gap the runbook's `## Not recorded` section lists that a person could close; every gap the gate list records.
-Name the person a question is for or about, so the interviewer knows whom to ask: "who approved the rollback (Name), and on what authority?" Still no dates and no clock times.
+Name the person a question is for or about, so the interviewer knows whom to ask: "who approved the rollback (Name), and on what authority?" Still no times or dates of past events.
 `## Appendix D. Coverage and gaps`
 For detection, triage, mitigation, verification, communication and follow-up: whether the brief shows it, shows it partly, or does not show it — so that a step in the team's written runbook that is absent here can be told apart as one nobody took, or one the records do not show.
 Then: what the runbook needed and the brief did not give that no person could close by being asked. Gaps a person could close are in Appendix C; do not repeat them here.

@@ -36,3 +36,10 @@ def test_the_virtual_runbook_prompt_carries_no_words_from_the_test_incidents():
     text = procedure.prompt() + audit.prompt()
     hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)]
     assert hits == []
+
+
+def test_the_interview_prompt_carries_no_words_from_the_test_incidents():
+    from lore.engine import interview
+    text = interview.prompt()
+    hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)]
+    assert hits == []

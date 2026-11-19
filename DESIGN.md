@@ -435,6 +435,17 @@ Each prompt is that part's full specification.
   full runbook. (Incident groups and Virtual runbook were tabs until 2026-11-19; `#/types`, `#/runbook` and
   `#/playbooks` open Connect.)
 
+### The rules every artefact keeps
+
+The four prompts that write what a responder acts on, the gates, the procedure, the audit and the expert interview,
+share one set of rules, `prompts/rules.md`, read at the top of each: no people's names; no times or dates of past
+events, while keeping the times a responder acts on (windows, schedules, cut-offs); system names exactly as given;
+numbers only where a responder acts on them; reasons in reported speech; say only what the input shows. Each prompt
+keeps only its own job's rules (the audit, for one, allows names in its interview agenda). The working prompts (the
+trigger statement, the type label, the incident summary, the brief and the merge) keep their own rules, which
+differ on purpose: a summary keeps names and cites times. Changing rules.md changes all four prompts, so the next
+Capture writes those parts again.
+
 ### The artefact life cycle
 
 The guardrails and the playbook of every build carry a label: **Draft**, **In review** or **Approved**
@@ -450,6 +461,29 @@ labelled.
   last line for it, Draft when there is none. An approval names who approved.
 - On screen, each build in the viewer's dropdown shows its playbook's label, and the guardrails and the playbook
   each show their own.
+
+### The expert interview
+
+Step 4, Ask the experts: a conversation between an expert who has handled incidents of one type and an AI
+interviewer, Lore's first agent (`engine/lore/engine/interview.py`, prompt `prompts/interview/interview.md`,
+`LORE_INTERVIEW_MODEL`, Sonnet by default: a conversation needs quick turns).
+
+- The interviewer has read the type's brief, gate list, runbook and audit; the audit's open questions are its agenda.
+  It asks one question at a time, shows an artefact beside the conversation when the expert asks, proposes a change
+  when an answer calls for one (the exact wording now, the wording proposed, the reason), and saves it only once the
+  expert confirms. Its tools: `show_artefact`, `propose_change`, `save_change`, `finish`. A change whose "wording now"
+  is not found in the artefact, once, is refused and the interviewer asked to quote it exactly.
+- Starting moves the newest build's guardrails and playbook to In review. Every confirmed change is a new build,
+  named by time, holding the changed part and the rest as they were, In review.
+- At the end the expert approves: Lore, in code, marks every guardrail entry `approval_state: approved` in a last
+  build and labels its guardrails and playbook Approved, by the expert. Or the interview pauses, everything stays In
+  review, and the expert resumes later where they stopped.
+- Each interview is kept in the type's folder, `interviews/interview-<time>.json`: the expert, the build it started
+  from, the conversation, the changes saved and its state. Every turn is one traced run, `interview-turn`, with a
+  span per tool use; the system part of each call is cached.
+- On screen: the **Ask the experts** tab (`#/experts`): the types with a playbook, then for one type the
+  conversation on the left (a proposed change shown as was / now, with Yes, save it and Not like that) and the
+  artefact viewer on the right, steered by the interviewer. The Capture page links to it.
 
 ### The catalogue
 
@@ -509,6 +543,7 @@ Decided by testing each stage's alternatives on the same input (`docs/review/vir
 | Gates | Claude Opus 5.5 | 1 per build | Followed the prompt's format more closely than Sonnet on the same brief, for a few cents more |
 | Procedure | Claude Opus 5.5 | 1 per build | The faults that reach a responder come from the writer; Opus fixed them |
 | Audit | Claude Opus 5.5 | 1 per build | The user's choice when the audit became its own pass |
+| Expert interview | Claude Sonnet 5.5 | 1 or more per turn | The user's choice: a conversation needs quick turns, and an interview has many |
 
 Each is a setting (`LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`,
 `LORE_GATES_MODEL`, `LORE_PROCEDURE_MODEL`, `LORE_AUDIT_MODEL`). Every model reply is cached on its input, so a rebuild

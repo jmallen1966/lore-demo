@@ -16,6 +16,7 @@ import WhoUsesScreen from "./screens/WhoUses";
 import MeasuresScreen from "./screens/Measures";
 import TrustScreen from "./screens/Trust";
 import TracesScreen from "./screens/Traces";
+import ExpertsScreen from "./screens/Experts";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
@@ -30,6 +31,7 @@ const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
   ["replay", "Replay"],
   ["connect", "Connect and capture"],
+  ["experts", "Ask the experts"],
 ];
 
 function App() {
@@ -42,7 +44,7 @@ function App() {
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
   const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "capture" || (["playbooks", "runbook"].includes(route.screen) && route.rest[0]) ? <CaptureScreen route={route} />
-    : ["connect", "playbooks", "runbook", "types"].includes(route.screen) ? <ConnectScreen /> : route.screen === "replay" || route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : <OverviewScreen />;
+    : ["connect", "playbooks", "runbook", "types"].includes(route.screen) ? <ConnectScreen /> : route.screen === "replay" || route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : route.screen === "experts" ? <ExpertsScreen route={route} /> : <OverviewScreen />;
   return (
     <div className="app">
       <nav className="tabs">

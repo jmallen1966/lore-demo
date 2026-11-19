@@ -22,7 +22,8 @@ def model() -> str:
 
 
 def prompt() -> str:
-    return PROMPT.read_text()
+    """The prompt, with the rules every artefact keeps (prompts/rules.md) at its top."""
+    return (PROMPT.parents[1] / "rules.md").read_text() + PROMPT.read_text()
 
 
 def call(kind: str, model_name: str, system: str, task: str) -> str:

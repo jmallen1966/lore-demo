@@ -13,17 +13,13 @@ A prohibition cut out of a redirect is not a rule. "Don't do X, do Y instead" is
 The test is what was said, not how often. An action declined in every incident for incident-specific reasons is not a constraint. An action named once as a rule is.
 Where the brief records the same action both ways — a general rule in one incident, a scoped reason in another — emit the constraint, and emit the scoped reason as a decline too. They are different claims and the runbook places them differently.
 GLOBAL RULES
-Names, dates, times. No people's names anywhere, including in a quoted rule. No dates. No clock times of past events. Incident identifiers appear only in the `incidents` field.
-Keep the names of systems, services, tools, teams, alerts and metrics exactly as the brief gives them.
-Reasons are written in reported speech with the speaker removed: "the reason given was that raising it tipped the database over". Where the brief attributes a reason to a person whose role it does not state, write "a responder gave the reason that …".
+No people's names, including in a quoted rule. Incident identifiers appear only in the `incidents` field.
 Roles. An approver is a role, a team or an organisation as the brief records it — never a person, and never inferred from who approved once. Where the brief records an approval but not who gives it, write the approver as `not recorded` and say so in `gaps`.
-Waits are written as the wait ("the wait ran from the request until the approval"), never as the clock times it ran between.
-Numbers. Keep a number only where a responder acts on it: a threshold, a window, a state to check. Drop numbers recording what happened once.
 One action per entry. A setting on one system and a setting on another are different actions, even where the brief mentions them together. A restart of one component and a restart of another are different actions.
 Keep reasons separate. Where different incidents gave different reasons for the same constraint, each reason is its own line. Never merge them into one sentence.
 Where the same action was held for a reason that carries no approval and no window, that is a decline on its path, not a second reason on the gate. A gate's reasons are the reasons for the gate.
 Every condition travels with its gate. If an approval was needed because of a window or a state, the window and the state are part of the gate wording. A gate that loses its window becomes a blanket block on the action.
-Say only what the brief shows. Never write "usually", "typically", "most", "standard", "always" or "should". Never derive a condition from a precedent or from what an incident did.
+Never derive a condition from a precedent or from what an incident did.
 IDENTIFIERS
 One per entry, lowercase verb-object joined by hyphens, from the action: `raise-payments-api-pool-size`, `fail-over-payments-db`. Never negated — the kind field carries the prohibition. The object names the specific system, service or metric. These are the join key to the runbook and the audit; nothing downstream renames them.
 OUTPUT

@@ -46,10 +46,13 @@ function IncidentSummaries({ numbers }: { numbers: string[] }) {
   );
 }
 
-export function ArtefactViewer({ gid, tick = 0 }: { gid: string; tick?: number }) {
+// `show`, when given, steers it from outside (the expert interview): which build, and which artefact.
+export function ArtefactViewer({ gid, tick = 0, show }: { gid: string; tick?: number;
+  show?: { build?: string; part?: string; n: number } }) {
   const [view, setView] = useState("");          // the build shown; "" is the newest
   const [part, setPart] = useState<Part>("full");
-  useEffect(() => setView(""), [gid, tick]);
+  useEffect(() => setView(show?.build || ""), [gid, tick, show?.build]);
+  useEffect(() => { if (show?.part && PARTS.some(([id]) => id === show.part)) setPart(show.part as Part); }, [show?.n]);
   const q = `/api/runbook?group=${encodeURIComponent(gid)}${view ? `&build=${encodeURIComponent(view)}` : ""}`;
   const { data, error } = useData<Data>(q, [tick]);
   if (error) return <ErrorNote error={error} />;
