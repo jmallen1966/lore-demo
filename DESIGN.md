@@ -418,16 +418,20 @@ Each prompt is that part's full specification.
   fit together (never fixes them), checks the procedure for incident identifiers (shown, never fixed), and
   joins the consolidated runbook. Model replies are cached on their input, so gates extracted again from
   an unchanged brief, prompt and model are the same reply.
-- **On screen: the Virtual runbook tab,** the incident-type catalogue on top (see "The catalogue"), and, for the
-  type opened, its incidents and one button, **Build virtual runbook**, which runs the whole chain as one run of
+- **On screen: two tabs.** **Connect** (`#/connect`) is the grouping: a live likeness slider regrouping every
+  incident into a table of groups (see "The catalogue"), each one opened, or made a type, on **Capture**.
+  **Capture** (`#/capture/<id>`) is one type: its name with a menu (rename, merge, split, place incidents, rebuild
+  the index), a bar with its incidents and one button, **Write the playbook**, which runs the whole chain as one run of
   the AI framework, `build-virtual-runbook` (`virtual_runbook.update`): the incident summaries, the brief, the
   gates, the procedure and the audit, joined into a new build. Every build reads all the type's ticked incidents
   (no previous build's parts are carried into it), and writes again only what changed: a summary when its records
   changed, the brief when the summaries behind it changed (`summarize.current_brief`), and a new build only when
   the newest is not from that brief. When nothing has changed the button reads **Up to date**
-  (`virtual_runbook.freshness`, no model call), with **Rebuild anyway**. A progress line follows the steps. The
-  viewer for the builds is set aside for now. (Incident groups was a tab of its own until 2026-11-19; `#/types`
-  opens this tab.)
+  (`virtual_runbook.freshness`, no model call), with **Rewrite**. A progress line follows the steps. Below, the
+  incidents (folded until opened, to change which are included) and the type's runbook, one artefact at a time: a
+  build dropdown and buttons for the incident summaries, the brief, the guardrails, the playbook, the audit and the
+  full runbook. (Incident groups and Virtual runbook were tabs until 2026-11-19; `#/types`, `#/runbook` and
+  `#/playbooks` open Connect.)
 
 ### The catalogue
 

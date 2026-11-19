@@ -3,13 +3,16 @@ import { get, post } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
 import { ArtefactViewer } from "./ArtefactViewer";
+import { STEPS as LORE_STEPS } from "./HowItWorks";
 import { when } from "./Md";
 
-// The Playbooks tab (#/playbooks; #/runbook and #/types open it too) is the grouping page: the live likeness slider regroups
-// every incident (code, no model; nothing is saved) into a table of groups, and a "Your runbooks" picker. Open, or
-// Build runbook for a group not yet a type (which makes it one), goes to the type's own page, #/playbooks/<id>, where
-// its runbook is built (for now the type panel as it was: its incidents, Build, rename, merge and split) and viewed,
-// one artefact at a time (ArtefactViewer).
+// The Connect and Capture tabs (DESIGN.md, "The catalogue"; "The virtual runbook", "On screen").
+// Connect (#/connect; #/playbooks, #/runbook and #/types open it too): the live likeness slider regroups every
+// incident (code, no model; nothing is saved) into a table of groups. Open, or Capture for a group not yet a type
+// (which makes it one), goes to Capture.
+// Capture (#/capture/<id>): one type, its incidents and the one button that writes its playbook (the summaries, the
+// brief, the guardrails, the playbook and the audit, as one run, again only where something changed), and its
+// runbook one artefact at a time (ArtefactViewer).
 
 type Row = { id: string; name: string; label: string; sentence: string | null; count: number; selected: number;
   new: number; builds: number; shared: number; likeness: number };
@@ -83,117 +86,11 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
   );
 }
 
-// One type, opened: rename, merge, split; its incidents (closeness, in the newest build or new, other types it is
-// also in) and those that could join; and the one button that builds its virtual runbook.
-function TypePanel({ gid, fresh, running, tick, onStart, onChanged }: { gid: string; fresh: Fresh | null; running: boolean;
-  tick: number; onStart: (s: { group: string; selected: string[]; rebuild?: boolean }) => void; onChanged: () => void }) {
-  const { data, error, reload } = useData<TypeDetail>(`/api/runbook/${encodeURIComponent(gid)}/group`, [gid, tick]);
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const [naming, setNaming] = useState<string | null>(null);
-  const [into, setInto] = useState("");
-  const [splitAt, setSplitAt] = useState<number | null>(null);
-  const [parts, setParts] = useState<Found | null>(null);
-  const [err, setErr] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { if (data) setTicked(new Set(data.group.selected)); }, [data]);
-  useEffect(() => { setNaming(null); setInto(""); setSplitAt(null); setParts(null); }, [gid]);
-  if (error) return <ErrorNote error={error} />;
-  if (!data) return <p className="muted">Loading…</p>;
-  const g = data.group;
-  const act = async (fn: () => Promise<unknown>, after?: () => void) => {
-    setErr(null); setBusy(true);
-    try { await fn(); after?.(); } catch (e) { setErr(e); }
-    setBusy(false);
-  };
-  const rows = [...g.members.map((n) => ({ n, isNew: false })), ...data.suggestions.map((s) => ({ n: s.number, isNew: true }))];
-  const was = new Set(g.selected);
-  const changed = ticked.size !== was.size || [...ticked].some((n) => !was.has(n));
-  const flip = (n: string) => setTicked((p) => { const q = new Set(p); if (q.has(n)) q.delete(n); else q.add(n); return q; });
-  const picked = rows.map((r) => r.n).filter((n) => ticked.has(n));
-  const built = new Set(data.built);
-  const score = (n: string) => data.scores[n] ?? data.suggestions.find((s) => s.number === n)?.similarity;
-  return (
-    <div className="vrtype">
-      <ErrorNote error={err} />
-      <div className="vrtypehead">
-        {naming === null ? <>
-          <h2 className="vrh">{g.label}</h2>
-          <button className="btn small" onClick={() => setNaming(g.label)}>Rename</button>
-        </> : <>
-          <input className="vrname" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus />
-          <button className="btn small" disabled={busy || !naming.trim()} onClick={() => act(
-            () => post(`/api/catalogue/${encodeURIComponent(gid)}/rename`, { label: naming }), () => { setNaming(null); reload(); onChanged(); })}>Save</button>
-          <button className="btn small" onClick={() => setNaming(null)}>Cancel</button>
-        </>}
-        <a href={`#/lake?prefix=${encodeURIComponent(g.folder)}`}>its folder</a>
-      </div>
-      {g.sentence && <p className="groupsentence">{g.sentence}</p>}
-
-      <div className="controls">
-        {data.others.length > 0 && <>
-          <select value={into} onChange={(e) => setInto(e.target.value)}>
-            <option value="">Merge another type into this one…</option>
-            {data.others.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
-          <button className="btn small" disabled={busy || !into} onClick={() => act(
-            () => post("/api/catalogue/merge", { into: gid, other: into }), () => { setInto(""); reload(); onChanged(); })}>Merge</button>
-        </>}
-        {splitAt === null
-          ? <button className="btn small" onClick={() => setSplitAt(Math.min(1, Math.round((g.threshold + 0.1) * 20) / 20))}>Split…</button>
-          : <>
-            <Likeness value={splitAt} onChange={setSplitAt} />
-            <button className="btn small" disabled={busy} onClick={() => act(async () =>
-              setParts(await post<Found>(`/api/catalogue/${encodeURIComponent(gid)}/split`, { likeness: splitAt })))}>Find the types inside</button>
-            <button className="btn small" onClick={() => { setSplitAt(null); setParts(null); }}>Cancel</button>
-          </>}
-      </div>
-      {parts && <Proposals found={parts} busy={busy} onAccept={(p) => act(
-        () => post("/api/catalogue/accept", { members: p.members, likeness: parts.likeness, split_from: gid }),
-        () => { setParts(null); setSplitAt(null); reload(); onChanged(); })} />}
-
-      <table className="small grouptable">
-        <thead>
-          <tr className="tablebar"><th colSpan={7}>
-            <div className="controls">
-              <span>{ticked.size} of {rows.length} incident{rows.length === 1 ? "" : "s"} in the runbook</span>
-              {!changed && fresh?.up_to_date ? <>
-                <span className="vruptodate">Up to date</span>
-                <span className="muted">{fresh.why}</span>
-                <button className="btn small" disabled={running} onClick={() => onStart({ group: gid, selected: picked, rebuild: true })}>Rebuild anyway</button>
-              </> : <>
-                <button className="btn primary" disabled={running || !ticked.size} onClick={() => onStart({ group: gid, selected: picked })}>
-                  Build virtual runbook ({ticked.size})</button>
-                <span className="muted">{changed ? "the incidents have changed" : fresh?.why}</span>
-              </>}
-              {running && <span className="muted">a build is running</span>}
-            </div>
-          </th></tr>
-          <tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th>
-            <th className="num" title="How close the incident is to the type's centre">Closeness</th><th>Newest build</th><th>Also in</th></tr>
-        </thead>
-        <tbody>{rows.map(({ n, isNew }) => {
-          const i = data.incidents[n];
-          const sc = score(n);
-          return (
-            <tr key={n} className={isNew || !built.has(n) ? "vrnew" : ""}>
-              <td><input type="checkbox" checked={ticked.has(n)} onChange={() => flip(n)} /></td>
-              <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || `incidents/${n}/`)}`}>{n}</a></td>
-              <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
-              <td className="num">{sc === undefined ? "–" : sc.toFixed(2)}</td>
-              <td>{built.has(n) ? <span className="muted">in it</span> : <span className="vrnewtag">{isNew ? "could join" : "new"}</span>}</td>
-              <td className="muted">{(data.shared[n] || []).join(", ")}</td>
-            </tr>);
-        })}</tbody>
-      </table>
-    </div>
-  );
-}
-
 const go = (hash: string) => { window.location.hash = hash; };
 
-// The grouping tab: the live slider and the groups table, nothing else. Open, or Build runbook for a group that is
-// not a type yet, goes to the type's own page, where its runbook is built and viewed.
-function GroupingPage() {
+// The Connect tab: the live slider and the groups table, nothing else. Open, or Capture for a group that is not a
+// type yet (which makes it one), goes to the type on the Capture tab.
+export function ConnectScreen() {
   const cat = useData<Catalogue>("/api/catalogue", []);
   const [likeness, setLikeness] = useState<number | null>(null);
   const [found, setFound] = useState<Found | null>(null);
@@ -210,32 +107,31 @@ function GroupingPage() {
     return () => { alive = false; clearTimeout(t); };
   }, [likeness]);
   const c = cat.data;
-  const build = async (p: Proposal) => {
+  const capture = async (p: Proposal) => {
     setErr(null); setBusy(true);
     try {
       const t = await post<{ id: string }>("/api/catalogue/accept", { members: p.members, likeness: found!.likeness });
-      go(`#/playbooks/${t.id}`);
+      go(`#/capture/${t.id}`);
     } catch (e) { setErr(e); }
     setBusy(false);
   };
   return (
     <>
-      <h1>Playbooks</h1>
-      <p className="lede compact">How your incidents group. Open a type to build or view its runbook, or build one for a new group.</p>
+      <h1>Connect</h1>
+      <p className="lede compact">{LORE_STEPS[1].line}</p>
       <ErrorNote error={err || cat.error} />
       <section className="vrstage">
         <div className="controls">
           {likeness !== null && <Likeness value={likeness} onChange={setLikeness} />}
           {found && <span className="muted">{found.proposals.length} group{found.proposals.length === 1 ? "" : "s"}
             {found.alone && found.alone.length > 0 && <> · {found.alone.length} on {found.alone.length === 1 ? "its" : "their"} own</>}</span>}
-          {c && c.types.length > 0 && <select className="groupsel" value="" onChange={(e) => e.target.value && go(`#/playbooks/${e.target.value}`)}>
-            <option value="">Your runbooks…</option>
-            {c.types.map((x) => <option key={x.id} value={x.id}>{x.label} ({x.count}){x.builds ? "" : " · no runbook yet"}</option>)}
+          {c && c.types.length > 0 && <select className="groupsel" value="" onChange={(e) => e.target.value && go(`#/capture/${e.target.value}`)}>
+            <option value="">Your types…</option>
+            {c.types.map((x) => <option key={x.id} value={x.id}>{x.label} ({x.count}){x.builds ? "" : " · no playbook yet"}</option>)}
           </select>}
         </div>
         {found && <>
-          <Proposals found={found} busy={busy} onOpen={(id) => go(`#/playbooks/${id}`)}
-            onAccept={build} acceptLabel="Build runbook" />
+          <Proposals found={found} busy={busy} onOpen={(id) => go(`#/capture/${id}`)} onAccept={capture} acceptLabel="Capture" />
           {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident at this likeness:{" "}
             {found.alone.join(", ")}.</p>}
         </>}
@@ -244,18 +140,57 @@ function GroupingPage() {
   );
 }
 
-// One type's own page: its incidents, Build, rename, merge and split (for now the type panel as it was), and its
-// runbook below, one artefact at a time.
-function TypePage({ gid }: { gid: string }) {
+// The Capture tab: one type. Its name, with a menu for renaming, merging, splitting and the catalogue's upkeep; a bar
+// with its incidents and the one button, Write the playbook (or Up to date, with Rewrite), and the run's progress;
+// its incidents, folded until opened, to change which are included; and its runbook, one artefact at a time. With no
+// type named, a list of the types to choose from.
+export function CaptureScreen({ route }: { route: Route }) {
+  const gid = route.rest[0] || route.params.get("group") || "";
+  return gid ? <CapturePage key={gid} gid={gid} /> : <TypeList />;
+}
+
+function TypeList() {
+  const { data, error } = useData<Catalogue>("/api/catalogue", []);
+  return (
+    <>
+      <h1>Capture</h1>
+      <p className="lede compact">{LORE_STEPS[2].line}</p>
+      <ErrorNote error={error} />
+      {data && (data.types.length === 0 ? <p className="muted">No types yet. Find them on the <a href="#/connect">Connect</a> tab.</p> :
+        <table className="small trtable">
+          <thead><tr><th>Type</th><th className="num">Incidents</th><th className="num">New since last playbook</th><th>Playbook</th></tr></thead>
+          <tbody>{data.types.map((t) => (
+            <tr key={t.id} className="trpick" onClick={() => go(`#/capture/${t.id}`)}>
+              <td><strong>{t.label}</strong>{t.sentence && <div className="muted">{t.sentence}</div>}</td>
+              <td className="num">{t.count}</td>
+              <td className={"num" + (t.new ? " vrnewcount" : "")}>{t.new}</td>
+              <td>{t.builds ? `${t.builds} written` : <span className="muted">none yet</span>}</td>
+            </tr>))}</tbody>
+        </table>)}
+    </>
+  );
+}
+
+function CapturePage({ gid }: { gid: string }) {
   const [tick, setTick] = useState(0);
   const cat = useData<Catalogue>("/api/catalogue", [tick]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<unknown>(null);
+  const { data, error } = useData<TypeDetail>(`/api/runbook/${encodeURIComponent(gid)}/group`, [tick]);
   const [run, setRun] = useState<RunbookData | null>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [showIncidents, setShowIncidents] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [doing, setDoing] = useState<"" | "rename" | "merge" | "split">("");
+  const [naming, setNaming] = useState("");
+  const [into, setInto] = useState("");
+  const [splitAt, setSplitAt] = useState(0.6);
+  const [parts, setParts] = useState<Found | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
   const loadRun = async () => {
     try { setRun(await get<RunbookData>(`/api/runbook?group=${encodeURIComponent(gid)}`)); } catch (e) { setErr(e); }
   };
-  useEffect(() => { loadRun(); }, [gid, tick]);
+  useEffect(() => { loadRun(); }, [tick]);
+  useEffect(() => { if (data) setTicked(new Set(data.group.selected)); }, [data]);
   const running = !!run?.job.running;
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -264,54 +199,128 @@ function TypePage({ gid }: { gid: string }) {
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
-  useEffect(() => {   // when the build ends, refresh the type
+  useEffect(() => {   // when the run ends, refresh the type and its runbook
     if (wasRunning.current && !running) setTick((t) => t + 1);
     wasRunning.current = running;
   }, [running]);
-  const act = async (name: string, fn: () => Promise<unknown>) => {
-    setErr(null); setBusy(name);
-    try { await fn(); } catch (e) { setErr(e); }
-    setBusy(null);
-  };
-  const start = (s: { group: string; selected: string[]; rebuild?: boolean }) => act("build", async () => {
-    await post("/api/runbook/flow", s);
-    await loadRun();
-  });
   const refresh = () => setTick((t) => t + 1);
-  const c = cat.data;
+  const act = async (fn: () => Promise<unknown>, after?: () => void) => {
+    setErr(null); setBusy(true);
+    try { await fn(); after?.(); } catch (e) { setErr(e); }
+    setBusy(false);
+  };
+  const exists = cat.data?.types.some((t) => t.id === gid);
+  if (error || (cat.data && !exists)) return <>
+    <a href="#/capture">← All types</a>
+    {error ? <ErrorNote error={error} /> : <p className="muted">No such type (it may have been merged or split).</p>}
+  </>;
+  if (!data) return <p className="muted">Loading…</p>;
+  const g = data.group;
+  const rows = [...g.members.map((n) => ({ n, isNew: false })), ...data.suggestions.map((s) => ({ n: s.number, isNew: true }))];
+  const built = new Set(data.built);
+  const was = new Set(g.selected);
+  const changed = ticked.size !== was.size || [...ticked].some((n) => !was.has(n));
+  const newCount = [...ticked].filter((n) => !built.has(n)).length;
+  const flip = (n: string) => setTicked((p) => { const q = new Set(p); if (q.has(n)) q.delete(n); else q.add(n); return q; });
+  const picked = rows.map((r) => r.n).filter((n) => ticked.has(n));
+  const score = (n: string) => data.scores[n] ?? data.suggestions.find((s) => s.number === n)?.similarity;
+  const fresh = run?.fresh;
   const job = run?.job;
   const mine = !!(job && (job.running || job.result || job.error) && job.group === gid);
-  const exists = c?.types.some((t) => t.id === gid);
+  const write = (rebuild = false) => act(async () => { await post("/api/runbook/flow", { group: gid, selected: picked, rebuild }); await loadRun(); });
+  const pick = (d: typeof doing) => { setMenu(false); setDoing(d); setParts(null); if (d === "rename") setNaming(g.label);
+    if (d === "split") setSplitAt(Math.min(1, Math.round((g.threshold + 0.1) * 20) / 20)); };
+
   return (
     <>
-      <div className="controls">
-        <a href="#/playbooks">← All groups</a>
-        <button className="btn small" disabled={!!busy} title="Add every incident to every type it is close enough to"
-          onClick={() => act("place", async () => { await post("/api/catalogue/place"); refresh(); })}>
-          {busy === "place" ? "Placing…" : "Place incidents"}</button>
-        <button className="btn small" disabled={!!busy || !c?.graph.reachable} title="Rewrite every incident and type in the graph from the Machine Data Lake"
-          onClick={() => act("index", async () => { await post("/api/catalogue/rebuild-index"); refresh(); })}>
-          {busy === "index" ? "Rebuilding…" : "Rebuild index"}</button>
+      <a href="#/capture">← All types</a>
+      <ErrorNote error={err} />
+      <div className="vrtypehead">
+        <h1 className="vrtitle">{g.label}</h1>
+        <span className="vrmenuwrap">
+          <button className="btn small" aria-expanded={menu} aria-label="More" onClick={() => setMenu(!menu)}>⋯</button>
+          {menu && <div className="vrmenu" role="menu">
+            <button role="menuitem" onClick={() => pick("rename")}>Rename</button>
+            {data.others.length > 0 && <button role="menuitem" onClick={() => pick("merge")}>Merge another type into this one</button>}
+            <button role="menuitem" onClick={() => pick("split")}>Split</button>
+            <button role="menuitem" disabled={busy} onClick={() => { setMenu(false); act(() => post("/api/catalogue/place"), refresh); }}>Place incidents in types</button>
+            <button role="menuitem" disabled={busy || !cat.data?.graph.reachable} onClick={() => { setMenu(false); act(() => post("/api/catalogue/rebuild-index"), refresh); }}>Rebuild index</button>
+          </div>}
+        </span>
+        <a className="muted" href={`#/lake?prefix=${encodeURIComponent(g.folder)}`}>its folder</a>
       </div>
-      <ErrorNote error={err || cat.error} />
-      {c && !exists ? <p className="muted">No such type (it may have been merged or split).</p> : <section className="vrstage">
-        <TypePanel gid={gid} fresh={run?.fresh || null} running={running} tick={tick} onStart={start} onChanged={refresh} />
-        {mine && job && (job.running ? <Progress job={job} />
-          : job.error ? <div className="warn">{job.error}</div>
-          : job.result && <div className="vrdone">{job.result.up_to_date
-            ? <>Already up to date: nothing was written.</>
-            : <>Built {job.result.build}{job.result.brief_new ? ", with a new brief" : ", from the same brief"}
-              {job.result.summarized.length > 0 && <>; {job.result.summarized.length} incident{job.result.summarized.length === 1 ? "" : "s"} summarized</>}.</>}</div>)}
-      </section>}
-      {exists && <section className="vrstage">
-        <h2 className="vrh">The virtual runbook</h2>
+      {g.sentence && <p className="groupsentence">{g.sentence}</p>}
+
+      {doing === "rename" && <div className="controls">
+        <input className="vrname" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus />
+        <button className="btn small" disabled={busy || !naming.trim()} onClick={() => act(
+          () => post(`/api/catalogue/${encodeURIComponent(gid)}/rename`, { label: naming }), () => { setDoing(""); refresh(); })}>Save</button>
+        <button className="btn small" onClick={() => setDoing("")}>Cancel</button>
+      </div>}
+      {doing === "merge" && <div className="controls">
+        <select value={into} onChange={(e) => setInto(e.target.value)}>
+          <option value="">Merge which type into this one?</option>
+          {data.others.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+        <button className="btn small" disabled={busy || !into} onClick={() => act(
+          () => post("/api/catalogue/merge", { into: gid, other: into }), () => { setInto(""); setDoing(""); refresh(); })}>Merge</button>
+        <button className="btn small" onClick={() => setDoing("")}>Cancel</button>
+      </div>}
+      {doing === "split" && <>
+        <div className="controls">
+          <Likeness value={splitAt} onChange={setSplitAt} />
+          <button className="btn small" disabled={busy} onClick={() => act(async () =>
+            setParts(await post<Found>(`/api/catalogue/${encodeURIComponent(gid)}/split`, { likeness: splitAt })))}>Find the types inside</button>
+          <button className="btn small" onClick={() => { setDoing(""); setParts(null); }}>Cancel</button>
+        </div>
+        {parts && <Proposals found={parts} busy={busy} onAccept={(p) => act(
+          () => post("/api/catalogue/accept", { members: p.members, likeness: parts.likeness, split_from: gid }),
+          () => { setParts(null); setDoing(""); refresh(); })} />}
+      </>}
+
+      <div className="vrbar">
+        <span><strong>{ticked.size}</strong> incident{ticked.size === 1 ? "" : "s"}{newCount > 0 && <> · <span className="vrnewcount">{newCount} new</span></>}</span>
+        {!changed && fresh?.up_to_date ? <>
+          <span className="vruptodate">Up to date</span>
+          <button className="btn small" disabled={running} onClick={() => write(true)}>Rewrite</button>
+        </> : <>
+          <button className="btn primary" disabled={running || !ticked.size} onClick={() => write()}>Write the playbook</button>
+          <span className="muted">{changed ? "the incidents have changed" : fresh?.why}</span>
+        </>}
+        {running && !mine && <span className="muted">another playbook is being written</span>}
+      </div>
+      {mine && job && (job.running ? <Progress job={job} />
+        : job.error ? <div className="warn">{job.error}</div>
+        : job.result && <div className="vrdone">{job.result.up_to_date
+          ? <>Already up to date: nothing was written.</>
+          : <>Written {job.result.build}{job.result.brief_new ? ", with a new brief" : ", from the same brief"}
+            {job.result.summarized.length > 0 && <>; {job.result.summarized.length} incident{job.result.summarized.length === 1 ? "" : "s"} summarized</>}.</>}</div>)}
+
+      <div className="controls">
+        <button className="btn small" onClick={() => setShowIncidents(!showIncidents)}>{showIncidents ? "Hide the incidents" : "Show the incidents"}</button>
+        <span className="muted">{g.members.length} in the type{data.suggestions.length > 0 && <> · {data.suggestions.length} could join</>}</span>
+      </div>
+      {showIncidents && <table className="small grouptable">
+        <thead><tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th>
+          <th className="num" title="How close the incident is to the type's centre">Closeness</th><th>Last playbook</th><th>Also in</th></tr></thead>
+        <tbody>{rows.map(({ n, isNew }) => {
+          const i = data.incidents[n];
+          const sc = score(n);
+          return (
+            <tr key={n} className={isNew || !built.has(n) ? "vrnew" : ""}>
+              <td><input type="checkbox" checked={ticked.has(n)} onChange={() => flip(n)} /></td>
+              <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || `incidents/${n}/`)}`}>{n}</a></td>
+              <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
+              <td className="num">{sc === undefined ? "–" : sc.toFixed(2)}</td>
+              <td>{built.has(n) ? <span className="muted">in it</span> : <span className="vrnewtag">{isNew ? "could join" : "new"}</span>}</td>
+              <td className="muted">{(data.shared[n] || []).join(", ")}</td>
+            </tr>);
+        })}</tbody>
+      </table>}
+
+      <section className="vrstage">
         <ArtefactViewer gid={gid} tick={tick} />
-      </section>}
+      </section>
     </>
   );
-}
-
-export default function VirtualRunbookScreen({ route }: { route: Route }) {
-  const gid = route.rest[0] || route.params.get("group") || "";
-  return gid ? <TypePage gid={gid} /> : <GroupingPage />;
 }

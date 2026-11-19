@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { get, post } from "../api";
 import { ErrorNote, useData } from "../components";
+import { STEPS } from "./HowItWorks";
 
 // The ingest panel (DESIGN.md, "Ingest"): find tickets, pull and fingerprint the selected ones in one step, and the
 // batch just pulled with its trigger statements.
@@ -79,12 +80,7 @@ export default function IngestScreen() {
   return (
     <>
       <h1>Replay</h1>
-      <p className="lede compact">Replay brings in whole incidents, exactly as the team's tools recorded them. Find the tickets
-        opened since a date in the ITSM system (e.g., ServiceNow) and choose which to pull; one already replayed comes again only
-        if it has been updated. Each ticket is followed to the rest of its story: the monitoring alert, the page and the chat
-        (e.g., ITSI, PagerDuty, Slack), kept together as one incident in the Machine Data Lake. Each incident is then
-        fingerprinted by how it started, a vector for grouping incidents that began alike, and summarized by a model from all
-        its records, citing the record behind each point.</p>
+      <p className="lede compact">{STEPS[0].line}</p>
       <ErrorNote error={d.error || err} />
 
       <div className="stages">

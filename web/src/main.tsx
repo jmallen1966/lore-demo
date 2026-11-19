@@ -4,7 +4,7 @@ import "./styles.css";
 import { useStatus } from "./components";
 import LakeScreen from "./screens/Lake";
 import IngestScreen from "./screens/Ingest";
-import VirtualRunbookScreen from "./screens/VirtualRunbook";
+import { CaptureScreen, ConnectScreen } from "./screens/VirtualRunbook";
 import OverviewScreen from "./screens/Overview";
 import HowItWorksScreen from "./screens/HowItWorks";
 import ArchitectureScreen from "./screens/Architecture";
@@ -29,7 +29,8 @@ function parse(): Route {
 const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
   ["replay", "Replay"],
-  ["playbooks", "Playbooks"],
+  ["connect", "Connect"],
+  ["capture", "Capture"],
 ];
 
 function App() {
@@ -41,13 +42,14 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : ["playbooks", "runbook", "types"].includes(route.screen) ? <VirtualRunbookScreen route={route} /> : route.screen === "replay" || route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : <OverviewScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "capture" || (["playbooks", "runbook"].includes(route.screen) && route.rest[0]) ? <CaptureScreen route={route} />
+    : ["connect", "playbooks", "runbook", "types"].includes(route.screen) ? <ConnectScreen /> : route.screen === "replay" || route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : <OverviewScreen />;
   return (
     <div className="app">
       <nav className="tabs">
         <a href="#/overview" className={["overview", "how", "architecture", "ai", "get", "who", "better", "trust", "agents", "watching"].includes(route.screen) ? "active" : ""}>Overview</a>
         {MENU.map(([id, label], i) => (
-          <a key={id} href={`#/${id}`} className={route.screen === id || (id === "playbooks" && ["runbook", "types"].includes(route.screen)) || (id === "replay" && route.screen === "ingest") ? "active" : ""}>
+          <a key={id} href={`#/${id}`} className={route.screen === id || (id === "connect" && ["playbooks", "runbook", "types"].includes(route.screen) && !route.rest[0]) || (id === "capture" && ["playbooks", "runbook"].includes(route.screen) && !!route.rest[0]) || (id === "replay" && route.screen === "ingest") ? "active" : ""}>
             <span className="step">{i + 1}</span>{label}
           </a>
         ))}
