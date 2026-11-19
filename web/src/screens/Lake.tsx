@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { get } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
-import { Md } from "./Types";
+import { Md } from "./Md";
 
 // The data lake explorer: read-only. Folders and files at one level, and a viewer for the chosen file.
 // The folder and file are in the address (#/lake?prefix=...&key=...), so a link opens the same view.

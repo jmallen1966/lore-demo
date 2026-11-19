@@ -294,9 +294,16 @@ def _pull(source: str, opened_from: str, numbers: list[str] | None, progress) ->
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(telemetry.carry(summ), pulled))
+    # Then each pulled incident joins every incident type it is close enough to (never fatal: shown).
+    placed: dict = {}
+    try:
+        from ..engine import catalogue
+        placed = catalogue.place(pulled)["added"] if pulled else {}
+    except Exception as e:
+        unsummarized.append(f"placing in types: {type(e).__name__}: {e}"[:200])
     result = {"source": source, "from": opened_from, "new": new, "updated": updated, "unchanged": unchanged,
               "not_selected": skipped, "failed": failed, "unlinked": unlinked, "unindexed": unindexed,
-              "unsummarized": unsummarized, "pulled_at": now}
+              "unsummarized": unsummarized, "placed": placed, "pulled_at": now}
     lake.put(BATCH, json.dumps({"pulled_at": now, "from": opened_from, "numbers": new + updated}, indent=1))
     return result
 

@@ -6,7 +6,7 @@ import { FileSearch, Library, ListChecks, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { get } from "../api";
 import { WithLearnMore } from "./Explain";
-import { Md } from "./Types";
+import { Md } from "./Md";
 
 type Constraint = { id: string; kind: string; action: string; wording: string; approver?: string; approval_state?: string };
 type Build = { name: string; brief: { label?: string; incidents: string[] } | null;

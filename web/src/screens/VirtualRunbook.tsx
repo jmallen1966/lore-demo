@@ -2,30 +2,34 @@ import { useEffect, useRef, useState } from "react";
 import { get, post } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
-import { type Brief, FindGroup, type FoundGroup, Md, when } from "./Types";
+import { when } from "./Md";
 
-// The Virtual runbook tab (#/runbook; #/types opens it too). The top is one flow: choose a group, a new one found by
-// likeness or a saved one with any incidents that could join it, tick its incidents, and one button brings its
-// virtual runbook up to date as a single run: the summaries, the brief, the guardrails, the playbook and the audit,
-// joined, writing again only what changed. The bottom is a viewer for the group's builds, one part at a time.
+// The Virtual runbook tab (#/runbook; #/types opens it too). At the top, the incident-type catalogue: every kind of
+// incident Lore has found, one row each, with its incidents, how many are new since its last build, its builds and
+// how many incidents it shares with other types. Lore finds new types among the incidents no type holds (code, no
+// model; a person accepts each), and places incidents in every type they are close to. Opening a type shows its
+// incidents; from there a person renames it, merges another type into it, splits it, and builds its virtual
+// runbook: one run that writes the summaries, the brief, the guardrails, the playbook and the audit, again only
+// where something changed. (The viewer for the builds is set aside while this is settled; it is in commit 1a91ef4.)
 
-type SavedGroup = { id: string; name: string; label: string; count: number; briefs: string[]; builds: string[] };
+type Row = { id: string; name: string; label: string; sentence: string | null; count: number; selected: number;
+  new: number; builds: number; shared: number; likeness: number };
+type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; folder: string };
+type Catalogue = { types: Row[]; unplaced: string[]; likeness: number; incidents: number;
+  graph: { reachable: boolean; indexed?: number; error?: string }; unplaced_details: Record<string, Inc> };
+type Proposal = { members: string[]; count: number; typical: string; scores: Record<string, number> };
+type Found = { likeness: number; proposals: Proposal[]; alone?: string[]; of?: string; incidents: Record<string, Inc> };
 type Fresh = { up_to_date: boolean; why: string };
-type Check = { cited: string[]; outside_group: string[] };
-type BuildFull = { name: string; brief: Brief | null;
-  gates: { id: string; gates: string; error: string | null; model: string } | null;
-  procedure: { id: string; procedure: string; check: Check; model: string } | null;
-  audit: { id: string; audit: string; model: string } | null; virtual_runbook: string };
 type Job = { running: boolean; group: string | null; stage: string | null; error: string | null;
   result: { group: string; brief: string; brief_new: boolean; up_to_date: boolean; build: string; summarized: string[] } | null };
-type Data = { groups: SavedGroup[]; job: Job; builds: { name: string }[]; build: BuildFull | null; fresh: Fresh | null };
-type GroupDetail = { group: { id: string; label: string; folder: string; members: string[]; selected: string[] };
-  suggestions: { number: string; similarity: number }[];
-  incidents: Record<string, { opened_at: string; short_description: string; statement: string | null }> };
-type Start = { group?: string; selected: string[]; rebuild?: boolean } | FoundGroup;
+type RunbookData = { job: Job; fresh: Fresh | null };
+type TypeDetail = { group: { id: string; label: string; sentence: string; folder: string; name: string; members: string[];
+    selected: string[]; threshold: number };
+  suggestions: { number: string; similarity: number }[]; scores: Record<string, number>; built: string[];
+  shared: Record<string, string[]>; others: { id: string; label: string }[]; incidents: Record<string, Inc> };
 
 // The flow's steps, and which one a progress message belongs to.
-const STEPS = ["Saving the group", "Summarizing incidents", "Writing the brief", "Drafting guardrails", "Writing the playbook", "Auditing"];
+const STEPS = ["Saving the type", "Summarizing incidents", "Writing the brief", "Drafting guardrails", "Writing the playbook", "Auditing"];
 const stepOf = (stage: string | null) => !stage ? -1 : stage.startsWith("saving") ? 0 : stage.startsWith("summarizing") ? 1
   : /brief|merging/.test(stage) ? 2 : stage.includes("gates") ? 3 : stage.includes("procedure") && stage.startsWith("writing") ? 4
   : stage.startsWith("auditing") ? 5 : -1;
@@ -39,198 +43,252 @@ function Progress({ job }: { job: Job }) {
   );
 }
 
-// A saved group: its incidents ticked as they are, any ingested incidents that could join it (new, unticked), and
-// the one button, which says what it will do.
-function SavedGroupPanel({ gid, fresh, running, tick, onStart }: { gid: string; fresh: Fresh | null; running: boolean;
-  tick: number; onStart: (s: Start) => void }) {
-  const { data, error } = useData<GroupDetail>(`/api/runbook/${encodeURIComponent(gid)}/group`, [tick]);
+function Likeness({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <span className="vrlike">
+      <label>How alike</label>
+      <span className="muted">broader</span>
+      <input type="range" min={0} max={1} step={0.05} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <span className="muted">tighter</span>
+      <strong>{value.toFixed(2)}</strong>
+    </span>
+  );
+}
+
+// Proposed types, each accepted by a person: its size, its most typical incident's statement and its incidents.
+function Proposals({ found, onAccept, busy }: { found: Found; onAccept: (p: Proposal) => void; busy: boolean }) {
+  if (!found.proposals.length) return <p className="muted">No new types at this likeness.</p>;
+  return (
+    <table className="small grouptable">
+      <thead><tr><th className="num">Incidents</th><th>How the most typical one started</th><th>Incidents</th><th></th></tr></thead>
+      <tbody>{found.proposals.map((p) => (
+        <tr key={p.members.join()}>
+          <td className="num">{p.count}</td>
+          <td className="stmt">{found.incidents[p.typical]?.statement || found.incidents[p.typical]?.short_description}</td>
+          <td className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</td>
+          <td><button className="btn small" disabled={busy} onClick={() => onAccept(p)}>Accept</button></td>
+        </tr>))}</tbody>
+    </table>
+  );
+}
+
+// One type, opened: rename, merge, split; its incidents (closeness, in the newest build or new, other types it is
+// also in) and those that could join; and the one button that builds its virtual runbook.
+function TypePanel({ gid, fresh, running, tick, onStart, onChanged }: { gid: string; fresh: Fresh | null; running: boolean;
+  tick: number; onStart: (s: { group: string; selected: string[]; rebuild?: boolean }) => void; onChanged: () => void }) {
+  const { data, error, reload } = useData<TypeDetail>(`/api/runbook/${encodeURIComponent(gid)}/group`, [gid, tick]);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [naming, setNaming] = useState<string | null>(null);
+  const [into, setInto] = useState("");
+  const [splitAt, setSplitAt] = useState<number | null>(null);
+  const [parts, setParts] = useState<Found | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => { if (data) setTicked(new Set(data.group.selected)); }, [data]);
+  useEffect(() => { setNaming(null); setInto(""); setSplitAt(null); setParts(null); }, [gid]);
   if (error) return <ErrorNote error={error} />;
   if (!data) return <p className="muted">Loading…</p>;
-  const rows = [...data.group.members.map((n) => ({ n, sim: null as number | null, isNew: false })),
-    ...data.suggestions.map((s) => ({ n: s.number, sim: s.similarity, isNew: true }))];
-  const was = new Set(data.group.selected);
+  const g = data.group;
+  const act = async (fn: () => Promise<unknown>, after?: () => void) => {
+    setErr(null); setBusy(true);
+    try { await fn(); after?.(); } catch (e) { setErr(e); }
+    setBusy(false);
+  };
+  const rows = [...g.members.map((n) => ({ n, isNew: false })), ...data.suggestions.map((s) => ({ n: s.number, isNew: true }))];
+  const was = new Set(g.selected);
   const changed = ticked.size !== was.size || [...ticked].some((n) => !was.has(n));
   const flip = (n: string) => setTicked((p) => { const q = new Set(p); if (q.has(n)) q.delete(n); else q.add(n); return q; });
   const picked = rows.map((r) => r.n).filter((n) => ticked.has(n));
+  const built = new Set(data.built);
+  const score = (n: string) => data.scores[n] ?? data.suggestions.find((s) => s.number === n)?.similarity;
   return (
-    <>
+    <div className="vrtype">
+      <ErrorNote error={err} />
+      <div className="vrtypehead">
+        {naming === null ? <>
+          <h2 className="vrh">{g.label}</h2>
+          <button className="btn small" onClick={() => setNaming(g.label)}>Rename</button>
+        </> : <>
+          <input className="vrname" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus />
+          <button className="btn small" disabled={busy || !naming.trim()} onClick={() => act(
+            () => post(`/api/catalogue/${encodeURIComponent(gid)}/rename`, { label: naming }), () => { setNaming(null); reload(); onChanged(); })}>Save</button>
+          <button className="btn small" onClick={() => setNaming(null)}>Cancel</button>
+        </>}
+        <a href={`#/lake?prefix=${encodeURIComponent(g.folder)}`}>its folder</a>
+      </div>
+      {g.sentence && <p className="groupsentence">{g.sentence}</p>}
+
+      <div className="controls">
+        {data.others.length > 0 && <>
+          <select value={into} onChange={(e) => setInto(e.target.value)}>
+            <option value="">Merge another type into this one…</option>
+            {data.others.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
+          <button className="btn small" disabled={busy || !into} onClick={() => act(
+            () => post("/api/catalogue/merge", { into: gid, other: into }), () => { setInto(""); reload(); onChanged(); })}>Merge</button>
+        </>}
+        {splitAt === null
+          ? <button className="btn small" onClick={() => setSplitAt(Math.min(1, Math.round((g.threshold + 0.1) * 20) / 20))}>Split…</button>
+          : <>
+            <Likeness value={splitAt} onChange={setSplitAt} />
+            <button className="btn small" disabled={busy} onClick={() => act(async () =>
+              setParts(await post<Found>(`/api/catalogue/${encodeURIComponent(gid)}/split`, { likeness: splitAt })))}>Find the types inside</button>
+            <button className="btn small" onClick={() => { setSplitAt(null); setParts(null); }}>Cancel</button>
+          </>}
+      </div>
+      {parts && <Proposals found={parts} busy={busy} onAccept={(p) => act(
+        () => post("/api/catalogue/accept", { members: p.members, likeness: parts.likeness, split_from: gid }),
+        () => { setParts(null); setSplitAt(null); reload(); onChanged(); })} />}
+
       <table className="small grouptable">
         <thead>
-          <tr className="tablebar"><th colSpan={6}>
+          <tr className="tablebar"><th colSpan={7}>
             <div className="controls">
-              <span>{ticked.size} incident{ticked.size === 1 ? "" : "s"} in the runbook{data.suggestions.length > 0 &&
-                <> · {data.suggestions.length} more could join</>}</span>
+              <span>{ticked.size} of {rows.length} incident{rows.length === 1 ? "" : "s"} in the runbook</span>
               {!changed && fresh?.up_to_date ? <>
                 <span className="vruptodate">Up to date</span>
                 <span className="muted">{fresh.why}</span>
                 <button className="btn small" disabled={running} onClick={() => onStart({ group: gid, selected: picked, rebuild: true })}>Rebuild anyway</button>
               </> : <>
                 <button className="btn primary" disabled={running || !ticked.size} onClick={() => onStart({ group: gid, selected: picked })}>
-                  {fresh && fresh.why === "no virtual runbook yet" ? "Build virtual runbook" : "Update virtual runbook"} ({ticked.size})</button>
+                  Build virtual runbook ({ticked.size})</button>
                 <span className="muted">{changed ? "the incidents have changed" : fresh?.why}</span>
               </>}
               {running && <span className="muted">a build is running</span>}
             </div>
           </th></tr>
-          <tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th><th></th></tr>
+          <tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th>
+            <th className="num" title="How close the incident is to the type's centre">Closeness</th><th>Newest build</th><th>Also in</th></tr>
         </thead>
-        <tbody>{rows.map(({ n, sim, isNew }) => {
+        <tbody>{rows.map(({ n, isNew }) => {
           const i = data.incidents[n];
+          const sc = score(n);
           return (
-            <tr key={n} className={isNew ? "vrnew" : ""}>
+            <tr key={n} className={isNew || !built.has(n) ? "vrnew" : ""}>
               <td><input type="checkbox" checked={ticked.has(n)} onChange={() => flip(n)} /></td>
-              <td><a href={`#/lake?prefix=${encodeURIComponent(`incidents/${n}/`)}`}>{n}</a></td>
+              <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || `incidents/${n}/`)}`}>{n}</a></td>
               <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
-              <td className="stmt">{i?.statement}</td>
-              <td>{isNew ? <span className="vrnewtag" title="Started like this group, and isn't in it yet">new · {sim?.toFixed(2)}</span> : null}</td>
+              <td className="num">{sc === undefined ? "–" : sc.toFixed(2)}</td>
+              <td>{built.has(n) ? <span className="muted">in it</span> : <span className="vrnewtag">{isNew ? "could join" : "new"}</span>}</td>
+              <td className="muted">{(data.shared[n] || []).join(", ")}</td>
             </tr>);
         })}</tbody>
       </table>
-    </>
-  );
-}
-
-const PARTS = [["incidents", "Incidents"], ["brief", "Brief"], ["guardrails", "Guardrails"], ["playbook", "Playbook"],
-  ["audit", "Audit"], ["full", "Full runbook"]] as const;
-
-function IncidentSummaries({ numbers }: { numbers: string[] }) {
-  const [open, setOpen] = useState<Record<string, string>>({});
-  const [err, setErr] = useState<unknown>(null);
-  const toggle = async (n: string) => {
-    if (n in open) { const o = { ...open }; delete o[n]; setOpen(o); return; }
-    try { const r = await get<{ summary: string }>(`/api/summarize/incident/${n}`); setOpen({ ...open, [n]: r.summary }); }
-    catch (e) { setErr(e); }
-  };
-  return (
-    <div>
-      <ErrorNote error={err} />
-      {numbers.map((n) => (
-        <div key={n} className="vrinc">
-          <button className="btn small" onClick={() => toggle(n)}>{n in open ? "Hide" : "Read"}</button> <strong>{n}</strong>
-          {n in open && <Md text={open[n]} />}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Viewer({ b }: { b: BuildFull }) {
-  const [part, setPart] = useState<(typeof PARTS)[number][0]>("full");
-  const named = b.procedure ? [...b.procedure.check.cited, ...b.procedure.check.outside_group] : [];
-  return (
-    <div className="vrviewer">
-      <div className="vrparts" role="tablist">
-        {PARTS.map(([id, label]) => <button key={id} role="tab" aria-selected={part === id} className={part === id ? "on" : ""}
-          onClick={() => setPart(id)}>{label}</button>)}
-      </div>
-      <div className="brief">
-        {part === "incidents" && b.brief && <IncidentSummaries numbers={b.brief.incidents} />}
-        {part === "brief" && b.brief && <>
-          <div className="muted">{b.brief.id} · {b.brief.incidents.length} incident{b.brief.incidents.length === 1 ? "" : "s"} · written {when(b.brief.made_at)} by {b.brief.model}</div>
-          <Md text={b.brief.brief} /></>}
-        {part === "guardrails" && b.gates && <>
-          <div className="muted">{b.gates.id} · {b.gates.model}</div>
-          {b.gates.error && <div className="warn">The guardrails are not readable YAML: {b.gates.error}</div>}
-          <pre className="rawtext">{b.gates.gates}</pre></>}
-        {part === "playbook" && b.procedure && <>
-          <div className={named.length ? "warn" : "muted"}>{b.procedure.id} · {b.procedure.model} · {named.length
-            ? <>names incidents, which it must not: {named.join(", ")}</> : <>names no incidents</>}</div>
-          <Md text={b.procedure.procedure} /></>}
-        {part === "audit" && b.audit && <><div className="muted">{b.audit.id} · {b.audit.model}</div><Md text={b.audit.audit} /></>}
-        {part === "full" && <>
-          {b.brief && b.brief.incidents.length === 1 && <div className="warn">Written from one incident. This is one
-            incident's path, not a procedure seen across incidents.</div>}
-          <Md text={b.virtual_runbook} /></>}
-      </div>
     </div>
   );
 }
 
 export default function VirtualRunbookScreen({ route }: { route: Route }) {
-  const [gid, setGid] = useState(route.params.get("group") || "");   // "" is finding a new group
-  const [view, setView] = useState("");                               // the build shown; "" is the newest
+  const [open, setOpen] = useState(route.params.get("group") || "");   // the type opened
   const [tick, setTick] = useState(0);
-  const [data, setData] = useState<Data | null>(null);
+  const cat = useData<Catalogue>("/api/catalogue", [tick]);
+  const [likeness, setLikeness] = useState<number | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
-  const cur = useRef({ gid, view });
-  const load = async () => {
-    const { gid: id, view: v } = cur.current;
+  const [run, setRun] = useState<RunbookData | null>(null);
+  const cur = useRef(open);
+  const loadRun = async () => {
+    const id = cur.current;
     try {
-      const q = id ? `?group=${encodeURIComponent(id)}${v ? `&build=${encodeURIComponent(v)}` : ""}` : "";
-      const d = await get<Data>(`/api/runbook${q}`);
-      if (id === cur.current.gid && v === cur.current.view) setData(d);
+      const d = await get<RunbookData>(`/api/runbook${id ? `?group=${encodeURIComponent(id)}` : ""}`);
+      if (id === cur.current) setRun(d);
     } catch (e) { setErr(e); }
   };
-  useEffect(() => { cur.current = { gid, view }; load(); }, [gid, view, tick]);
-  useEffect(() => { setView(""); }, [gid]);
-  const running = !!data?.job.running;
+  useEffect(() => { cur.current = open; loadRun(); }, [open, tick]);
+  useEffect(() => { if (cat.data && likeness === null) setLikeness(cat.data.likeness); }, [cat.data, likeness]);
+  const running = !!run?.job.running;
   const wasRunning = useRef(false);
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(load, 2500);
+    const t = setInterval(loadRun, 2500);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
-  useEffect(() => {   // when the flow ends: show the newest build and refresh the group
-    if (wasRunning.current && !running) { setView(""); setTick((t) => t + 1); }
+  useEffect(() => {   // when the build ends, refresh the catalogue and the type
+    if (wasRunning.current && !running) setTick((t) => t + 1);
     wasRunning.current = running;
   }, [running]);
 
-  const start = async (s: Start) => {
-    setErr(null);
-    try {
-      const r = await post<{ started: boolean; running?: boolean; group?: string }>("/api/runbook/flow", s);
-      if (r.group) { cur.current = { gid: r.group, view: "" }; setGid(r.group); }
-      await load();
-    } catch (e) { setErr(e); }
+  const act = async (name: string, fn: () => Promise<unknown>) => {
+    setErr(null); setBusy(name);
+    try { await fn(); } catch (e) { setErr(e); }
+    setBusy(null);
   };
-  const job = data?.job;
-  const mine = !!(job && (job.running || job.result || job.error) && job.group && job.group === gid);
-  const saved = data?.groups.find((x) => x.id === gid);
-  const b = data?.build;
+  const start = (s: { group: string; selected: string[]; rebuild?: boolean }) => act("build", async () => {
+    await post("/api/runbook/flow", s);
+    await loadRun();
+  });
+  const refresh = () => setTick((t) => t + 1);
+  const c = cat.data;
+  const job = run?.job;
+  const mine = !!(job && (job.running || job.result || job.error) && job.group === open);
 
   return (
     <>
       <h1>Virtual runbook</h1>
-      <p className="lede compact">Choose a group of incidents that are really the same problem, tick its incidents, and build:
-        Lore writes the summaries, the brief, the guardrails, the playbook and the audit in one go, and on an update,
-        writes again only what changed.</p>
-      <ErrorNote error={err} />
+      <p className="lede compact">Every kind of incident Lore has found in your history. Open a type to review its incidents
+        and build its virtual runbook.</p>
+      <ErrorNote error={err || cat.error} />
 
       <section className="vrstage">
         <div className="controls">
-          <select className="groupsel" value={saved ? gid : ""} onChange={(e) => setGid(e.target.value)}>
-            <option value="">Find a group of similar incidents…</option>
-            {(data?.groups || []).map((x) => <option key={x.id} value={x.id}>
-              {x.label} ({x.count}) · {x.builds.length ? `${x.builds.length} build${x.builds.length === 1 ? "" : "s"}` : "no runbook yet"}
-            </option>)}
-          </select>
-          {saved && <span className="muted">Saved as <a href={`#/lake?prefix=${encodeURIComponent(`groups/${saved.name}/`)}`}>{saved.name}</a></span>}
+          <h2 className="vrh">Incident types</h2>
+          {c && <span className="muted">{c.incidents} incidents · {c.types.length} type{c.types.length === 1 ? "" : "s"} ·{" "}
+            {c.unplaced.length} not in a type</span>}
+          <button className="btn small" onClick={() => setFinding(!finding)}>{finding ? "Close" : "Find new types"}</button>
+          <button className="btn small" disabled={!!busy} title="Add every incident to every type it is close enough to"
+            onClick={() => act("place", async () => { await post("/api/catalogue/place"); refresh(); })}>
+            {busy === "place" ? "Placing…" : "Place incidents"}</button>
+          <button className="btn small" disabled={!!busy || !c?.graph.reachable} title="Rewrite every incident and type in the graph from the Machine Data Lake"
+            onClick={() => act("index", async () => { await post("/api/catalogue/rebuild-index"); refresh(); })}>
+            {busy === "index" ? "Rebuilding…" : "Rebuild index"}</button>
+          {c && !c.graph.reachable && <span className="warn">The graph database is unreachable: {c.graph.error}</span>}
         </div>
-        {saved
-          ? <SavedGroupPanel gid={gid} fresh={data?.fresh || null} running={running} tick={tick} onStart={start} />
-          : <FindGroup running={running} onBuild={start} onOpen={(id) => setGid(id)} />}
+
+        {finding && likeness !== null && <div className="vrfind">
+          <div className="controls">
+            <span className="muted">Among the {c?.unplaced.length ?? 0} incidents no type holds:</span>
+            <Likeness value={likeness} onChange={setLikeness} />
+            <button className="btn small primary" disabled={!!busy}
+              onClick={() => act("find", async () => setFound(await post<Found>("/api/catalogue/find", { likeness })))}>
+              {busy === "find" ? "Finding…" : "Find"}</button>
+          </div>
+          {found && <>
+            <Proposals found={found} busy={!!busy} onAccept={(p) => act("accept", async () => {
+              const t = await post<{ id: string }>("/api/catalogue/accept", { members: p.members, likeness: found.likeness });
+              setFound({ ...found, proposals: found.proposals.filter((x) => x !== p) });
+              setOpen(t.id); refresh();
+            })} />
+            {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident, so possibly new types of
+              their own: {found.alone.join(", ")}.</p>}
+          </>}
+        </div>}
+
+        {c && (c.types.length === 0 ? <p className="muted">No types yet. Find new types to start.</p> :
+          <table className="small trtable">
+            <thead><tr><th>Type</th><th className="num">Incidents</th><th className="num">New since last build</th>
+              <th>Runbook</th><th className="num" title="Incidents this type shares with other types">Shared</th></tr></thead>
+            <tbody>{c.types.map((t) => (
+              <tr key={t.id} className={"trpick" + (open === t.id ? " on" : "")} onClick={() => setOpen(open === t.id ? "" : t.id)}>
+                <td><strong>{t.label}</strong>{t.sentence && <div className="muted">{t.sentence}</div>}</td>
+                <td className="num">{t.count}</td>
+                <td className={"num" + (t.new ? " vrnewcount" : "")}>{t.new}</td>
+                <td>{t.builds ? `${t.builds} build${t.builds === 1 ? "" : "s"}` : <span className="muted">none yet</span>}</td>
+                <td className="num">{t.shared || ""}</td>
+              </tr>))}</tbody>
+          </table>)}
+      </section>
+
+      {open && c?.types.some((t) => t.id === open) && <section className="vrstage">
+        <TypePanel gid={open} fresh={run?.fresh || null} running={running} tick={tick} onStart={start} onChanged={refresh} />
         {mine && job && (job.running ? <Progress job={job} />
           : job.error ? <div className="warn">{job.error}</div>
           : job.result && <div className="vrdone">{job.result.up_to_date
             ? <>Already up to date: nothing was written.</>
             : <>Built {job.result.build}{job.result.brief_new ? ", with a new brief" : ", from the same brief"}
               {job.result.summarized.length > 0 && <>; {job.result.summarized.length} incident{job.result.summarized.length === 1 ? "" : "s"} summarized</>}.</>}</div>)}
-      </section>
-
-      {saved && data && data.builds.length > 0 && <section className="vrstage">
-        <div className="controls">
-          <h2 className="vrh">The virtual runbook</h2>
-          <label className="inline">Build{" "}
-            <select value={view || b?.name || ""} onChange={(e) => setView(e.target.value)}>
-              {data.builds.map((x, i) => <option key={x.name} value={x.name}>{x.name}{i === 0 ? " (newest)" : ""}</option>)}
-            </select>
-          </label>
-          {b && <a href={`#/lake?prefix=${encodeURIComponent(`groups/${saved.name}/virtual-runbooks/${b.name}/`)}`}>its folder</a>}
-        </div>
-        {b && <Viewer key={b.name} b={b} />}
       </section>}
     </>
   );

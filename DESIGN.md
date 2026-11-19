@@ -418,20 +418,44 @@ Each prompt is that part's full specification.
   fit together (never fixes them), checks the procedure for incident identifiers (shown, never fixed), and
   joins the consolidated runbook. Model replies are cached on their input, so gates extracted again from
   an unchanged brief, prompt and model are the same reply.
-- **On screen: the Virtual runbook tab,** one flow on top and a viewer below.
-  - **The flow:** choose a group, either found by likeness (new, or added into a saved group it overlaps) or a
-    saved one with the incidents that could join it, tick its incidents, and one button, **Build** or
-    **Update virtual runbook**, runs the whole chain as one run of the AI framework,
-    `build-virtual-runbook` (`virtual_runbook.update`): the incident summaries, the brief, the gates, the
-    procedure and the audit, joined into a new build. It writes again only what changed: a summary when its
-    records changed, the brief when the summaries behind it changed (`summarize.current_brief`), and a new
-    build only when the newest is not from that brief. When nothing has changed the button reads **Up to
-    date** (`virtual_runbook.freshness`, no model call), with **Rebuild anyway** for a new build from the same
-    brief. A progress line follows the steps.
-  - **The viewer:** the group's builds, newest first, each by part: the incidents' summaries, the brief, the
-    guardrails (the gates), the playbook (the procedure, with the check), the audit, and the full runbook.
-  - `virtual_runbook.build`, which can take a part from an earlier build, stays for the engine; the tab no
-    longer offers it. (Incident groups was a tab of its own until 2026-11-19; `#/types` opens this tab.)
+- **On screen: the Virtual runbook tab,** the incident-type catalogue on top (see "The catalogue"), and, for the
+  type opened, its incidents and one button, **Build virtual runbook**, which runs the whole chain as one run of
+  the AI framework, `build-virtual-runbook` (`virtual_runbook.update`): the incident summaries, the brief, the
+  gates, the procedure and the audit, joined into a new build. Every build reads all the type's ticked incidents
+  (no previous build's parts are carried into it), and writes again only what changed: a summary when its records
+  changed, the brief when the summaries behind it changed (`summarize.current_brief`), and a new build only when
+  the newest is not from that brief. When nothing has changed the button reads **Up to date**
+  (`virtual_runbook.freshness`, no model call), with **Rebuild anyway**. A progress line follows the steps. The
+  viewer for the builds is set aside for now. (Incident groups was a tab of its own until 2026-11-19; `#/types`
+  opens this tab.)
+
+### The catalogue
+
+Every kind of incident in the history, found by Lore and reviewed by a person (`engine/lore/engine/catalogue.py`).
+A type is a saved group: its folder in the lake (the record of truth), its label, its centre (the average of its
+members' "how it started" vectors) and its likeness, the closeness an incident needs to belong.
+
+- **Finding types is code, not AI.** Lore clusters the vectors of the incidents no type holds yet, at a likeness:
+  it starts from the incident with the most others within the likeness, takes those within the likeness of the
+  group's centre, sets them aside and repeats. Each cluster of two or more is proposed; an incident close to no
+  other is left as a possible new type. The model writes a type's label and sentence only when a person accepts it.
+- **An incident belongs to every type it is close enough to,** so types can share incidents. Placing incidents
+  (**Place incidents**, and at the end of every pull for the incidents pulled) adds each one to every type it is
+  within the likeness of; it never takes one out.
+- **A person reviews:** accepts a proposed type, renames a type (its folder keeps its first name), merges another
+  type into it (the merged one is marked `merged_into` and leaves the catalogue), or splits it by finding the
+  types inside it at a tighter likeness and accepting them (each records `split_from`; the incidents it takes leave
+  the type split, which is retired once it has none). A type formed again from members an old type had gets a new
+  id.
+- **The graph mirrors it:** a node per type with its centre, a `MEMBER_OF` link from each member, `SIMILAR_TO`
+  links between members, and `MERGED_INTO` and `SPLIT_FROM` links between types.
+- **The catalogue's rows:** each type's incidents, how many are new since its newest build, its builds, and how
+  many of its incidents other types share; then how many incidents no type holds.
+- **A large type's brief reads a representative set** (`catalogue.representative`): when a type holds more than
+  `LORE_BRIEF_SAMPLE` incidents (20), the brief reads half the most typical (closest to the centre), a quarter the
+  most unusual, and the rest the most recent, and its input says how many the type holds and how these were
+  chosen. The brief records the incidents read and (`of`) all the type's incidents. A type no larger is read whole,
+  as before.
 
 ### The bar for a rule
 

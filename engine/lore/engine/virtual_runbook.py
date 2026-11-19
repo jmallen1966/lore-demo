@@ -205,14 +205,18 @@ def update(gid: str, rebuild: bool = False, progress=None) -> dict:
             return {"sums": list(pool.map(telemetry.carry(one), numbers))}
 
     def brief_step(state: dict) -> dict:
-        sums = state["sums"]
+        reading = set(_reading(gid, numbers))
+        sums = [s for s in state["sums"] if s["incident"] in reading]
         b = summarize.current_brief(group, {s["incident"]: s["stamp"] for s in sums})
         new = b is None
         if new:
             if progress:
                 progress("writing the brief")
-            text, batches = summarize.write_brief(sums, progress)
-            b = summarize.store_brief(group, sums, text, batches)
+            note = None if len(sums) == len(numbers) else (
+                f"this type holds {len(numbers)} incidents; these {len(sums)} are the ones read: the most typical, "
+                "the most unusual and the most recent.")
+            text, batches = summarize.write_brief(sums, progress, note)
+            b = summarize.store_brief(group, sums, text, batches, of=numbers)
         have = names(gid)
         latest = _get(gid, have[0], "brief") if have else None
         up = bool(not rebuild and latest and latest.get("id") == b["id"])
@@ -229,13 +233,23 @@ def update(gid: str, rebuild: bool = False, progress=None) -> dict:
             "summarized": [s["incident"] for s in out["sums"] if not s.get("reused")]}
 
 
+def _reading(gid: str, numbers: list[str]) -> list[str]:
+    """The incidents a brief of the type reads: all of them, or a representative set of a large type."""
+    from ..collection import ingest
+    from . import catalogue   # catalogue reads builds through this module, so it is imported here
+    if len(numbers) <= catalogue.sample_size():
+        return list(numbers)
+    opened = {r["number"]: r.get("opened_at") or "" for r in ingest.ingested()}
+    return catalogue.representative(gid, numbers, opened)
+
+
 def freshness(gid: str) -> dict:
     """Whether the group's newest build is up to date with its incidents, and if not, why. No model is called."""
     group = incident_types.saved(gid)
     if group is None:
         raise ValueError(f"no saved group {gid}")
     stamps, stale = {}, []
-    for n in group["selected"]:
+    for n in _reading(gid, group["selected"]):
         stamps[n] = summarize.stamp_of(n)
         if (summarize.summary(n) or {}).get("stamp") != stamps[n]:
             stale.append(n)
@@ -256,4 +270,4 @@ def groups() -> list[dict]:
     """The saved groups, newest first, with their briefs and their builds."""
     return [{"id": g["id"], "name": g.get("name"), "label": g.get("label"), "count": g.get("count"),
              "briefs": summarize.brief_names(g["id"]), "builds": names(g["id"])}
-            for g in incident_types.saved_groups()]
+            for g in incident_types.saved_groups() if not g.get("merged_into") and not g.get("retired")]

@@ -121,19 +121,21 @@ def _summaries_text(items: list[dict]) -> str:
     return "\n\n".join(f"=== INCIDENT {s['incident']} ===\n{s['summary']}" for s in items)
 
 
-def write_brief(summaries: list[dict], progress=None) -> tuple[str, int]:
+def write_brief(summaries: list[dict], progress=None, note: str | None = None) -> tuple[str, int]:
     """The brief from the summaries, in stored order. A group too large to read at once is briefed in fixed-size
-    batches, then the partial briefs are merged by union. Returns the brief and the number of batches."""
+    batches, then the partial briefs are merged by union. `note`, when given, says what the summaries are a part of
+    (a large type read through a representative set). Returns the brief and the number of batches."""
     system = "You collate incident summaries into a brief, saying only what the summaries show."
+    head = f"\n\nTHE INCIDENTS READ: {note}" if note else ""
     size = batch_size()
     if len(summaries) <= size:
-        return _call(system, prompt("brief") + "\n\nTHE INCIDENT SUMMARIES:\n" + _summaries_text(summaries), "brief"), 1
+        return _call(system, prompt("brief") + head + "\n\nTHE INCIDENT SUMMARIES:\n" + _summaries_text(summaries), "brief"), 1
     batches = [summaries[i:i + size] for i in range(0, len(summaries), size)]
     partial = []
     for n, b in enumerate(batches, start=1):
         if progress:
             progress(f"writing the brief: batch {n} of {len(batches)}")
-        partial.append(_call(system, prompt("brief") + "\n\nTHE INCIDENT SUMMARIES:\n" + _summaries_text(b), "brief"))
+        partial.append(_call(system, prompt("brief") + head + "\n\nTHE INCIDENT SUMMARIES:\n" + _summaries_text(b), "brief"))
     if progress:
         progress("merging the batch briefs")
     merged = _call(system, prompt("merge") + "\n\nTHE PARTIAL BRIEFS:\n" +
@@ -204,23 +206,27 @@ def _prompts() -> dict:
     return {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")}
 
 
-def store_brief(group: dict, sums: list[dict], text: str, batches: int) -> dict:
-    """Store a brief in the group's folder as brief-<time>.json, with what it was written from."""
+def store_brief(group: dict, sums: list[dict], text: str, batches: int, of: list[str] | None = None) -> dict:
+    """Store a brief in the group's folder as brief-<time>.json, with what it was written from: the incidents read,
+    and (`of`) all the incidents of the type when only a representative set of them was read."""
     name, taken = f"brief-{stamp_now()}", set(brief_names(group["id"]))
     name = next(n for n in [name] + [f"{name}-{i}" for i in range(2, 100)] if n not in taken)
     rec = {"id": name, "group": group["id"], "label": group.get("label"), "incidents": [s["incident"] for s in sums],
            "brief": text, "batches": batches, "model": brief_model(), "summary_model": model(), "prompts": _prompts(),
            "summaries": {s["incident"]: s["stamp"] for s in sums},
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if of is not None and list(of) != rec["incidents"]:
+        rec["of"] = list(of)
     lake.put(incident_types.key(group["id"], f"{BRIEFS}{name}.json"), json.dumps(rec, indent=1) + "\n")
     return rec
 
 
 def current_brief(group: dict, stamps: dict[str, str]) -> dict | None:
-    """The group's newest brief, when it was written from exactly these incidents and their summaries (by stamp),
-    with today's prompts and models: writing it again would read the same, so it is used as it is."""
+    """The group's newest brief, when it was written from exactly these incidents (all the group's selected ones,
+    read whole or through a representative set) and these summaries of the ones read (by stamp), with today's prompts
+    and models: writing it again would read the same, so it is used as it is."""
     b = brief(group["id"])
-    if b and b["incidents"] == group["selected"] and b.get("summaries") == stamps and b.get("prompts") == _prompts() \
+    if b and (b.get("of") or b["incidents"]) == group["selected"] and b.get("summaries") == stamps and b.get("prompts") == _prompts() \
             and b.get("model") == brief_model() and b.get("summary_model") == model():
         return b
     return None

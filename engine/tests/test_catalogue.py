@@ -1,0 +1,89 @@
+"""The incident-type catalogue: finding types (code, no model), accepting, placing, merging, splitting, and the
+representative set a large type's brief reads. Vectors are written by hand so the clusters are known."""
+import json
+import math
+
+import pytest
+
+from lore import config
+from lore.engine import catalogue, incident_types
+from lore.storage import graph, lake, set_store
+from lore.storage.local import LocalStore
+
+
+def unit(*xs):
+    xs = list(xs) + [0.0] * (8 - len(xs))
+    n = math.sqrt(sum(x * x for x in xs))
+    return [x / n for x in xs]
+
+
+@pytest.fixture()
+def lake_of(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setenv("LORE_GRAPH_FAKE", "1")
+    graph.set_graph(None)
+    set_store(LocalStore(tmp_path / "records"))
+    monkeypatch.setattr(incident_types, "summarize", lambda st: {"label": f"type of {len(st)}", "sentence": "s"})
+
+    def put(n, vec, day="01"):
+        lake.put(f"incidents/{n}/ticket.json", json.dumps({"number": n, "opened_at": f"2026-07-{day}T00:00:00Z",
+                 "short_description": n, "trigger": {"statement": f"statement {n}"}, "vector": {"values": vec}}))
+    yield put
+    set_store(None)
+
+
+def test_find_proposes_types_and_leaves_the_lonely_alone(lake_of):
+    for n in ("A1", "A2", "A3"):
+        lake_of(n, unit(1, 0.05 * int(n[1])))
+    lake_of("B1", unit(0, 1, 0.1))
+    lake_of("B2", unit(0, 1, 0.05))
+    lake_of("C1", unit(0, 0, 1))
+    f = catalogue.find(0.9)
+    assert [p["members"] for p in f["proposals"]] == [sorted(p["members"], key=lambda n: -p["scores"][n]) for p in f["proposals"]]
+    assert [sorted(p["members"]) for p in f["proposals"]] == [["A1", "A2", "A3"], ["B1", "B2"]]
+    assert f["alone"] == ["C1"]
+
+
+def test_accept_place_and_rows(lake_of):
+    for n in ("A1", "A2"):
+        lake_of(n, unit(1, 0.05 * int(n[1])))
+    t = catalogue.accept(["A1", "A2"], 0.9)
+    assert t["label"] == "type of 2" and t["members"] == ["A1", "A2"] and catalogue.unplaced() == []
+    assert catalogue.find(0.9)["proposals"] == []                     # held incidents are not proposed again
+    lake_of("A3", unit(1, 0.12), "09")
+    lake_of("Z9", unit(0, 0, 1), "09")
+    placed = catalogue.place(["A3", "Z9"])
+    assert placed["added"] == {t["id"]: ["A3"]} and placed["none"] == ["Z9"]
+    row = catalogue.rows()["types"][0]
+    assert row["count"] == 3 and row["new"] == 3 and row["builds"] == 0 and catalogue.rows()["unplaced"] == ["Z9"]
+
+
+def test_merge_and_split_keep_their_history(lake_of):
+    for n, v in (("A1", unit(1, 0)), ("A2", unit(1, 0.05)), ("B1", unit(0.8, 0.6)), ("B2", unit(0.8, 0.62))):
+        lake_of(n, v)
+    a = catalogue.accept(["A1", "A2"], 0.95)
+    b = catalogue.accept(["B1", "B2"], 0.95)
+    merged = catalogue.merge(a["id"], b["id"])
+    assert merged["members"] == ["A1", "A2", "B1", "B2"] and [t["id"] for t in catalogue.types()] == [a["id"]]
+    assert incident_types.saved(b["id"])["merged_into"] == a["id"]
+    assert (b["id"], "MERGED_INTO", a["id"]) in graph.get().type_links
+    s = catalogue.split(a["id"], 0.95)
+    assert sorted(sorted(p["members"]) for p in s["proposals"]) == [["A1", "A2"], ["B1", "B2"]]
+    part = catalogue.accept(["B1", "B2"], 0.95, split_from=a["id"])
+    assert part["split_from"] == a["id"] and incident_types.saved(a["id"])["members"] == ["A1", "A2"]
+    assert (part["id"], "SPLIT_FROM", a["id"]) in graph.get().type_links
+    catalogue.rename(a["id"], "  The A   kind ")
+    assert incident_types.saved(a["id"])["label"] == "The A kind"
+
+
+def test_a_large_type_is_read_through_a_representative_set(lake_of, monkeypatch):
+    monkeypatch.setenv("LORE_BRIEF_SAMPLE", "4")
+    names = [f"A{i:02d}" for i in range(10)]
+    for i, n in enumerate(names):
+        lake_of(n, unit(1, 0.02 * i), f"{i + 1:02d}")
+    t = catalogue.accept(names, 0.5)
+    opened = {n: f"2026-07-{i + 1:02d}" for i, n in enumerate(names)}
+    got = catalogue.representative(t["id"], names, opened)
+    assert len(got) == 4 and got == [n for n in names if n in got]          # in the order given
+    assert "A09" in got                                                        # the most recent (also the most unusual)
+    assert catalogue.representative(t["id"], names[:3], opened) == names[:3]  # a small type is read whole

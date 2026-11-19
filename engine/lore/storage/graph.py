@@ -102,6 +102,12 @@ class FalkorGraph:
             self._q(f"MATCH (a:{LABEL} {{number:$a}}), (b:{LABEL} {{number:$b}}) CREATE (a)-[:SIMILAR_TO {{score:$s}}]->(b)",
                     {"a": a, "b": b, "s": score})
 
+    def link_types(self, a: str, rel: str, b: str) -> None:
+        """Record that one type was merged into or split from another (MERGED_INTO, SPLIT_FROM)."""
+        if rel not in ("MERGED_INTO", "SPLIT_FROM"):
+            raise ValueError(rel)
+        self._q(f"MATCH (a:{GROUP} {{id:$a}}), (b:{GROUP} {{id:$b}}) MERGE (a)-[:{rel}]->(b)", {"a": a, "b": b})
+
     def groups(self) -> list[dict]:
         rows = self._q(f"MATCH (t:{GROUP}) OPTIONAL MATCH (i:{LABEL})-[:MEMBER_OF]->(t) "
                        "RETURN t.id, t.name, t.folder, t.vector IS NOT NULL, collect(i.number)")
@@ -115,6 +121,7 @@ class MemoryGraph:
         self.inc: dict[str, dict] = {}
         self.types: dict[str, dict] = {}
         self.links: list[tuple[str, str, float]] = []
+        self.type_links: list[tuple[str, str, str]] = []
 
     def upsert(self, n: dict) -> None:
         self.inc[n["number"]] = dict(n)
@@ -146,6 +153,9 @@ class MemoryGraph:
         ms = set(t["members"])
         self.types[t["id"]] = dict(t)
         self.links = [x for x in self.links if not (x[0] in ms and x[1] in ms)] + list(links)
+
+    def link_types(self, a: str, rel: str, b: str) -> None:
+        self.type_links.append((a, rel, b))
 
     def groups(self) -> list[dict]:
         return [{"id": t["id"], "name": t["name"], "folder": t["folder"], "has_vector": bool(t.get("vector")),
