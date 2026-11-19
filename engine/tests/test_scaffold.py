@@ -1,6 +1,6 @@
 import pytest
 
-from lore import llm
+from lore.engine import gateway
 
 
 def test_index_creates_tables(tmp_index):
@@ -11,9 +11,9 @@ def test_index_creates_tables(tmp_index):
 
 def test_call_cap_blocks_calls(tmp_index, monkeypatch):
     monkeypatch.setenv("LORE_MAX_MODEL_CALLS", "0")
-    with pytest.raises(llm.CapReached):
-        llm._reserve_call()
+    with pytest.raises(gateway.CapReached):
+        gateway._reserve_call()
 
 
 def test_stable_hash_ignores_key_order():
-    assert llm.stable_hash({"a": 1, "b": 2}) == llm.stable_hash({"b": 2, "a": 1})
+    assert gateway.stable_hash({"a": 1, "b": 2}) == gateway.stable_hash({"b": 2, "a": 1})

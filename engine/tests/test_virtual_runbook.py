@@ -4,10 +4,12 @@ import json
 
 import pytest
 
-from lore import audit, config, gates, graph, ingest, procedure, summarize, virtual_runbook
-from lore.sources import itsi, lake, pagerduty, servicenow, slack
-from lore.store import set_store
-from lore.store.local import LocalStore
+from lore import config
+from lore.collection import ingest, itsi, pagerduty, servicenow, slack
+from lore.engine import audit, gates, procedure, summarize, virtual_runbook
+from lore.storage import graph, lake
+from lore.storage import set_store
+from lore.storage.local import LocalStore
 
 GATES_YAML = "```yaml\ngroup: A group\nconstraints: []\n```"
 

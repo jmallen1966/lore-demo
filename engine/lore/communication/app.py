@@ -5,10 +5,14 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .. import config, llm
-from ..store import get_store
+from .. import config
+from ..engine import gateway, model_route
+from ..observability import telemetry
+from ..storage import get_store
 
 app = FastAPI(title="Lore demo (synthetic data)")
+telemetry.setup()
+telemetry.instrument_app(app)
 
 
 def is_local_host(host: str) -> bool:
@@ -24,8 +28,8 @@ def require_passcode(x_demo_passcode: str | None = Header(default=None)) -> None
         raise HTTPException(401, "Passcode required.")
 
 
-@app.exception_handler(llm.CapReached)
-def _cap(request: Request, exc: llm.CapReached):
+@app.exception_handler(gateway.CapReached)
+def _cap(request: Request, exc: gateway.CapReached):
     return JSONResponse({"error": "cap_reached", "detail": str(exc) + " No further model calls will be made."},
                         status_code=429)
 
@@ -37,8 +41,10 @@ def status() -> dict:
     return {
         "synthetic": True,
         "model": config.model(),
+        "model_route": model_route.name(),
+        "telemetry": telemetry.where(),
         "store": get_store().name,
-        "usage": llm.cap_status(),
+        "usage": gateway.cap_status(),
         "passcode_required": not is_local_host(config.env("HOST", "127.0.0.1")),
     }
 

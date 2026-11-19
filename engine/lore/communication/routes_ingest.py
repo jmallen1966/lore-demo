@@ -7,7 +7,8 @@ import threading
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import ingest, llm
+from ..collection import ingest
+from ..engine import gateway
 from .app import app, require_passcode
 
 _job: dict = {"running": False, "stage": None, "done": 0, "total": 0, "result": None, "error": None}
@@ -37,7 +38,7 @@ class Pull(BaseModel):
 
 @app.post("/api/ingest/pull", dependencies=[Depends(require_passcode)])
 def ingest_pull(body: Pull) -> dict:
-    if llm.cap_status()["reached"]:
+    if gateway.cap_status()["reached"]:
         raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
     try:
         ingest.find(body.source, body.opened_from)   # validates the source and date before starting

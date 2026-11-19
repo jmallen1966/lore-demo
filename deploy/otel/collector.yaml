@@ -1,0 +1,59 @@
+# Lore's OpenTelemetry Collector: the Splunk Distribution of the OpenTelemetry Collector, standing in for Splunk
+# Observability Cloud until Lore is connected to it.
+#
+# Lore sends traces, metrics and logs here over OTLP/HTTP (LORE_OTEL_ENDPOINT=http://127.0.0.1:4319). Today the
+# Collector writes everything to files under data/state/telemetry/collector/ (the simulated Splunk) and sends the
+# traces on to the local Jaeger (lore-coldstart's, 127.0.0.1:4318; its UI is http://127.0.0.1:16686) to look at.
+#
+# Connecting to Splunk Observability Cloud is a change here only, never in Lore: set SPLUNK_REALM and
+# SPLUNK_ACCESS_TOKEN in the Collector's environment and add the splunk exporters below to the pipelines (check
+# Splunk's documentation for your realm's endpoints).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4319
+
+processors:
+  batch: {}
+  # Lore records no message content; this drops it anyway, should anything ever send it.
+  attributes/no-content:
+    actions:
+      - { key: gen_ai.input.messages, action: delete }
+      - { key: gen_ai.output.messages, action: delete }
+      - { key: gen_ai.system_instructions, action: delete }
+
+exporters:
+  file/traces:
+    path: /telemetry/traces.jsonl
+  file/metrics:
+    path: /telemetry/metrics.jsonl
+  file/logs:
+    path: /telemetry/logs.jsonl
+  otlphttp/viewer:
+    endpoint: http://127.0.0.1:4318
+  # Splunk Observability Cloud (add to the pipelines when connecting):
+  # otlphttp/splunk:
+  #   traces_endpoint: https://ingest.${env:SPLUNK_REALM}.signalfx.com/v2/trace/otlp
+  #   headers: { X-SF-Token: "${env:SPLUNK_ACCESS_TOKEN}" }
+  # signalfx:
+  #   access_token: ${env:SPLUNK_ACCESS_TOKEN}
+  #   realm: ${env:SPLUNK_REALM}
+
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/no-content, batch]
+      exporters: [file/traces, otlphttp/viewer]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/metrics]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/logs]

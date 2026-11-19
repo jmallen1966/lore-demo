@@ -14,11 +14,17 @@ dependencies = [
   "tzdata",
   "fastembed>=0.3",   # local ONNX embedder (all-MiniLM-L6-v2): no torch, no outside service
   "falkordb>=1.0",    # the graph index (FalkorDB on 6380)
+  "langgraph>=1.2",              # the AI framework: each multi-step AI run is a graph
+  "langchain-anthropic>=1.7",    # the anthropic model route
+  "opentelemetry-sdk>=1.45",     # observability: traces, metrics and logs from every layer
+  "opentelemetry-exporter-otlp-proto-http>=1.45",
+  "opentelemetry-instrumentation-fastapi>=0.66b0",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx"]
 lake = ["boto3"]
+bedrock = ["langchain-aws>=1.9"]   # the bedrock model route (LORE_MODEL_ROUTE=bedrock)
 
 [project.scripts]
 lore = "lore.cli:main"

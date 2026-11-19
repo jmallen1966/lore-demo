@@ -12,9 +12,10 @@ from pathlib import Path
 
 import yaml
 
-from . import config, llm, summarize
+from .. import config
+from . import gateway, summarize
 
-PROMPT = Path(__file__).resolve().parent / "prompts" / "gates" / "extract.md"
+PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "gates" / "extract.md"
 
 
 def model() -> str:
@@ -29,14 +30,8 @@ def prompt() -> str:
 
 
 def _call(system: str, task: str) -> str:
-    key = llm.stable_hash({"v": 1, "model": model(), "system": system, "task": task})
-    hit = llm.cache_get("gates", key)
-    if hit:
-        return hit["text"]
-    out = llm.json_call(system, task, summarize.TEXT_SCHEMA, max_tokens=64000, effort="medium", model=model(),
-                        stream=True)
-    llm.cache_put("gates", key, out)
-    return out["text"]
+    return gateway.job("gates", {"v": 1, "model": model(), "system": system, "task": task}, lambda: gateway.json_call(
+        system, task, summarize.TEXT_SCHEMA, max_tokens=64000, effort="medium", model=model(), stream=True))["text"]
 
 
 def parse(text: str) -> tuple[dict | None, str | None]:
@@ -55,5 +50,5 @@ def write(group: dict, brief: dict, name: str) -> dict:
     text = _call("You extract the constraints a team holds to, saying only what the brief shows.", prompt() + task)
     data, error = parse(text)
     return {"id": name, "brief": brief["id"], "gates": text.strip() + "\n", "parsed": data, "error": error,
-            "model": model(), "prompt": llm.stable_hash(prompt())[:12],
+            "model": model(), "prompt": gateway.stable_hash(prompt())[:12],
             "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}

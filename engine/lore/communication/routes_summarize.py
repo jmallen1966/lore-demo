@@ -5,7 +5,7 @@ import threading
 
 from fastapi import HTTPException
 
-from .. import summarize
+from ..engine import summarize
 from .app import app
 
 _job: dict = {"running": False, "group": None, "stage": None, "result": None, "error": None}

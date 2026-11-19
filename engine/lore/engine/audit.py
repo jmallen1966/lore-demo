@@ -10,9 +10,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import config, llm, procedure
+from .. import config
+from . import gateway, procedure
 
-PROMPT = Path(__file__).resolve().parent / "prompts" / "audit" / "audit.md"
+PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "audit" / "audit.md"
 
 
 def model() -> str:
@@ -32,5 +33,5 @@ def write(brief: dict, gates: dict, proc: dict, name: str) -> dict:
                           "You audit a runbook against the records it was built from, saying only what they show.",
                           prompt() + task).strip() + "\n"
     return {"id": name, "brief": brief["id"], "gates": gates["id"], "procedure": proc["id"], "audit": text,
-            "model": model(), "prompt": llm.stable_hash(prompt())[:12],
+            "model": model(), "prompt": gateway.stable_hash(prompt())[:12],
             "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}

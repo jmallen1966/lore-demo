@@ -14,7 +14,8 @@ from datetime import datetime, timedelta
 import yaml
 
 from .. import config
-from . import lake, servicenow
+from ..storage import lake
+from . import servicenow
 
 PREFIX = "sources/itsi/episodes/"
 FAUX = config.ROOT / "data" / "faux"

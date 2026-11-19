@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 
 from .. import config
-from ..store import get_store
+from ..observability import telemetry
+from . import get_store
 
 
 def _s3():
@@ -26,6 +27,9 @@ META = ".meta.json"   # local folder only: the object metadata S3 keeps with an 
 def put(key: str, text: str, data_date: str | None = None) -> str:
     """Write an object. data_date, when the writer knows it, is when the record's data was created (a ticket's
     opening, an episode's first event, ...), kept as the object's metadata."""
+    zone = key.split("/", 1)[0]
+    telemetry.count("lore.storage.writes", description="objects written to the lake", **{"lore.zone": zone})
+    telemetry.count("lore.storage.written", len(text.encode()), "By", "bytes written to the lake", **{"lore.zone": zone})
     st = _s3()
     if st:
         st.ensure_bucket()

@@ -97,12 +97,16 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 ## Layout
 
 ```
-engine/lore/store/     record store interface, local and S3 lake stores
-engine/lore/           ingest, incident_types (groups), summarize (summaries, briefs), virtual_runbook (gates, procedure, audit)
-engine/lore/sources/   the lake and the faux tool sources
-engine/lore/prompts/   the prompts, as Markdown
-engine/lore/api/       FastAPI app
-engine/lore/cli.py     the `lore` command
+engine/lore/            laid out like the Architecture diagram's layers:
+  collection/           ingest (pull, piece together, store as recorded) and the faux tool sources
+  storage/              the lake (local and S3 stores), the index database, the graph and vector index, the embedder
+  engine/               the AI: framework (LangGraph runs), gateway (the one door to the models), model_route (a
+                        setting), incident_types (groups), summarize (summaries, briefs), virtual_runbook (gates,
+                        procedure, audit)
+  communication/        the FastAPI app and its routes
+  observability/        telemetry: OpenTelemetry traces, metrics and logs from every layer
+  prompts/              the prompts, as Markdown
+  cli.py                the `lore` command
 engine/tests/          pytest (no model calls)
 web/                   Vite, React, TypeScript interface
 seed/                  team.yaml (the signals); incidents.yaml, runbook.md and
@@ -110,5 +114,5 @@ seed/                  team.yaml (the signals); incidents.yaml, runbook.md and
 data/records/          the incident records (committed)
 data/holdout.yaml      the held-back incidents
 data/state/            the model-call counter, reply cache and outputs (not committed)
-scripts/  deploy/      run, data and deploy helpers
+scripts/  deploy/      run, data and deploy helpers; deploy/otel/ is the OpenTelemetry Collector (Splunk's)
 ```

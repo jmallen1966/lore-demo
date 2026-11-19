@@ -11,28 +11,28 @@ DEV_WORDS = ["payment", "treasury", "settlement", "failover", "failing over", "s
 
 
 def test_the_ingest_prompt_carries_no_words_from_the_test_incidents():
-    from lore import ingest
+    from lore.collection import ingest
     text = ingest.prompt()
     hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)]
     assert hits == []
 
 
 def test_the_type_name_prompt_carries_no_words_from_the_test_incidents():
-    from lore import incident_types
+    from lore.engine import incident_types
     text = incident_types.PROMPT.read_text()
     assert [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)] == []
 
 
 @pytest.mark.parametrize("name", ["incident", "brief", "merge"])
 def test_the_summarize_prompts_carry_no_words_from_the_test_incidents_or_products(name):
-    from lore import summarize
+    from lore.engine import summarize
     text = summarize.prompt(name)
     words = DEV_WORDS + ["ServiceNow", "PagerDuty", "Slack", "ITSI", "Splunk"]
     assert [w for w in words if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)] == []
 
 
 def test_the_virtual_runbook_prompt_carries_no_words_from_the_test_incidents():
-    from lore import audit, procedure
+    from lore.engine import audit, procedure
     text = procedure.prompt() + audit.prompt()
     hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}", text, re.I if w.islower() else 0)]
     assert hits == []

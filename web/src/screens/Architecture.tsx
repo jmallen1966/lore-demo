@@ -150,8 +150,7 @@ const USERS: MapBox[] = [
     eg: "E.g., ServiceNow, Slack, Microsoft Teams." },
 ].map((b) => ({ ...b, kind: "outside" as const }));
 
-// Layer 4: the Lore engine, two tiers like the others: what it does above, what it runs on below. The AI framework is
-// planned, so drawn dashed.
+// Layer 4: the Lore engine, two tiers like the others: what it does above, what it runs on below.
 const EW = (FULL - 3 * GAP) / 4;
 const ex = (i: number) => START + i * (EW + GAP);
 const ETW = (FULL - 2 * GAP) / 3;
@@ -163,9 +162,9 @@ const ENGINE: MapBox[] = [
   { id: "checks", label: "Checks", text: "Ordinary code, not AI. Checks that guardrails are well-formed and that each runbook cites only incidents in its group. What it finds is shown, never fixed." },
 ].map((b, i) => ({ ...b, x: ex(i), y: Y_ENGINE, w: EW, h: BH })) as MapBox[];
 ENGINE.push(...([
-  { id: "framework", label: "AI framework", planned: true,
-    text: "Planned: runs each AI job as a graph of steps, in a fixed order, with every step traced. A step can later become an agent with tools.",
-    eg: "E.g., LangGraph, which Lore will use." },
+  { id: "framework", label: "AI framework",
+    text: "Runs each multi-step AI run as a graph of steps, in a fixed order that code sets, with every step traced. A step can later become an agent with tools.",
+    eg: "E.g., LangGraph, which Lore uses." },
   { id: "gateway", label: "AI gateway",
     text: "Lore's own. Every model call goes through it: it checks the usage limit, reuses a saved reply when the inputs and instructions haven't changed, counts the text read and written, and writes a run record for each job." },
   { id: "route", label: "Model route",
@@ -177,9 +176,9 @@ ENGINE.push(...([
 const OBS_X = RIGHT + 14, OBS_W = 34;
 const WIDTH = OBS_X + OBS_W + 12;
 const OBSERVABILITY: MapBox = { id: "observability", label: "Observability: OpenTelemetry", x: OBS_X, y: Y_COMMS, w: OBS_W,
-  h: Y_METHODS + BH - Y_COMMS, kind: "tech", planned: true, vertical: true,
-  text: "Planned: every layer of Lore reports traces, metrics and logs through OpenTelemetry into one Collector in your environment, which sends them on. Only metadata leaves; prompt and reply text stays in the lake. Communication: API requests, response times, sign-in failures, guardrail checks allowed or blocked. Engine: each job and model call, with model, route, tokens, timing, saved replies reused and errors. Storage: writes, sizes, index rebuilds. Collection: each pull, records found, links not followed, failures by source.",
-  eg: "E.g., Splunk Observability Cloud, through the Splunk Distribution of the OpenTelemetry Collector." };
+  h: Y_METHODS + BH - Y_COMMS, kind: "tech", vertical: true,
+  text: "Every layer of Lore reports traces, metrics and logs through OpenTelemetry into one Collector in your environment, which sends them on. Only metadata leaves; prompt and reply text stays in the lake. Communication: API requests, response times, sign-in failures, guardrail checks allowed or blocked. Engine: each job and model call, with model, route, tokens, timing, saved replies reused and errors. Storage: writes, sizes, index rebuilds. Collection: each pull, records found, links not followed, failures by source.",
+  eg: "E.g., Splunk Observability Cloud, through the Splunk Distribution of the OpenTelemetry Collector, which Lore uses (its files stand in for Splunk until Lore is connected)." };
 
 const LABELS: MapBox[] = [
   { id: "users", label: "Users", x: LEFT, y: Y_USERS + 6, w: LW, h: USERS_H - 12, kind: "label",

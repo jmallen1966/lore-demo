@@ -12,7 +12,7 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from .. import config
-from . import lake
+from ..storage import lake
 
 PREFIX = "sources/servicenow/incidents/"
 EPISODE_NAMESPACE = uuid.UUID("6f1c2a3e-1d2b-4c5d-9e8f-7a6b5c4d3e2f")   # fixed, so episode ids are stable

@@ -450,7 +450,51 @@ Decided by testing each stage's alternatives on the same input (`docs/review/vir
 
 Each is a setting (`LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`,
 `LORE_GATES_MODEL`, `LORE_PROCEDURE_MODEL`, `LORE_AUDIT_MODEL`). Every model reply is cached on its input, so a rebuild
-from unchanged input costs nothing.
+from unchanged input costs nothing. Every model is reached through the model route ("The AI framework").
+
+## The AI framework
+
+Lore's AI is built the way a company builds AI: on a framework, reaching the models by a route it chooses, every call
+through one gateway. The code is laid out by the Architecture diagram's layers: `collection/`, `storage/`, `engine/`,
+`communication/` and `observability/`.
+
+- **The framework: LangGraph.** Each multi-step AI run is a graph, its steps in a fixed order: summarizing a group
+  (the incident summaries, the brief, storing it) and building a virtual runbook (the gates, the procedure, the
+  audit, joining and storing them). Code sets the order; the AI never chooses its next step. A single AI call (a
+  ticket's trigger statement, a group's label) is not a run and goes straight through the gateway. The steps' own
+  work, and the prompts, are unchanged by the framework (`engine/lore/engine/framework.py`).
+- **The gateway: Lore's own.** The one door every model call goes through: the usage limit, saved replies (each job
+  keyed on its version, model, instructions and inputs, the same keys as before the framework, so every earlier
+  reply still counts), token counts, a run record beside each saved reply (the route and the trace it was made in),
+  and retries (`engine/gateway.py`).
+- **The model route: a setting.** `LORE_MODEL_ROUTE` is `anthropic` (the default: the Anthropic API) or `bedrock`
+  (Amazon Bedrock, with `LORE_BEDROCK_REGION` and `LORE_BEDROCK_MODELS`, each model's Bedrock ID; none is guessed).
+  Each route is a LangChain chat model; each job keeps the model chosen for it, and the route is only how it is
+  reached. Effort and the reply format are sent as they always were, with no thinking or sampling settings added. The
+  Bedrock route is built and tested without a model call; the demo has no AWS account to run it on
+  (`engine/model_route.py`).
+
+## Observability
+
+Every layer of Lore reports traces, metrics and logs through OpenTelemetry, as service `lore-engine`
+(`engine/lore/observability/telemetry.py`). Metadata only: names, counts, sizes, times, models, routes and outcomes;
+never prompt or reply text, nor record contents, which stay in the lake. The Anthropic client's own span for each call
+is held to metadata only too.
+
+| Layer | What it reports |
+| --- | --- |
+| Communication | A span for every API call, with its status and time |
+| Lore engine | One trace per AI run: the run, each step, each AI job (saved reply used or not) and each model call, in OpenTelemetry's generative AI conventions (`gen_ai.*`: model, provider, tokens, finish reason). Metrics: `gen_ai.client.token.usage`, `gen_ai.client.operation.duration`, `lore.ai.calls`, `lore.ai.jobs`, `lore.ai.retries` |
+| Storage | `lore.storage.writes` and `lore.storage.written` (bytes) by lake zone; a span for each index rebuild |
+| Collection | A span for each pull (counts of new, updated, unchanged and problem tickets) and each link followed; `lore.collection.records`, `lore.collection.links`, `lore.collection.problems`; a warning log for a pull that could not finish some tickets |
+
+Where it goes is a setting. With `LORE_OTEL_ENDPOINT` set, Lore sends OTLP/HTTP to a Collector: here the Splunk
+Distribution of the OpenTelemetry Collector (`deploy/otel/`, `docker compose -p lore-otel -f deploy/otel/compose.yaml
+up -d`), listening on 127.0.0.1:4319. It stands in for Splunk Observability Cloud by writing what it receives to
+`data/state/telemetry/collector/`, drops any message content should it ever arrive, and sends traces to the local
+Jaeger (lore-coldstart's, UI on 127.0.0.1:16686) to look at. Connecting to Splunk Observability Cloud is the
+Collector's realm, token and exporters, not a change to Lore. Without the endpoint, Lore writes the same signals
+itself to `data/state/telemetry/`; `LORE_OTEL=off` records nothing (the tests run so).
 
 ## Gaps in the demo data, for when it is enriched
 

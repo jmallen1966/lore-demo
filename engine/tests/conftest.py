@@ -1,6 +1,11 @@
+import os
+
 import pytest
 
-from lore import config, db
+os.environ["LORE_OTEL"] = "off"   # tests record no telemetry (the app sets it up when imported)
+
+from lore import config
+from lore.storage import db
 
 
 @pytest.fixture()

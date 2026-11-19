@@ -2,9 +2,9 @@
 import pytest
 
 from lore import config
-from lore.sources import itsi, servicenow
-from lore.store import set_store
-from lore.store.local import LocalStore
+from lore.collection import itsi, servicenow
+from lore.storage import set_store
+from lore.storage.local import LocalStore
 
 KP = {"conn": {"title": "Connections", "unit": "%", "medium": 80, "high": 90, "critical": 95},
       "rate": {"title": "Request rate", "unit": "/s"}}

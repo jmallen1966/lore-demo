@@ -7,8 +7,9 @@ import json
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import graph, incident_types, ingest, llm
-from ..sources import lake
+from ..collection import ingest
+from ..engine import gateway, incident_types
+from ..storage import graph, lake
 from .app import app, require_passcode
 
 
@@ -54,7 +55,7 @@ class At(BaseModel):
 @app.post("/api/types/summaries", dependencies=[Depends(require_passcode)])
 def types_summaries(body: At) -> dict:
     """Write the summaries the groups at this likeness still lack (cached per set of members)."""
-    if llm.cap_status()["reached"]:
+    if gateway.cap_status()["reached"]:
         raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
     try:
         return {"threshold": body.threshold, "groups": incident_types.groups(body.threshold, with_summaries=True)}
@@ -76,7 +77,7 @@ def types_choose(body: Choose) -> dict:
         raise HTTPException(409, str(e))
     except Exception as e:
         raise HTTPException(503, f"Could not save the group: {type(e).__name__}: {e}"[:300])
-    if llm.cap_status()["reached"]:
+    if gateway.cap_status()["reached"]:
         raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
     from .routes_summarize import start
     return {**rec, **start(rec)}

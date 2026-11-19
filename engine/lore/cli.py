@@ -6,29 +6,29 @@ import sys
 
 
 def cmd_ping(args: argparse.Namespace) -> int:
-    from . import llm
-    print("model says:", llm.ping())
-    print("usage:", llm.cap_status())
+    from .engine import gateway
+    print("model says:", gateway.ping())
+    print("usage:", gateway.cap_status())
     return 0
 
 
 def cmd_usage(args: argparse.Namespace) -> int:
-    from . import llm
-    print(llm.cap_status())
+    from .engine import gateway
+    print(gateway.cap_status())
     return 0
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
     from . import config
-    from .api.app import is_local_host
+    from .communication.app import is_local_host
     host = config.env("HOST", "127.0.0.1")
     port = int(config.env("PORT", "8000"))
     if not is_local_host(host) and not config.env("DEMO_PASSCODE"):
         print(f"Refusing to start on {host}: set DEMO_PASSCODE when HOST is not 127.0.0.1.")
         return 2
     if config.store_kind() in ("s3", "lake"):
-        from .store import get_store
+        from .storage import get_store
         try:
             st = get_store()
             st.s3.head_bucket(Bucket=st.bucket)
@@ -39,31 +39,31 @@ def cmd_serve(args: argparse.Namespace) -> int:
         print(f"Record store: RustFS lake, bucket {config.env('LORE_S3_BUCKET', 'lore-demo')}.")
     if not config.WEB_DIST.exists():
         print("Note: web/dist is missing; run make serve (it builds the interface first).")
-    uvicorn.run("lore.api.app:app", host=host, port=port, log_level="info")
+    uvicorn.run("lore.communication.app:app", host=host, port=port, log_level="info")
     return 0
 
 
 def cmd_upload_lake(args: argparse.Namespace) -> int:
-    from .store.s3 import upload_records
+    from .storage.s3 import upload_records
     r = upload_records()
     print(r)
     return 1 if r["mismatched"] else 0
 
 
 def cmd_seed_servicenow(args: argparse.Namespace) -> int:
-    from .sources import servicenow
+    from .collection import servicenow
     print(servicenow.seed())
     return 0
 
 
 def cmd_seed_itsi(args: argparse.Namespace) -> int:
-    from .sources import itsi
+    from .collection import itsi
     print(itsi.seed())
     return 0
 
 
 def cmd_seed_sources(args: argparse.Namespace) -> int:
-    from .sources import itsi, pagerduty, servicenow, slack
+    from .collection import itsi, pagerduty, servicenow, slack
     for mod in (servicenow, itsi, pagerduty, slack):
         print(mod.__name__.rsplit(".", 1)[-1], mod.seed())
     return 0
@@ -91,6 +91,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.fn is not cmd_serve:   # the server sets itself up when it starts
+        from .observability import telemetry
+        telemetry.setup()
     return args.fn(args) or 0
 
 

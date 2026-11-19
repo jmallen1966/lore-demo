@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lore import cli
-from lore.api.app import app
+from lore.communication.app import app
 
 
 BAD_PULL = {"source": "NOPE", "opened_from": "2020-01-01"}

@@ -7,7 +7,7 @@ import threading
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import llm, virtual_runbook
+from ..engine import gateway, virtual_runbook
 from .app import app, require_passcode
 
 _job: dict = {"running": False, "group": None, "stage": None, "result": None, "error": None}
@@ -34,7 +34,7 @@ class Build(BaseModel):
 
 @app.post("/api/runbook/{group}/build", dependencies=[Depends(require_passcode)])
 def runbook_build(group: str, body: Build | None = None) -> dict:
-    if llm.cap_status()["reached"]:
+    if gateway.cap_status()["reached"]:
         raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
     body = body or Build()
     with _lock:

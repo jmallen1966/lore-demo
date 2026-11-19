@@ -11,7 +11,8 @@ import json
 from datetime import datetime, timedelta
 
 from .. import config
-from . import lake, servicenow, slack
+from ..storage import lake
+from . import servicenow, slack
 
 PREFIX = "sources/pagerduty/incidents/"
 FAUX = config.ROOT / "data" / "faux"

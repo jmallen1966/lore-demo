@@ -14,7 +14,8 @@ from __future__ import annotations
 import math
 import threading
 
-from . import config, embed
+from .. import config
+from . import embed
 
 LABEL = "Incident"
 GROUP = "IncidentType"

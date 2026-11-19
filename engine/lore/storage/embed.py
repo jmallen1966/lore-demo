@@ -9,7 +9,7 @@ import hashlib
 import math
 import threading
 
-from . import config
+from .. import config
 
 MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DIMENSION = 384

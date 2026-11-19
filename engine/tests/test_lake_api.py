@@ -1,7 +1,7 @@
 """The data lake explorer is read-only and refuses paths outside the lake."""
 from fastapi.testclient import TestClient
 
-from lore.api.app import app
+from lore.communication.app import app
 
 
 def test_bad_paths_are_refused():
@@ -18,10 +18,10 @@ def test_there_is_no_way_to_write():
 
 def test_a_large_file_is_cut_for_viewing_and_whole_for_copying(tmp_path, monkeypatch):
     from lore import config
-    from lore.api import routes_lake
-    from lore.sources import lake
-    from lore.store import set_store
-    from lore.store.local import LocalStore
+    from lore.communication import routes_lake
+    from lore.storage import lake
+    from lore.storage import set_store
+    from lore.storage.local import LocalStore
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
     monkeypatch.setattr(routes_lake, "MAX_BYTES", 10)
     set_store(LocalStore(tmp_path / "records"))

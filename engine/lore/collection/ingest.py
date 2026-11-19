@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -18,9 +19,13 @@ from pathlib import Path
 
 import yaml
 
-from . import config, embed, graph, llm
-from .sources import itsi, lake, pagerduty, servicenow, slack
+from .. import config
+from ..engine import gateway
+from ..observability import telemetry
+from ..storage import embed, graph, lake
+from . import itsi, pagerduty, servicenow, slack
 
+log = logging.getLogger("lore.collection")
 INCIDENTS = "incidents/"   # one folder per incident: ticket.json, itsi.json, pagerduty.json, slack.json, manifest.json
 BATCH = "ingest/batch.json"   # the tickets of the last pull: what the panel shows
 SOURCES = {"servicenow": {"label": "ServiceNow", "list": servicenow.list_incidents}}
@@ -36,7 +41,7 @@ def source_range(source: str = "servicenow") -> dict:
 # ------------------------------------------------------------------ the fingerprint
 
 OPENING_FIELDS = ("short_description", "description", "cmdb_ci", "category", "priority")
-PROMPT = Path(__file__).resolve().parent / "prompts" / "ingest" / "trigger.md"
+PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "ingest" / "trigger.md"
 SIGNALS = yaml.safe_load((config.SEED_DIR / "team.yaml").read_text())["signals"]
 TRIGGER_SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -107,14 +112,9 @@ def masked(opening: dict) -> dict:
 def _trigger(opening: dict) -> dict:
     """The model's fields for one ticket; replies are cached on their input, so re-running costs nothing."""
     task = prompt() + "\n\nTHE TICKET'S OPENING FIELDS:\n" + json.dumps(masked(opening), indent=1)
-    key = llm.stable_hash({"v": 1, "model": trigger_model(), "task": task})
-    hit = llm.cache_get("ingest", key)
-    if hit:
-        return hit
-    out = llm.json_call("You describe how incidents started, for similarity search.", task, TRIGGER_SCHEMA,
-                        max_tokens=32000, effort="medium", model=trigger_model(), stream=True)
-    llm.cache_put("ingest", key, out)
-    return out
+    return gateway.job("ingest", {"v": 1, "model": trigger_model(), "task": task}, lambda: gateway.json_call(
+        "You describe how incidents started, for similarity search.", task, TRIGGER_SCHEMA, max_tokens=32000,
+        effort="medium", model=trigger_model(), stream=True))
 
 
 def stamp(opening: dict) -> str:
@@ -146,7 +146,11 @@ def link(ticket: dict) -> dict:
 
     def fetch(name: str, source: str, rec_id: str | None, via: str, getter) -> dict | None:
         entry = {"record": name, "source": source, "id": rec_id, "via": via, "fetched_at": now}
-        rec = getter(rec_id) if rec_id else None
+        with telemetry.span(f"lore.collection.fetch {name}", **{"lore.source": source, "lore.via": via}) as s:
+            rec = getter(rec_id) if rec_id else None
+            s.set_attribute("lore.found", rec is not None)
+        telemetry.count("lore.collection.links", description="links followed from tickets",
+                        **{"lore.source": source, "lore.found": rec is not None})
         if rec is None:
             entry.update(found=False, reason=f"no {via} on the record" if not rec_id else f"{source} has no record {rec_id}")
         else:
@@ -201,7 +205,23 @@ def find(source: str, opened_from: str) -> list[dict]:
 def pull(source: str, opened_from: str, numbers: list[str] | None = None, progress=None) -> dict:
     """Copy the selected new or updated tickets (all of them if no selection is given), as they are, and fingerprint
     each in the same pass. A fingerprint is kept when its stamp is unchanged; one that fails leaves the ticket
-    pulled without a fingerprint, retried on the next pull."""
+    pulled without a fingerprint, retried on the next pull. One span; counts of what was found and what failed."""
+    with telemetry.span("lore.collection.pull", **{"lore.source": source, "lore.opened_from": opened_from}) as s:
+        result = _pull(source, opened_from, numbers, progress)
+        for k in ("new", "updated", "unchanged", "failed", "unlinked", "unindexed", "unsummarized"):
+            s.set_attribute(f"lore.{k}", len(result[k]))
+    for k in ("new", "updated", "unchanged"):
+        telemetry.count("lore.collection.records", len(result[k]), description="tickets seen by a pull",
+                        **{"lore.source": source, "lore.status": k})
+    for k in ("failed", "unlinked", "unindexed", "unsummarized"):
+        if result[k]:
+            telemetry.count("lore.collection.problems", len(result[k]), description="tickets a pull could not finish",
+                            **{"lore.source": source, "lore.problem": k})
+            log.warning("pull from %s: %d %s", source, len(result[k]), k)
+    return result
+
+
+def _pull(source: str, opened_from: str, numbers: list[str] | None, progress) -> dict:
     chosen = set(numbers) if numbers is not None else None
     todo, unchanged, skipped = [], [], []
     for rec, status in _compare(source, opened_from):
@@ -229,7 +249,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
 
     done = []
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for n, r in enumerate(pool.map(fields, todo), start=1):
+        for n, r in enumerate(pool.map(telemetry.carry(fields), todo), start=1):
             done.append(r)
             if progress:
                 progress(n, len(todo), "pulling")
@@ -258,7 +278,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
             unlinked.append(f"{rec['number']}: {', '.join(missing)}")
         (new if status == "new" else updated).append(rec["number"])
     # Last in the pass: summarize each pulled incident from the records just gathered (redone only if they changed).
-    from . import summarize
+    from ..engine import summarize
     pulled = new + updated
     unsummarized: list[str] = []
     count = {"n": 0}
@@ -273,7 +293,7 @@ def pull(source: str, opened_from: str, numbers: list[str] | None = None, progre
             progress(count["n"], len(pulled), "summarizing")
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(summ, pulled))
+        list(pool.map(telemetry.carry(summ), pulled))
     result = {"source": source, "from": opened_from, "new": new, "updated": updated, "unchanged": unchanged,
               "not_selected": skipped, "failed": failed, "unlinked": unlinked, "unindexed": unindexed,
               "unsummarized": unsummarized, "pulled_at": now}
@@ -371,6 +391,7 @@ def index(rec: dict) -> tuple[bool, str | None]:
         return False, f"{type(e).__name__}: {e}"[:200]
 
 
+@telemetry.traced("lore.storage.reindex incidents")
 def rebuild_index() -> dict:
     """Rewrite every incident node from the lake."""
     graph.get().clear_incidents()

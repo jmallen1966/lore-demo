@@ -1,0 +1,14 @@
+# The simulated Splunk side of Lore's observability: docker compose -f deploy/otel/compose.yaml up -d
+services:
+  collector:
+    image: quay.io/signalfx/splunk-otel-collector:0.164.0
+    command: ["--config", "/etc/otel/lore.yaml"]
+    network_mode: host          # receives on 127.0.0.1:4319, sends to the local viewer on 127.0.0.1:4318
+    user: "${LORE_UID:-1000}:${LORE_GID:-1000}"
+    environment:
+      SPLUNK_REALM: ${SPLUNK_REALM:-none}
+      SPLUNK_ACCESS_TOKEN: ${SPLUNK_ACCESS_TOKEN:-none}
+    volumes:
+      - ./collector.yaml:/etc/otel/lore.yaml:ro
+      - ../../data/state/telemetry/collector:/telemetry
+    restart: unless-stopped

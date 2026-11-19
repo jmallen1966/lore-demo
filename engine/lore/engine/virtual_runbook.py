@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import json
 
-from . import audit, gates, incident_types, procedure, summarize
-from .sources import lake
+from . import audit, framework, gates, incident_types, procedure, summarize
+from ..storage import lake
 
 BUILDS = "virtual-runbooks/"
 PARTS = ("gates", "procedure", "audit")
@@ -110,7 +110,6 @@ def build(gid: str, brief_name: str | None = None, take: dict | None = None, pro
     stamp = next(s for s in [stamp] + [f"{stamp}-{i}" for i in range(2, 100)]
                  if f"virtual-runbook-{s}" not in taken_names)
     name = f"virtual-runbook-{stamp}"
-    parts: dict = {}
 
     def taken(part: str) -> dict | None:
         src = take.get(part)
@@ -121,38 +120,49 @@ def build(gid: str, brief_name: str | None = None, take: dict | None = None, pro
             raise ValueError(f"no {part} in {src}")
         return p
 
-    g = taken("gates")
-    if g is not None and g["brief"] != brief["id"]:
-        raise ValueError(f"the gates in {take['gates']} were built from {g['brief']}, not {brief['id']}")
-    if g is None:
-        if progress:
-            progress("extracting the gates")
-        g = gates.write(group, brief, f"gates-{stamp}")
-    parts["gates"] = g
+    def write_gates(state: dict) -> dict:
+        g = taken("gates")
+        if g is not None and g["brief"] != brief["id"]:
+            raise ValueError(f"the gates in {take['gates']} were built from {g['brief']}, not {brief['id']}")
+        if g is None:
+            if progress:
+                progress("extracting the gates")
+            g = gates.write(group, brief, f"gates-{stamp}")
+        return {"gates": g}
 
-    p = taken("procedure")
-    if p is not None and (p["brief"] != brief["id"] or p["gates"] != g["id"]):
-        raise ValueError(f"the procedure in {take['procedure']} was built from {p['gates']}, not {g['id']}")
-    if p is None:
-        if progress:
-            progress("writing the procedure")
-        p = procedure.write(group, brief, g, f"procedure-{stamp}", name)
-    parts["procedure"] = p
+    def write_procedure(state: dict) -> dict:
+        g = state["gates"]
+        p = taken("procedure")
+        if p is not None and (p["brief"] != brief["id"] or p["gates"] != g["id"]):
+            raise ValueError(f"the procedure in {take['procedure']} was built from {p['gates']}, not {g['id']}")
+        if p is None:
+            if progress:
+                progress("writing the procedure")
+            p = procedure.write(group, brief, g, f"procedure-{stamp}", name)
+        return {"procedure": p}
 
-    a = taken("audit")
-    if a is not None and (a["gates"] != g["id"] or a["procedure"] != p["id"]):
-        raise ValueError(f"the audit in {take['audit']} was built from {a['procedure']}, not {p['id']}")
-    if a is None:
-        if progress:
-            progress("auditing the procedure")
-        a = audit.write(brief, g, p, f"audit-{stamp}")
-    parts["audit"] = a
+    def write_audit(state: dict) -> dict:
+        g, p = state["gates"], state["procedure"]
+        a = taken("audit")
+        if a is not None and (a["gates"] != g["id"] or a["procedure"] != p["id"]):
+            raise ValueError(f"the audit in {take['audit']} was built from {a['procedure']}, not {p['id']}")
+        if a is None:
+            if progress:
+                progress("auditing the procedure")
+            a = audit.write(brief, g, p, f"audit-{stamp}")
+        return {"audit": a}
 
-    folder = _folder(gid, name)
-    lake.put(folder + "brief.json", json.dumps(brief, indent=1) + "\n")
-    for part in PARTS:
-        lake.put(folder + f"{part}.json", json.dumps(parts[part], indent=1) + "\n")
-    lake.put(folder + "virtual-runbook.md", assemble(group, brief, parts, name))
+    def join(state: dict) -> dict:
+        parts = {part: state[part] for part in PARTS}
+        folder = _folder(gid, name)
+        lake.put(folder + "brief.json", json.dumps(brief, indent=1) + "\n")
+        for part in PARTS:
+            lake.put(folder + f"{part}.json", json.dumps(parts[part], indent=1) + "\n")
+        lake.put(folder + "virtual-runbook.md", assemble(group, brief, parts, name))
+        return {}
+
+    framework.run("build-runbook", [("gates", write_gates), ("procedure", write_procedure), ("audit", write_audit),
+                                    ("join", join)], {}, **{"lore.group": gid, "lore.brief": brief["id"]})
     return summary(gid, name)
 
 

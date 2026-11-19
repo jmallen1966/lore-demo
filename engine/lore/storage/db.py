@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import config
+from .. import config
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS usage (

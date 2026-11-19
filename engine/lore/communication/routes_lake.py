@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ..sources import lake
+from ..storage import lake
 from .app import app
 
 MAX_BYTES = 2_000_000

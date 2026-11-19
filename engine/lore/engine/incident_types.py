@@ -17,11 +17,13 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import config, embed, graph, llm
-from .sources import lake
+from .. import config
+from ..storage import embed, graph, lake
+from ..observability import telemetry
+from . import gateway
 
 GROUPS = "groups/"                   # one folder per saved group: groups/<name>-<id>/
-PROMPT = Path(__file__).resolve().parent / "prompts" / "types" / "summary.md"
+PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "types" / "summary.md"
 SUMMARY_SCHEMA = {"type": "object", "additionalProperties": False,
                   "properties": {"label": {"type": "string"}, "sentence": {"type": "string"}},
                   "required": ["label", "sentence"]}
@@ -95,20 +97,16 @@ def _tidy(x: dict) -> dict:
 
 
 def _cached_summary(statements: list[str]) -> dict | None:
-    hit = llm.cache_get("types", llm.stable_hash({"v": 3, "model": summary_model(), "task": _summary_task(statements)}))
+    hit = gateway.cache_get("types", gateway.stable_hash({"v": 3, "model": summary_model(), "task": _summary_task(statements)}))
     return _tidy(hit) if hit else None
 
 
 def summarize(statements: list[str]) -> dict:
     """A short label and one sentence covering how all these incidents started (one model call, cached)."""
     task = _summary_task(statements)
-    key = llm.stable_hash({"v": 3, "model": summary_model(), "task": task})
-    hit = llm.cache_get("types", key)
-    if hit:
-        return _tidy(hit)
-    out = llm.json_call("You describe how a group of incidents start.", task, SUMMARY_SCHEMA, max_tokens=16000,
-                        effort="low", model=summary_model(), stream=True)
-    llm.cache_put("types", key, out)
+    out = gateway.job("types", {"v": 3, "model": summary_model(), "task": task}, lambda: gateway.json_call(
+        "You describe how a group of incidents start.", task, SUMMARY_SCHEMA, max_tokens=16000, effort="low",
+        model=summary_model(), stream=True))
     return _tidy(out)
 
 
@@ -206,7 +204,7 @@ def saved_groups() -> list[dict]:
 def centroid(members: list[str]) -> dict | None:
     """The group's vector: the average of its members' trigger-signature vectors, normalized to unit length,
     so it sits in the same space as its incidents. Members without a vector are left out (and named)."""
-    from . import ingest   # ingest does not import this module; kept local all the same
+    from ..collection import ingest   # ingest does not import this module; kept local all the same
     vecs, used = [], []
     for m in members:
         v = (json.loads(lake.get(ingest.key(m)) or "{}").get("vector") or {})
@@ -229,6 +227,11 @@ def _mirror(rec: dict) -> None:
 
 def reindex() -> dict:
     """Rewrite every saved group's node and links in the graph from the lake."""
+    with telemetry.span("lore.storage.reindex groups"):
+        return _reindex()
+
+
+def _reindex() -> dict:
     done = []
     for g in saved_groups():
         _mirror(saved(g["id"]))

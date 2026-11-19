@@ -13,10 +13,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import config, incident_types, ingest, llm
-from .sources import lake
+from .. import config
+from ..collection import ingest
+from ..storage import lake
+from ..observability import telemetry
+from . import framework, gateway, incident_types
 
-PROMPTS = Path(__file__).resolve().parent / "prompts" / "summarize"
+PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "summarize"
 BRIEFS = "briefs/"                 # in the group's folder: one brief-<time>.json per brief; the newest is the latest
 TEXT_SCHEMA = {"type": "object", "additionalProperties": False,
                "properties": {"text": {"type": "string"}}, "required": ["text"]}
@@ -81,13 +84,8 @@ def records(number: str) -> str:
 
 def _call(system: str, task: str, kind: str) -> str:
     m = model() if kind == "incident" else brief_model()
-    key = llm.stable_hash({"v": 1, "model": m, "system": system, "task": task})
-    hit = llm.cache_get("summarize", key)
-    if hit:
-        return hit["text"]
-    out = llm.json_call(system, task, TEXT_SCHEMA, max_tokens=64000, effort="medium", model=m, stream=True)
-    llm.cache_put("summarize", key, out)
-    return out["text"]
+    return gateway.job("summarize", {"v": 1, "model": m, "system": system, "task": task}, lambda: gateway.json_call(
+        system, task, TEXT_SCHEMA, max_tokens=64000, effort="medium", model=m, stream=True))["text"]
 
 
 # ------------------------------------------------------------------ first pass: an incident summary
@@ -165,7 +163,8 @@ def brief(gid: str, name: str | None = None) -> dict | None:
 
 
 def run(group: dict, progress=None) -> dict:
-    """Summarize the group's selected incidents that lack a summary, then write its brief into its folder."""
+    """Summarize the group's selected incidents that lack a summary, then write its brief into its folder. One run of
+    the AI framework: the summaries, then the brief, then storing it."""
     numbers = group["selected"]
     done = {"n": 0}
 
@@ -176,18 +175,30 @@ def run(group: dict, progress=None) -> dict:
             progress(f"summarizing incidents: {done['n']} of {len(numbers)}")
         return r
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        sums = list(pool.map(one, numbers))
-    if progress:
-        progress("writing the brief")
-    text, batches = write_brief(sums, progress)
-    name, taken = f"brief-{stamp_now()}", set(brief_names(group["id"]))
-    name = next(n for n in [name] + [f"{name}-{i}" for i in range(2, 100)] if n not in taken)
-    rec = {"id": name, "group": group["id"], "label": group.get("label"), "incidents": numbers, "brief": text,
-           "batches": batches, "model": brief_model(), "summary_model": model(),
-           "prompts": {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")},
-           "summaries": {s["incident"]: s["stamp"] for s in sums},
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    lake.put(incident_types.key(group["id"], f"{BRIEFS}{name}.json"), json.dumps(rec, indent=1) + "\n")
-    return {"brief": name, "summarized": [s["incident"] for s in sums if not s.get("reused")],
-            "reused": [s["incident"] for s in sums if s.get("reused")], "batches": batches}
+    def summaries(state: dict) -> dict:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            return {"sums": list(pool.map(telemetry.carry(one), numbers))}
+
+    def write(state: dict) -> dict:
+        if progress:
+            progress("writing the brief")
+        text, batches = write_brief(state["sums"], progress)
+        return {"text": text, "batches": batches}
+
+    def store(state: dict) -> dict:
+        sums = state["sums"]
+        name, taken = f"brief-{stamp_now()}", set(brief_names(group["id"]))
+        name = next(n for n in [name] + [f"{name}-{i}" for i in range(2, 100)] if n not in taken)
+        rec = {"id": name, "group": group["id"], "label": group.get("label"), "incidents": numbers,
+               "brief": state["text"], "batches": state["batches"], "model": brief_model(), "summary_model": model(),
+               "prompts": {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")},
+               "summaries": {s["incident"]: s["stamp"] for s in sums},
+               "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        lake.put(incident_types.key(group["id"], f"{BRIEFS}{name}.json"), json.dumps(rec, indent=1) + "\n")
+        return {"name": name}
+
+    out = framework.run("summarize", [("summaries", summaries), ("brief", write), ("store", store)], {},
+                        **{"lore.group": group["id"], "lore.incidents": len(numbers)})
+    sums = out["sums"]
+    return {"brief": out["name"], "summarized": [s["incident"] for s in sums if not s.get("reused")],
+            "reused": [s["incident"] for s in sums if s.get("reused")], "batches": out["batches"]}

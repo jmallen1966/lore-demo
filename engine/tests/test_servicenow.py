@@ -2,9 +2,9 @@
 import pytest
 
 from lore import config
-from lore.sources import servicenow as sn
-from lore.store import set_store
-from lore.store.local import LocalStore
+from lore.collection import servicenow as sn
+from lore.storage import set_store
+from lore.storage.local import LocalStore
 
 
 @pytest.fixture()

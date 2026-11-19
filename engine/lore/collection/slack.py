@@ -14,7 +14,7 @@ import re
 from datetime import datetime, timedelta
 
 from .. import config
-from . import lake
+from ..storage import lake
 
 PREFIX = "sources/slack/channels/"
 FAUX = config.ROOT / "data" / "faux"

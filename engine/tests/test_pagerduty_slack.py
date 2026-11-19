@@ -5,9 +5,9 @@ from datetime import datetime
 import pytest
 
 from lore import config
-from lore.sources import pagerduty, servicenow, slack
-from lore.store import set_store
-from lore.store.local import LocalStore
+from lore.collection import pagerduty, servicenow, slack
+from lore.storage import set_store
+from lore.storage.local import LocalStore
 
 
 @pytest.fixture()

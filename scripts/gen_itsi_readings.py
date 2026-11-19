@@ -3,7 +3,7 @@ demo's faux sources are made").
 
 The demo's telemetry is free text in many formats, so a model reads it into readings: time, entity, KPI (from
 the faux ITSI's KPI list) and value. Code checks every reading against the telemetry entry it came from. The
-episode, its notable events and their severities are then built by code (engine/lore/sources/itsi.py).
+episode, its notable events and their severities are then built by code (engine/lore/collection/itsi.py).
 
     .venv/bin/python scripts/gen_itsi_readings.py INC-004     # these incidents (overwrites)
     .venv/bin/python scripts/gen_itsi_readings.py             # every incident without readings
