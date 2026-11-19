@@ -117,12 +117,15 @@ def _exporters():
 
 
 def instrument_app(app) -> None:
-    """Communication: a span and request metrics for every API call (the web app's files are left out). The
-    per-message send and receive spans inside each request are left out too: they only repeat its timing."""
+    """Communication: a span and request metrics for every API call. The per-message send and receive spans inside
+    each request are left out: they only repeat its timing."""
     if not enabled():
         return
     from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-    FastAPIInstrumentor.instrument_app(app, excluded_urls=r"^(?!.*/api/).*$", exclude_spans=["send", "receive"])
+    # Left out: the web app's files, the status the app polls every few seconds, and the Traces tab's own reads, so
+    # they don't bury the work worth looking at.
+    FastAPIInstrumentor.instrument_app(app, excluded_urls=r"^(?!.*/api/).*$,/api/status,/api/traces",
+                                       exclude_spans=["send", "receive"])
 
 
 # ------------------------------------------------------------------ traces

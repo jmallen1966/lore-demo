@@ -16,6 +16,7 @@ import DeliverablesScreen from "./screens/Deliverables";
 import WhoUsesScreen from "./screens/WhoUses";
 import MeasuresScreen from "./screens/Measures";
 import TrustScreen from "./screens/Trust";
+import TracesScreen from "./screens/Traces";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
 
@@ -42,7 +43,7 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : <OverviewScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "types" ? <TypesScreen /> : route.screen === "runbook" ? <RunbookScreen route={route} /> : route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : <OverviewScreen />;
   return (
     <div className="app">
       <nav className="tabs">
@@ -52,6 +53,7 @@ function App() {
             <span className="step">{i + 1}</span>{label}
           </a>
         ))}
+        <a href="#/traces" className={route.screen === "traces" ? "active" : ""}>Traces</a>
         <a href="#/overview" className="tabbrand" title="Overview"><strong>Lore</strong><span>Your team's incident know-how, captured, checked and put to work.</span></a>
         {status?.passcode_required && (
           <input className="tabpass" placeholder="Passcode" type="password" value={pass}

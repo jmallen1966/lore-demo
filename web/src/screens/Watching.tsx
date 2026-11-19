@@ -38,8 +38,8 @@ const BOXES: MapBox[] = [
 
   // Layer 4: where it goes.
   box({ id: "viewer", label: "Trace viewer", x: at(3, 0), y: Y_DEST, w: cols(3), kind: "outside",
-    text: "Each run's trace, step by step, to look at while Lore is being built.",
-    eg: "E.g., Jaeger." }),
+    text: "Each run's trace, step by step, to look at while Lore is being built: on the Traces tab, or in the viewer itself.",
+    eg: "E.g., Jaeger, which the Traces tab reads." }),
   box({ id: "splunk", label: "Splunk Observability Cloud", x: at(3, 1), y: Y_DEST, w: span(3, 1, 2), kind: "future",
     text: "Planned: traces in APM, and metrics in dashboards and detectors that alert on a cost spike or a run of failing calls. Until Lore is connected, the Collector's files stand in for it." }),
 

@@ -496,6 +496,13 @@ Jaeger (lore-coldstart's, UI on 127.0.0.1:16686) to look at. Connecting to Splun
 Collector's realm, token and exporters, not a change to Lore. Without the endpoint, Lore writes the same signals
 itself to `data/state/telemetry/`; `LORE_OTEL=off` records nothing (the tests run so).
 
+**The Traces tab** (`#/traces`, a working tab after Virtual runbook, unnumbered) shows the traces: the recent runs and
+pulls (API requests when asked for), each with when, how long, its model calls, saved replies, tokens and errors;
+choosing one opens its timeline, each span a bar, and choosing a span shows what it recorded. The server reads them
+from the trace viewer's query API (`LORE_TRACES_URL`, Jaeger's `/api/v3` by default;
+`engine/lore/communication/routes_traces.py`), so connecting Splunk changes only that source. The status the app
+polls and the tab's own reads are left out of the traces, so they don't bury the runs.
+
 ## Gaps in the demo data, for when it is enriched
 
 - **Business impact.** Some incidents (INC-004) state none, so the blast radius says "not in the
