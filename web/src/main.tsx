@@ -30,7 +30,6 @@ const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
   ["replay", "Replay"],
   ["connect", "Connect"],
-  ["capture", "Capture"],
 ];
 
 function App() {
@@ -49,7 +48,7 @@ function App() {
       <nav className="tabs">
         <a href="#/overview" className={["overview", "how", "architecture", "ai", "get", "who", "better", "trust", "agents", "watching"].includes(route.screen) ? "active" : ""}>Overview</a>
         {MENU.map(([id, label], i) => (
-          <a key={id} href={`#/${id}`} className={route.screen === id || (id === "connect" && ["playbooks", "runbook", "types"].includes(route.screen) && !route.rest[0]) || (id === "capture" && ["playbooks", "runbook"].includes(route.screen) && !!route.rest[0]) || (id === "replay" && route.screen === "ingest") ? "active" : ""}>
+          <a key={id} href={`#/${id}`} className={route.screen === id || (id === "connect" && ["capture", "playbooks", "runbook", "types"].includes(route.screen)) || (id === "replay" && route.screen === "ingest") ? "active" : ""}>
             <span className="step">{i + 1}</span>{label}
           </a>
         ))}

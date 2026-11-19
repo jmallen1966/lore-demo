@@ -8,9 +8,8 @@ import { when } from "./Md";
 
 // The Connect and Capture tabs (DESIGN.md, "The catalogue"; "The virtual runbook", "On screen").
 // Connect (#/connect; #/playbooks, #/runbook and #/types open it too): the live likeness slider regroups every
-// incident (code, no model; nothing is saved) into a table of groups. Open, or Capture for a group not yet a type
-// (which makes it one), goes to Capture.
-// Capture (#/capture/<id>): one type, its incidents and the one button that writes its playbook (the summaries, the
+// incident (code, no model; nothing is saved) into a table of groups; choosing one captures it.
+// Capture (#/capture/<id>, a page under Connect): one type, its incidents and the one button that writes its playbook (the summaries, the
 // brief, the guardrails, the playbook and the audit, as one run, again only where something changed), and its
 // runbook one artefact at a time (ArtefactViewer).
 
@@ -77,7 +76,7 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
               {found.incidents[p.typical]?.statement || found.incidents[p.typical]?.short_description}</td>
             <td className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</td>
             <td onClick={(e) => e.stopPropagation()}>{p.is
-              ? (onOpen ? <button className="btn small" onClick={() => onOpen(p.is!.id)}>Open</button> : <span className="muted">a type</span>)
+              ? (onOpen ? <button className="btn small" onClick={() => onOpen(p.is!.id)}>{acceptLabel === "Capture" ? "Capture" : "Open"}</button> : <span className="muted">a type</span>)
               : <>{p.overlaps && p.overlaps.length > 0 && <div className="muted">shares {p.overlaps.map((o) => `${o.shared} with ${o.label}`).join("; ")}</div>}
                 <button className="btn small" disabled={busy} onClick={() => onAccept(p)}>{acceptLabel}</button></>}</td>
           </tr>);
@@ -88,13 +87,12 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
 
 const go = (hash: string) => { window.location.hash = hash; };
 
-// The Connect tab: the live slider and the groups table, nothing else. Open, or Capture for a group that is not a
-// type yet (which makes it one), goes to the type on the Capture tab.
+// The Connect tab: the live slider and the groups table. Choosing a group (its row, or its Capture button) opens its
+// Capture page; a group not yet a type opens unsaved, and is saved only when its playbook is written.
 export function ConnectScreen() {
   const cat = useData<Catalogue>("/api/catalogue", []);
   const [likeness, setLikeness] = useState<number | null>(null);
   const [found, setFound] = useState<Found | null>(null);
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   useEffect(() => { if (cat.data && likeness === null) setLikeness(cat.data.likeness); }, [cat.data, likeness]);
   // The slider is live: every incident is regrouped as it moves (code, no model call; nothing is saved).
@@ -107,18 +105,13 @@ export function ConnectScreen() {
     return () => { alive = false; clearTimeout(t); };
   }, [likeness]);
   const c = cat.data;
-  const capture = async (p: Proposal) => {
-    setErr(null); setBusy(true);
-    try {
-      const t = await post<{ id: string }>("/api/catalogue/accept", { members: p.members, likeness: found!.likeness });
-      go(`#/capture/${t.id}`);
-    } catch (e) { setErr(e); }
-    setBusy(false);
-  };
+  // A group not yet a type opens unsaved; it is saved only when its playbook is written.
+  const capture = (p: Proposal) =>
+    go(`#/capture/new?likeness=${found!.likeness}&members=${encodeURIComponent(p.members.join(","))}`);
   return (
     <>
       <h1>Connect</h1>
-      <p className="lede compact">{LORE_STEPS[1].line}</p>
+      <p className="lede compact">{LORE_STEPS[1].line} Choose a group to capture its playbook.</p>
       <ErrorNote error={err || cat.error} />
       <section className="vrstage">
         <div className="controls">
@@ -131,7 +124,8 @@ export function ConnectScreen() {
           </select>}
         </div>
         {found && <>
-          <Proposals found={found} busy={busy} onOpen={(id) => go(`#/capture/${id}`)} onAccept={capture} acceptLabel="Capture" />
+          <Proposals found={found} busy={false} onOpen={(id) => go(`#/capture/${id}`)} onAccept={capture} acceptLabel="Capture"
+            onSelect={(p) => (p.is ? go(`#/capture/${p.is.id}`) : capture(p))} />
           {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident at this likeness:{" "}
             {found.alone.join(", ")}.</p>}
         </>}
@@ -140,33 +134,66 @@ export function ConnectScreen() {
   );
 }
 
-// The Capture tab: one type. Its name, with a menu for renaming, merging, splitting and the catalogue's upkeep; a bar
+// Capture, a page under Connect (#/capture/<id>): one type. Its name, with a menu for renaming, merging, splitting and the catalogue's upkeep; a bar
 // with its incidents and the one button, Write the playbook (or Up to date, with Rewrite), and the run's progress;
 // its incidents, folded until opened, to change which are included; and its runbook, one artefact at a time. With no
-// type named, a list of the types to choose from.
+// type named, Connect.
 export function CaptureScreen({ route }: { route: Route }) {
   const gid = route.rest[0] || route.params.get("group") || "";
-  return gid ? <CapturePage key={gid} gid={gid} /> : <TypeList />;
+  if (gid === "new") return <NewCapturePage members={(route.params.get("members") || "").split(",").filter(Boolean)}
+    likeness={Number(route.params.get("likeness") || "0.5")} />;
+  return gid ? <CapturePage key={gid} gid={gid} /> : <ConnectScreen />;
 }
 
-function TypeList() {
-  const { data, error } = useData<Catalogue>("/api/catalogue", []);
+// A group found on Connect that is not a type yet: its incidents, ticked, and Write the playbook, which saves it as a
+// type (the model names it) and starts its playbook, then moves to its page. Nothing is saved until then.
+function NewCapturePage({ members, likeness }: { members: string[]; likeness: number }) {
+  const { data, error } = useData<{ incidents: Record<string, Inc>; scores: Record<string, number> }>(
+    members.length ? `/api/catalogue/incidents?numbers=${encodeURIComponent(members.join(","))}` : null, [members.join()]);
+  const [ticked, setTicked] = useState<Set<string>>(new Set(members));
+  const [showIncidents, setShowIncidents] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  if (!members.length) return <><a href="#/connect">← All groups</a><p className="muted">Choose a group on Connect.</p></>;
+  const flip = (n: string) => setTicked((p) => { const q = new Set(p); if (q.has(n)) q.delete(n); else q.add(n); return q; });
+  const picked = members.filter((n) => ticked.has(n));
+  const typical = data ? [...members].sort((a, b) => (data.scores[b] ?? 0) - (data.scores[a] ?? 0))[0] : undefined;
+  const write = async () => {
+    setErr(null); setBusy(true);
+    try {
+      const t = await post<{ id: string }>("/api/catalogue/accept", { members, likeness });
+      await post("/api/runbook/flow", { group: t.id, selected: picked });
+      go(`#/capture/${t.id}`);
+    } catch (e) { setErr(e); setBusy(false); }
+  };
   return (
     <>
-      <h1>Capture</h1>
-      <p className="lede compact">{LORE_STEPS[2].line}</p>
-      <ErrorNote error={error} />
-      {data && (data.types.length === 0 ? <p className="muted">No types yet. Find them on the <a href="#/connect">Connect</a> tab.</p> :
-        <table className="small trtable">
-          <thead><tr><th>Type</th><th className="num">Incidents</th><th className="num">New since last playbook</th><th>Playbook</th></tr></thead>
-          <tbody>{data.types.map((t) => (
-            <tr key={t.id} className="trpick" onClick={() => go(`#/capture/${t.id}`)}>
-              <td><strong>{t.label}</strong>{t.sentence && <div className="muted">{t.sentence}</div>}</td>
-              <td className="num">{t.count}</td>
-              <td className={"num" + (t.new ? " vrnewcount" : "")}>{t.new}</td>
-              <td>{t.builds ? `${t.builds} written` : <span className="muted">none yet</span>}</td>
-            </tr>))}</tbody>
-        </table>)}
+      <a href="#/connect">← All groups</a>
+      <ErrorNote error={err || error} />
+      <div className="vrtypehead"><h1 className="vrtitle">A new group</h1></div>
+      {data && typical && <p className="groupsentence">{data.incidents[typical]?.statement || data.incidents[typical]?.short_description}</p>}
+      <div className="vrbar">
+        <span><strong>{picked.length}</strong> incident{picked.length === 1 ? "" : "s"}</span>
+        <button className="btn primary" disabled={busy || !picked.length} onClick={write}>{busy ? "Starting…" : "Write the playbook"}</button>
+        <span className="muted">Not saved yet: writing the playbook saves this group as a type.</span>
+      </div>
+      <div className="controls">
+        <button className="btn small" onClick={() => setShowIncidents(!showIncidents)}>{showIncidents ? "Hide the incidents" : "Show the incidents"}</button>
+      </div>
+      {showIncidents && data && <table className="small grouptable">
+        <thead><tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th>
+          <th className="num" title="How close the incident is to the group's centre">Closeness</th></tr></thead>
+        <tbody>{members.map((n) => {
+          const i = data.incidents[n];
+          return (
+            <tr key={n}>
+              <td><input type="checkbox" checked={ticked.has(n)} onChange={() => flip(n)} /></td>
+              <td><a href={`#/lake?prefix=${encodeURIComponent(i?.folder || `incidents/${n}/`)}`}>{n}</a></td>
+              <td>{i?.opened_at && when(i.opened_at)}</td><td>{i?.short_description}</td>
+              <td className="num">{data.scores[n] === undefined ? "–" : data.scores[n].toFixed(2)}</td>
+            </tr>);
+        })}</tbody>
+      </table>}
     </>
   );
 }
@@ -211,7 +238,7 @@ function CapturePage({ gid }: { gid: string }) {
   };
   const exists = cat.data?.types.some((t) => t.id === gid);
   if (error || (cat.data && !exists)) return <>
-    <a href="#/capture">← All types</a>
+    <a href="#/connect">← All groups</a>
     {error ? <ErrorNote error={error} /> : <p className="muted">No such type (it may have been merged or split).</p>}
   </>;
   if (!data) return <p className="muted">Loading…</p>;
@@ -233,7 +260,7 @@ function CapturePage({ gid }: { gid: string }) {
 
   return (
     <>
-      <a href="#/capture">← All types</a>
+      <a href="#/connect">← All groups</a>
       <ErrorNote error={err} />
       <div className="vrtypehead">
         <h1 className="vrtitle">{g.label}</h1>

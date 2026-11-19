@@ -232,6 +232,15 @@ def scores(gid: str) -> dict[str, float]:
     return {n: round(float(v @ c), 3) for n, v in _vectors(rec.get("members", [])).items()}
 
 
+def closeness(numbers: list[str]) -> dict[str, float]:
+    """Each incident's closeness to the centre of these incidents (a group not yet saved as a type)."""
+    vecs = _vectors(numbers)
+    if not vecs:
+        return {}
+    c = _centre(list(vecs.values()))
+    return {n: round(float(v @ c), 3) for n, v in vecs.items()}
+
+
 def sample_size() -> int:
     return int(config.env("LORE_BRIEF_SAMPLE", "20"))
 

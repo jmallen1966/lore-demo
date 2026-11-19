@@ -49,6 +49,16 @@ def catalogue_get() -> dict:
             "incidents": len(ingest.ingested()), "unplaced_details": _incidents(set(out["unplaced"]))}
 
 
+@app.get("/api/catalogue/incidents")
+def catalogue_incidents(numbers: str) -> dict:
+    """The details of the named incidents (comma-separated), and each one's closeness to their shared centre: for a
+    group not yet saved as a type."""
+    want = [n for n in numbers.split(",") if n]
+    if not want:
+        raise HTTPException(400, "name at least one incident")
+    return {"incidents": _incidents(set(want)), "scores": catalogue.closeness(want)}
+
+
 class Likeness(BaseModel):
     likeness: float
     everything: bool = False    # regroup all incidents, not only those no type holds

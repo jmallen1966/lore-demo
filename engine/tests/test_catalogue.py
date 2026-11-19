@@ -102,3 +102,11 @@ def test_regrouping_everything_names_the_types_it_matches(lake_of):
     assert match["is"] == {"id": a["id"], "label": a["label"]} and match["overlaps"] == []
     broad = catalogue.find(0.0, everything=True)["proposals"]
     assert broad[0]["count"] == 4 and broad[0]["is"] is None and broad[0]["overlaps"][0]["shared"] == 2
+
+
+def test_closeness_of_a_group_not_yet_saved(lake_of):
+    lake_of("A1", unit(1, 0))
+    lake_of("A2", unit(1, 0.2))
+    sc = catalogue.closeness(["A1", "A2"])
+    assert set(sc) == {"A1", "A2"} and all(0.9 < v <= 1.0 for v in sc.values())
+    assert catalogue.types() == []                                         # nothing was saved

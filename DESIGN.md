@@ -418,9 +418,11 @@ Each prompt is that part's full specification.
   fit together (never fixes them), checks the procedure for incident identifiers (shown, never fixed), and
   joins the consolidated runbook. Model replies are cached on their input, so gates extracted again from
   an unchanged brief, prompt and model are the same reply.
-- **On screen: two tabs.** **Connect** (`#/connect`) is the grouping: a live likeness slider regrouping every
-  incident into a table of groups (see "The catalogue"), each one opened, or made a type, on **Capture**.
-  **Capture** (`#/capture/<id>`) is one type: its name with a menu (rename, merge, split, place incidents, rebuild
+- **On screen: the Connect tab and its Capture page.** **Connect** (`#/connect`) is the grouping: a live likeness
+  slider regrouping every incident into a table of groups (see "The catalogue"). Choosing a group (its row, or its
+  **Capture** button) opens its Capture page. A group not yet a type opens unsaved (`#/capture/new`), and is saved
+  as a type (the model names it) only when **Write the playbook** is pressed, so a stray click saves nothing.
+  **Capture** (`#/capture/<id>`, under Connect) is one type: its name with a menu (rename, merge, split, place incidents, rebuild
   the index), a bar with its incidents and one button, **Write the playbook**, which runs the whole chain as one run of
   the AI framework, `build-virtual-runbook` (`virtual_runbook.update`): the incident summaries, the brief, the
   gates, the procedure and the audit, joined into a new build. Every build reads all the type's ticked incidents
