@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from ..engine import gateway, interview
+from ..engine import experts, gateway, interview
 from .app import app, require_passcode
 
 
@@ -20,6 +20,12 @@ def _guard(fn):
 def _cap():
     if gateway.cap_status()["reached"]:
         raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
+
+
+@app.get("/api/experts")
+def experts_list() -> dict:
+    """The people who can sit an interview, each with their title."""
+    return {"experts": experts.people()}
 
 
 @app.get("/api/interview/{gid}")

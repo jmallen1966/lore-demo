@@ -46,8 +46,9 @@ function Interview({ gid }: { gid: string }) {
   const { data, error } = useData<{ current: View | null }>(`/api/interview/${encodeURIComponent(gid)}`, [gid]);
   const types = useData<{ types: Row[] }>("/api/catalogue", []);
   const [v, setV] = useState<View | null>(null);
-  const [name, setName] = useState("");
-  const [role, setRole] = useState("");
+  const people = useData<{ experts: { name: string; title: string }[] }>("/api/experts", []);
+  const [who, setWho] = useState(-1);                // the expert picked from the list
+  const me = people.data?.experts[who];
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
@@ -92,10 +93,12 @@ function Interview({ gid }: { gid: string }) {
             <p>An interviewer will walk you through what the records left out, one question at a time, and change the
               guardrails and the playbook as you confirm. Starting puts them In review.</p>
             <div className="controls">
-              <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
-              <input placeholder="Your role, e.g. on-call engineer" value={role} onChange={(e) => setRole(e.target.value)} />
-              <button className="btn primary" disabled={busy || !name.trim() || !role.trim()}
-                onClick={() => act(() => post<View>(`/api/interview/${encodeURIComponent(gid)}/start`, { name, role }))}>
+              <select value={who} onChange={(e) => setWho(Number(e.target.value))} aria-label="Who you are">
+                <option value={-1}>Who are you?</option>
+                {(people.data?.experts || []).map((p, i) => <option key={i} value={i}>{p.name}, {p.title}</option>)}
+              </select>
+              <button className="btn primary" disabled={busy || !me}
+                onClick={() => me && act(() => post<View>(`/api/interview/${encodeURIComponent(gid)}/start`, { name: me.name, role: me.title }))}>
                 {busy ? "Starting…" : "Start the interview"}</button>
             </div>
           </div> : <>
