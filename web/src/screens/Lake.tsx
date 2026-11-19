@@ -156,6 +156,7 @@ function Viewer({ k }: { k: string }) {
   const o = useData<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}`, [k]);
   const [raw, setRaw] = useState(false);
   const [all, setAll] = useState<{ key: string; obj: Obj | null; error: unknown } | null>(null);   // the whole file, once asked for
+  const [copied, setCopied] = useState("");
   if (o.error) return <ErrorNote error={o.error} />;
   if (!o.data || o.data.key !== k) return <div className="muted">Loading…</div>;
   const whole = all && all.key === k ? all : null;
@@ -179,9 +180,13 @@ function Viewer({ k }: { k: string }) {
       <div className="vhead">
         <span className="muted">{size(d.size)}</span>
         <button className="btn small" title="Copy the file's whole contents to the clipboard" onClick={async () => {
-          const text = d.truncated ? (await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`)).text : d.text;
-          await navigator.clipboard?.writeText(text);
-        }}>Copy file</button>
+          try {
+            const text = d.truncated ? (await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`)).text : d.text;
+            await navigator.clipboard.writeText(text);
+            setCopied("Copied");
+          } catch { setCopied("Could not copy"); }
+          setTimeout(() => setCopied(""), 1500);
+        }}>{copied || "Copy file"}</button>
         {kind !== "text" && <span className="seg">
           <button className={raw ? "" : "on"} onClick={() => setRaw(false)}>Rendered</button>
           <button className={raw ? "on" : ""} onClick={() => setRaw(true)}>Raw</button>
