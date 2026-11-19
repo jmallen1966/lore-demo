@@ -29,7 +29,7 @@ function parse(): Route {
 const MENU: [string, string][] = [
   ["lake", "Machine Data Lake"],
   ["replay", "Replay"],
-  ["connect", "Connect"],
+  ["connect", "Connect and capture"],
 ];
 
 function App() {

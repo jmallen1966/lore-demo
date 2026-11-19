@@ -60,9 +60,9 @@ function Likeness({ value, onChange }: { value: number; onChange: (v: number) =>
 // Groups of incidents, as found at a likeness: each one's size, how its most typical incident started and its
 // incidents, and one action: Open a group that is already a type, or make it one (`acceptLabel`). A row can be chosen
 // (`onSelect`), to show its runbook below.
-function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = "Accept as a type", busy }: { found: Found;
-  onAccept: (p: Proposal) => void; onOpen?: (id: string) => void; onSelect?: (p: Proposal) => void; selected?: string;
-  acceptLabel?: string; busy: boolean }) {
+function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = "Accept as a type", rowOnly = false, busy }: {
+  found: Found; onAccept: (p: Proposal) => void; onOpen?: (id: string) => void; onSelect?: (p: Proposal) => void;
+  selected?: string; acceptLabel?: string; rowOnly?: boolean; busy: boolean }) {
   if (!found.proposals.length) return <p className="muted">No groups at this likeness.</p>;
   return (
     <table className="small grouptable trtable">
@@ -75,10 +75,10 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
             <td className="stmt">{p.is && <div><strong>{p.is.label}</strong></div>}
               {found.incidents[p.typical]?.statement || found.incidents[p.typical]?.short_description}</td>
             <td><div className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</div></td>
-            <td onClick={(e) => e.stopPropagation()}>{p.is
-              ? (onOpen ? <button className="btn small" onClick={() => onOpen(p.is!.id)}>{acceptLabel === "Capture" ? "Capture" : "Open"}</button> : <span className="muted">a type</span>)
+            {rowOnly ? <td className="vrgo" aria-hidden="true">›</td> : <td onClick={(e) => e.stopPropagation()}>{p.is
+              ? (onOpen ? <button className="btn small" onClick={() => onOpen(p.is!.id)}>Open</button> : <span className="muted">a type</span>)
               : <>{p.overlaps && p.overlaps.length > 0 && <div className="muted">shares {p.overlaps.map((o) => `${o.shared} with ${o.label}`).join("; ")}</div>}
-                <button className="btn small" disabled={busy} onClick={() => onAccept(p)}>{acceptLabel}</button></>}</td>
+                <button className="btn small" disabled={busy} onClick={() => onAccept(p)}>{acceptLabel}</button></>}</td>}
           </tr>);
       })}</tbody>
     </table>
@@ -87,8 +87,8 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
 
 const go = (hash: string) => { window.location.hash = hash; };
 
-// The Connect tab: the live slider and the groups table. Choosing a group (its row, or its Capture button) opens its
-// Capture page; a group not yet a type opens unsaved, and is saved only when its playbook is written.
+// The Connect tab: the live slider and the groups table. Choosing a group's row opens its Capture page; a group not
+// yet a type opens unsaved, and is saved only when it is captured.
 export function ConnectScreen() {
   const cat = useData<Catalogue>("/api/catalogue", []);
   const [likeness, setLikeness] = useState<number | null>(null);
@@ -110,8 +110,8 @@ export function ConnectScreen() {
     go(`#/capture/new?likeness=${found!.likeness}&members=${encodeURIComponent(p.members.join(","))}`);
   return (
     <>
-      <h1>Connect</h1>
-      <p className="lede compact">{LORE_STEPS[1].line} Choose a group to capture its playbook.</p>
+      <h1>Connect and capture</h1>
+      <p className="lede compact">{LORE_STEPS[1].line} {LORE_STEPS[2].line}</p>
       <ErrorNote error={err || cat.error} />
       <section className="vrstage">
         <div className="controls">
@@ -124,7 +124,7 @@ export function ConnectScreen() {
           </select>}
         </div>
         {found && <>
-          <Proposals found={found} busy={false} onOpen={(id) => go(`#/capture/${id}`)} onAccept={capture} acceptLabel="Capture"
+          <Proposals found={found} busy={false} rowOnly onOpen={(id) => go(`#/capture/${id}`)} onAccept={capture}
             onSelect={(p) => (p.is ? go(`#/capture/${p.is.id}`) : capture(p))} />
           {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident at this likeness:{" "}
             {found.alone.join(", ")}.</p>}
@@ -135,7 +135,7 @@ export function ConnectScreen() {
 }
 
 // Capture, a page under Connect (#/capture/<id>): one type. Its name, with a menu for renaming, merging, splitting and the catalogue's upkeep; a bar
-// with its incidents and the one button, Write the playbook (or Up to date, with Rewrite), and the run's progress;
+// with its incidents and the one button, Capture (or Up to date, with Capture again), and the run's progress;
 // its incidents, folded until opened, to change which are included; and its runbook, one artefact at a time. With no
 // type named, Connect.
 export function CaptureScreen({ route }: { route: Route }) {
@@ -145,7 +145,7 @@ export function CaptureScreen({ route }: { route: Route }) {
   return gid ? <CapturePage key={gid} gid={gid} /> : <ConnectScreen />;
 }
 
-// A group found on Connect that is not a type yet: its incidents, ticked, and Write the playbook, which saves it as a
+// A group found on Connect that is not a type yet: its incidents, ticked, and Capture, which saves it as a
 // type (the model names it) and starts its playbook, then moves to its page. Nothing is saved until then.
 function NewCapturePage({ members, likeness }: { members: string[]; likeness: number }) {
   const { data, error } = useData<{ incidents: Record<string, Inc>; scores: Record<string, number> }>(
@@ -174,8 +174,8 @@ function NewCapturePage({ members, likeness }: { members: string[]; likeness: nu
       {data && typical && <p className="groupsentence">{data.incidents[typical]?.statement || data.incidents[typical]?.short_description}</p>}
       <div className="vrbar">
         <span><strong>{picked.length}</strong> incident{picked.length === 1 ? "" : "s"}</span>
-        <button className="btn primary" disabled={busy || !picked.length} onClick={write}>{busy ? "Starting…" : "Write the playbook"}</button>
-        <span className="muted">Not saved yet: writing the playbook saves this group as a type.</span>
+        <button className="btn primary" disabled={busy || !picked.length} onClick={write}>{busy ? "Starting…" : "Capture"}</button>
+        <span className="muted">Not saved yet: capturing saves this group as a type.</span>
       </div>
       <div className="controls">
         <button className="btn small" onClick={() => setShowIncidents(!showIncidents)}>{showIncidents ? "Hide the incidents" : "Show the incidents"}</button>
@@ -309,9 +309,9 @@ function CapturePage({ gid }: { gid: string }) {
         <span><strong>{ticked.size}</strong> incident{ticked.size === 1 ? "" : "s"}{newCount > 0 && <> · <span className="vrnewcount">{newCount} new</span></>}</span>
         {!changed && fresh?.up_to_date ? <>
           <span className="vruptodate">Up to date</span>
-          <button className="btn small" disabled={running} onClick={() => write(true)}>Rewrite</button>
+          <button className="btn small" disabled={running} onClick={() => write(true)}>Capture again</button>
         </> : <>
-          <button className="btn primary" disabled={running || !ticked.size} onClick={() => write()}>Write the playbook</button>
+          <button className="btn primary" disabled={running || !ticked.size} onClick={() => write()}>Capture</button>
           <span className="muted">{changed ? "the incidents have changed" : fresh?.why}</span>
         </>}
         {running && !mine && <span className="muted">another playbook is being written</span>}

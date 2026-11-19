@@ -428,3 +428,5 @@ tr.dim td { color: var(--muted); }
 .vrmenu button:disabled { color: var(--muted); cursor: default; }
 .vrbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 14px 0 6px; padding: 10px 14px; border: 1px solid var(--line); background: var(--panel); }
 .vrbar .btn.primary { font-size: 15px; padding: 7px 18px; }
+.vrgo { color: var(--muted); font-size: 22px; text-align: right; width: 30px; }
+tr.trpick:hover .vrgo { color: var(--accent); }

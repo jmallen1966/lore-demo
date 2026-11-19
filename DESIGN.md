@@ -419,17 +419,17 @@ Each prompt is that part's full specification.
   joins the consolidated runbook. Model replies are cached on their input, so gates extracted again from
   an unchanged brief, prompt and model are the same reply.
 - **On screen: the Connect tab and its Capture page.** **Connect** (`#/connect`) is the grouping: a live likeness
-  slider regrouping every incident into a table of groups (see "The catalogue"). Choosing a group (its row, or its
-  **Capture** button) opens its Capture page. A group not yet a type opens unsaved (`#/capture/new`), and is saved
-  as a type (the model names it) only when **Write the playbook** is pressed, so a stray click saves nothing.
+  slider regrouping every incident into a table of groups (see "The catalogue"). Choosing a group's row opens its
+  Capture page. A group not yet a type opens unsaved (`#/capture/new`), and is saved
+  as a type (the model names it) only when **Capture** is pressed, so a stray click saves nothing.
   **Capture** (`#/capture/<id>`, under Connect) is one type: its name with a menu (rename, merge, split, place incidents, rebuild
-  the index), a bar with its incidents and one button, **Write the playbook**, which runs the whole chain as one run of
+  the index), a bar with its incidents and one button, **Capture**, which runs the whole chain as one run of
   the AI framework, `build-virtual-runbook` (`virtual_runbook.update`): the incident summaries, the brief, the
   gates, the procedure and the audit, joined into a new build. Every build reads all the type's ticked incidents
   (no previous build's parts are carried into it), and writes again only what changed: a summary when its records
   changed, the brief when the summaries behind it changed (`summarize.current_brief`), and a new build only when
   the newest is not from that brief. When nothing has changed the button reads **Up to date**
-  (`virtual_runbook.freshness`, no model call), with **Rewrite**. A progress line follows the steps. Below, the
+  (`virtual_runbook.freshness`, no model call), with **Capture again**. A progress line follows the steps. Below, the
   incidents (folded until opened, to change which are included) and the type's runbook, one artefact at a time: a
   build dropdown and buttons for the incident summaries, the brief, the guardrails, the playbook, the audit and the
   full runbook. (Incident groups and Virtual runbook were tabs until 2026-11-19; `#/types`, `#/runbook` and
