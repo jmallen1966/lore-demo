@@ -5,9 +5,9 @@ import type { Route } from "../main";
 import { ArtefactViewer } from "./ArtefactViewer";
 import { when } from "./Md";
 
-// The Virtual runbook tab (#/runbook; #/types opens it too) is the grouping page: the live likeness slider regroups
+// The Playbooks tab (#/playbooks; #/runbook and #/types open it too) is the grouping page: the live likeness slider regroups
 // every incident (code, no model; nothing is saved) into a table of groups, and a "Your runbooks" picker. Open, or
-// Build runbook for a group not yet a type (which makes it one), goes to the type's own page, #/runbook/<id>, where
+// Build runbook for a group not yet a type (which makes it one), goes to the type's own page, #/playbooks/<id>, where
 // its runbook is built (for now the type panel as it was: its incidents, Build, rename, merge and split) and viewed,
 // one artefact at a time (ArtefactViewer).
 
@@ -214,13 +214,13 @@ function GroupingPage() {
     setErr(null); setBusy(true);
     try {
       const t = await post<{ id: string }>("/api/catalogue/accept", { members: p.members, likeness: found!.likeness });
-      go(`#/runbook/${t.id}`);
+      go(`#/playbooks/${t.id}`);
     } catch (e) { setErr(e); }
     setBusy(false);
   };
   return (
     <>
-      <h1>Virtual runbook</h1>
+      <h1>Playbooks</h1>
       <p className="lede compact">How your incidents group. Open a type to build or view its runbook, or build one for a new group.</p>
       <ErrorNote error={err || cat.error} />
       <section className="vrstage">
@@ -228,13 +228,13 @@ function GroupingPage() {
           {likeness !== null && <Likeness value={likeness} onChange={setLikeness} />}
           {found && <span className="muted">{found.proposals.length} group{found.proposals.length === 1 ? "" : "s"}
             {found.alone && found.alone.length > 0 && <> · {found.alone.length} on {found.alone.length === 1 ? "its" : "their"} own</>}</span>}
-          {c && c.types.length > 0 && <select className="groupsel" value="" onChange={(e) => e.target.value && go(`#/runbook/${e.target.value}`)}>
+          {c && c.types.length > 0 && <select className="groupsel" value="" onChange={(e) => e.target.value && go(`#/playbooks/${e.target.value}`)}>
             <option value="">Your runbooks…</option>
             {c.types.map((x) => <option key={x.id} value={x.id}>{x.label} ({x.count}){x.builds ? "" : " · no runbook yet"}</option>)}
           </select>}
         </div>
         {found && <>
-          <Proposals found={found} busy={busy} onOpen={(id) => go(`#/runbook/${id}`)}
+          <Proposals found={found} busy={busy} onOpen={(id) => go(`#/playbooks/${id}`)}
             onAccept={build} acceptLabel="Build runbook" />
           {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident at this likeness:{" "}
             {found.alone.join(", ")}.</p>}
@@ -285,7 +285,7 @@ function TypePage({ gid }: { gid: string }) {
   return (
     <>
       <div className="controls">
-        <a href="#/runbook">← All groups</a>
+        <a href="#/playbooks">← All groups</a>
         <button className="btn small" disabled={!!busy} title="Add every incident to every type it is close enough to"
           onClick={() => act("place", async () => { await post("/api/catalogue/place"); refresh(); })}>
           {busy === "place" ? "Placing…" : "Place incidents"}</button>
