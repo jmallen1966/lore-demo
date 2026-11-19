@@ -74,7 +74,7 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
             <td className="num">{p.count}</td>
             <td className="stmt">{p.is && <div><strong>{p.is.label}</strong></div>}
               {found.incidents[p.typical]?.statement || found.incidents[p.typical]?.short_description}</td>
-            <td className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</td>
+            <td><div className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</div></td>
             <td onClick={(e) => e.stopPropagation()}>{p.is
               ? (onOpen ? <button className="btn small" onClick={() => onOpen(p.is!.id)}>{acceptLabel === "Capture" ? "Capture" : "Open"}</button> : <span className="muted">a type</span>)
               : <>{p.overlaps && p.overlaps.length > 0 && <div className="muted">shares {p.overlaps.map((o) => `${o.shared} with ${o.label}`).join("; ")}</div>}
