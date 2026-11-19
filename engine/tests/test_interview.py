@@ -57,9 +57,12 @@ def test_an_interview_reviews_changes_and_approves(built):
     script += [tool("propose_change", **change), AIMessage("Shall I change it so?")]
     v = interview.say("T1", v["id"], "We always check it first.")
     assert any("proposal" in e for e in v["shown"]) and v["build"] == first        # proposed, nothing saved
+    assert v["pending"]["proposed"] == change["proposed"] and v["focus"]["part"] == "playbook"   # shown in place
     script += [tool("save_change", **change), AIMessage("Saved. Next question.")]
     v = interview.say("T1", v["id"], "Yes, change it.")
     saved = v["build"]
+    assert v["pending"] is None and v["focus"] == {"build": saved, "part": "playbook", "identifier": "check-it",
+                                                   "mark": change["proposed"]}
     assert saved != first and "Check it first" in virtual_runbook.load("T1", saved)["procedure"]["procedure"]
     assert lifecycle.label("T1", saved, "procedure") == "in_review" and len(v["changes"]) == 1
 
@@ -69,7 +72,8 @@ def test_an_interview_reviews_changes_and_approves(built):
 
     script += [tool("show_artefact", artefact="guardrails"), AIMessage("Here they are. Do you approve?")]
     v = interview.say("T1", v["id"], "Show me the guardrails.")
-    assert {"show": "guardrails", "build": saved} in v["shown"]
+    assert {"show": "guardrails", "build": saved, "identifier": None} in v["shown"]
+    assert v["focus"]["part"] == "guardrails"
     script += [tool("finish", approved=True, summary="one change"), AIMessage("Thank you.")]
     v = interview.say("T1", v["id"], "I approve both.")
     final = v["build"]

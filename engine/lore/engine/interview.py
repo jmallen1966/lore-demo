@@ -31,8 +31,11 @@ SHOWN = ("brief", "guardrails", "playbook", "audit", "full")
 MAX_STEPS = 8                                                       # tool rounds in one turn, at most
 
 TOOLS = [
-    {"name": "show_artefact", "description": "Show the expert one artefact beside the conversation.",
-     "input_schema": {"type": "object", "properties": {"artefact": {"type": "string", "enum": list(SHOWN)}},
+    {"name": "show_artefact", "description": (
+        "Show the expert one artefact beside the conversation, at the entry being talked about when `identifier` is "
+        "given (a step's or a guardrail's identifier, or a short phrase copied from the artefact)."),
+     "input_schema": {"type": "object", "properties": {"artefact": {"type": "string", "enum": list(SHOWN)},
+                                                       "identifier": {"type": "string"}},
                       "required": ["artefact"]}},
     {"name": "propose_change", "description": (
         "Propose a change to the guardrails (the gate list) or the playbook (the runbook), for the expert to confirm. "
@@ -171,9 +174,33 @@ def turn(gid: str, s: dict, text: str) -> dict:
                 history.append(ToolMessage(result, tool_call_id=call["id"]))
         s["messages"] = messages_to_dict(history)
         s["events"] = s.get("events", []) + shown
+        focus, s["pending"] = _focus(shown)      # a proposal is answered by the next turn; it stays only if made again
+        if focus:
+            s["focus"] = focus                    # the document stays where it was until the talk moves it
         s["updated_at"] = _now()
         _save(gid, s)
     return {**view(s), "shown": shown}
+
+
+def _focus(events: list[dict]) -> tuple[dict | None, dict | None]:
+    """What the document pane shows after these events: the artefact last talked about (which build, which part, the
+    entry, and the text just saved, to mark), and the change proposed and not yet answered, if any."""
+    focus, pending = None, None
+    for e in events:
+        if "show" in e:
+            focus = {"build": e["build"], "part": e["show"], "identifier": e.get("identifier")}
+        elif "proposal" in e:
+            p = e["proposal"]
+            pending = p
+            focus = {"build": e.get("build"), "part": p["artefact"], "identifier": p.get("identifier")}
+        elif "saved" in e:
+            pending = None
+            focus = {"build": e["saved"], "part": e["artefact"], "identifier": e.get("identifier"),
+                     "mark": e.get("proposed")}
+        elif "approved" in e:
+            pending = None
+            focus = {"build": e["approved"], "part": "full"}
+    return focus, pending
 
 
 def messages_from(s: dict) -> list:
@@ -187,7 +214,7 @@ def _tool(gid: str, s: dict, name: str, args: dict, shown: list) -> str:
             art = args.get("artefact")
             if art not in SHOWN:
                 return f"error: no artefact {art}"
-            shown.append({"show": art, "build": s["build"]})
+            shown.append({"show": art, "build": s["build"], "identifier": args.get("identifier")})
             return f"shown: {art}"
         if name in ("propose_change", "save_change"):
             text = _text_of(gid, s, args)
@@ -195,14 +222,16 @@ def _tool(gid: str, s: dict, name: str, args: dict, shown: list) -> str:
                 return ("error: the wording now must be copied exactly from the artefact, and occur in it once; "
                         "quote more of it")
             if name == "propose_change":
-                shown.append({"proposal": {k: args.get(k) for k in ("artefact", "identifier", "now", "proposed", "reason")}})
+                shown.append({"proposal": {k: args.get(k) for k in ("artefact", "identifier", "now", "proposed", "reason")},
+                              "build": s["build"]})
                 return "proposed: now ask the expert to confirm or correct it"
             build = _new_build(gid, s, {ARTEFACT[args["artefact"]]: text.replace(args["now"], args["proposed"], 1)},
                                f"expert interview {s['id']}: {args['reason']}"[:300])
             s["changes"].append({**{k: args.get(k) for k in ("artefact", "identifier", "now", "proposed", "reason")},
                                  "build": build, "at": _now()})
             s["build"] = build
-            shown.append({"saved": build, "artefact": args["artefact"], "identifier": args["identifier"]})
+            shown.append({"saved": build, "artefact": args["artefact"], "identifier": args["identifier"],
+                          "proposed": args["proposed"]})
             return f"saved as {build}"
         if name == "finish":
             if args.get("approved"):
@@ -280,4 +309,6 @@ def view(s: dict) -> dict:
             if text:
                 lines.append({"who": "interviewer", "text": text})
     return {"id": s["id"], "group": s["group"], "expert": s["expert"], "from": s["from"], "build": s["build"],
-            "state": s["state"], "changes": s["changes"], "conversation": lines, "events": s.get("events", [])}
+            "state": s["state"], "changes": s["changes"], "conversation": lines, "events": s.get("events", []),
+            "focus": s["focus"] if "focus" in s else _focus(s.get("events", []))[0],
+            "pending": s["pending"] if "pending" in s else _focus(s.get("events", []))[1]}

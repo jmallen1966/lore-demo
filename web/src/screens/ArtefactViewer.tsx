@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { get } from "../api";
 import { ErrorNote, useData } from "../components";
 import { type Brief, Md, when } from "./Md";
@@ -46,15 +46,53 @@ function IncidentSummaries({ numbers }: { numbers: string[] }) {
   );
 }
 
-// `show`, when given, steers it from outside (the expert interview): which build, and which artefact.
-export function ArtefactViewer({ gid, tick = 0, show }: { gid: string; tick?: number;
-  show?: { build?: string; part?: string; n: number } }) {
+// What the expert interview is talking about: which build and artefact, and in it the entry (an identifier), the text
+// just saved, or a change proposed and not yet answered. `n` counts the turns, so each one brings it back into view.
+export type Focus = { build?: string; part?: string; identifier?: string | null; mark?: string | null;
+  change?: { now: string; proposed: string } | null; n: number };
+
+// The text with the lines around `find` set apart; null when `find` is not in it.
+function splice(text: string, find: string) {
+  const i = find ? text.indexOf(find) : -1;
+  if (i < 0) return null;
+  const start = text.lastIndexOf("\n", i - 1) + 1;
+  let end = text.indexOf("\n", i + find.length);
+  if (end < 0) end = text.length;
+  return { before: text.slice(0, start).replace(/\n$/, ""), lines: text.slice(start, end), after: text.slice(end).replace(/^\n/, "") };
+}
+
+// An artefact's text, with what the interview points at marked in place: a proposed change (the wording now struck
+// through, the proposed wording under it), a change just saved, or the entry being talked about.
+function Marked({ text, hit, raw }: { text: string; hit: Focus | null; raw?: boolean }) {
+  const r = (t: string) => raw ? <pre className="rawtext">{t}</pre> : <Md text={t} />;
+  const c = hit?.change;
+  const s = hit ? splice(text, c?.now || hit.mark || hit.identifier || "") : null;
+  if (!hit || !s) return r(text);
+  return <>
+    {s.before && r(s.before)}
+    {c ? <div className="xpmark edit"><div className="xptag">Proposed change</div>
+        <div className="was">{r(s.lines)}</div><div className="now">{r(s.lines.replace(c.now, c.proposed))}</div></div>
+      : <div className={"xpmark " + (hit.mark ? "saved" : "focus")}>{hit.mark && <div className="xptag">Saved</div>}{r(s.lines)}</div>}
+    {s.after && r(s.after)}
+  </>;
+}
+
+// `focus`, when given, steers it from outside (the expert interview). `pinned` shows only the build it names, with no
+// dropdown of builds: the expert sees the current draft, not Lore's bookkeeping.
+export function ArtefactViewer({ gid, tick = 0, focus, pinned = false }: { gid: string; tick?: number; focus?: Focus;
+  pinned?: boolean }) {
   const [view, setView] = useState("");          // the build shown; "" is the newest
-  const [part, setPart] = useState<Part>("full");
-  useEffect(() => setView(show?.build || ""), [gid, tick, show?.build]);
-  useEffect(() => { if (show?.part && PARTS.some(([id]) => id === show.part)) setPart(show.part as Part); }, [show?.n]);
+  const [part, setPart] = useState<Part>(pinned ? "playbook" : "full");
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => setView(focus?.build || ""), [gid, tick, focus?.build]);
+  useEffect(() => { if (focus?.part && PARTS.some(([id]) => id === focus.part)) setPart(focus.part as Part); }, [focus?.n]);
   const q = `/api/runbook?group=${encodeURIComponent(gid)}${view ? `&build=${encodeURIComponent(view)}` : ""}`;
   const { data, error } = useData<Data>(q, [tick]);
+  const hit = focus && part === focus.part ? focus : null;     // the mark belongs to the artefact talked about
+  useEffect(() => {                                              // bring the marked entry into view
+    const c = box.current, el = c?.querySelector(".xpmark");
+    if (c && el) c.scrollTop += el.getBoundingClientRect().top - c.getBoundingClientRect().top - 40;
+  }, [focus?.n, part, data?.build?.name]);
   if (error) return <ErrorNote error={error} />;
   if (!data) return <p className="muted">Loading…</p>;
   if (!data.builds.length || !data.build) return <p className="muted">No virtual runbook for this type yet.</p>;
@@ -65,28 +103,28 @@ export function ArtefactViewer({ gid, tick = 0, show }: { gid: string; tick?: nu
   return (
     <div className="vrviewer">
       <div className="controls">
-        <select value={view || b.name} onChange={(e) => setView(e.target.value)} aria-label="Build">
+        {!pinned && <select value={view || b.name} onChange={(e) => setView(e.target.value)} aria-label="Build">
           {data.builds.map((x, i) => <option key={x.name} value={x.name}>{x.name}{i === 0 ? " (newest)" : ""} · {LABEL[x.labels?.procedure || "draft"]}</option>)}
-        </select>
+        </select>}
         <div className="vrparts" role="tablist">
           {PARTS.map(([id, label]) => <button key={id} role="tab" aria-selected={part === id} disabled={!has[id]}
             className={part === id ? "on" : ""} onClick={() => setPart(id)}>{label}</button>)}
         </div>
       </div>
-      <div className="brief">
+      <div className={"brief" + (pinned ? " xpdoc" : "")} ref={box}>
         {part === "incidents" && b.brief && <IncidentSummaries numbers={b.brief.incidents} />}
         {part === "brief" && b.brief && <>
           <div className="muted">{b.brief.id} · {b.brief.incidents.length} incident{b.brief.incidents.length === 1 ? "" : "s"} · written {when(b.brief.made_at)} by {b.brief.model}</div>
-          <Md text={b.brief.brief} /></>}
+          <Marked text={b.brief.brief} hit={hit} /></>}
         {part === "guardrails" && b.gates && <>
           <div className="muted"><Badge state={b.labels?.gates} /> {b.gates.id} · {b.gates.model}</div>
           {b.gates.error && <div className="warn">The guardrails are not readable YAML: {b.gates.error}</div>}
-          <pre className="rawtext">{b.gates.gates}</pre></>}
+          <Marked text={b.gates.gates} hit={hit} raw /></>}
         {part === "playbook" && b.procedure && <>
           <div className={named.length ? "warn" : "muted"}><Badge state={b.labels?.procedure} /> {b.procedure.id} · {b.procedure.model} · {named.length
             ? <>names incidents, which it must not: {named.join(", ")}</> : <>names no incidents</>}</div>
-          <Md text={b.procedure.procedure} /></>}
-        {part === "audit" && b.audit && <><div className="muted">{b.audit.id} · {b.audit.model}</div><Md text={b.audit.audit} /></>}
+          <Marked text={b.procedure.procedure} hit={hit} /></>}
+        {part === "audit" && b.audit && <><div className="muted">{b.audit.id} · {b.audit.model}</div><Marked text={b.audit.audit} hit={hit} /></>}
         {part === "full" && <>
           <div className="muted">Guardrails <Badge state={b.labels?.gates} /> · Playbook <Badge state={b.labels?.procedure} /></div>
           {b.brief && b.brief.incidents.length === 1 && <div className="warn">Written from one incident. This is one

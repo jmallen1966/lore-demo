@@ -2,19 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { post } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
-import { ArtefactViewer } from "./ArtefactViewer";
+import { ArtefactViewer, type Focus } from "./ArtefactViewer";
 import { STEPS } from "./HowItWorks";
 
-// The Ask the experts tab (#/experts, step 4): an expert interview for one type. The conversation on the left; on the
-// right the type's artefacts, which the interviewer pulls up when the expert asks. Starting puts the guardrails and
-// the playbook In review; each change the expert confirms is a new version, In review; at the end the expert
-// approves them, or the interview pauses and resumes later (DESIGN.md, "The expert interview").
+// The Ask the experts tab (#/experts, step 4): an expert interview for one type. The document on the left, always the
+// one being talked about, with buttons to switch to any other; the conversation on the right. A proposed change shows
+// in place in the document, and the interviewer asks whether it is right: saying yes keeps that edit, it does not
+// approve the document. Starting puts the guardrails and the playbook In review; at the end the expert approves them,
+// or the interview pauses and resumes later (DESIGN.md, "The expert interview").
 
 type Line = { who: "expert" | "interviewer"; text: string };
 type Proposal = { artefact: string; identifier: string; now: string; proposed: string; reason: string };
-type Shown = { show?: string; build?: string; proposal?: Proposal; saved?: string; approved?: string; paused?: boolean };
 type View = { id: string; expert: { name: string; role: string }; from: string; build: string;
-  state: "open" | "paused" | "approved"; changes: (Proposal & { build: string })[]; conversation: Line[]; shown?: Shown[] };
+  state: "open" | "paused" | "approved"; changes: (Proposal & { build: string })[]; conversation: Line[];
+  focus: Omit<Focus, "n" | "change"> | null; pending: Proposal | null };
+const NAME: Record<string, string> = { guardrails: "guardrails", playbook: "playbook" };
 type Row = { id: string; label: string; sentence: string | null; count: number; builds: number };
 
 const go = (hash: string) => { window.location.hash = hash; };
@@ -49,20 +51,18 @@ function Interview({ gid }: { gid: string }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const [show, setShow] = useState<{ build?: string; part?: string; n: number }>({ n: 0 });
-  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [turn, setTurn] = useState(0);
+  const [fixing, setFixing] = useState(false);       // the expert pressed Change it and is typing what it should say
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (data) setV(data.current); }, [data]);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const take = (r: View | null) => { setV(r); setTurn((n) => n + 1); setFixing(false); };
+  useEffect(() => { if (data) take(data.current); }, [data]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [v?.conversation.length, busy]);
   const label = types.data?.types.find((t) => t.id === gid)?.label;
-  const take = (r: View) => {
-    setV(r);
-    const shown = r.shown || [];
-    const last = [...shown].reverse().find((e) => e.show || e.saved || e.approved);
-    setProposal([...shown].reverse().find((e) => e.proposal)?.proposal || null);
-    if (last) setShow((s) => ({ build: last.show ? last.build : last.saved || last.approved, part: last.show || (last.saved ? "full" : undefined) || "full", n: s.n + 1 }));
-    else setShow((s) => ({ ...s, build: r.build, n: s.n + 1 }));
-  };
+  const proposal = v && v.state !== "approved" ? v.pending : null;
+  const focus: Focus = { part: "playbook", ...(v?.focus || {}), build: v?.focus?.build || v?.build,
+    change: proposal ? { now: proposal.now, proposed: proposal.proposed } : null, n: turn };
+  if (proposal) Object.assign(focus, { part: proposal.artefact, identifier: proposal.identifier, mark: null });
   const act = async (fn: () => Promise<View>) => {
     setErr(null); setBusy(true);
     try { take(await fn()); } catch (e) { setErr(e); }
@@ -72,7 +72,7 @@ function Interview({ gid }: { gid: string }) {
     if (!v || !t.trim()) return;
     setText("");
     setV({ ...v, conversation: [...v.conversation, { who: "expert", text: t }] });
-    act(() => post<View>(`/api/interview/${encodeURIComponent(gid)}/${v.id}/say`, { text: t }));
+    act(() => post<View>(`/api/interview/${encodeURIComponent(gid)}/${v.id}/say`, { text: fixing ? `Change it: ${t}` : t }));
   };
   const state = v?.state === "approved" ? "Approved" : v ? "In review" : "Draft";
   return (
@@ -84,6 +84,9 @@ function Interview({ gid }: { gid: string }) {
       </div>
       <ErrorNote error={err || error} />
       <div className="xpgrid">
+        <div className="xpside">
+          <ArtefactViewer gid={gid} tick={v?.changes.length || 0} focus={v ? focus : undefined} pinned />
+        </div>
         <div className="xpchat">
           {!data ? <p className="muted">Loading…</p> : !v ? <div className="xpstart">
             <p>An interviewer will walk you through what the records left out, one question at a time, and change the
@@ -98,21 +101,21 @@ function Interview({ gid }: { gid: string }) {
           </div> : <>
             <div className="xplog">
               {v.conversation.map((l, i) => <div key={i} className={"xpmsg " + l.who}><span className="xpwho">{l.who === "expert" ? v.expert.name : "Interviewer"}</span>{l.text}</div>)}
-              {proposal && v.state !== "approved" && <div className="xpprop">
-                <div className="dlvsub">Proposed change to the {proposal.artefact}</div>
-                <div className="xpdiff"><div className="was">{proposal.now}</div><div className="now">{proposal.proposed}</div></div>
+              {proposal && <div className="xpprop">
+                <div className="dlvsub">A change to the {NAME[proposal.artefact] || proposal.artefact}, shown on the left</div>
                 <div className="muted">{proposal.reason}</div>
               </div>}
               {busy && <div className="xpmsg interviewer muted">…</div>}
               <div ref={end} />
             </div>
             {v.state === "approved" ? <p className="vrdone">Approved by {v.expert.name}. {v.changes.length} change{v.changes.length === 1 ? "" : "s"} made in this interview.</p> : <>
-              {proposal && <div className="controls">
-                <button className="btn small" disabled={busy} onClick={() => send("Yes, save that.")}>Yes, save it</button>
-                <button className="btn small" disabled={busy} onClick={() => send("No, not like that.")}>Not like that</button>
+              {proposal && !fixing && <div className="controls">
+                <button className="btn primary" disabled={busy} onClick={() => send("Yes, that's right.")}>Yes, that's right</button>
+                <button className="btn" disabled={busy} onClick={() => { setFixing(true); setTimeout(() => box.current?.focus()); }}>Change it</button>
               </div>}
               <div className="xpinput">
-                <textarea rows={3} value={text} placeholder="Your answer…" disabled={busy}
+                <textarea ref={box} rows={3} value={text} disabled={busy}
+                  placeholder={fixing ? "What should it say?" : "Your answer…"}
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }} />
                 <div className="controls">
@@ -124,9 +127,6 @@ function Interview({ gid }: { gid: string }) {
               </div>
             </>}
           </>}
-        </div>
-        <div className="xpside">
-          <ArtefactViewer gid={gid} tick={v?.changes.length || 0} show={show} />
         </div>
       </div>
     </>
