@@ -8,7 +8,7 @@ import threading
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from ..engine import catalogue, gateway, incident_types, virtual_runbook
+from ..engine import catalogue, gateway, incident_types, lifecycle, virtual_runbook
 from .app import app, require_passcode
 from .routes_catalogue import _incidents
 
@@ -22,8 +22,14 @@ def runbook_get(group: str | None = None, build: str | None = None) -> dict:
     named one, or the newest), and whether the newest is up to date."""
     out = {"groups": virtual_runbook.groups(), "job": dict(_job), "builds": [], "build": None, "fresh": None}
     if group and incident_types.saved(group):
-        out["builds"] = [virtual_runbook.summary(group, n) for n in virtual_runbook.names(group)]
+        names = virtual_runbook.names(group)
+        labels = lifecycle.states(group)
+        out["builds"] = [{**virtual_runbook.summary(group, n),
+                          "labels": {a: labels.get(n, {}).get(a, "draft") for a in lifecycle.ARTEFACTS}} for n in names]
         out["build"] = virtual_runbook.load(group, build)
+        if out["build"]:
+            out["build"]["labels"] = {a: labels.get(out["build"]["name"], {}).get(a, "draft") for a in lifecycle.ARTEFACTS}
+        out["current"] = {a: lifecycle.current(group, a, names) for a in lifecycle.ARTEFACTS}
         out["fresh"] = virtual_runbook.freshness(group)
     return out
 

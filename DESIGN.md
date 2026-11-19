@@ -435,6 +435,22 @@ Each prompt is that part's full specification.
   full runbook. (Incident groups and Virtual runbook were tabs until 2026-11-19; `#/types`, `#/runbook` and
   `#/playbooks` open Connect.)
 
+### The artefact life cycle
+
+The guardrails and the playbook of every build carry a label: **Draft**, **In review** or **Approved**
+(`engine/lore/engine/lifecycle.py`). The summaries, the brief and the audit are working material, kept but never
+labelled.
+
+- Everything Capture writes is Draft, and so is everything built before the life cycle.
+- Starting an expert interview moves a build's guardrails and playbook to In review. At its end the expert approves
+  them, and they are Approved; if not, they stay In review, and the interview resumes later.
+- The newest Approved version of each is the one that is used; a draft never reaches people or AI assistants.
+- Builds are never moved or changed. The labels are a log in the type's folder, `lifecycle.jsonl`, one line each
+  time a label changes: which build, which artefact, the new label, who, when and why. The current label is the
+  last line for it, Draft when there is none. An approval names who approved.
+- On screen, each build in the viewer's dropdown shows its playbook's label, and the guardrails and the playbook
+  each show their own.
+
 ### The catalogue
 
 Every kind of incident in the history, found by Lore and reviewed by a person (`engine/lore/engine/catalogue.py`).

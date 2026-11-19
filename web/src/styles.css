@@ -430,3 +430,7 @@ tr.dim td { color: var(--muted); }
 .vrbar .btn.primary { font-size: 15px; padding: 7px 18px; }
 .vrgo { color: var(--muted); font-size: 22px; text-align: right; width: 30px; }
 tr.trpick:hover .vrgo { color: var(--accent); }
+.vrlabel { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 10px; letter-spacing: 0.02em; vertical-align: 1px; }
+.vrlabel.draft { background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+.vrlabel.in_review { background: #fff4d6; border: 1px solid #e0a800; color: #7a5a00; }
+.vrlabel.approved { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent); }
