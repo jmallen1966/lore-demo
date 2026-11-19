@@ -25,8 +25,9 @@ const PARTS = [["incidents", "Incident summaries"], ["brief", "Brief"], ["guardr
   ["playbook", "Playbook"], ["audit", "Audit"], ["full", "Full runbook"]] as const;
 type Part = (typeof PARTS)[number][0];
 
-function IncidentSummaries({ numbers }: { numbers: string[] }) {
+function IncidentSummaries({ numbers, onOpen }: { numbers: string[]; onOpen: (open: Record<string, string>) => void }) {
   const [open, setOpen] = useState<Record<string, string>>({});
+  useEffect(() => onOpen(open), [open]);
   const [err, setErr] = useState<unknown>(null);
   const toggle = async (n: string) => {
     if (n in open) { const o = { ...open }; delete o[n]; setOpen(o); return; }
@@ -84,6 +85,8 @@ export function ArtefactViewer({ gid, tick = 0, focus, pinned = false }: { gid: 
   const [view, setView] = useState("");          // the build shown; "" is the newest
   const [part, setPart] = useState<Part>(pinned ? "playbook" : "full");
   const box = useRef<HTMLDivElement>(null);
+  const [summaries, setSummaries] = useState<Record<string, string>>({});   // the incident summaries open on screen
+  const [copied, setCopied] = useState("");
   useEffect(() => setView(focus?.build || ""), [gid, tick, focus?.build]);
   useEffect(() => { if (focus?.part && PARTS.some(([id]) => id === focus.part)) setPart(focus.part as Part); }, [focus?.n]);
   const q = `/api/runbook?group=${encodeURIComponent(gid)}${view ? `&build=${encodeURIComponent(view)}` : ""}`;
@@ -100,6 +103,17 @@ export function ArtefactViewer({ gid, tick = 0, focus, pinned = false }: { gid: 
   const has: Record<Part, boolean> = { incidents: !!b.brief, brief: !!b.brief, guardrails: !!b.gates, playbook: !!b.procedure,
     audit: !!b.audit, full: !!b.virtual_runbook };
   const named = b.procedure ? [...b.procedure.check.cited, ...b.procedure.check.outside_group] : [];
+  // The text of the document on screen, as written: what the Copy button puts on the clipboard.
+  const shown: Record<Part, string> = {
+    incidents: Object.keys(summaries).length ? Object.entries(summaries).map(([n, t]) => `# ${n}\n\n${t}`).join("\n\n")
+      : (b.brief?.incidents || []).join("\n"),
+    brief: b.brief?.brief || "", guardrails: b.gates?.gates || "", playbook: b.procedure?.procedure || "",
+    audit: b.audit?.audit || "", full: b.virtual_runbook || "" };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(shown[part]); setCopied("Copied"); }
+    catch { setCopied("Could not copy"); }
+    setTimeout(() => setCopied(""), 1500);
+  };
   return (
     <div className="vrviewer">
       <div className="controls">
@@ -110,9 +124,11 @@ export function ArtefactViewer({ gid, tick = 0, focus, pinned = false }: { gid: 
           {PARTS.map(([id, label]) => <button key={id} role="tab" aria-selected={part === id} disabled={!has[id]}
             className={part === id ? "on" : ""} onClick={() => setPart(id)}>{label}</button>)}
         </div>
+        <button className="btn small vrcopy" disabled={!shown[part]} onClick={copy}
+          title="Copy the document shown to the clipboard">{copied || "Copy"}</button>
       </div>
       <div className={"brief" + (pinned ? " xpdoc" : "")} ref={box}>
-        {part === "incidents" && b.brief && <IncidentSummaries numbers={b.brief.incidents} />}
+        {part === "incidents" && b.brief && <IncidentSummaries numbers={b.brief.incidents} onOpen={setSummaries} />}
         {part === "brief" && b.brief && <>
           <div className="muted">{b.brief.id} · {b.brief.incidents.length} incident{b.brief.incidents.length === 1 ? "" : "s"} · written {when(b.brief.made_at)} by {b.brief.model}</div>
           <Marked text={b.brief.brief} hit={hit} /></>}
