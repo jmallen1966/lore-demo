@@ -1,7 +1,8 @@
 // Architecture (#/architecture): how Lore is built, drawn bottom up and built one layer at a time with the user. Each
 // box shows only its name; clicking it opens a callout with what it holds and examples. From the bottom: the incident
 // sources Lore reads from; collection (the integration methods and the three steps); storage (the stores below, what
-// they hold above); the Lore engine; communication (how people, agents and tools reach it); and, at the top, the users.
+// they hold above); the Lore engine (what it does above, what it runs on below); communication (how people, agents and
+// tools reach it); and, at the top, the users. Down the right side, observability across all of Lore's own layers.
 import { BoxMap, type MapBox } from "./BoxMap";
 import { WithLearnMore } from "./Explain";
 
@@ -18,8 +19,9 @@ const Y_USERS = 12, USERS_H = BH;                      // layer 6: the users
 const Y_COMMS = Y_USERS + USERS_H + LAYER, COMMS_H = BH; // layer 5, upper tier: what communication does
 const Y_COMMS_TECH = Y_COMMS + COMMS_H + TIER;         // layer 5, lower tier: the technology
 const Y_ACCESS = Y_COMMS_TECH + COMMS_H + TIER, ACCESS_H = 24; // layer 5, under it all: access control
-const Y_ENGINE = Y_ACCESS + ACCESS_H + LAYER, ENGINE_H = BH + 16; // layer 4: the Lore engine band
-const Y_ENGINEBOX = Y_ENGINE + 8, ENGINEBOX_H = BH;
+const Y_ENGINE = Y_ACCESS + ACCESS_H + LAYER;          // layer 4, upper tier: what the engine does
+const Y_ENGINE_TECH = Y_ENGINE + BH + TIER;            // layer 4, lower tier: what it runs on
+const ENGINE_H = Y_ENGINE_TECH + BH - Y_ENGINE;
 const Y_STORE = Y_ENGINE + ENGINE_H + LAYER, STOREBOX_H = BH; // layer 3, upper tier: what storage holds
 const Y_STORE_TECH = Y_STORE + STOREBOX_H + TIER;      // layer 3, lower tier: the stores
 const STORE_H = Y_STORE_TECH + STOREBOX_H - Y_STORE;
@@ -148,24 +150,44 @@ const USERS: MapBox[] = [
     eg: "E.g., ServiceNow, Slack, Microsoft Teams." },
 ].map((b) => ({ ...b, kind: "outside" as const }));
 
-// Layer 4: the Lore engine, five boxes across the band.
-const EW = (FULL - 16 - 4 * GAP) / 5;
-const ex = (i: number) => START + 8 + i * (EW + GAP);
-const WIDTH = RIGHT + 12;
+// Layer 4: the Lore engine, two tiers like the others: what it does above, what it runs on below. The AI framework is
+// planned, so drawn dashed.
+const EW = (FULL - 3 * GAP) / 4;
+const ex = (i: number) => START + i * (EW + GAP);
+const ETW = (FULL - 2 * GAP) / 3;
+const etx = (i: number) => START + i * (ETW + GAP);
 const ENGINE: MapBox[] = [
   { id: "reconstruct", label: "Reconstruct", text: "Reads each incident's records from the lake and writes one summary of it: what happened, in order, and what the team did. An AI job." },
   { id: "correlate", label: "Correlate", kind: "people", text: "Finds incidents like a chosen one by searching the vector index. A person decides which belong together; Lore then writes the group and a combined brief of it, an AI job." },
   { id: "synthesize", label: "Synthesize", text: "From a brief, writes the gates, then the procedure, then the audit, each an AI job, and joins them into one virtual runbook in a new folder named by time." },
   { id: "checks", label: "Checks", text: "Ordinary code, not AI. Checks that guardrails are well-formed and that each runbook cites only incidents in its group. What it finds is shown, never fixed." },
-  { id: "gateway", label: "AI gateway", text: "Every AI job goes through here. It stamps the job's inputs and instructions, reuses a saved reply when neither has changed, counts the text read and written against a set limit, and writes a run record for each job. The only part of Lore that calls the AI service outside your environment, sending only the records each job needs." },
-].map((b, i) => ({ ...b, x: ex(i), y: Y_ENGINEBOX, w: EW, h: ENGINEBOX_H })) as MapBox[];
+].map((b, i) => ({ ...b, x: ex(i), y: Y_ENGINE, w: EW, h: BH })) as MapBox[];
+ENGINE.push(...([
+  { id: "framework", label: "AI framework", planned: true,
+    text: "Planned: runs each AI job as a graph of steps, in a fixed order, with every step traced. A step can later become an agent with tools.",
+    eg: "E.g., LangGraph, which Lore will use." },
+  { id: "gateway", label: "AI gateway",
+    text: "Lore's own. Every model call goes through it: it checks the usage limit, reuses a saved reply when the inputs and instructions haven't changed, counts the text read and written, and writes a run record for each job." },
+  { id: "route", label: "Model route",
+    text: "How Lore reaches the AI models, chosen by a setting: the only way out to an AI service, sending only the records each job needs. Each kind of job uses the model chosen for it, and the models can change.",
+    eg: "E.g., the Anthropic API (today), Amazon Bedrock, Azure AI Foundry, Google Vertex AI." },
+] as MapBox[]).map((b, i) => ({ ...b, x: etx(i), y: Y_ENGINE_TECH, w: ETW, h: BH, kind: "tech" as const })));
+
+// Down the right side, across every layer of Lore itself (not the users or the sources): observability.
+const OBS_X = RIGHT + 14, OBS_W = 34;
+const WIDTH = OBS_X + OBS_W + 12;
+const OBSERVABILITY: MapBox = { id: "observability", label: "Observability: OpenTelemetry", x: OBS_X, y: Y_COMMS, w: OBS_W,
+  h: Y_METHODS + BH - Y_COMMS, kind: "tech", planned: true, vertical: true,
+  text: "Planned: every layer of Lore reports traces, metrics and logs through OpenTelemetry into one Collector in your environment, which sends them on. Only metadata leaves; prompt and reply text stays in the lake. Communication: API requests, response times, sign-in failures, guardrail checks allowed or blocked. Engine: each job and model call, with model, route, tokens, timing, saved replies reused and errors. Storage: writes, sizes, index rebuilds. Collection: each pull, records found, links not followed, failures by source.",
+  eg: "E.g., Splunk Observability Cloud, through the Splunk Distribution of the OpenTelemetry Collector." };
+
 const LABELS: MapBox[] = [
   { id: "users", label: "Users", x: LEFT, y: Y_USERS + 6, w: LW, h: USERS_H - 12, kind: "label",
     text: "Who uses Lore: people, AI agents and other tools. Each reaches it through the communication layer below." },
   { id: "communication", label: "Communication", x: LEFT, y: Y_COMMS, w: LW, h: Y_ACCESS + ACCESS_H - Y_COMMS, kind: "label",
     text: "How people, AI agents and other tools reach the Lore engine, and how Lore tells them when something needs them. Every request passes through access control." },
   { id: "engine", label: "Lore engine", x: LEFT, y: Y_ENGINE, w: LW, h: ENGINE_H, kind: "label",
-    text: "Lore's own software, running in your environment. It reads from the Machine Data Lake, does each step's work, and writes what it makes back to the lake." },
+    text: "Lore's own software, running in your environment: what it does above, what it runs on below. It reads from the Machine Data Lake, does each step's work, and writes what it makes back to the lake." },
   { id: "sources", label: "Incident\nsources", x: LEFT, y: Y_SOURCES + 6, w: LW, h: H - 12, kind: "label",
     text: "Where incidents leave their records. Lore only reads from them, and changes nothing." },
   { id: "storage", label: "Storage", x: LEFT, y: Y_STORE, w: LW, h: STORE_H, kind: "label",
@@ -175,9 +197,8 @@ const LABELS: MapBox[] = [
     text: "How records get from your tools into the Machine Data Lake: the integration methods below, and the three collection steps above them. Read-only throughout: nothing goes back to the tools." },
 ];
 
-const BOXES = [...LABELS, ...USERS, ...COMMS, ...ENGINE, ...HOLDS, ...STORES, ...STEPS, ...METHODS, ...SOURCES];
+const BOXES = [...LABELS, ...USERS, ...COMMS, ...ENGINE, OBSERVABILITY, ...HOLDS, ...STORES, ...STEPS, ...METHODS, ...SOURCES];
 
-const BANDS = [{ x: START, y: Y_ENGINE, w: FULL, h: ENGINE_H, plain: true }];
 
 // The key: technology is drawn dark; what it does is drawn light, above it.
 const LEGEND = [
@@ -213,7 +234,7 @@ export default function ArchitectureScreen() {
       intro="What Lore is built from, where your data lives, and how the pieces work together.">
     <div className="hiw">
       <BoxMap title="Lore's architecture" width={WIDTH} height={HEIGHT} boxes={BOXES} arrows={ARROWS}
-        bands={BANDS} legend={LEGEND} />
+        legend={LEGEND} />
     </div>
     </WithLearnMore>
   );

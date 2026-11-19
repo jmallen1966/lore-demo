@@ -11,6 +11,7 @@ export type MapBox = {
   kind?: "outside" | "lake" | "future" | "people" | "label" | "tech";
   text: string; eg?: string;
   planned?: boolean;                                   // a technology box not built yet: drawn dashed
+  vertical?: boolean;                                  // a tall, narrow box: its name reads sideways
 };
 
 export function BoxMap({ title, width, height, boxes, arrows, boundary, bands = [], rules = [], captions = [], legend = [] }: {
@@ -65,7 +66,8 @@ export function BoxMap({ title, width, height, boxes, arrows, boundary, bands = 
               aria-expanded={open === x.id} aria-label={x.label.replace("\n", " ")} onClick={() => toggle(x.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(x.id); } }}>
               <rect x={x.x} y={x.y} width={x.w} height={x.h} rx={8} />
-              <text x={x.x + x.w / 2} y={x.y + x.h / 2 + 5 - (x.label.split("\n").length - 1) * 9} textAnchor="middle">
+              <text x={x.x + x.w / 2} y={x.y + x.h / 2 + 5 - (x.label.split("\n").length - 1) * 9} textAnchor="middle"
+                transform={x.vertical ? `rotate(-90 ${x.x + x.w / 2} ${x.y + x.h / 2})` : undefined}>
                 {x.label.split("\n").map((l, i) => <tspan key={i} x={x.x + x.w / 2} dy={i ? 18 : 0}>{l}</tspan>)}
               </text>
             </g>
