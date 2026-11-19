@@ -1,5 +1,6 @@
-"""The incident types page: groups of incidents that started alike at a chosen likeness, their summaries, and the
-groups saved for the next steps."""
+"""Finding a group, on the Virtual runbook tab: groups of incidents that started alike at a chosen likeness, their
+summaries, the saved groups each overlaps, and rebuilding the graph index. Saving a group is the runbook flow's
+(routes_runbook)."""
 from __future__ import annotations
 
 import json
@@ -45,6 +46,9 @@ def types_get(threshold: float | None = None) -> dict:
     for x in groups:   # a group saved earlier carries its id and what it was summarized with
         x["id"] = incident_types.group_id(x["members"])
         x["saved"] = {k: by_id[x["id"]].get(k) for k in ("name", "folder", "selected", "chosen_at", "threshold")} if x["id"] in by_id else None
+        # Saved groups that share incidents with this one, which it can be added into instead of saved as new.
+        x["overlaps"] = [{"id": s["id"], "label": s["label"], "shared": len(set(s["members"]) & set(x["members"]))}
+                         for s in saved if s["id"] != x["id"] and set(s["members"]) & set(x["members"])]
     return {"threshold": t, "groups": groups, "saved": len(saved), "graph": g, "incidents": _incidents()}
 
 
@@ -61,26 +65,6 @@ def types_summaries(body: At) -> dict:
         return {"threshold": body.threshold, "groups": incident_types.groups(body.threshold, with_summaries=True)}
     except Exception as e:
         raise HTTPException(503, f"Could not summarize: {type(e).__name__}: {e}"[:300])
-
-
-class Choose(BaseModel):
-    threshold: float
-    members: list[str]
-    selected: list[str] | None = None
-
-
-@app.post("/api/types/choose", dependencies=[Depends(require_passcode)])
-def types_choose(body: Choose) -> dict:
-    try:
-        rec = incident_types.choose(body.threshold, body.members, body.selected)
-    except ValueError as e:
-        raise HTTPException(409, str(e))
-    except Exception as e:
-        raise HTTPException(503, f"Could not save the group: {type(e).__name__}: {e}"[:300])
-    if gateway.cap_status()["reached"]:
-        raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
-    from .routes_summarize import start
-    return {**rec, **start(rec)}
 
 
 @app.post("/api/types/rebuild-index", dependencies=[Depends(require_passcode)])

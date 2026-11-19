@@ -95,6 +95,11 @@ def summary(number: str) -> dict | None:
     return json.loads(body) if body else None
 
 
+def stamp_of(number: str) -> str:
+    """What an incident's summary is compared on: its records, the prompt and the model."""
+    return _hash(records(number), prompt("incident"), model())
+
+
 def summarize_incident(number: str) -> dict:
     """The incident's summary, redone only when its records, the prompt or the model change."""
     recs = records(number)
@@ -186,19 +191,36 @@ def run(group: dict, progress=None) -> dict:
         return {"text": text, "batches": batches}
 
     def store(state: dict) -> dict:
-        sums = state["sums"]
-        name, taken = f"brief-{stamp_now()}", set(brief_names(group["id"]))
-        name = next(n for n in [name] + [f"{name}-{i}" for i in range(2, 100)] if n not in taken)
-        rec = {"id": name, "group": group["id"], "label": group.get("label"), "incidents": numbers,
-               "brief": state["text"], "batches": state["batches"], "model": brief_model(), "summary_model": model(),
-               "prompts": {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")},
-               "summaries": {s["incident"]: s["stamp"] for s in sums},
-               "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        lake.put(incident_types.key(group["id"], f"{BRIEFS}{name}.json"), json.dumps(rec, indent=1) + "\n")
-        return {"name": name}
+        return {"name": store_brief(group, state["sums"], state["text"], state["batches"])["id"]}
 
     out = framework.run("summarize", [("summaries", summaries), ("brief", write), ("store", store)], {},
                         **{"lore.group": group["id"], "lore.incidents": len(numbers)})
     sums = out["sums"]
     return {"brief": out["name"], "summarized": [s["incident"] for s in sums if not s.get("reused")],
             "reused": [s["incident"] for s in sums if s.get("reused")], "batches": out["batches"]}
+
+
+def _prompts() -> dict:
+    return {k: _hash(prompt(k)) for k in ("incident", "brief", "merge")}
+
+
+def store_brief(group: dict, sums: list[dict], text: str, batches: int) -> dict:
+    """Store a brief in the group's folder as brief-<time>.json, with what it was written from."""
+    name, taken = f"brief-{stamp_now()}", set(brief_names(group["id"]))
+    name = next(n for n in [name] + [f"{name}-{i}" for i in range(2, 100)] if n not in taken)
+    rec = {"id": name, "group": group["id"], "label": group.get("label"), "incidents": [s["incident"] for s in sums],
+           "brief": text, "batches": batches, "model": brief_model(), "summary_model": model(), "prompts": _prompts(),
+           "summaries": {s["incident"]: s["stamp"] for s in sums},
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(incident_types.key(group["id"], f"{BRIEFS}{name}.json"), json.dumps(rec, indent=1) + "\n")
+    return rec
+
+
+def current_brief(group: dict, stamps: dict[str, str]) -> dict | None:
+    """The group's newest brief, when it was written from exactly these incidents and their summaries (by stamp),
+    with today's prompts and models: writing it again would read the same, so it is used as it is."""
+    b = brief(group["id"])
+    if b and b["incidents"] == group["selected"] and b.get("summaries") == stamps and b.get("prompts") == _prompts() \
+            and b.get("model") == brief_model() and b.get("summary_model") == model():
+        return b
+    return None

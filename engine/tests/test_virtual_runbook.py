@@ -110,3 +110,37 @@ def test_each_part_has_its_own_model(monkeypatch):
     assert (gates.model(), procedure.model(), audit.model()) == ("claude-opus-5-5",) * 3
     monkeypatch.setenv("LORE_AUDIT_MODEL", "model-b")
     assert audit.model() == "model-b"
+
+
+def test_the_flow_writes_everything_then_only_what_changed(group):
+    calls = group
+    r = virtual_runbook.update("G1")
+    assert r["brief_new"] and not r["up_to_date"] and r["build"].startswith("virtual-runbook-")
+    assert [k for k, _ in calls] == ["gates", "procedure", "audit"]
+    assert virtual_runbook.freshness("G1")["up_to_date"] is True
+    again = virtual_runbook.update("G1")                                          # nothing changed: nothing written
+    assert again["up_to_date"] and not again["brief_new"] and again["build"] == r["build"] and again["brief"] == r["brief"]
+    assert len(calls) == 3 and summarize.brief_names("G1") == [r["brief"]] and virtual_runbook.names("G1") == [r["build"]]
+    forced = virtual_runbook.update("G1", rebuild=True)                            # a new build, from the same brief
+    assert not forced["up_to_date"] and forced["build"] != r["build"] and forced["brief"] == r["brief"]
+    assert len(calls) == 6 and len(virtual_runbook.names("G1")) == 2
+
+
+def test_adding_an_incident_keeps_the_group_and_brings_the_runbook_up_to_date(group):
+    from lore.engine import incident_types
+    rec = json.loads(lake.get("groups/a-group-G1/group.json"))
+    rec.update(members=["INC0010001", "INC0010002"], folder="groups/a-group-G1/", threshold=0.5, links=[])
+    lake.put("groups/a-group-G1/group.json", json.dumps(rec))
+    first = virtual_runbook.update("G1")
+    ingest.pull("servicenow", "2026-06-01", ["INC0010003"])
+    grown = incident_types.add_to("G1", ["INC0010001", "INC0010002", "INC0010003"])
+    assert grown["id"] == "G1" and grown["folder"] == "groups/a-group-G1/" and grown["label"] == "A group"
+    assert grown["members"][-1] == "INC0010003" and grown["selected"] == ["INC0010001", "INC0010002", "INC0010003"]
+    f = virtual_runbook.freshness("G1")
+    assert f["up_to_date"] is False and "changed" in f["why"]
+    second = virtual_runbook.update("G1")
+    assert second["brief_new"] and second["build"] != first["build"]
+    assert summarize.brief("G1")["incidents"] == ["INC0010001", "INC0010002", "INC0010003"]
+    assert virtual_runbook.names("G1") == [second["build"], first["build"]]        # the earlier build is kept
+    with pytest.raises(ValueError):
+        incident_types.add_to("G1", [])

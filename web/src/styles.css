@@ -394,3 +394,20 @@ tr.dim td { color: var(--muted); }
 .trattrs { margin-top: 10px; }
 .trattrs th { text-transform: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: normal; width: 34%; }
 .trattrs td { word-break: break-word; }
+
+/* The Virtual runbook tab: the flow on top, the viewer below */
+.vrstage { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.vrh { font-family: var(--serif); font-weight: normal; font-size: 22px; margin: 0; }
+.vrprogress { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.vrprogress span { font-size: 12.5px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); }
+.vrprogress span.done { border-color: var(--accent); color: var(--accent); }
+.vrprogress span.now { background: var(--accent); border-color: var(--accent); color: #fff; }
+.vrdone { margin: 10px 0; padding: 6px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.vruptodate { font-weight: 600; color: var(--accent); }
+.vrnew td { background: #fbf7ff; }
+.vrnewtag { font-size: 11.5px; padding: 1px 7px; border: 1px solid var(--accent); border-radius: 10px; color: var(--accent); white-space: nowrap; }
+.vrparts { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--line); margin-top: 6px; }
+.vrparts button { border: 0; border-bottom: 2px solid transparent; background: none; padding: 7px 14px; font: inherit; cursor: pointer; color: var(--muted); }
+.vrparts button:hover { color: var(--ink); }
+.vrparts button.on { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
+.vrinc { padding: 6px 0; border-bottom: 1px solid var(--line); }

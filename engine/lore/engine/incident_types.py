@@ -149,7 +149,8 @@ def groups(threshold: float, with_summaries: bool = False) -> list[dict]:
 
 
 def group_id(members: list[str]) -> str:
-    """A group's id comes from its members: the same members are always the same group."""
+    """A new group's id, from the members it is first saved with. It is the group's for life: when its incidents
+    change later (add_to), its id, folder, label and history stay."""
     return _key(members)[:8]
 
 
@@ -239,23 +240,75 @@ def _reindex() -> dict:
     return {"groups": done}
 
 
-def choose(threshold: float, members: list[str], selected: list[str] | None = None) -> dict:
-    """Save the group a person chose, with the incidents ticked to summarize and its vector, in its own folder,
-    and mirror it in the graph."""
+def choose(threshold: float, members: list[str], selected: list[str] | None = None, into: str | None = None) -> dict:
+    """Save the group a person chose at a likeness, with the incidents ticked for its runbook and its vector, in its
+    own folder, and mirror it in the graph. `into` names a saved group to add them to instead; choosing a group that
+    is already saved adds to it too."""
     match = next((g for g in groups(threshold, with_summaries=True) if sorted(g["members"]) == sorted(members)), None)
     if match is None:
         raise ValueError("that group no longer exists at this likeness; regroup and choose again")
     picked = [m for m in match["members"] if m in set(selected if selected is not None else match["members"])]
     if not picked:
         raise ValueError("tick at least one incident to summarize")
-    gid = group_id(match["members"])
+    gid = into or group_id(match["members"])
+    if saved(gid):   # the same group chosen again takes its label afresh; a group added into keeps its own
+        return add_to(gid, picked, also=match["members"], threshold=threshold,
+                      label=None if into else (match["label"], match["sentence"]))
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    before = saved(gid) or {}
-    where = before.get("folder") or f"{GROUPS}{folder_name(gid, match['label'])}/"   # named once, never renamed
+    where = f"{GROUPS}{folder_name(gid, match['label'])}/"   # named once, never renamed
     rec = {"id": gid, "name": where[len(GROUPS):].rstrip("/"), "folder": where, "label": match["label"],
            "sentence": match["sentence"], "members": match["members"], "count": match["count"], "selected": picked,
            "threshold": threshold, "links": match["links"], "model": summary_model(),
-           "saved_at": before.get("saved_at", now), "chosen_at": now, "vector": centroid(match["members"])}
+           "saved_at": now, "chosen_at": now, "vector": centroid(match["members"])}
     lake.put(f"{where}group.json", json.dumps(rec, indent=1) + "\n")
     _mirror(rec)
     return rec
+
+
+def add_to(gid: str, selected: list[str], also: list[str] | tuple = (), label: tuple[str, str] | None = None,
+           threshold: float | None = None) -> dict:
+    """Change which incidents a saved group holds, keeping its id, folder, label and history. Its members gain any
+    incident in `selected` or `also` it lacks, and `selected` become the incidents its runbook is built from. Its
+    vector and its links in the graph are made again from its members; `label` gives it a new label and sentence."""
+    rec = saved(gid)
+    if rec is None:
+        raise ValueError(f"no saved group {gid}")
+    members = rec["members"] + [m for m in dict.fromkeys([*also, *selected]) if m not in rec["members"]]
+    picked = [m for m in members if m in set(selected)]
+    if not picked:
+        raise ValueError("tick at least one incident to summarize")
+    pairs = similarities()["pairs"]
+    if threshold is not None:
+        rec["threshold"] = threshold
+    t = rec.get("threshold", default_threshold())
+    if label:
+        rec.update(label=label[0], sentence=label[1])
+    rec.update(members=members, count=len(members), selected=picked,
+               chosen_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), vector=centroid(members),
+               links=[{"a": a, "b": b, "similarity": round(s, 3)} for (a, b), s in sorted(pairs.items())
+                      if a in members and b in members and s >= t])
+    lake.put(f"{rec['folder']}group.json", json.dumps(rec, indent=1) + "\n")
+    _mirror(rec)
+    return rec
+
+
+def suggestions(gid: str, threshold: float | None = None) -> list[dict]:
+    """Ingested incidents not yet in a saved group that started like it: each one's similarity to the group's
+    vector, at or above the likeness (the group's own, unless one is given), most alike first."""
+    from ..collection import ingest
+    rec = saved(gid)
+    centre = ((rec or {}).get("vector") or {}).get("values")
+    if not centre:
+        return []
+    t = threshold if threshold is not None else rec.get("threshold", default_threshold())
+    out = []
+    for row in ingest.ingested():
+        n = row["number"]
+        if n in rec["members"]:
+            continue
+        v = (json.loads(lake.get(ingest.key(n)) or "{}").get("vector") or {}).get("values")
+        if v and len(v) == len(centre):
+            s = sum(a * b for a, b in zip(v, centre))
+            if s >= t:
+                out.append({"number": n, "similarity": round(s, 3)})
+    return sorted(out, key=lambda x: -x["similarity"])

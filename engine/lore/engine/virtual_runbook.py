@@ -16,7 +16,9 @@ virtual-runbook.md: a header naming the brief, then three labelled sections, Pro
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 
+from ..observability import telemetry
 from . import audit, framework, gates, incident_types, procedure, summarize
 from ..storage import lake
 
@@ -105,11 +107,25 @@ def build(gid: str, brief_name: str | None = None, take: dict | None = None, pro
     if brief is None:
         raise ValueError("no such brief for this group; summarize it first" if brief_name is None and not
                          summarize.brief_names(gid) else f"no brief {brief_name} for this group")
-    taken_names = set(names(gid))
+    stamp, name = _new_name(gid)
+    framework.run("build-runbook", _steps(gid, group, take, progress, stamp, name), {"brief": brief},
+                  **{"lore.group": gid, "lore.brief": brief["id"]})
+    return summary(gid, name)
+
+
+def _new_name(gid: str) -> tuple[str, str]:
+    """A new build's time stamp and folder name, unique in the group."""
+    have = set(names(gid))
     stamp = summarize.stamp_now()
-    stamp = next(s for s in [stamp] + [f"{stamp}-{i}" for i in range(2, 100)]
-                 if f"virtual-runbook-{s}" not in taken_names)
-    name = f"virtual-runbook-{stamp}"
+    stamp = next(s for s in [stamp] + [f"{stamp}-{i}" for i in range(2, 100)] if f"virtual-runbook-{s}" not in have)
+    return stamp, f"virtual-runbook-{stamp}"
+
+
+def _steps(gid: str, group: dict, take: dict, progress, stamp: str, name: str) -> list:
+    """The steps that write a build into folder `name`, each reading the run's state: the brief it is built from
+    (`brief`), then the gates, the procedure and the audit, each written new or taken from the build `take` names
+    for it, then joining and storing them."""
+    taken_names = set(names(gid))
 
     def taken(part: str) -> dict | None:
         src = take.get(part)
@@ -122,23 +138,23 @@ def build(gid: str, brief_name: str | None = None, take: dict | None = None, pro
 
     def write_gates(state: dict) -> dict:
         g = taken("gates")
-        if g is not None and g["brief"] != brief["id"]:
-            raise ValueError(f"the gates in {take['gates']} were built from {g['brief']}, not {brief['id']}")
+        if g is not None and g["brief"] != state["brief"]["id"]:
+            raise ValueError(f"the gates in {take['gates']} were built from {g['brief']}, not {state['brief']['id']}")
         if g is None:
             if progress:
                 progress("extracting the gates")
-            g = gates.write(group, brief, f"gates-{stamp}")
+            g = gates.write(group, state["brief"], f"gates-{stamp}")
         return {"gates": g}
 
     def write_procedure(state: dict) -> dict:
         g = state["gates"]
         p = taken("procedure")
-        if p is not None and (p["brief"] != brief["id"] or p["gates"] != g["id"]):
+        if p is not None and (p["brief"] != state["brief"]["id"] or p["gates"] != g["id"]):
             raise ValueError(f"the procedure in {take['procedure']} was built from {p['gates']}, not {g['id']}")
         if p is None:
             if progress:
                 progress("writing the procedure")
-            p = procedure.write(group, brief, g, f"procedure-{stamp}", name)
+            p = procedure.write(group, state["brief"], g, f"procedure-{stamp}", name)
         return {"procedure": p}
 
     def write_audit(state: dict) -> dict:
@@ -149,21 +165,91 @@ def build(gid: str, brief_name: str | None = None, take: dict | None = None, pro
         if a is None:
             if progress:
                 progress("auditing the procedure")
-            a = audit.write(brief, g, p, f"audit-{stamp}")
+            a = audit.write(state["brief"], g, p, f"audit-{stamp}")
         return {"audit": a}
 
     def join(state: dict) -> dict:
         parts = {part: state[part] for part in PARTS}
         folder = _folder(gid, name)
-        lake.put(folder + "brief.json", json.dumps(brief, indent=1) + "\n")
+        lake.put(folder + "brief.json", json.dumps(state["brief"], indent=1) + "\n")
         for part in PARTS:
             lake.put(folder + f"{part}.json", json.dumps(parts[part], indent=1) + "\n")
-        lake.put(folder + "virtual-runbook.md", assemble(group, brief, parts, name))
+        lake.put(folder + "virtual-runbook.md", assemble(group, state["brief"], parts, name))
         return {}
 
-    framework.run("build-runbook", [("gates", write_gates), ("procedure", write_procedure), ("audit", write_audit),
-                                    ("join", join)], {}, **{"lore.group": gid, "lore.brief": brief["id"]})
-    return summary(gid, name)
+    return [("gates", write_gates), ("procedure", write_procedure), ("audit", write_audit), ("join", join)]
+
+
+
+def update(gid: str, rebuild: bool = False, progress=None) -> dict:
+    """Bring a saved group's virtual runbook up to date, as one run of the AI framework: summarize its incidents
+    (each redone only if its records changed), its brief (written again only if the summaries behind it changed),
+    then the gates, the procedure and the audit into a new build, joined. When the newest build is already from
+    that brief, nothing more is written, unless `rebuild` asks for a new build anyway."""
+    group = incident_types.saved(gid)
+    if group is None:
+        raise ValueError(f"no saved group {gid}")
+    numbers = group["selected"]
+    stamp, name = _new_name(gid)
+    done = {"n": 0}
+
+    def one(n: str) -> dict:
+        r = summarize.summarize_incident(n)
+        done["n"] += 1
+        if progress:
+            progress(f"summarizing incidents: {done['n']} of {len(numbers)}")
+        return r
+
+    def summaries(state: dict) -> dict:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            return {"sums": list(pool.map(telemetry.carry(one), numbers))}
+
+    def brief_step(state: dict) -> dict:
+        sums = state["sums"]
+        b = summarize.current_brief(group, {s["incident"]: s["stamp"] for s in sums})
+        new = b is None
+        if new:
+            if progress:
+                progress("writing the brief")
+            text, batches = summarize.write_brief(sums, progress)
+            b = summarize.store_brief(group, sums, text, batches)
+        have = names(gid)
+        latest = _get(gid, have[0], "brief") if have else None
+        up = bool(not rebuild and latest and latest.get("id") == b["id"])
+        return {"brief": b, "brief_new": new, "up_to_date": up, "current": have[0] if up else None}
+
+    def unless_up_to_date(fn):
+        return lambda state: None if state["up_to_date"] else fn(state)
+
+    parts = [(n, unless_up_to_date(fn)) for n, fn in _steps(gid, group, {}, progress, stamp, name)]
+    out = framework.run("build-virtual-runbook", [("summaries", summaries), ("brief", brief_step)] + parts, {},
+                        **{"lore.group": gid, "lore.incidents": len(numbers), "lore.rebuild": rebuild})
+    return {"group": gid, "brief": out["brief"]["id"], "brief_new": out["brief_new"], "up_to_date": out["up_to_date"],
+            "build": out["current"] if out["up_to_date"] else name,
+            "summarized": [s["incident"] for s in out["sums"] if not s.get("reused")]}
+
+
+def freshness(gid: str) -> dict:
+    """Whether the group's newest build is up to date with its incidents, and if not, why. No model is called."""
+    group = incident_types.saved(gid)
+    if group is None:
+        raise ValueError(f"no saved group {gid}")
+    stamps, stale = {}, []
+    for n in group["selected"]:
+        stamps[n] = summarize.stamp_of(n)
+        if (summarize.summary(n) or {}).get("stamp") != stamps[n]:
+            stale.append(n)
+    have = names(gid)
+    if not have:
+        return {"up_to_date": False, "why": "no virtual runbook yet"}
+    if stale:
+        return {"up_to_date": False, "why": f"{len(stale)} incident{'' if len(stale) == 1 else 's'} new or changed"}
+    b = summarize.current_brief(group, stamps)
+    if b is None:
+        return {"up_to_date": False, "why": "the incidents have changed since the last brief"}
+    if (_get(gid, have[0], "brief") or {}).get("id") != b["id"]:
+        return {"up_to_date": False, "why": "the newest build is older than the brief"}
+    return {"up_to_date": True, "why": f"built {have[0][len('virtual-runbook-'):]} from {b['id']}"}
 
 
 def groups() -> list[dict]:

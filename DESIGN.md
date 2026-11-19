@@ -144,21 +144,26 @@ works from the lake.
      appear at once, labelled from their most typical member, and each summary replaces that label when it
      arrives. Summaries are cached per set of members, so revisiting a likeness is instant and free.
    - **Selecting an entry shows the group's incidents below,** with their details.
-   - **This is the start of the Incident groups tab,** not a page of its own: finding the group is how
+   - **This is the first stage of the Virtual runbook tab,** not a page of its own: finding the group is how
      summarizing begins. The selected group's table has a checkbox per incident (all ticked by default,
      with select and deselect all) and a column showing whether each is summarized yet.
-   - **Moving the slider is exploring; only what is summarized is saved.** **Summarize selected**
+   - **Moving the slider is exploring; only what is built is saved.** **Build virtual runbook**
      saves the group in its own folder, `groups/<name>-<id>/group.json` (the group's members, label and
      sentence, the likeness used, the incidents selected, when, and its vector); then it summarizes any
-     selected incident still lacking a summary and writes the group's brief (step 3) into the same folder.
-     Saving the same group again updates its folder; any number of groups can be saved, each with its own
-     brief. **A group's folder is named in English plus its id,** for example
+     selected incident still lacking a summary and writes the group's brief (step 3) into the same folder,
+     then its virtual runbook, in one run (the virtual runbook, "On screen"). Saving the same group again
+     updates its folder; any number of groups can be saved, each with its own briefs and builds. **A group's folder is named in English plus its id,** for example
      `groups/database-connection-pool-exhaustion-708d1050/`: the English part is its label, lowercased and
-     hyphenated, for people browsing the lake; the id is 8 characters from a hash of its members, so the
-     same members are always the same group and two groups with the same label stay apart. The name is set
-     when the group is first saved and never renamed (a re-made label must not break links to its brief or,
-     later, its runbook); code finds a group by its id. Picking
-     a saved group in the dropdown shows its brief and ticks the incidents it was summarized with.
+     hyphenated, for people browsing the lake; the id is 8 characters from a hash of the members it is first
+     saved with, and it is the group's for life. The name is set when the group is first saved and never
+     renamed (a re-made label must not break links to its brief or its runbook); code finds a group by its id.
+   - **A saved group's incidents can change; the group stays.** Incidents can be added to a saved group (a
+     new one that started like it, or a group found by likeness that overlaps it, added into it) or left out,
+     and it keeps its id, folder, label and history: its members grow, the ticked ones are what its runbook
+     is built from, and its vector and graph links are made again (`incident_types.add_to`). Lore lists the
+     ingested incidents not yet in a saved group whose vector is at least its likeness from the group's
+     (`incident_types.suggestions`), marked new and unticked. Before 2026-11-19 a group's id came from its
+     members alone, so adding an incident made a different group.
    - **The group is vectorized: the centroid of its members.** The group's vector is the average of its
      members' trigger-signature vectors (normalized), so it sits in the same space as its incidents and a
      new incident can be compared with the group directly. It is built from how the incidents started,
@@ -172,7 +177,7 @@ works from the lake.
    brief is the prework for the runbook writer: everything it needs to write the procedure as practised,
    losing nothing. The headings and rules, and the three reviews they came from, are in
    `docs/review/summary-and-brief-proposal.md`.
-   - **Summarize selected writes the group's brief** from the selected incidents' summaries, so it takes
+   - **The flow writes the group's brief** from the selected incidents' summaries, so it takes
      about a minute whatever the group (up to batching).
    - **Code does plumbing only.** It hands each incident's records to the first pass, labelled by
      kind (monitoring, ticket, paging, chat, never a product name); hands the summaries to the second
@@ -182,8 +187,8 @@ works from the lake.
      not Opus, decided from a blind test of both on the same four incidents: Opus was slightly better in
      all four (Sonnet made a few errors, one an invention), but neither dropped a core procedure fact, and
      this stage runs once per incident, so its cost multiplies; to re-test at volume
-     (`docs/review/summary-model-test.md`). Summarize selected only
-     summarizes an incident that has no summary yet. Structured prose under twelve headings (records;
+     (`docs/review/summary-model-test.md`). The flow only
+     summarizes an incident whose summary is missing or out of date. Structured prose under twelve headings (records;
      how it started; who and what was affected; severity and communication; who responded; timing,
      conditions and context; what happened, in order, as one interleaved spine of checks, actions, waits,
      decisions and monitoring changes; decisions and why; what was needed, with commands quoted exactly and
@@ -413,9 +418,20 @@ Each prompt is that part's full specification.
   fit together (never fixes them), checks the procedure for incident identifiers (shown, never fixed), and
   joins the consolidated runbook. Model replies are cached on their input, so gates extracted again from
   an unchanged brief, prompt and model are the same reply.
-- **On screen: its own tab, Virtual runbook:** pick a saved group and one of its briefs, choose for each
-  part to write it new or take it from an earlier build that fits, **Build**, and read any build's
-  consolidated runbook, with the check. The brief on the Incident groups tab links to it.
+- **On screen: the Virtual runbook tab,** one flow on top and a viewer below.
+  - **The flow:** choose a group, either found by likeness (new, or added into a saved group it overlaps) or a
+    saved one with the incidents that could join it, tick its incidents, and one button, **Build** or
+    **Update virtual runbook**, runs the whole chain as one run of the AI framework,
+    `build-virtual-runbook` (`virtual_runbook.update`): the incident summaries, the brief, the gates, the
+    procedure and the audit, joined into a new build. It writes again only what changed: a summary when its
+    records changed, the brief when the summaries behind it changed (`summarize.current_brief`), and a new
+    build only when the newest is not from that brief. When nothing has changed the button reads **Up to
+    date** (`virtual_runbook.freshness`, no model call), with **Rebuild anyway** for a new build from the same
+    brief. A progress line follows the steps.
+  - **The viewer:** the group's builds, newest first, each by part: the incidents' summaries, the brief, the
+    guardrails (the gates), the playbook (the procedure, with the check), the audit, and the full runbook.
+  - `virtual_runbook.build`, which can take a part from an earlier build, stays for the engine; the tab no
+    longer offers it. (Incident groups was a tab of its own until 2026-11-19; `#/types` opens this tab.)
 
 ### The bar for a rule
 

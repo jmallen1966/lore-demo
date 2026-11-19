@@ -2,28 +2,28 @@ import { useEffect, useRef, useState } from "react";
 import { get, post } from "../api";
 import { ErrorNote } from "../components";
 
-// Incident types (DESIGN.md, "Ingest", 2): a likeness slider groups incidents that started alike; a dropdown of the
-// groups, each labelled with a summarized trigger statement; the chosen group's incidents below. Only the group a
-// person chooses is saved.
+// Finding a group (DESIGN.md, "Ingest", 2), on the Virtual runbook tab: a likeness slider groups incidents that
+// started alike; a dropdown of the groups, each labelled with a summarized trigger statement; the chosen group's
+// incidents below, ticked. Only the group a person builds is saved: Build virtual runbook hands it to the tab's one
+// flow (`onBuild`), as a new group or added into a saved group it overlaps. A group already saved is opened instead
+// (`onOpen`), where it is updated.
 
 type Link = { a: string; b: string; similarity: number };
 type Group = { key: string; members: string[]; count: number; typical: string; scores: Record<string, number | null>;
   label: string; sentence: string; summarized: boolean;
   links: Link[]; closest: number | null;
-  id: string; saved: { name: string; folder: string; selected: string[]; chosen_at: string; threshold: number } | null };
+  id: string; saved: { name: string; folder: string; selected: string[]; chosen_at: string; threshold: number } | null;
+  overlaps: { id: string; label: string; shared: number }[] };
 type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; signature: string | null;
   summarized: boolean;
   folder: string };
 type Data = { threshold: number; groups: Group[]; saved: number; incidents: Record<string, Inc>;
   graph: { reachable: boolean; indexed?: number; error?: string; name: string } };
 
-const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
+export const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
-type Brief = { group: string; label: string | null; incidents: string[]; brief: string; batches: number; model: string;
+export type Brief = { group: string; label: string | null; incidents: string[]; brief: string; batches: number; model: string;
   made_at: string; id: string };
-type SumJob = { running: boolean; group: string | null; stage: string | null; error: string | null;
-  result: { summarized: string[]; reused: string[]; batches: number } | null };
-
 // A small Markdown reader for summaries, briefs and runbooks: headings (a level-1 heading is a section of its own),
 // bullet lists, bold, code, fenced blocks shown as written, paragraphs, keeping each line's indentation.
 function inline(t: string) {
@@ -62,7 +62,12 @@ export function Md({ text }: { text: string }) {
   return <div className="md">{out}</div>;
 }
 
-export default function TypesScreen() {
+// What starting the runbook flow from a found group sends: the group as found, the ticked incidents, and a saved
+// group to add them into, if any.
+export type FoundGroup = { threshold: number; members: string[]; selected: string[]; into?: string };
+
+export function FindGroup({ running, onBuild, onOpen }: { running: boolean; onBuild: (g: FoundGroup) => void;
+  onOpen: (id: string) => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [threshold, setThreshold] = useState<number | null>(null);
   const [selected, setSelected] = useState<string>("");
@@ -70,30 +75,8 @@ export default function TypesScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const [note, setNote] = useState<string | null>(null);
-  const [sum, setSum] = useState<{ job: SumJob; brief: Brief | null } | null>(null);
+  const [into, setInto] = useState("");
   const [open, setOpen] = useState<Record<string, string | null>>({});
-  // The brief shown is the selected group's own, read from its folder.
-  const gid = useRef("");
-  const loadSum = async () => {
-    const id = gid.current;
-    try {
-      const r = await get<{ job: SumJob; brief: Brief | null }>(`/api/summarize${id ? `?group=${id}` : ""}`);
-      if (id === gid.current) setSum(r);
-    } catch (e) { setErr(e); }
-  };
-  useEffect(() => { loadSum(); }, []);
-  useEffect(() => {
-    if (!sum?.job.running) return;
-    const t = setInterval(async () => { await loadSum(); }, 2000);
-    return () => clearInterval(t);
-  }, [sum?.job.running]);
-  const prevRunning = useRef(false);
-  useEffect(() => {   // when a run finishes, refresh the Summary column
-    if (prevRunning.current && sum && !sum.job.running && data) load(data.threshold);
-    prevRunning.current = !!sum?.job.running;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sum?.job.running]);
   const toggleSummary = async (m: string) => {
     if (m in open) { const o = { ...open }; delete o[m]; setOpen(o); return; }
     try { const r = await get<{ summary: string }>(`/api/summarize/incident/${m}`); setOpen({ ...open, [m]: r.summary }); }
@@ -129,13 +112,11 @@ export default function TypesScreen() {
   useEffect(() => {
     if (data && selected && !data.groups.find((g) => g.key === selected)) setSelected("");
   }, [data, selected]);
-  // Picking a group ticks all its incidents, or those it was last summarized with if it was saved, and shows its brief.
+  // Picking a group ticks all its incidents; one that overlaps a saved group is added into it unless asked otherwise.
   useEffect(() => {
     const grp = data?.groups.find((g) => g.key === selected);
-    setTicked(new Set(grp ? (grp.saved?.selected ?? grp.members) : []));
-    setNote(null);
-    gid.current = grp?.id || "";
-    loadSum();
+    setTicked(new Set(grp ? grp.members : []));
+    setInto(grp?.overlaps?.[0]?.id || "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
   const tick = (m: string) => setTicked((p) => { const q = new Set(p); if (q.has(m)) q.delete(m); else q.add(m); return q; });
@@ -143,21 +124,6 @@ export default function TypesScreen() {
   const group = data?.groups.find((g) => g.key === selected);
   const g = data?.graph;
   const total = Object.keys(data?.incidents || {}).length;
-  const mine = !!(group && sum?.job.group === group.id);   // the summary run is this group's
-
-  const choose = async () => {
-    if (!group || !data) return;
-    setErr(null); setBusy("choose");
-    try {
-      const r = await post<{ started?: boolean; running?: boolean }>("/api/types/choose", { threshold: data.threshold,
-        members: group.members, selected: group.members.filter((m) => ticked.has(m)) });
-      setNote(r.running ? "A summary run is already going; wait for it to finish." : null);
-      await loadSum();
-      await load(data.threshold);
-    }
-    catch (e) { setErr(e); }
-    setBusy(null);
-  };
   const rebuild = async () => {
     setErr(null); setBusy("rebuild");
     try { await post("/api/types/rebuild-index"); await load(threshold); } catch (e) { setErr(e); }
@@ -166,10 +132,6 @@ export default function TypesScreen() {
 
   return (
     <>
-      <h1>Incident groups</h1>
-      <p className="lede compact">Find a group of incidents that started the same way, an <strong>incident type</strong>, then
-        choose which of them to summarize. Lore compares how each incident began; slide to make the groups broader or tighter.
-        Small differences, like another alert or another server, stay inside a group rather than splitting it.</p>
       <ErrorNote error={err} />
 
       <div className="graphbox compactbox">
@@ -193,7 +155,6 @@ export default function TypesScreen() {
         </div>
       </div>
 
-      <h3>Incident types</h3>
       {!data ? <p className="muted">Loading…</p> : data.groups.length === 0 ? <p className="muted">No incidents in the graph index yet. Ingest some first.</p> : <>
         <div className="controls">
           <select className="groupsel" value={selected} onChange={(e) => setSelected(e.target.value)}>
@@ -211,16 +172,23 @@ export default function TypesScreen() {
                   <span>{ticked.size} of {group.count} incident{group.count === 1 ? "" : "s"} selected</span>
                   <button className="btn small" disabled={ticked.size === group.count} onClick={() => setTicked(new Set(group.members))}>Select all</button>
                   <button className="btn small" disabled={!ticked.size} onClick={() => setTicked(new Set())}>Deselect all</button>
-                  <button className="btn primary" disabled={!!busy || !group.summarized || !ticked.size || !!sum?.job.running} onClick={choose}
-                    title={group.summarized ? "Save the group and the ticked incidents, then summarize them" : "Waiting for the group's summary"}>
-                    {busy === "choose" ? "Saving…" : `Summarize selected (${ticked.size})`}</button>
-                  {group.saved && <span className="chosen">Saved {when(group.saved.chosen_at)} as{" "}
-                    <a href={`#/lake?prefix=${encodeURIComponent(group.saved.folder)}`} title="Open the group's folder in the Machine Data Lake">
-                      {group.saved.name}</a></span>}
-                  {note && <span className="muted">{note}</span>}
-                  {mine && sum?.job.running && <span className="notice inline">{sum.job.stage}…</span>}
-                  {!mine && sum?.job.running && <span className="muted">another group is being summarized</span>}
-                  {mine && sum?.job.error && <span className="warn">{sum.job.error}</span>}
+                  {group.saved ? <>
+                    <span className="chosen">Saved as{" "}
+                      <a href={`#/lake?prefix=${encodeURIComponent(group.saved.folder)}`} title="Open the group's folder in the Machine Data Lake">
+                        {group.saved.name}</a></span>
+                    <button className="btn primary" onClick={() => onOpen(group.id)}>Open this group</button>
+                  </> : <>
+                    {group.overlaps.length > 0 && <select value={into} onChange={(e) => setInto(e.target.value)}>
+                      {group.overlaps.map((o) => <option key={o.id} value={o.id}>Add to {o.label} ({o.shared} shared)</option>)}
+                      <option value="">Save as a new group</option>
+                    </select>}
+                    <button className="btn primary" disabled={running || !group.summarized || !ticked.size}
+                      onClick={() => data && onBuild({ threshold: data.threshold, members: group.members,
+                        selected: group.members.filter((m) => ticked.has(m)), into: into || undefined })}
+                      title={group.summarized ? "Save the group, then write its summaries, brief, guardrails, playbook and audit" : "Waiting for the group's label"}>
+                      {into ? `Add and update its runbook (${ticked.size})` : `Build virtual runbook (${ticked.size})`}</button>
+                    {running && <span className="muted">a build is running</span>}
+                  </>}
                 </div>
               </th></tr>
               <tr><th></th><th>Ticket</th><th>Opened</th><th>Short description</th><th>How it started</th>
@@ -248,14 +216,6 @@ export default function TypesScreen() {
               return m in open ? [row, <tr key={m + "-sum"} className="sumrow"><td></td><td colSpan={6}><Md text={open[m] || ""} /></td></tr>] : [row];
             })}</tbody>
           </table>
-          {sum?.brief && <div className="brief">
-            <h3>Brief for the runbook writer</h3>
-            <div className="muted">{sum.brief.label} · {sum.brief.incidents.length} incident{sum.brief.incidents.length === 1 ? "" : "s"}
-              ({sum.brief.incidents.join(", ")}) · written {when(sum.brief.made_at)} by {sum.brief.model}
-              {sum.brief.batches > 1 && <> in {sum.brief.batches} batches, merged</>} · {sum.brief.id}</div>
-            <div><a href={`#/runbook?group=${encodeURIComponent(sum.brief.group)}`}>Build the virtual runbook →</a></div>
-            <Md text={sum.brief.brief} />
-          </div>}
         </>}
       </>}
     </>
