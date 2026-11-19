@@ -17,7 +17,8 @@ type Row = { id: string; name: string; label: string; sentence: string | null; c
 type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; folder: string };
 type Catalogue = { types: Row[]; unplaced: string[]; likeness: number; incidents: number;
   graph: { reachable: boolean; indexed?: number; error?: string }; unplaced_details: Record<string, Inc> };
-type Proposal = { members: string[]; count: number; typical: string; scores: Record<string, number> };
+type Proposal = { members: string[]; count: number; typical: string; scores: Record<string, number>;
+  is?: { id: string; label: string } | null; overlaps?: { id: string; label: string; shared: number }[] };
 type Found = { likeness: number; proposals: Proposal[]; alone?: string[]; of?: string; incidents: Record<string, Inc> };
 type Fresh = { up_to_date: boolean; why: string };
 type Job = { running: boolean; group: string | null; stage: string | null; error: string | null;
@@ -56,8 +57,9 @@ function Likeness({ value, onChange }: { value: number; onChange: (v: number) =>
 }
 
 // Proposed types, each accepted by a person: its size, its most typical incident's statement and its incidents.
-function Proposals({ found, onAccept, busy }: { found: Found; onAccept: (p: Proposal) => void; busy: boolean }) {
-  if (!found.proposals.length) return <p className="muted">No new types at this likeness.</p>;
+function Proposals({ found, onAccept, onOpen, busy }: { found: Found; onAccept: (p: Proposal) => void;
+  onOpen?: (id: string) => void; busy: boolean }) {
+  if (!found.proposals.length) return <p className="muted">No groups at this likeness.</p>;
   return (
     <table className="small grouptable">
       <thead><tr><th className="num">Incidents</th><th>How the most typical one started</th><th>Incidents</th><th></th></tr></thead>
@@ -66,7 +68,10 @@ function Proposals({ found, onAccept, busy }: { found: Found; onAccept: (p: Prop
           <td className="num">{p.count}</td>
           <td className="stmt">{found.incidents[p.typical]?.statement || found.incidents[p.typical]?.short_description}</td>
           <td className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</td>
-          <td><button className="btn small" disabled={busy} onClick={() => onAccept(p)}>Accept</button></td>
+          <td>{p.is
+            ? <span className="vrmatch">This is <strong>{p.is.label}</strong>{onOpen && <> <button className="btn small" onClick={() => onOpen(p.is!.id)}>Open</button></>}</span>
+            : <>{p.overlaps && p.overlaps.length > 0 && <div className="muted">shares {p.overlaps.map((o) => `${o.shared} with ${o.label}`).join("; ")}</div>}
+              <button className="btn small" disabled={busy} onClick={() => onAccept(p)}>Accept as a type</button></>}</td>
         </tr>))}</tbody>
     </table>
   );
@@ -184,7 +189,6 @@ export default function VirtualRunbookScreen({ route }: { route: Route }) {
   const cat = useData<Catalogue>("/api/catalogue", [tick]);
   const [likeness, setLikeness] = useState<number | null>(null);
   const [found, setFound] = useState<Found | null>(null);
-  const [finding, setFinding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [run, setRun] = useState<RunbookData | null>(null);
@@ -198,6 +202,15 @@ export default function VirtualRunbookScreen({ route }: { route: Route }) {
   };
   useEffect(() => { cur.current = open; loadRun(); }, [open, tick]);
   useEffect(() => { if (cat.data && likeness === null) setLikeness(cat.data.likeness); }, [cat.data, likeness]);
+  // The slider is live: every incident is regrouped as it moves (code, no model call; nothing is saved).
+  useEffect(() => {
+    if (likeness === null) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      post<Found>("/api/catalogue/find", { likeness, everything: true }).then((f) => alive && setFound(f)).catch((e) => alive && setErr(e));
+    }, 200);
+    return () => { alive = false; clearTimeout(t); };
+  }, [likeness, tick]);
   const running = !!run?.job.running;
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -237,7 +250,6 @@ export default function VirtualRunbookScreen({ route }: { route: Route }) {
           <h2 className="vrh">Incident types</h2>
           {c && <span className="muted">{c.incidents} incidents · {c.types.length} type{c.types.length === 1 ? "" : "s"} ·{" "}
             {c.unplaced.length} not in a type</span>}
-          <button className="btn small" onClick={() => setFinding(!finding)}>{finding ? "Close" : "Find new types"}</button>
           <button className="btn small" disabled={!!busy} title="Add every incident to every type it is close enough to"
             onClick={() => act("place", async () => { await post("/api/catalogue/place"); refresh(); })}>
             {busy === "place" ? "Placing…" : "Place incidents"}</button>
@@ -247,22 +259,20 @@ export default function VirtualRunbookScreen({ route }: { route: Route }) {
           {c && !c.graph.reachable && <span className="warn">The graph database is unreachable: {c.graph.error}</span>}
         </div>
 
-        {finding && likeness !== null && <div className="vrfind">
+        {likeness !== null && <div className="vrfind">
           <div className="controls">
-            <span className="muted">Among the {c?.unplaced.length ?? 0} incidents no type holds:</span>
+            <strong>How your incidents group</strong>
             <Likeness value={likeness} onChange={setLikeness} />
-            <button className="btn small primary" disabled={!!busy}
-              onClick={() => act("find", async () => setFound(await post<Found>("/api/catalogue/find", { likeness })))}>
-              {busy === "find" ? "Finding…" : "Find"}</button>
+            {found && <span className="muted">{found.proposals.length} group{found.proposals.length === 1 ? "" : "s"}
+              {found.alone && found.alone.length > 0 && <> · {found.alone.length} on {found.alone.length === 1 ? "its" : "their"} own</>}</span>}
           </div>
           {found && <>
-            <Proposals found={found} busy={!!busy} onAccept={(p) => act("accept", async () => {
+            <Proposals found={found} busy={!!busy} onOpen={setOpen} onAccept={(p) => act("accept", async () => {
               const t = await post<{ id: string }>("/api/catalogue/accept", { members: p.members, likeness: found.likeness });
-              setFound({ ...found, proposals: found.proposals.filter((x) => x !== p) });
               setOpen(t.id); refresh();
             })} />
-            {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident, so possibly new types of
-              their own: {found.alone.join(", ")}.</p>}
+            {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident at this likeness:{" "}
+              {found.alone.join(", ")}.</p>}
           </>}
         </div>}
 

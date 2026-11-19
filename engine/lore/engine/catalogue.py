@@ -89,13 +89,21 @@ def unplaced() -> list[str]:
     return sorted(n for n in _vectors() if n not in held)
 
 
-def find(likeness: float | None = None) -> dict:
-    """Proposed types among the incidents no type holds yet, and those close to no other (possible new types)."""
+def find(likeness: float | None = None, everything: bool = False) -> dict:
+    """Proposed types among the incidents no type holds yet (or, with `everything`, among all of them, to see the
+    whole history regroup), and those close to no other (possible new types). Each proposal names the saved types it
+    matches exactly (`is`) or shares incidents with (`overlaps`). Nothing is saved."""
     t = likeness if likeness is not None else incident_types.default_threshold()
-    free = unplaced()
-    props = _cluster(_vectors(free), t)
+    pool = sorted(_vectors()) if everything else unplaced()
+    props = _cluster(_vectors(pool), t)
+    saved = types()
+    for p in props:
+        ms = set(p["members"])
+        p["is"] = next(({"id": s["id"], "label": s["label"]} for s in saved if set(s["members"]) == ms), None)
+        p["overlaps"] = [{"id": s["id"], "label": s["label"], "shared": len(ms & set(s["members"]))}
+                         for s in saved if ms & set(s["members"]) and set(s["members"]) != ms]
     in_props = {n for p in props for n in p["members"]}
-    return {"likeness": t, "proposals": props, "alone": [n for n in free if n not in in_props]}
+    return {"likeness": t, "proposals": props, "alone": [n for n in pool if n not in in_props], "everything": everything}
 
 
 def split(gid: str, likeness: float) -> dict:

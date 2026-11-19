@@ -87,3 +87,18 @@ def test_a_large_type_is_read_through_a_representative_set(lake_of, monkeypatch)
     assert len(got) == 4 and got == [n for n in names if n in got]          # in the order given
     assert "A09" in got                                                        # the most recent (also the most unusual)
     assert catalogue.representative(t["id"], names[:3], opened) == names[:3]  # a small type is read whole
+
+
+def test_regrouping_everything_names_the_types_it_matches(lake_of):
+    for n in ("A1", "A2"):
+        lake_of(n, unit(1, 0.05 * int(n[1])))
+    lake_of("B1", unit(0, 1, 0.1))
+    lake_of("B2", unit(0, 1, 0.05))
+    a = catalogue.accept(["A1", "A2"], 0.9)
+    assert [sorted(p["members"]) for p in catalogue.find(0.9)["proposals"]] == [["B1", "B2"]]   # only the free ones
+    every = catalogue.find(0.9, everything=True)["proposals"]
+    assert sorted(sorted(p["members"]) for p in every) == [["A1", "A2"], ["B1", "B2"]]
+    match = next(p for p in every if "A1" in p["members"])
+    assert match["is"] == {"id": a["id"], "label": a["label"]} and match["overlaps"] == []
+    broad = catalogue.find(0.0, everything=True)["proposals"]
+    assert broad[0]["count"] == 4 and broad[0]["is"] is None and broad[0]["overlaps"][0]["shared"] == 2

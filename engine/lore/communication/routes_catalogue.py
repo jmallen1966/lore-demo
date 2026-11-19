@@ -51,6 +51,7 @@ def catalogue_get() -> dict:
 
 class Likeness(BaseModel):
     likeness: float
+    everything: bool = False    # regroup all incidents, not only those no type holds
 
 
 def _with_details(found: dict) -> dict:
@@ -60,8 +61,8 @@ def _with_details(found: dict) -> dict:
 
 @app.post("/api/catalogue/find")
 def catalogue_find(body: Likeness) -> dict:
-    """Proposed types among the incidents no type holds (no model call; nothing is saved)."""
-    return _with_details(catalogue.find(body.likeness))
+    """Proposed types among the incidents no type holds, or all of them (no model call; nothing is saved)."""
+    return _with_details(catalogue.find(body.likeness, body.everything))
 
 
 @app.post("/api/catalogue/{gid}/split")
