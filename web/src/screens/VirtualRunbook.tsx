@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { get, post } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
+import { ArtefactViewer } from "./ArtefactViewer";
 import { when } from "./Md";
 
-// The Virtual runbook tab (#/runbook; #/types opens it too). At the top, the incident-type catalogue: every kind of
-// incident Lore has found, one row each, with its incidents, how many are new since its last build, its builds and
-// how many incidents it shares with other types. Lore finds new types among the incidents no type holds (code, no
-// model; a person accepts each), and places incidents in every type they are close to. Opening a type shows its
-// incidents; from there a person renames it, merges another type into it, splits it, and builds its virtual
-// runbook: one run that writes the summaries, the brief, the guardrails, the playbook and the audit, again only
-// where something changed. (The viewer for the builds is set aside while this is settled; it is in commit 1a91ef4.)
+// The Virtual runbook tab (#/runbook; #/types opens it too) is the grouping page: the live likeness slider regroups
+// every incident (code, no model; nothing is saved) into a table of groups, and a "Your runbooks" picker. Open, or
+// Build runbook for a group not yet a type (which makes it one), goes to the type's own page, #/runbook/<id>, where
+// its runbook is built (for now the type panel as it was: its incidents, Build, rename, merge and split) and viewed,
+// one artefact at a time (ArtefactViewer).
 
 type Row = { id: string; name: string; label: string; sentence: string | null; count: number; selected: number;
   new: number; builds: number; shared: number; likeness: number };
@@ -56,23 +55,30 @@ function Likeness({ value, onChange }: { value: number; onChange: (v: number) =>
   );
 }
 
-// Proposed types, each accepted by a person: its size, its most typical incident's statement and its incidents.
-function Proposals({ found, onAccept, onOpen, busy }: { found: Found; onAccept: (p: Proposal) => void;
-  onOpen?: (id: string) => void; busy: boolean }) {
+// Groups of incidents, as found at a likeness: each one's size, how its most typical incident started and its
+// incidents, and one action: Open a group that is already a type, or make it one (`acceptLabel`). A row can be chosen
+// (`onSelect`), to show its runbook below.
+function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = "Accept as a type", busy }: { found: Found;
+  onAccept: (p: Proposal) => void; onOpen?: (id: string) => void; onSelect?: (p: Proposal) => void; selected?: string;
+  acceptLabel?: string; busy: boolean }) {
   if (!found.proposals.length) return <p className="muted">No groups at this likeness.</p>;
   return (
-    <table className="small grouptable">
+    <table className="small grouptable trtable">
       <thead><tr><th className="num">Incidents</th><th>How the most typical one started</th><th>Incidents</th><th></th></tr></thead>
-      <tbody>{found.proposals.map((p) => (
-        <tr key={p.members.join()}>
-          <td className="num">{p.count}</td>
-          <td className="stmt">{found.incidents[p.typical]?.statement || found.incidents[p.typical]?.short_description}</td>
-          <td className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</td>
-          <td>{p.is
-            ? <span className="vrmatch">This is <strong>{p.is.label}</strong>{onOpen && <> <button className="btn small" onClick={() => onOpen(p.is!.id)}>Open</button></>}</span>
-            : <>{p.overlaps && p.overlaps.length > 0 && <div className="muted">shares {p.overlaps.map((o) => `${o.shared} with ${o.label}`).join("; ")}</div>}
-              <button className="btn small" disabled={busy} onClick={() => onAccept(p)}>Accept as a type</button></>}</td>
-        </tr>))}</tbody>
+      <tbody>{found.proposals.map((p) => {
+        const key = p.members.join();
+        return (
+          <tr key={key} className={onSelect ? "trpick" + (selected === key ? " on" : "") : ""} onClick={() => onSelect?.(p)}>
+            <td className="num">{p.count}</td>
+            <td className="stmt">{p.is && <div><strong>{p.is.label}</strong></div>}
+              {found.incidents[p.typical]?.statement || found.incidents[p.typical]?.short_description}</td>
+            <td className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</td>
+            <td onClick={(e) => e.stopPropagation()}>{p.is
+              ? (onOpen ? <button className="btn small" onClick={() => onOpen(p.is!.id)}>Open</button> : <span className="muted">a type</span>)
+              : <>{p.overlaps && p.overlaps.length > 0 && <div className="muted">shares {p.overlaps.map((o) => `${o.shared} with ${o.label}`).join("; ")}</div>}
+                <button className="btn small" disabled={busy} onClick={() => onAccept(p)}>{acceptLabel}</button></>}</td>
+          </tr>);
+      })}</tbody>
     </table>
   );
 }
@@ -183,24 +189,16 @@ function TypePanel({ gid, fresh, running, tick, onStart, onChanged }: { gid: str
   );
 }
 
-export default function VirtualRunbookScreen({ route }: { route: Route }) {
-  const [open, setOpen] = useState(route.params.get("group") || "");   // the type opened
-  const [tick, setTick] = useState(0);
-  const cat = useData<Catalogue>("/api/catalogue", [tick]);
+const go = (hash: string) => { window.location.hash = hash; };
+
+// The grouping tab: the live slider and the groups table, nothing else. Open, or Build runbook for a group that is
+// not a type yet, goes to the type's own page, where its runbook is built and viewed.
+function GroupingPage() {
+  const cat = useData<Catalogue>("/api/catalogue", []);
   const [likeness, setLikeness] = useState<number | null>(null);
   const [found, setFound] = useState<Found | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const [run, setRun] = useState<RunbookData | null>(null);
-  const cur = useRef(open);
-  const loadRun = async () => {
-    const id = cur.current;
-    try {
-      const d = await get<RunbookData>(`/api/runbook${id ? `?group=${encodeURIComponent(id)}` : ""}`);
-      if (id === cur.current) setRun(d);
-    } catch (e) { setErr(e); }
-  };
-  useEffect(() => { cur.current = open; loadRun(); }, [open, tick]);
   useEffect(() => { if (cat.data && likeness === null) setLikeness(cat.data.likeness); }, [cat.data, likeness]);
   // The slider is live: every incident is regrouped as it moves (code, no model call; nothing is saved).
   useEffect(() => {
@@ -210,7 +208,54 @@ export default function VirtualRunbookScreen({ route }: { route: Route }) {
       post<Found>("/api/catalogue/find", { likeness, everything: true }).then((f) => alive && setFound(f)).catch((e) => alive && setErr(e));
     }, 200);
     return () => { alive = false; clearTimeout(t); };
-  }, [likeness, tick]);
+  }, [likeness]);
+  const c = cat.data;
+  const build = async (p: Proposal) => {
+    setErr(null); setBusy(true);
+    try {
+      const t = await post<{ id: string }>("/api/catalogue/accept", { members: p.members, likeness: found!.likeness });
+      go(`#/runbook/${t.id}`);
+    } catch (e) { setErr(e); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <h1>Virtual runbook</h1>
+      <p className="lede compact">How your incidents group. Open a type to build or view its runbook, or build one for a new group.</p>
+      <ErrorNote error={err || cat.error} />
+      <section className="vrstage">
+        <div className="controls">
+          {likeness !== null && <Likeness value={likeness} onChange={setLikeness} />}
+          {found && <span className="muted">{found.proposals.length} group{found.proposals.length === 1 ? "" : "s"}
+            {found.alone && found.alone.length > 0 && <> · {found.alone.length} on {found.alone.length === 1 ? "its" : "their"} own</>}</span>}
+          {c && c.types.length > 0 && <select className="groupsel" value="" onChange={(e) => e.target.value && go(`#/runbook/${e.target.value}`)}>
+            <option value="">Your runbooks…</option>
+            {c.types.map((x) => <option key={x.id} value={x.id}>{x.label} ({x.count}){x.builds ? "" : " · no runbook yet"}</option>)}
+          </select>}
+        </div>
+        {found && <>
+          <Proposals found={found} busy={busy} onOpen={(id) => go(`#/runbook/${id}`)}
+            onAccept={build} acceptLabel="Build runbook" />
+          {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident at this likeness:{" "}
+            {found.alone.join(", ")}.</p>}
+        </>}
+      </section>
+    </>
+  );
+}
+
+// One type's own page: its incidents, Build, rename, merge and split (for now the type panel as it was), and its
+// runbook below, one artefact at a time.
+function TypePage({ gid }: { gid: string }) {
+  const [tick, setTick] = useState(0);
+  const cat = useData<Catalogue>("/api/catalogue", [tick]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const [run, setRun] = useState<RunbookData | null>(null);
+  const loadRun = async () => {
+    try { setRun(await get<RunbookData>(`/api/runbook?group=${encodeURIComponent(gid)}`)); } catch (e) { setErr(e); }
+  };
+  useEffect(() => { loadRun(); }, [gid, tick]);
   const running = !!run?.job.running;
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -219,11 +264,10 @@ export default function VirtualRunbookScreen({ route }: { route: Route }) {
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
-  useEffect(() => {   // when the build ends, refresh the catalogue and the type
+  useEffect(() => {   // when the build ends, refresh the type
     if (wasRunning.current && !running) setTick((t) => t + 1);
     wasRunning.current = running;
   }, [running]);
-
   const act = async (name: string, fn: () => Promise<unknown>) => {
     setErr(null); setBusy(name);
     try { await fn(); } catch (e) { setErr(e); }
@@ -236,63 +280,22 @@ export default function VirtualRunbookScreen({ route }: { route: Route }) {
   const refresh = () => setTick((t) => t + 1);
   const c = cat.data;
   const job = run?.job;
-  const mine = !!(job && (job.running || job.result || job.error) && job.group === open);
-
+  const mine = !!(job && (job.running || job.result || job.error) && job.group === gid);
+  const exists = c?.types.some((t) => t.id === gid);
   return (
     <>
-      <h1>Virtual runbook</h1>
-      <p className="lede compact">Every kind of incident Lore has found in your history. Open a type to review its incidents
-        and build its virtual runbook.</p>
+      <div className="controls">
+        <a href="#/runbook">← All groups</a>
+        <button className="btn small" disabled={!!busy} title="Add every incident to every type it is close enough to"
+          onClick={() => act("place", async () => { await post("/api/catalogue/place"); refresh(); })}>
+          {busy === "place" ? "Placing…" : "Place incidents"}</button>
+        <button className="btn small" disabled={!!busy || !c?.graph.reachable} title="Rewrite every incident and type in the graph from the Machine Data Lake"
+          onClick={() => act("index", async () => { await post("/api/catalogue/rebuild-index"); refresh(); })}>
+          {busy === "index" ? "Rebuilding…" : "Rebuild index"}</button>
+      </div>
       <ErrorNote error={err || cat.error} />
-
-      <section className="vrstage">
-        <div className="controls">
-          <h2 className="vrh">Incident types</h2>
-          {c && <span className="muted">{c.incidents} incidents · {c.types.length} type{c.types.length === 1 ? "" : "s"} ·{" "}
-            {c.unplaced.length} not in a type</span>}
-          <button className="btn small" disabled={!!busy} title="Add every incident to every type it is close enough to"
-            onClick={() => act("place", async () => { await post("/api/catalogue/place"); refresh(); })}>
-            {busy === "place" ? "Placing…" : "Place incidents"}</button>
-          <button className="btn small" disabled={!!busy || !c?.graph.reachable} title="Rewrite every incident and type in the graph from the Machine Data Lake"
-            onClick={() => act("index", async () => { await post("/api/catalogue/rebuild-index"); refresh(); })}>
-            {busy === "index" ? "Rebuilding…" : "Rebuild index"}</button>
-          {c && !c.graph.reachable && <span className="warn">The graph database is unreachable: {c.graph.error}</span>}
-        </div>
-
-        {likeness !== null && <div className="vrfind">
-          <div className="controls">
-            <strong>How your incidents group</strong>
-            <Likeness value={likeness} onChange={setLikeness} />
-            {found && <span className="muted">{found.proposals.length} group{found.proposals.length === 1 ? "" : "s"}
-              {found.alone && found.alone.length > 0 && <> · {found.alone.length} on {found.alone.length === 1 ? "its" : "their"} own</>}</span>}
-          </div>
-          {found && <>
-            <Proposals found={found} busy={!!busy} onOpen={setOpen} onAccept={(p) => act("accept", async () => {
-              const t = await post<{ id: string }>("/api/catalogue/accept", { members: p.members, likeness: found.likeness });
-              setOpen(t.id); refresh();
-            })} />
-            {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident at this likeness:{" "}
-              {found.alone.join(", ")}.</p>}
-          </>}
-        </div>}
-
-        {c && (c.types.length === 0 ? <p className="muted">No types yet. Find new types to start.</p> :
-          <table className="small trtable">
-            <thead><tr><th>Type</th><th className="num">Incidents</th><th className="num">New since last build</th>
-              <th>Runbook</th><th className="num" title="Incidents this type shares with other types">Shared</th></tr></thead>
-            <tbody>{c.types.map((t) => (
-              <tr key={t.id} className={"trpick" + (open === t.id ? " on" : "")} onClick={() => setOpen(open === t.id ? "" : t.id)}>
-                <td><strong>{t.label}</strong>{t.sentence && <div className="muted">{t.sentence}</div>}</td>
-                <td className="num">{t.count}</td>
-                <td className={"num" + (t.new ? " vrnewcount" : "")}>{t.new}</td>
-                <td>{t.builds ? `${t.builds} build${t.builds === 1 ? "" : "s"}` : <span className="muted">none yet</span>}</td>
-                <td className="num">{t.shared || ""}</td>
-              </tr>))}</tbody>
-          </table>)}
-      </section>
-
-      {open && c?.types.some((t) => t.id === open) && <section className="vrstage">
-        <TypePanel gid={open} fresh={run?.fresh || null} running={running} tick={tick} onStart={start} onChanged={refresh} />
+      {c && !exists ? <p className="muted">No such type (it may have been merged or split).</p> : <section className="vrstage">
+        <TypePanel gid={gid} fresh={run?.fresh || null} running={running} tick={tick} onStart={start} onChanged={refresh} />
         {mine && job && (job.running ? <Progress job={job} />
           : job.error ? <div className="warn">{job.error}</div>
           : job.result && <div className="vrdone">{job.result.up_to_date
@@ -300,6 +303,15 @@ export default function VirtualRunbookScreen({ route }: { route: Route }) {
             : <>Built {job.result.build}{job.result.brief_new ? ", with a new brief" : ", from the same brief"}
               {job.result.summarized.length > 0 && <>; {job.result.summarized.length} incident{job.result.summarized.length === 1 ? "" : "s"} summarized</>}.</>}</div>)}
       </section>}
+      {exists && <section className="vrstage">
+        <h2 className="vrh">The virtual runbook</h2>
+        <ArtefactViewer gid={gid} tick={tick} />
+      </section>}
     </>
   );
+}
+
+export default function VirtualRunbookScreen({ route }: { route: Route }) {
+  const gid = route.rest[0] || route.params.get("group") || "";
+  return gid ? <TypePage gid={gid} /> : <GroupingPage />;
 }
