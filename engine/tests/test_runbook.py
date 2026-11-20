@@ -42,3 +42,26 @@ def test_the_merge_keeps_each_incident_s_own_sequence_and_pools_the_rest_by_inci
                           {"incident": "INC2", "roles": ["a responder", "primary on-call / SRE"]}]
     assert "people" not in m and m["names_left"] == []                           # Sam is no one's name here
     assert [s["incident"] for s in m["signals"]] == ["INC1", "INC2"] and m["from"] == {"INC1": "s-INC1", "INC2": "s-INC2"}
+
+
+def test_the_base_is_genericized_into_the_group_s_runbook_and_checked(lake_with_replays, monkeypatch):
+    lake.put("groups/a-type-G1/group.json", json.dumps({"id": "G1", "label": "A type", "folder": "groups/a-type-G1/",
+                                                       "members": ["INC1", "INC2"], "selected": ["INC1", "INC2"],
+                                                       "base": {"incident": "INC2", "chosen_by": "Priya Raman, x"}}))
+    doc = {"starts_with": [{"signal": "an alert", "acts": [1]}],
+           "steps": [{"step": 1, "role": "primary on-call / SRE", "do": "Check it at 10:42", "reason": "", "acts": [1]}],
+           "forks": [], "guardrails": []}
+    tasks = []
+    monkeypatch.setattr(runbook, "_generic_call", lambda task: tasks.append(task) or doc)
+    r = runbook.build("G1")
+    assert "RULES FOR EVERY ARTEFACT" in tasks[0] and "THE ROLES:" in tasks[0]       # under rules.md, roles given
+    c = r["checks"]
+    assert c["steps"] == 1 and c["numbered"] and c["left_out"] == [2] and c["clock_times"] == ["10:42"]
+    assert c["names_left"] == [] and r["base"] == "INC2"
+    md = lake.get("groups/a-type-G1/runbook.md")
+    assert "| 1 | primary on-call / SRE | Check it at 10:42 |" in md
+    assert runbook.build("G1")["reused"] and len(tasks) == 1                          # unchanged: not redone
+    doc["steps"][0]["do"] = "Ask Mei"
+    monkeypatch.setattr(runbook, "_generic_call", lambda task: doc)
+    lake.delete("groups/a-type-G1/runbook.json")
+    assert runbook.build("G1")["checks"]["names_left"] == ["Mei"]                     # a name slipping through is caught

@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from ..collection import ingest
-from ..engine import catalogue, gateway, incident_types
+from ..engine import catalogue, gateway, incident_types, runbook
 from ..storage import graph, lake
 from .app import app, require_passcode
 
@@ -102,7 +102,23 @@ def catalogue_accept(body: Accept) -> dict:
         raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
     rec = _guard(lambda: catalogue.accept(body.members, body.likeness, body.split_from, body.base, body.chosen_by,
                                           body.selected))
+    if rec.get("base"):
+        runbook.start(rec["id"])                    # the base genericized into the group's first runbook
     return {k: v for k, v in rec.items() if k != "vector"}
+
+
+@app.get("/api/catalogue/{gid}/runbook")
+def catalogue_runbook(gid: str) -> dict:
+    """The group's runbook: being written, failed, or written (the human runbook and the checks)."""
+    return _guard(lambda: runbook.status(gid))
+
+
+@app.post("/api/catalogue/{gid}/runbook", dependencies=[Depends(require_passcode)])
+def catalogue_runbook_write(gid: str) -> dict:
+    """Write the group's runbook again (nothing is redone if its base and the prompts are unchanged)."""
+    if gateway.cap_status()["reached"]:
+        raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
+    return _guard(lambda: runbook.start(gid))
 
 
 class Rename(BaseModel):

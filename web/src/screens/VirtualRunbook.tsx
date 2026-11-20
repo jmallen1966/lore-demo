@@ -252,6 +252,43 @@ function NewCapturePage({ members, likeness }: { members: string[]; likeness: nu
   );
 }
 
+// The group's runbook (runbook.json, runbook.md): its base incident genericized when the group was saved. Shown while it
+// is being written, then as the human runbook, with what was left out of the base for a person to confirm.
+type RunbookStatus = { running: boolean; error: string | null; base: string | null; made_at: string | null; model: string | null;
+  checks: { steps: number; left_out: number[]; names_left: string[]; clock_times: string[] } | null; text: string | null };
+
+function GroupRunbook({ gid }: { gid: string }) {
+  const [st, setSt] = useState<RunbookStatus | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const load = async () => { try { setSt(await get<RunbookStatus>(`/api/catalogue/${encodeURIComponent(gid)}/runbook`)); } catch (e) { setErr(e); } };
+  useEffect(() => { load(); }, [gid]);
+  useEffect(() => {
+    if (!st?.running) return;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [st?.running]);
+  const again = async () => { setErr(null); try { setSt(await post<RunbookStatus>(`/api/catalogue/${encodeURIComponent(gid)}/runbook`)); } catch (e) { setErr(e); } };
+  if (!st) return <ErrorNote error={err} />;
+  return (
+    <section className="grouprunbook">
+      <h3>Runbook</h3>
+      <ErrorNote error={err} />
+      {st.running ? <p className="muted">Writing the runbook from the base incident… (a minute or two)</p>
+        : st.error ? <p className="warn">The runbook was not written: {st.error} <button className="btn small" onClick={again}>Write it again</button></p>
+        : !st.text ? <p className="muted">No runbook yet. <button className="btn small" onClick={again}>Write it from the base</button></p>
+        : <>
+          <p className="muted">From base incident {st.base}{st.made_at ? `, written ${when(st.made_at)}` : ""} by {st.model}
+            {st.checks && <> · {st.checks.steps} steps · {st.checks.left_out.length} acts of the base left out
+              {st.checks.names_left.length > 0 && <span className="warn"> · names left: {st.checks.names_left.join(", ")}</span>}</>}</p>
+          <Md text={st.text} />
+          {st.checks && st.checks.left_out.length > 0 && <p className="muted">Left out of the base (chatter and bookkeeping, to confirm):{" "}
+            {st.checks.left_out.map((n) => `#${n}`).join(", ")}</p>}
+        </>}
+    </section>
+  );
+}
+
 function CapturePage({ gid }: { gid: string }) {
   const [tick, setTick] = useState(0);
   const cat = useData<Catalogue>("/api/catalogue", [tick]);
@@ -333,6 +370,7 @@ function CapturePage({ gid }: { gid: string }) {
       </div>
       {g.sentence && <p className="groupsentence">{g.sentence}</p>}
       {g.base && <p className="muted">Base incident <strong>{g.base.incident}</strong>, chosen by {g.base.chosen_by} on {when(g.base.chosen_at).slice(0, 10)}</p>}
+      {g.base && <GroupRunbook gid={gid} />}
 
       {doing === "rename" && <div className="controls">
         <input className="vrname" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus />

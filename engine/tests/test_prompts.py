@@ -43,3 +43,10 @@ def test_the_interview_prompt_carries_no_words_from_the_test_incidents():
     text = interview.prompt()
     hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}" + ("" if w.islower() else r"\b"), text, re.I if w.islower() else 0)]
     assert hits == []
+
+
+def test_the_genericize_prompt_carries_no_words_from_the_test_incidents_or_products():
+    from lore.engine import runbook
+    text = runbook.GENERIC_PROMPT.read_text()
+    words = DEV_WORDS + ["ServiceNow", "PagerDuty", "Slack", "ITSI", "Splunk"]
+    assert [w for w in words if re.search(rf"\b{re.escape(w)}" + ("" if w.islower() else r"\b"), text, re.I if w.islower() else 0)] == []
