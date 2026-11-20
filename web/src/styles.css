@@ -459,23 +459,6 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .xptag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 2px; }
 .xpmark p, .xpmark pre { margin: 2px 0; }
 
-/* An incident record in plain words (IncidentRecord.tsx) */
-.ir { max-width: 900px; line-height: 1.5; }
-.irsec { margin: 14px 0; }
-.irsec h4 { margin: 0 0 4px; }
-.irsec ul { margin: 0; padding-left: 18px; }
-.irsec li { margin: 2px 0; }
-.irsrc { display: inline; }
-.irsrc summary { display: inline; cursor: pointer; list-style: none; color: var(--accent); font-size: 11px; }
-.irsrc summary::-webkit-details-marker { display: none; }
-.irsrc summary::after { content: "source"; }
-.irsrc[open] summary::after { content: "hide"; }
-.irsrc span { display: block; font-size: 12px; }
-.irgap { color: var(--muted); }
-.irmore { margin: 10px 0; }
-.irmore summary { cursor: pointer; font-weight: 600; }
-.irtable td { vertical-align: top; }
-
 /* Markdown tables (the incident render) */
 .mdtablewrap { overflow-x: auto; margin: 8px 0; }
 .mdtable { border-collapse: collapse; }

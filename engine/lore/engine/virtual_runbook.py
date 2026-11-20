@@ -19,7 +19,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 from ..observability import telemetry
-from . import audit, framework, gates, incident_types, procedure, summarize
+from . import audit, framework, gates, incident_types, procedure, source_extract, summarize
 from ..storage import lake
 
 BUILDS = "virtual-runbooks/"
@@ -182,8 +182,8 @@ def _steps(gid: str, group: dict, take: dict, progress, stamp: str, name: str) -
 
 
 def update(gid: str, rebuild: bool = False, progress=None) -> dict:
-    """Bring a saved group's virtual runbook up to date, as one run of the AI framework: summarize its incidents
-    (each redone only if its records changed), its brief (written again only if the summaries behind it changed),
+    """Bring a saved group's virtual runbook up to date, as one run of the AI framework: replay its incidents
+    (each redone only if its records changed), its brief (written again only if the replays behind it changed),
     then the gates, the procedure and the audit into a new build, joined. When the newest build is already from
     that brief, nothing more is written, unless `rebuild` asks for a new build anyway."""
     group = incident_types.saved(gid)
@@ -194,10 +194,10 @@ def update(gid: str, rebuild: bool = False, progress=None) -> dict:
     done = {"n": 0}
 
     def one(n: str) -> dict:
-        r = summarize.summarize_incident(n)
+        r = summarize.replay(n)
         done["n"] += 1
         if progress:
-            progress(f"summarizing incidents: {done['n']} of {len(numbers)}")
+            progress(f"replaying incidents: {done['n']} of {len(numbers)}")
         return r
 
     def summaries(state: dict) -> dict:
@@ -250,8 +250,8 @@ def freshness(gid: str) -> dict:
         raise ValueError(f"no saved group {gid}")
     stamps, stale = {}, []
     for n in _reading(gid, group["selected"]):
-        stamps[n] = summarize.stamp_of(n)
-        if (summarize.summary(n) or {}).get("stamp") != stamps[n]:
+        stamps[n] = source_extract.stamp_of(n)
+        if (source_extract.load(n, source_extract.REPLAY) or {}).get("stamp") != stamps[n]:
             stale.append(n)
     have = names(gid)
     if not have:

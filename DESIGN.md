@@ -83,7 +83,8 @@ works from the lake.
 | --- | --- | --- |
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
 | Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
-| Incident summary | `incidents/<number>/summary.json` | The first pass: a structured record of the incident, one JSON object with every fact cited (`record`, and as text in `summary`) |
+| Incident replay | `incidents/<number>/replay.json` | The machine's account of the incident: every act, numbered in time order, with every source's record of it; what the brief reads |
+| Incident summary | `incidents/<number>/summary.md` | What people read and correct: a short narrative, then the table of acts |
 | Incident groups | `groups/<name>-<id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `briefs/brief-<time>.json` (the second pass: the briefs, one file each, the newest being the latest); `virtual-runbooks/virtual-runbook-<time>/` (one folder per virtual runbook build: the brief it used, its three parts and the consolidated runbook). Later steps add theirs here (the comparison with the written runbook, the review) |
 
 1. **Pull, fingerprint, link and summarize, one step (code, and model calls per ticket).**
@@ -173,52 +174,38 @@ works from the lake.
      and a newly ingested incident can be matched to the saved groups (how a live incident will later find
      its virtual runbook; not built yet).
 
-3. **Summarize: an incident summary per incident, then one brief for the group (two model passes).** The
-   brief is the prework for the runbook writer: everything it needs to write the procedure as practised,
-   losing nothing. The headings and rules, and the three reviews they came from, are in
-   `docs/review/summary-and-brief-proposal.md`.
-   - **The flow writes the group's brief** from the selected incidents' summaries, so it takes
-     about a minute whatever the group (up to batching).
-   - **Code does plumbing only.** It hands each incident's records to the first pass, labelled by
-     kind (monitoring, ticket, paging, chat, never a product name); hands the summaries to the second
-     pass; splits a group too large to read at once into fixed-size batches in stored order; and stores
-     the results. No code-computed counts, order, timing, clustering or assembly.
-   - **First pass, per incident (Claude Sonnet 5.5; `LORE_SUMMARY_MODEL`), made at ingest** (step 1). Sonnet,
-     not Opus, decided from a blind test of both on the same four incidents: Opus was slightly better in
-     all four (Sonnet made a few errors, one an invention), but neither dropped a core procedure fact, and
-     this stage runs once per incident, so its cost multiplies; to re-test at volume
-     (`docs/review/summary-model-test.md`). The flow only
-     summarizes an incident whose summary is missing or out of date. Structured prose under twelve headings (records;
-     how it started; who and what was affected; severity and communication; who responded; timing,
-     conditions and context; what happened, in order, as one interleaved spine of checks, actions, waits,
-     decisions and monitoring changes; decisions and why; what was needed, with commands quoted exactly and
-     any written procedure a responder referred to; cause as stated; how it ended; anything else notable).
-     Every statement cites (record kind, time); reasons, roles and causes only as stated; inferences
-     labelled; values quoted exactly; "did not" kept apart from "not mentioned".
-   - **Second pass, per group (Claude Opus 5.5; `LORE_BRIEF_MODEL`):** Opus because, from the same Sonnet
-     incident summaries, a Sonnet brief dropped facts the summaries held (a responder's stated reason, a
-     pre-failover check) and an Opus brief carried them into the runbook; the brief is one call per group,
-     while the summaries, one per incident, stay on Sonnet. Prose under thirteen headings that mirror the first,
-     plus open questions for the interviews and a catch-all. **No averaging:** every distinct behaviour with
-     every incident that showed it, then the most common, naming the incidents; nothing no single incident
-     did; a behaviour seen once still appears. Citations (incident, record kind, time) and values carried
-     across exactly; incident lists never shortened. A group of one is not generalised. A large group is
-     collated in batches under the same headings and merged by union.
-   - **A responder's reference to a written procedure is noted,** as they said it, with its citation. The
-     model never reads the runbook itself in this step.
-   - **Extract each source, first (being tested; not wired in):** one model call per source of an incident
-     (`source_extract.py`, `prompts/summarize/source.md`, Sonnet, `LORE_SOURCE_MODEL`), each handed one record as
-     ingested with its kind and short label (monitoring `mon`, ticket `ticket`, paging `page`, chat `chat`), returning
-     a structured extract of what that source says. Kept as `incidents/<number>/extracts/<kind>.json` with code checks:
-     every citation uses the source's label, every envelope value cites a listed field path, and the events are
-     counted against the manifest's entries. A second pass will stitch the extracts into the incident summary.
-   - **The incident summary is a structured record** (`prompts/summarize/incident.md`): one JSON object in a fixed
-     shape, every fact cited to its source entry, gaps given as a value with a reason. It is stored parsed
-     (`record`, or null with the reason in `error`) and as text (`summary`, which the brief reads).
-   - **Stored in the lake:** each incident's `summary.json` in its folder (the summary, the model, the
-     prompt version, and a stamp of its records so it is redone only when they change); the brief in its
-     group's folder (`groups/<name>-<id>/briefs/brief-<time>.json`, one file per brief, the newest being
-     the latest), naming the incidents it covers and the summary stamps it was written from.
+3. **Replay each incident, then one brief for the group.** The replay is the machine's account of an incident,
+   built from its sources without losing anything; the brief, from the replays, is the prework for the runbook
+   writer. Made at ingest (step 1) and brought up to date by the flow (`source_extract.run`); each step is redone
+   only when what it reads has changed, so an up-to-date incident costs nothing.
+   - **Extract each source** (`prompts/summarize/source.md`, Sonnet, `LORE_SOURCE_MODEL`): one call per source, each
+     handed one record as ingested with its kind and short label (monitoring `mon`, ticket `ticket`, paging `page`,
+     chat `chat`), returning what that source says: its identifiers, envelope, people, signals, and every stream
+     entry as an event, word for word. Kept as `incidents/<number>/extracts/<kind>.json`. Code checks every citation
+     uses the source's label, every envelope value cites a listed field path, and the events match the entries.
+   - **Merge, in code:** every event and signal from every source in one time order (times compared as instants
+     across offsets; a tie goes monitoring, ticket, paging, chat, then the source's own order); people by exact
+     name; nothing removed as a duplicate. `extracts/merged.json`.
+   - **Group the records into acts** (`prompts/summarize/group.md`, Sonnet, `LORE_GROUP_MODEL`): which records from
+     different sources record the same act. The whole incident in one call; code gives each record a short id and
+     structured output holds the reply to the groups shape. Code checks every record is in exactly one group, and
+     warns of a group holding two records from one source. `extracts/groups.json`.
+   - **The replay, in code:** each group becomes one act, numbered in time order, carrying every record; an act's
+     time is its earliest record's, on the incident's own clock (the ticket's offset). `incidents/<number>/replay.json`.
+   - **The summary for people** (`prompts/summarize/render.md`, Sonnet, `LORE_RENDER_MODEL`): a table of the acts
+     (who, what, why and result only as a source states them, every citation) and a short narrative from the table
+     and the ticket's closing fields; code puts the narrative on top. `incidents/<number>/summary.md`. Code checks one
+     row per act in order, each row's citations belong to its act, and no words of absence. In the expert interview
+     it is what people read and correct; each row's number and citations point at one act in the replay.
+   - **Five model calls per incident** (four sources, the grouping and the render), all Sonnet.
+   - **The brief, per group (Claude Opus 5.5; `LORE_BRIEF_MODEL`)**, from the replays as compact JSON; a replay runs
+     to about 15,000 tokens, so a large group is briefed 8 at a time (`LORE_BRIEF_BATCH`) and the batch briefs are
+     merged by union. **No averaging:** every distinct behaviour with every incident that showed it; nothing no
+     single incident did; a behaviour seen once still appears. A group of one is not generalised. Kept in its
+     group's folder (`groups/<name>-<id>/briefs/brief-<time>.json`), naming the incidents and the replay stamps it
+     was written from.
+   - **A responder's reference to a written procedure is kept,** as they said it, with its citation. The model never
+     reads the runbook itself in this step.
 
 **The graph index (FalkorDB).** Searching incidents by how they started runs on FalkorDB (lore-coldstart's
 graph and vector store, port 6380). **The lake stays the record of truth; the graph is an index built
@@ -356,7 +343,7 @@ step at a time.
 | --- | --- | --- | --- |
 | **Ingest** | Pulls each incident's records, fingerprints how it started, summarizes it | An incident folder with its summary | Built |
 | **Group** | Groups incidents that started alike; a person saves a group | A group folder with its vector | Built |
-| **Brief** | Collates the group's incident summaries | The brief | Built |
+| **Brief** | Collates the group's incident replays | The brief | Built |
 | **Virtual runbook** | Extracts the gates from the brief, writes the procedure as practised from the brief and the gates, then audits it | The gates, the runbook, the audit | Built |
 | **Compare** | Reads the team's written runbook for the first time and marks where practice differs | The comparison | Next |
 | **Review** | People who did the work confirm, correct or reject; the open questions are the agenda | Confirmed practice | Later |
@@ -433,7 +420,7 @@ Each prompt is that part's full specification.
   as a type (the model names it) only when **Capture** is pressed, so a stray click saves nothing.
   **Capture** (`#/capture/<id>`, under Connect) is one type: its name with a menu (rename, merge, split, place incidents, rebuild
   the index), a bar with its incidents and one button, **Capture**, which runs the whole chain as one run of
-  the AI framework, `build-virtual-runbook` (`virtual_runbook.update`): the incident summaries, the brief, the
+  the AI framework, `build-virtual-runbook` (`virtual_runbook.update`): the incident replays, the brief, the
   gates, the procedure and the audit, joined into a new build. Every build reads all the type's ticked incidents
   (no previous build's parts are carried into it), and writes again only what changed: a summary when its records
   changed, the brief when the summaries behind it changed (`summarize.current_brief`), and a new build only when
@@ -547,7 +534,7 @@ Decided by testing each stage's alternatives on the same input (`docs/review/vir
 | --- | --- | --- | --- |
 | Trigger statement | Claude Haiku 5.5 | 1 per incident | A short fixed template |
 | Group label | Claude Haiku 5.5 | 1 per group, cached | A label and a sentence |
-| Incident summary | Claude Sonnet 5.5 | 1 per incident | Opus was only slightly better, and this cost grows with every incident |
+| Incident replay (each source, the grouping, the render) | Claude Sonnet 5.5 | 5 per incident | Runs for every incident, so its cost grows with every one |
 | Group brief | Claude Opus 5.5 | 1 per group | Opus carried facts a Sonnet brief dropped |
 | Gates | Claude Opus 5.5 | 1 per build | Followed the prompt's format more closely than Sonnet on the same brief, for a few cents more |
 | Procedure | Claude Opus 5.5 | 1 per build | The faults that reach a responder come from the writer; Opus fixed them |
@@ -565,7 +552,7 @@ through one gateway. The code is laid out by the Architecture diagram's layers: 
 `communication/` and `observability/`.
 
 - **The framework: LangGraph.** Each multi-step AI run is a graph, its steps in a fixed order: summarizing a group
-  (the incident summaries, the brief, storing it) and building a virtual runbook (the gates, the procedure, the
+  (the incident replays, the brief, storing it) and building a virtual runbook (the gates, the procedure, the
   audit, joining and storing them). Code sets the order; the AI never chooses its next step. A single AI call (a
   ticket's trigger statement, a group's label) is not a run and goes straight through the gateway. The steps' own
   work, and the prompts, are unchanged by the framework (`engine/lore/engine/framework.py`).

@@ -33,9 +33,8 @@ function IncidentSummaries({ numbers, onOpen }: { numbers: string[]; onOpen: (op
   const toggle = async (n: string) => {
     if (n in open) { const o = { ...open }; delete o[n]; setOpen(o); return; }
     try {
-      // The record as JSON (what Copy takes); a summary from before the record, or a reply that was not JSON, as text.
-      const r = await get<{ record?: object | null; text?: string; summary?: string }>(`/api/summarize/incident/${n}`);
-      setOpen({ ...open, [n]: r.record ? JSON.stringify(r.record, null, 1) : r.text || r.summary || "" });
+      const r = await get<{ summary: string }>(`/api/summarize/incident/${n}`);   // summary.md: narrative, then table
+      setOpen({ ...open, [n]: r.summary });
     }
     catch (e) { setErr(e); }
   };

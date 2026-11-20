@@ -34,8 +34,8 @@ export default function IngestScreen() {
     if (open?.number === n) { setOpen(null); return; }
     setOpen({ number: n, text: null });
     try {
-      const r = await get<{ record?: object | null; text?: string; summary?: string }>(`/api/summarize/incident/${n}`);
-      setOpen({ number: n, text: r.record ? JSON.stringify(r.record, null, 1) : r.text || r.summary || "" });
+      const r = await get<{ summary: string }>(`/api/summarize/incident/${n}`);   // summary.md: narrative, then table
+      setOpen({ number: n, text: r.summary });
     } catch (e) { setErr(e); setOpen(null); }
   };
   const src = d.data?.sources.find((s) => s.id === source);

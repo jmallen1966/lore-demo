@@ -1,4 +1,3 @@
-import { IncidentRecord, isIncidentRecord } from "./IncidentRecord";
 // Shared by the screens: a small Markdown reader (Md) for summaries, briefs and runbooks, a time formatter, and the
 // shape of a brief.
 
@@ -103,8 +102,7 @@ export function Doc({ v, depth }: { v: unknown; depth: number }) {
 export function Readable({ text }: { text: string }) {
   let v: unknown = null;
   try { v = text.trimStart().startsWith("{") ? JSON.parse(text) : null; } catch { v = null; }
-  return isIncidentRecord(v) ? <IncidentRecord record={v} />
-    : v ? <div className="jdoc"><Doc v={v} depth={0} /></div> : <Md text={text} />;
+  return v ? <div className="jdoc"><Doc v={v} depth={0} /></div> : <Md text={text} />;
 }
 
 // The same document as plain text, for Copy: "Label: value" lines, nested sections indented under their label,

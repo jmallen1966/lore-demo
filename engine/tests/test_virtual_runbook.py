@@ -10,6 +10,7 @@ from lore.engine import audit, gates, procedure, summarize, virtual_runbook
 from lore.storage import graph, lake
 from lore.storage import set_store
 from lore.storage.local import LocalStore
+from tests.conftest import stub_replay
 
 GATES_YAML = "```yaml\ngroup: A group\nconstraints: []\n```"
 
@@ -27,6 +28,7 @@ def group(tmp_path, monkeypatch):
         "problem": "p", "fired": "f", "observed": "", "asset_kind": "a database", "signals": ["saturation"],
         "early_symptoms": ""})
     monkeypatch.setattr(summarize, "_call", lambda system, task, kind: f"{kind} text")
+    stub_replay(monkeypatch)
     ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002"])
     lake.put("groups/a-group-G1/group.json", json.dumps({"id": "G1", "name": "a-group-G1", "label": "A group",
                                                          "count": 2, "selected": ["INC0010001", "INC0010002"]}))

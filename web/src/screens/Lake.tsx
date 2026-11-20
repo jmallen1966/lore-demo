@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { get } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
-import { IncidentRecord, isIncidentRecord } from "./IncidentRecord";
 import { Doc, Md, docText } from "./Md";
 
 // The data lake explorer: read-only. Folders and files at one level, and a viewer for the chosen file.
@@ -177,17 +176,14 @@ function Viewer({ k }: { k: string }) {
       parsed = null;
     }
   }
-  // An incident summary is shown as its record in plain words (IncidentRecord); Raw still shows the file.
-  type Rec = { incident?: string; made_at?: string; model?: string; record?: unknown };
-  const asRecord = !!parsed && parsed.length === 1 && isIncidentRecord((parsed[0] as Rec)?.record);
   return (
     <div>
       <div className="vhead">
         <span className="muted">{size(d.size)}</span>
         <button className="btn small" title="Copy the file as shown: the rendered text, or in Raw the file as written" onClick={async () => {
           try {
-            const rendered = raw ? undefined : asRecord ? shown.current?.innerText
-              : parsed ? parsed.map((v) => docText(v)).join("\n\n") : kind === "md" ? shown.current?.innerText : undefined;
+            const rendered = raw ? undefined : parsed ? parsed.map((v) => docText(v)).join("\n\n")
+              : kind === "md" ? shown.current?.innerText : undefined;
             const text = rendered ?? (d.truncated ? (await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`)).text : d.text);
             await navigator.clipboard.writeText(text);
             setCopied("Copied");
@@ -204,9 +200,7 @@ function Viewer({ k }: { k: string }) {
           : <button className="btn small" onClick={showAll}>Show all</button>}</div>}
       {whole?.error ? <ErrorNote error={whole.error} /> : null}
       <div ref={shown}>
-      {asRecord ? <><div className="muted">{String((parsed![0] as Rec).incident)} · written {String((parsed![0] as Rec).made_at || "").slice(0, 16).replace("T", " ")} by {String((parsed![0] as Rec).model)}</div>
-        <IncidentRecord record={(parsed![0] as Rec).record} /></>
-        : !raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
+      {!raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
         : parsed ? <div className="jdoc">{parsed.length === 1 ? <Doc v={parsed[0]} depth={0} />
           : parsed.map((v, i) => <section key={i}><h3 className="jdh">Record {i + 1}</h3><Doc v={v} depth={1} /></section>)}</div>
         : <pre className="rawtext">{d.text}</pre>}

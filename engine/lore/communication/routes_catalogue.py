@@ -30,7 +30,7 @@ def _incidents(numbers: set[str] | None = None) -> dict:
         t = json.loads(lake.get(ingest.key(row["number"])) or "{}")
         tr = t.get("trigger") or {}
         out[row["number"]] = {**row, "statement": tr.get("statement"), "signature": tr.get("signature"),
-                              "summarized": lake.get(ingest.key(row["number"], "summary.json")) is not None,
+                              "summarized": lake.get(ingest.key(row["number"], "summary.md")) is not None,
                               "folder": f"{ingest.INCIDENTS}{row['number']}/"}
     return out
 

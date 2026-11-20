@@ -190,7 +190,7 @@ def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
             recipe = stamp({f: rec.get(f) for f in OPENING_FIELDS})   # a fingerprint made another way is stale
             stale = (not _has_fingerprint(copy) or not man.get("indexed", False)
                      or (copy.get("trigger") or {}).get("stamp") != recipe
-                     or lake.get(key(rec["number"], "summary.json")) is None)   # not summarized yet
+                     or lake.get(key(rec["number"], "replay.json")) is None)   # not replayed yet
             status = "updated" if later or stale else "unchanged"
         out.append((rec, status))
     return out
@@ -277,20 +277,20 @@ def _pull(source: str, opened_from: str, numbers: list[str] | None, progress) ->
         if missing:
             unlinked.append(f"{rec['number']}: {', '.join(missing)}")
         (new if status == "new" else updated).append(rec["number"])
-    # Last in the pass: summarize each pulled incident from the records just gathered (redone only if they changed).
-    from ..engine import summarize
+    # Last in the pass: replay each pulled incident from the records just gathered (redone only if they changed).
+    from ..engine import source_extract
     pulled = new + updated
     unsummarized: list[str] = []
     count = {"n": 0}
 
     def summ(number: str) -> None:
         try:
-            summarize.summarize_incident(number)
-        except Exception as e:   # never fatal: shown, and summarized on the next pull
+            source_extract.run(number)
+        except Exception as e:   # never fatal: shown, and replayed on the next pull
             unsummarized.append(f"{number}: {type(e).__name__}: {e}"[:200])
         count["n"] += 1
         if progress:
-            progress(count["n"], len(pulled), "summarizing")
+            progress(count["n"], len(pulled), "replaying")
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(telemetry.carry(summ), pulled))
@@ -328,7 +328,7 @@ def tickets() -> list[dict]:
                      "statement": rec.get("trigger", {}).get("statement"), "key": key(number),
                      "folder": f"{INCIDENTS}{number}/",
                      "indexed": bool(man.get("indexed")), "index_error": man.get("index_error"),
-                     "summarized": lake.get(key(number, "summary.json")) is not None,
+                     "summarized": lake.get(key(number, "summary.md")) is not None,
                      "holds": ["ticket"] + [x["record"] for x in man["links"] if x.get("found")],
                      "missing": [x["record"] for x in man["links"] if not x.get("found")]})
     return sorted(rows, key=lambda r: r.get("opened_at") or "")

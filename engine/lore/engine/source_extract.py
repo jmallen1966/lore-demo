@@ -412,7 +412,7 @@ def render(number: str) -> dict:
     records in the replay. The model's reply and the checks are kept as `incidents/<number>/extracts/render.json`;
     what people read, the narrative on top and the table under it, as `incidents/<number>/summary.md`."""
     rep = load(number, REPLAY) or replay(number)
-    body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at",)}, indent=1)
+    body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1)
     stamp = _hash(body, RENDER_PROMPT.read_text(), render_model())
     have = load(number, RENDER)
     if have and have.get("stamp") == stamp and not have.get("error"):
@@ -425,3 +425,48 @@ def render(number: str) -> dict:
     lake.put(_key(number, RENDER), json.dumps(rec, indent=1) + "\n")
     lake.put(ingest.key(number, "summary.md"), summary_text(text))
     return rec
+
+
+# ------------------------------------------------------------------ one incident, start to end
+
+def models() -> dict:
+    return {"source": model(), "group": group_model(), "render": render_model()}
+
+
+def stamp_of(number: str) -> str:
+    """What an incident's replay is compared on: its sources as ingested, the prompts and the models. No model is
+    called; a replay with this stamp is up to date."""
+    texts = [source(number, fname) or "" for _, _, fname in SOURCES]
+    return _hash(*texts, prompt(), GROUP_PROMPT.read_text(), RENDER_PROMPT.read_text(), json.dumps(models()))
+
+
+def run(number: str, progress=None) -> dict:
+    """The incident's replay, start to end: each source extracted (one call each), merged in code, its records
+    grouped into acts (one call), the replay built in code, and the render (one call) written as summary.md. Each
+    step is redone only when what it reads has changed; an up-to-date replay costs nothing. Raises when a source
+    could not be extracted, so no replay is ever built with a source missing."""
+    stamp = stamp_of(number)
+    have = load(number, REPLAY)
+    if have and have.get("stamp") == stamp and lake.get(ingest.key(number, "summary.md")) is not None:
+        return {**have, "reused": True}
+    from concurrent.futures import ThreadPoolExecutor
+    from ..observability import telemetry
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(telemetry.carry(lambda s: extract(number, *s)), SOURCES))
+    merged = merge(number)
+    if merged["not_merged"]:
+        raise RuntimeError("a source was not extracted: " + "; ".join(f"{m['kind']}: {m['why']}" for m in merged["not_merged"]))
+    g = group(number)
+    if g.get("error") or not (g.get("checks") or {}).get("ok"):
+        raise RuntimeError(f"the records were not grouped into acts: {g.get('error') or g.get('checks')}")
+    rep = replay(number)
+    rep["stamp"] = stamp
+    lake.put(_key(number, REPLAY), json.dumps(rep, indent=1) + "\n")
+    render(number)
+    return rep
+
+
+def replay_text(rep: dict) -> str:
+    """An incident's replay as the brief reads it: compact JSON, everything but when it was made."""
+    return json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp", "reused")}, separators=(",", ":"),
+                      ensure_ascii=False)
