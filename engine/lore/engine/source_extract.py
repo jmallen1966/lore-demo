@@ -215,3 +215,73 @@ def merge(number: str) -> dict:
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     lake.put(_key(number, MERGED), json.dumps(out, indent=1) + "\n")
     return out
+
+
+# ------------------------------------------------------------------ records of the same act, grouped by the model
+
+GROUP_PROMPT = PROMPT.parent / "group.md"
+GROUPS = "groups"
+
+
+def group_model() -> str:
+    """Sonnet by default, the user's choice. LORE_GROUP_MODEL overrides it."""
+    return config.env("LORE_GROUP_MODEL", "claude-sonnet-5-5")
+
+
+def _records(merged: dict) -> list[dict]:
+    """The merged events as the grouping call sees them, each with a short id of its own (r1, r2, ...) that maps
+    back to exactly one record: its source, time, actor, kind and words."""
+    return [{"id": f"r{i + 1}", "source": e.get("source"), "at": e.get("at"), "actor": e.get("actor"),
+             "entry_kind": e.get("entry_kind"), "says": e.get("says")} for i, e in enumerate(merged.get("events") or [])]
+
+
+# The reply's shape, enforced by the API (structured output): the model replied with a sentence and a code fence
+# around the JSON in four of seven incidents when asked for JSON in words alone.
+GROUPS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["groups"],
+                 "properties": {"groups": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}}}
+
+
+def _group_call(task: str) -> str:
+    m = group_model()
+    return json.dumps(gateway.job("group-acts", {"v": 2, "model": m, "task": task}, lambda: gateway.json_call(
+        None, task, GROUPS_SCHEMA, max_tokens=MAX_TOKENS, effort="medium", model=m, stream=True)))
+
+
+def check_groups(groups, records: list[dict]) -> dict:
+    """The code checks: every record in exactly one group, no id that is not a record; and, as a warning, any group
+    holding two records from the same source (by the prompt's rules, almost always a mistake)."""
+    ids = [r["id"] for r in records]
+    seen = [x for g in groups if isinstance(g, list) for x in g]
+    source = {r["id"]: r["source"] for r in records}
+    same = [g for g in groups if isinstance(g, list) and len({source.get(x) for x in g}) < len(g)]
+    return {"missing": [i for i in ids if i not in seen], "twice": sorted({x for x in seen if seen.count(x) > 1}),
+            "unknown": sorted({x for x in seen if x not in source}, key=str), "same_source_groups": same,
+            "groups": len(groups), "records": len(ids),
+            "ok": set(seen) == set(ids) and len(seen) == len(ids)}
+
+
+def group(number: str) -> dict:
+    """The merged records of one incident grouped into acts, the whole incident in one call. Kept as
+    `incidents/<number>/extracts/groups.json`: the records with their ids (and each one's citations), the groups as
+    ids, and the checks; redone only when the merged records, the prompt or the model change."""
+    merged = load(number, MERGED)
+    if not merged:
+        raise ValueError(f"{number} has no merged extract")
+    records = _records(merged)
+    body = json.dumps(records, indent=1)
+    stamp = _hash(body, GROUP_PROMPT.read_text(), group_model())
+    have = load(number, GROUPS)
+    if have and have.get("stamp") == stamp and not have.get("error"):     # a failed reply is tried again
+        return {**have, "reused": True}
+    reply = _group_call(GROUP_PROMPT.read_text() + "\n\nTHE RECORDS (group them by their id):\n" + body)
+    parsed, error = _parse(reply)
+    groups = (parsed or {}).get("groups") if parsed else None
+    rec = {"incident": number,
+           "records": [{**r, "cite": e.get("cite")} for r, e in zip(records, merged.get("events") or [])],
+           "groups": groups, "error": error if parsed is None else (None if isinstance(groups, list) else "no groups list"),
+           **({"text": reply} if parsed is None else {}),
+           "checks": check_groups(groups, records) if isinstance(groups, list) else None,
+           "model": group_model(), "prompt": _hash(GROUP_PROMPT.read_text()), "stamp": stamp,
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(_key(number, GROUPS), json.dumps(rec, indent=1) + "\n")
+    return rec

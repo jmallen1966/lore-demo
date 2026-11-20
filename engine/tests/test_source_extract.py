@@ -75,3 +75,21 @@ def test_the_merge_puts_every_source_in_one_time_order_and_removes_nothing(incid
     assert [s["source"] for s in ravi["by_source"]] == ["ticket", "chat"] or [s["source"] for s in ravi["by_source"]] == ["chat", "ticket"]
     assert {i["source"] for i in m["identifiers"]} == {"chat", "ticket"} and m["not_merged"] == []
     assert source_extract.load("INC1", "merged")["events"] == m["events"]
+
+
+def test_records_are_grouped_by_id_and_checked(incident, monkeypatch):
+    merged = {"events": [{"source": "page", "at": "t", "says": "ack", "cite": ["page:1"]},
+                         {"source": "chat", "at": "t", "says": "acked", "cite": ["chat:1"]},
+                         {"source": "chat", "at": "t", "says": "hi", "cite": ["chat:2"]},
+                         {"source": "ticket", "at": "t", "says": "note", "cite": ["ticket:1"]}]}
+    lake.put("incidents/INC1/extracts/merged.json", json.dumps(merged))
+    tasks = []
+    monkeypatch.setattr(source_extract, "_group_call",
+                        lambda task: tasks.append(task) or json.dumps({"groups": [["r1", "r2", "r3"], ["r9"]]}))
+    g = source_extract.group("INC1")
+    assert '"id": "r4"' in tasks[0] and '"cite"' not in tasks[0]                 # ids, not citations, go to the model
+    assert g["records"][0]["cite"] == ["page:1"]                                   # each id maps back to its record
+    c = g["checks"]
+    assert c["missing"] == ["r4"] and c["unknown"] == ["r9"] and not c["ok"]
+    assert c["same_source_groups"] == [["r1", "r2", "r3"]]                         # two chat records in one act
+    assert source_extract.group("INC1")["reused"] and len(tasks) == 1
