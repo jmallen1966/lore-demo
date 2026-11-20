@@ -124,12 +124,52 @@ def _statements(numbers: list[str]) -> list[str]:
     return out
 
 
-def accept(members: list[str], likeness: float, split_from: str | None = None) -> dict:
+SHORTLIST = 3
+
+
+def shortlist(members: list[str]) -> dict:
+    """The base incident recommended for a group, by code: its incidents ranked complete first (how many of the four
+    sources it has, whether its replay and summary are written, whether the ticket has close notes, how many
+    guardrails with a stated reason it shows), then typical start (closeness to the group's centre), then most recent.
+    The first few are the shortlist; the expert chooses the base, from it or from any other incident in the group.
+    Every criterion is shown, so the ranking can be read."""
+    from ..collection import ingest
+    from . import source_extract
+    near = closeness(members)
+    rows = []
+    for n in members:
+        ticket = json.loads(lake.get(ingest.key(n)) or "{}")
+        sources = sum(lake.get(ingest.key(n, f)) is not None for _, _, f in source_extract.SOURCES)
+        rep = source_extract.load(n, source_extract.REPLAY) or {}
+        reasons = sum(isinstance(g.get("reason"), str) and bool(g["reason"].strip()) for g in rep.get("guardrails") or [])
+        md = lake.get(ingest.key(n, "summary.md")) or ""
+        rows.append({"incident": n, "opened_at": ticket.get("opened_at"), "sources": sources,
+                     "replayed": bool(rep.get("timeline")) and bool(md), "close_notes": bool((ticket.get("close_notes") or "").strip()),
+                     "stated_reasons": reasons, "closeness": near.get(n), "acts": len(rep.get("timeline") or []),
+                     "narrative": md.split("\n\n## ", 1)[0].strip() or None})
+    rows.sort(key=lambda r: r["opened_at"] or "", reverse=True)          # newest first, where all else is equal
+    rows.sort(key=lambda r: (-r["sources"], not r["replayed"], not r["close_notes"], -r["stated_reasons"],
+                             -(r["closeness"] or 0)))
+    return {"ranked": rows, "shortlist": [r["incident"] for r in rows[:SHORTLIST]],
+            "recommended": rows[0]["incident"] if rows else None}
+
+
+def accept(members: list[str], likeness: float, split_from: str | None = None, base: str | None = None,
+           chosen_by: str | None = None, selected: list[str] | None = None) -> dict:
     """Save a proposed type: its label and sentence written by the model from its members' statements, its folder,
     its centre and its likeness. A type split out of another is recorded on both, and the members it takes leave
-    the other (which is retired once it has none)."""
+    the other (which is retired once it has none). `base`, when given, is the incident the expert chose to build the
+    runbook from, recorded with who chose it (`chosen_by`); it must be one of the selected incidents."""
     if len(members) < 1:
         raise ValueError("a type needs at least one incident")
+    selected = list(selected) if selected is not None else list(members)
+    if not selected or any(n not in members for n in selected):
+        raise ValueError("the selected incidents are the group's own")
+    if base is not None:
+        if base not in selected:
+            raise ValueError("the base is one of the group's selected incidents")
+        if not (chosen_by or "").strip():
+            raise ValueError("the base names who chose it")
     label = incident_types.summarize(_statements(members)) if len(members) > 1 else \
         {"label": _statements(members)[0][:80], "sentence": _statements(members)[0]}
     gid = incident_types.group_id(members)
@@ -140,11 +180,13 @@ def accept(members: list[str], likeness: float, split_from: str | None = None) -
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     where = f"{incident_types.GROUPS}{incident_types.folder_name(gid, label['label'])}/"
     rec = {"id": gid, "name": where[len(incident_types.GROUPS):].rstrip("/"), "folder": where, "label": label["label"],
-           "sentence": label["sentence"], "members": list(members), "count": len(members), "selected": list(members),
+           "sentence": label["sentence"], "members": list(members), "count": len(members), "selected": selected,
            "threshold": likeness, "links": [], "model": incident_types.summary_model(), "saved_at": now,
            "chosen_at": now, "vector": incident_types.centroid(members)}
     if split_from:
         rec["split_from"] = split_from
+    if base is not None:
+        rec["base"] = {"incident": base, "chosen_by": chosen_by.strip(), "chosen_at": now}
     lake.put(f"{where}group.json", json.dumps(rec, indent=1) + "\n")
     incident_types._mirror(rec)
     if split_from:

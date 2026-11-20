@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { get, post } from "../api";
-import { ErrorNote, useData } from "../components";
+import { ErrorNote, Started, useData } from "../components";
 import { STEPS } from "./HowItWorks";
 import { Readable } from "./Md";
 
@@ -9,7 +9,8 @@ import { Readable } from "./Md";
 
 type Source = { id: string; label: string; from: string; to: string; tickets: number };
 type Ticket = { number: string; opened_at?: string; short_description?: string; cmdb_ci?: string; priority?: string;
-  state?: string; statement?: string | null; key: string; folder: string; holds: string[]; missing: string[]; summarized?: boolean };
+  state?: string; statement?: string | null; key: string; folder: string; holds: string[]; missing: string[]; summarized?: boolean;
+  problem?: string | null; fired?: string | null };
 type Stage = { id: string; label: string; built: boolean };
 type PullResult = { from: string; new: string[]; updated: string[]; unchanged: string[]; not_selected: string[];
   failed: string[]; unlinked: string[]; unindexed: string[]; unsummarized?: string[] };
@@ -158,7 +159,7 @@ export default function IngestScreen() {
           {" "}(opened since {d.data.batch.from}) · everything ingested is in the{" "}
           <a href="#/lake?prefix=incidents%2F">Machine Data Lake</a></div>}
         <table className="small">
-          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Trigger statement</th><th>Summary</th></tr></thead>
+          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>How it started</th><th>Summary</th></tr></thead>
           <tbody>{tickets.map((t) => (
             <Fragment key={t.number}><tr>
               <td><a href={`#/lake?prefix=${encodeURIComponent(t.folder)}&key=${encodeURIComponent(t.key)}`}
@@ -167,7 +168,7 @@ export default function IngestScreen() {
               <td>{t.short_description}</td><td><code>{t.cmdb_ci}</code></td><td>{t.priority}</td><td>{t.state}</td>
               <td className="holds">{t.holds.map((h) => <span key={h} className="zone in">{LABEL[h] || h}</span>)}
                 {t.missing.map((h) => <span key={h} className="zone miss" title="link could not be followed">{LABEL[h] || h}</span>)}</td>
-              <td className="stmt">{t.statement || <span className="warn">no fingerprint</span>}</td>
+              <td className="stmt" title={t.statement || undefined}>{t.statement ? <Started inc={t} /> : <span className="warn">no fingerprint</span>}</td>
               <td>{t.summarized
                 ? <button className="btn small" onClick={() => read(t.number)}>{open?.number === t.number ? "Hide" : "Read"}</button>
                 : <span className="warn">not summarized</span>}</td>

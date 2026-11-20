@@ -29,7 +29,7 @@ def _incidents(numbers: set[str] | None = None) -> dict:
             continue
         t = json.loads(lake.get(ingest.key(row["number"])) or "{}")
         tr = t.get("trigger") or {}
-        out[row["number"]] = {**row, "statement": tr.get("statement"), "signature": tr.get("signature"),
+        out[row["number"]] = {**row, "statement": tr.get("statement"), "signature": tr.get("signature"), **ingest.started(t),
                               "summarized": lake.get(ingest.key(row["number"], "summary.md")) is not None,
                               "folder": f"{ingest.INCIDENTS}{row['number']}/"}
     return out
@@ -85,6 +85,15 @@ class Accept(BaseModel):
     members: list[str]
     likeness: float
     split_from: str | None = None
+    base: str | None = None
+    chosen_by: str | None = None
+    selected: list[str] | None = None
+
+
+@app.get("/api/catalogue/shortlist")
+def catalogue_shortlist(numbers: str) -> dict:
+    """The base incident recommended for a group of these incidents, by code (no model call)."""
+    return _guard(lambda: catalogue.shortlist([n for n in numbers.split(",") if n]))
 
 
 @app.post("/api/catalogue/accept", dependencies=[Depends(require_passcode)])
@@ -92,7 +101,8 @@ def catalogue_accept(body: Accept) -> dict:
     """Save a proposed type (its label is written by the model)."""
     if gateway.cap_status()["reached"]:
         raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
-    rec = _guard(lambda: catalogue.accept(body.members, body.likeness, body.split_from))
+    rec = _guard(lambda: catalogue.accept(body.members, body.likeness, body.split_from, body.base, body.chosen_by,
+                                          body.selected))
     return {k: v for k, v in rec.items() if k != "vector"}
 
 

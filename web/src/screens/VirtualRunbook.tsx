@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { get, post } from "../api";
-import { ErrorNote, useData } from "../components";
+import { ErrorNote, Started, useData } from "../components";
 import type { Route } from "../main";
 import { ArtefactViewer } from "./ArtefactViewer";
 import { STEPS as LORE_STEPS } from "./HowItWorks";
-import { when } from "./Md";
+import { Md, when } from "./Md";
 
 // The Connect and Capture tabs (DESIGN.md, "The catalogue"; "The virtual runbook", "On screen").
 // Connect (#/connect; #/playbooks, #/runbook and #/types open it too): the live likeness slider regroups every
@@ -15,7 +15,19 @@ import { when } from "./Md";
 
 type Row = { id: string; name: string; label: string; sentence: string | null; count: number; selected: number;
   new: number; builds: number; shared: number; likeness: number };
-type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; folder: string };
+type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; folder: string;
+  problem?: string | null; fired?: string | null };
+// The base incident recommended by code (catalogue.shortlist): ranked complete, then typical start, then recent.
+type Ranked = { incident: string; opened_at: string | null; sources: number; replayed: boolean; close_notes: boolean;
+  stated_reasons: number; closeness: number | null; acts: number; narrative: string | null };
+type Shortlist = { ranked: Ranked[]; shortlist: string[]; recommended: string | null };
+type Expert = { name: string; title: string };
+
+// One line of what made an incident rank where it did, in plain words.
+const criteria = (r: Ranked) => [`${r.sources} of 4 sources`, r.close_notes ? "close notes" : "no close notes",
+  `${r.stated_reasons} stated reason${r.stated_reasons === 1 ? "" : "s"}`,
+  r.closeness === null ? null : `closeness ${r.closeness.toFixed(2)}`, r.opened_at ? `opened ${when(r.opened_at).slice(0, 10)}` : null]
+  .filter(Boolean).join(" · ");
 type Catalogue = { types: Row[]; unplaced: string[]; likeness: number; incidents: number;
   graph: { reachable: boolean; indexed?: number; error?: string }; unplaced_details: Record<string, Inc> };
 type Proposal = { members: string[]; count: number; typical: string; scores: Record<string, number>;
@@ -26,7 +38,7 @@ type Job = { running: boolean; group: string | null; stage: string | null; error
   result: { group: string; brief: string; brief_new: boolean; up_to_date: boolean; build: string; summarized: string[] } | null };
 type RunbookData = { job: Job; fresh: Fresh | null };
 type TypeDetail = { group: { id: string; label: string; sentence: string; folder: string; name: string; members: string[];
-    selected: string[]; threshold: number };
+    selected: string[]; threshold: number; base?: { incident: string; chosen_by: string; chosen_at: string } };
   suggestions: { number: string; similarity: number }[]; scores: Record<string, number>; built: string[];
   shared: Record<string, string[]>; others: { id: string; label: string }[]; incidents: Record<string, Inc> };
 
@@ -73,7 +85,7 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
           <tr key={key} className={onSelect ? "trpick" + (selected === key ? " on" : "") : ""} onClick={() => onSelect?.(p)}>
             <td className="num">{p.count}</td>
             <td className="stmt">{p.is && <div><strong>{p.is.label}</strong></div>}
-              {found.incidents[p.typical]?.statement || found.incidents[p.typical]?.short_description}</td>
+              <Started inc={found.incidents[p.typical]} /></td>
             <td><div className="vrchips">{p.members.map((m) => <span key={m} className="vrchip" title={found.incidents[m]?.short_description}>{m}</span>)}</div></td>
             {rowOnly ? <td className="vrgo" aria-hidden="true">›</td> : <td onClick={(e) => e.stopPropagation()}>{p.is
               ? (onOpen ? <button className="btn small" onClick={() => onOpen(p.is!.id)}>Open</button> : <span className="muted">a type</span>)
@@ -151,31 +163,70 @@ function NewCapturePage({ members, likeness }: { members: string[]; likeness: nu
   const { data, error } = useData<{ incidents: Record<string, Inc>; scores: Record<string, number> }>(
     members.length ? `/api/catalogue/incidents?numbers=${encodeURIComponent(members.join(","))}` : null, [members.join()]);
   const [ticked, setTicked] = useState<Set<string>>(new Set(members));
-  const [showIncidents, setShowIncidents] = useState(true);
+  const [showIncidents, setShowIncidents] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+  const short = useData<Shortlist>(members.length ? `/api/catalogue/shortlist?numbers=${encodeURIComponent(members.join(","))}` : null,
+    [members.join()]);
+  const people = useData<{ experts: Expert[] }>("/api/experts", []);
+  const [base, setBase] = useState("");
+  const [who, setWho] = useState(-1);                 // the expert choosing the base
+  useEffect(() => { if (short.data && !base) setBase(short.data.recommended || ""); }, [short.data]);
   if (!members.length) return <><a href="#/connect">← All groups</a><p className="muted">Choose a group on Connect.</p></>;
   const flip = (n: string) => setTicked((p) => { const q = new Set(p); if (q.has(n)) q.delete(n); else q.add(n); return q; });
   const picked = members.filter((n) => ticked.has(n));
   const typical = data ? [...members].sort((a, b) => (data.scores[b] ?? 0) - (data.scores[a] ?? 0))[0] : undefined;
-  const write = async () => {
+  const me = people.data?.experts[who];
+  const save = async () => {                         // the group, its base and who chose it; nothing is run
+    if (!me) return;
     setErr(null); setBusy(true);
     try {
-      const t = await post<{ id: string }>("/api/catalogue/accept", { members, likeness });
-      await post("/api/runbook/flow", { group: t.id, selected: picked });
+      const t = await post<{ id: string }>("/api/catalogue/accept",
+        { members, likeness, base, chosen_by: `${me.name}, ${me.title}`, selected: picked });
       go(`#/capture/${t.id}`);
     } catch (e) { setErr(e); setBusy(false); }
   };
+  const rows = short.data?.ranked || [];
+  const listed = rows.filter((r) => short.data!.shortlist.includes(r.incident));
+  const others = rows.filter((r) => !short.data!.shortlist.includes(r.incident) && ticked.has(r.incident));
   return (
     <>
       <a href="#/connect">← All groups</a>
       <ErrorNote error={err || error} />
       <div className="vrtypehead"><h1 className="vrtitle">A new group</h1></div>
-      {data && typical && <p className="groupsentence">{data.incidents[typical]?.statement || data.incidents[typical]?.short_description}</p>}
+      {data && typical && <div className="groupsentence"><Started inc={data.incidents[typical]} /></div>}
+      <h3>Choose the base incident</h3>
+      <p className="muted compact">The runbook is built from one incident, then checked against the rest. Lore
+        recommends the most complete, most typical and most recent; the expert chooses.</p>
+      <ErrorNote error={short.error || people.error} />
+      {!short.data ? <p className="muted">Loading…</p> : <div className="basepick">
+        {listed.map((r, i) => (
+          <label key={r.incident} className={"basecard" + (base === r.incident ? " on" : "") + (ticked.has(r.incident) ? "" : " off")}>
+            <div className="basehead">
+              <input type="radio" name="base" checked={base === r.incident} disabled={!ticked.has(r.incident)}
+                onChange={() => setBase(r.incident)} />
+              <strong>{r.incident}</strong>{i === 0 && <span className="vrlabel approved">Recommended</span>}
+              <span className="muted">{criteria(r)}</span>
+            </div>
+            {r.narrative ? <Md text={r.narrative} /> : <p className="muted">Not replayed yet.</p>}
+          </label>))}
+        {others.length > 0 && <div className="controls">
+          <span className="muted">Or another incident:</span>
+          <select value={others.some((r) => r.incident === base) ? base : ""} onChange={(e) => e.target.value && setBase(e.target.value)}>
+            <option value="">Choose…</option>
+            {others.map((r) => <option key={r.incident} value={r.incident}>{r.incident} · {criteria(r)}</option>)}
+          </select>
+        </div>}
+      </div>}
       <div className="vrbar">
-        <span><strong>{picked.length}</strong> incident{picked.length === 1 ? "" : "s"}</span>
-        <button className="btn primary" disabled={busy || !picked.length} onClick={write}>{busy ? "Starting…" : "Capture"}</button>
-        <span className="muted">Not saved yet: capturing saves this group as a type.</span>
+        <span><strong>{picked.length}</strong> incident{picked.length === 1 ? "" : "s"} · base <strong>{base || "none"}</strong></span>
+        <select value={who} onChange={(e) => setWho(Number(e.target.value))} aria-label="Who is choosing">
+          <option value={-1}>Chosen by…</option>
+          {(people.data?.experts || []).map((p, i) => <option key={i} value={i}>{p.name}, {p.title}</option>)}
+        </select>
+        <button className="btn primary" disabled={busy || !picked.length || !base || !ticked.has(base) || !me} onClick={save}>
+          {busy ? "Saving…" : "Save the group"}</button>
+        <span className="muted">Saves the group, its base and who chose it.</span>
       </div>
       <div className="controls">
         <button className="btn small" onClick={() => setShowIncidents(!showIncidents)}>{showIncidents ? "Hide the incidents" : "Show the incidents"}</button>
@@ -278,6 +329,7 @@ function CapturePage({ gid }: { gid: string }) {
         {data.built.length > 0 && <a className="btn small" href={`#/experts/${gid}`}>Ask the experts</a>}
       </div>
       {g.sentence && <p className="groupsentence">{g.sentence}</p>}
+      {g.base && <p className="muted">Base incident <strong>{g.base.incident}</strong>, chosen by {g.base.chosen_by} on {when(g.base.chosen_at).slice(0, 10)}</p>}
 
       {doing === "rename" && <div className="controls">
         <input className="vrname" value={naming} onChange={(e) => setNaming(e.target.value)} autoFocus />

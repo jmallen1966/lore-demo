@@ -80,6 +80,13 @@ def statement(t: dict) -> str:
 SIGNATURE_VERSION = 1   # how the signature is made; part of the stamp, so a change redoes every fingerprint
 
 
+def started(rec: dict) -> dict:
+    """How the incident started, for people: the kind of problem as a headline and what fired, as the model wrote
+    them at ingest (the statement keeps everything)."""
+    f = (rec.get("trigger") or {}).get("fields") or {}
+    return {"problem": f.get("problem") or None, "fired": f.get("fired") or None}
+
+
 def signature(t: dict) -> str:
     """What the vector is built from: the kind of problem, the asset kind and the signals, in a fixed form, with any
     numbers removed. Readings, observations and symptoms stay out: they are specific to each incident."""
@@ -326,6 +333,7 @@ def tickets() -> list[dict]:
         rows.append({"number": number, **{k: rec.get(k) for k in ("opened_at", "short_description", "cmdb_ci",
                                                                   "priority", "state")},
                      "statement": rec.get("trigger", {}).get("statement"), "key": key(number),
+                     **started(rec),
                      "folder": f"{INCIDENTS}{number}/",
                      "indexed": bool(man.get("indexed")), "index_error": man.get("index_error"),
                      "summarized": lake.get(key(number, "summary.md")) is not None,

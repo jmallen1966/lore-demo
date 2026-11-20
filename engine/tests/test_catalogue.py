@@ -110,3 +110,27 @@ def test_closeness_of_a_group_not_yet_saved(lake_of):
     sc = catalogue.closeness(["A1", "A2"])
     assert set(sc) == {"A1", "A2"} and all(0.9 < v <= 1.0 for v in sc.values())
     assert catalogue.types() == []                                         # nothing was saved
+
+
+def test_the_base_is_recommended_by_code_and_saved_with_who_chose_it(lake_of):
+    lake_of("A1", unit(1, 0.30), "01")
+    lake_of("A2", unit(1, 0.01), "02")
+    lake_of("A3", unit(1, 0.02), "03")
+    for n in ("A1", "A2", "A3"):                          # A1 is the only one with every source and close notes
+        if n == "A1":
+            t = json.loads(lake.get("incidents/A1/ticket.json"))
+            lake.put("incidents/A1/ticket.json", json.dumps({**t, "close_notes": "ended the sessions"}))
+            for f in ("itsi.json", "pagerduty.json", "slack.json"):
+                lake.put(f"incidents/A1/{f}", "{}")
+    s = catalogue.shortlist(["A2", "A3", "A1"])
+    assert s["recommended"] == "A1" and s["shortlist"][0] == "A1" and len(s["shortlist"]) == 3
+    a1 = s["ranked"][0]
+    assert a1["sources"] == 4 and a1["close_notes"] and a1["replayed"] is False
+    assert s["ranked"][1]["closeness"] >= s["ranked"][2]["closeness"]                 # then the more typical start
+    with pytest.raises(ValueError):
+        catalogue.accept(["A1", "A2", "A3"], 0.9, base="A1")                       # who chose it is required
+    with pytest.raises(ValueError):
+        catalogue.accept(["A1", "A2", "A3"], 0.9, base="A3", chosen_by="Priya", selected=["A1", "A2"])
+    t = catalogue.accept(["A1", "A2", "A3"], 0.9, base="A1", chosen_by="Priya Raman", selected=["A1", "A2"])
+    assert t["base"]["incident"] == "A1" and t["base"]["chosen_by"] == "Priya Raman" and t["selected"] == ["A1", "A2"]
+    assert json.loads(lake.get(t["folder"] + "group.json"))["base"]["incident"] == "A1"

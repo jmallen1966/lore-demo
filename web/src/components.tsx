@@ -39,3 +39,13 @@ export function useData<T>(path: string | null, deps: unknown[] = []): { data: T
   }, [path, tick, ...deps]);
   return { data, error, reload: () => setTick((t) => t + 1) };
 }
+
+// How an incident started, for people: the kind of problem as the headline, what fired under it in grey. Falls back
+// to the full trigger statement, then the ticket's short description.
+export function Started({ inc }: { inc?: { problem?: string | null; fired?: string | null; statement?: string | null;
+  short_description?: string | null } }) {
+  if (!inc) return null;
+  if (!inc.problem) return <>{inc.statement || inc.short_description}</>;
+  return <><strong>{inc.problem[0].toUpperCase() + inc.problem.slice(1)}</strong>
+    {inc.fired && <div className="muted">{inc.fired}</div>}</>;
+}

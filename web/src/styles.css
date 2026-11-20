@@ -465,3 +465,11 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .mdtable th, .mdtable td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; text-align: left; }
 .mdtable td:last-child { font-size: 11px; color: var(--muted); word-break: break-all; min-width: 160px; }
 
+/* Choosing the base incident of a new group */
+.basepick { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+.basecard { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; cursor: pointer; background: var(--panel); }
+.basecard.on { border-color: var(--accent); background: var(--accent-soft); }
+.basecard.off { opacity: 0.5; cursor: default; }
+.basehead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.basecard .md p { margin: 6px 0 0; }
+
