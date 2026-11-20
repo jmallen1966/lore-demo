@@ -12,7 +12,7 @@ DEV_WORDS = ["payment", "treasury", "settlement", "failover", "failing over", "s
 
 def test_the_ingest_prompt_carries_no_words_from_the_test_incidents():
     from lore.collection import ingest
-    text = ingest.prompt()
+    text = ingest.STATEMENT_PROMPT.read_text()
     hits = [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}" + ("" if w.islower() else r"\b"), text, re.I if w.islower() else 0)]
     assert hits == []
 

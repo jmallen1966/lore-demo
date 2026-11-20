@@ -27,9 +27,8 @@ def _incidents(numbers: set[str] | None = None) -> dict:
     for row in ingest.ingested():
         if numbers is not None and row["number"] not in numbers:
             continue
-        t = json.loads(lake.get(ingest.key(row["number"])) or "{}")
-        tr = t.get("trigger") or {}
-        out[row["number"]] = {**row, "statement": tr.get("statement"), "signature": tr.get("signature"), **ingest.started(t),
+        fp = ingest.fingerprint(row["number"])
+        out[row["number"]] = {**row, "statement": (fp.get("statement") or {}).get("text"),
                               "summarized": lake.get(ingest.key(row["number"], "summary.md")) is not None,
                               "folder": f"{ingest.INCIDENTS}{row['number']}/"}
     return out

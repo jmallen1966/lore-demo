@@ -32,7 +32,7 @@ def _vectors(numbers: list[str] | None = None) -> dict[str, np.ndarray]:
     from ..collection import ingest
     out = {}
     for n in numbers if numbers is not None else [r["number"] for r in ingest.ingested()]:
-        v = (json.loads(lake.get(ingest.key(n)) or "{}").get("vector") or {}).get("values")
+        v = (ingest.fingerprint(n).get("vector") or {}).get("values")
         if v:
             a = np.asarray(v, dtype=float)
             out[n] = a / (np.linalg.norm(a) or 1.0)
@@ -66,8 +66,8 @@ def _cluster(vecs: dict[str, np.ndarray], likeness: float) -> list[dict]:
         idx = sorted(left)
         sub = sims[np.ix_(idx, idx)]
         seed = idx[int(np.argmax((sub >= likeness).sum(axis=1)))]
-        members = {i for i in idx if sims[seed, i] >= likeness}
-        for _ in range(3):
+        members = {i for i in idx if sims[seed, i] >= likeness} | {seed}   # the seed always: at 1.0, rounding puts
+        for _ in range(3):                                                  # an incident just below itself
             c = _centre([m[i] for i in members])
             members = {i for i in idx if float(m[i] @ c) >= likeness} | {seed}
         found.append(members)
@@ -120,7 +120,8 @@ def _statements(numbers: list[str]) -> list[str]:
     out = []
     for n in numbers:
         t = json.loads(lake.get(ingest.key(n)) or "{}")
-        out.append((t.get("trigger") or {}).get("statement") or t.get("short_description") or n)
+        fp = ingest.fingerprint(n)
+        out.append((fp.get("statement") or {}).get("text") or t.get("short_description") or n)
     return out
 
 

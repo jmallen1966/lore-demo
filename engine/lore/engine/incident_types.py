@@ -34,7 +34,10 @@ _lock = threading.Lock()
 
 
 def default_threshold() -> float:
-    return float(config.env("LORE_TYPES_THRESHOLD", "0.5"))
+    """The likeness a grouping starts at: 0.8, where groups of incidents with the same cause and fix form (the
+    similarity statements are written from the narratives, and all sit within about 0.7 of each other).
+    LORE_TYPES_THRESHOLD overrides it."""
+    return float(config.env("LORE_TYPES_THRESHOLD", "0.8"))
 
 
 def summary_model() -> str:
@@ -208,7 +211,7 @@ def centroid(members: list[str]) -> dict | None:
     from ..collection import ingest   # ingest does not import this module; kept local all the same
     vecs, used = [], []
     for m in members:
-        v = (json.loads(lake.get(ingest.key(m)) or "{}").get("vector") or {})
+        v = ingest.fingerprint(m).get("vector") or {}
         if v.get("values"):
             vecs.append(v["values"])
             used.append(m)
@@ -306,7 +309,7 @@ def suggestions(gid: str, threshold: float | None = None) -> list[dict]:
         n = row["number"]
         if n in rec["members"]:
             continue
-        v = (json.loads(lake.get(ingest.key(n)) or "{}").get("vector") or {}).get("values")
+        v = (ingest.fingerprint(n).get("vector") or {}).get("values")
         if v and len(v) == len(centre):
             s = sum(a * b for a, b in zip(v, centre))
             if s >= t:

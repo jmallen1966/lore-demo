@@ -24,21 +24,9 @@ def local_lake(tmp_path, monkeypatch):
     set_store(None)
 
 
-def _stub(monkeypatch, fail=(), summary_fail=()):
-    calls = []
-
-    def fake_trigger(opening):
-        calls.append(opening)
-        if any(f in (opening.get("short_description") or "") for f in fail):
-            raise RuntimeError("model down")
-        return {"problem": "database connections exhausted", "fired": "connections above the limit", "observed": "",
-                "asset_kind": "a database",
-                "signals": ["saturation"], "early_symptoms": ""}
-    monkeypatch.setattr(ingest, "_trigger", fake_trigger)
+def _stub(monkeypatch, summary_fail=()):
     monkeypatch.setenv("LORE_EMBED_FAKE", "1")
-
-    stub_replay(monkeypatch, fail=summary_fail)
-    return calls
+    return stub_replay(monkeypatch, fail=summary_fail)
 
 
 def test_find_copies_nothing(local_lake):
@@ -47,16 +35,15 @@ def test_find_copies_nothing(local_lake):
 
 
 def test_pull_copies_as_is_and_fingerprints_in_one_pass(local_lake, monkeypatch):
-    calls = _stub(monkeypatch)
+    _stub(monkeypatch)
     working = [t["number"] for t in ingest.find("servicenow", "2026-06-01") if t["opened_at"] < "2026-09"]
     r = ingest.pull("servicenow", "2026-06-01", working)
     assert len(r["new"]) == 12 and len(r["not_selected"]) == 6 and not r["failed"]
     rec = json.loads(lake.get(ingest.key("INC0010004")))
     src = servicenow.get_incident("INC0010004")
-    assert {k: rec[k] for k in src} == src                                  # the ticket, exactly as pulled
-    assert rec["trigger"]["statement"].startswith("Fired: connections above the limit.")
-    assert rec["vector"]["dimension"] == 384
-    assert all(set(c) == set(ingest.OPENING_FIELDS) for c in calls)        # never the close-out
+    assert rec == src                                                       # the ticket, exactly as pulled
+    fp = ingest.fingerprint("INC0010004")                                   # Lore's fingerprint, beside it
+    assert set(fp) == {"statement", "vector"} and fp["vector"]["dimension"] == 384
     assert [t["number"] for t in ingest.tickets()] == working               # the batch
 
 
@@ -67,34 +54,15 @@ def test_pull_again_brings_only_new_and_updated_and_keeps_fingerprints(local_lak
     src["sys_updated_on"] = "2026-10-20T09:00:00-04:00"
     src["work_notes"].append({"at": src["sys_updated_on"], "by": "Ravi", "text": "Storage provider ticket closed."})
     lake.put(f"{servicenow.PREFIX}INC0010014.json", json.dumps(src))
-    n = len(calls)
     r = ingest.pull("servicenow", "2026-06-01")
     assert r["updated"] == ["INC0010014"] and len(r["new"]) == 12 and len(r["unchanged"]) == 5
-    assert len(calls) == n + 12            # the updated ticket's opening fields did not change: no new call
     assert json.loads(lake.get(ingest.key("INC0010014")))["work_notes"][-1]["text"].startswith("Storage")
     assert ingest.batch()["numbers"] == r["new"] + r["updated"]
-
-
-def test_a_failed_fingerprint_still_pulls_and_is_retried(local_lake, monkeypatch):
-    _stub(monkeypatch, fail=("ledger-db-2",))
-    r = ingest.pull("servicenow", "2026-09-01")
-    assert r["failed"] and "INC0010014" in r["new"]
-    assert "vector" not in json.loads(lake.get(ingest.key("INC0010014")))
-    assert {t["number"]: t["status"] for t in ingest.find("servicenow", "2026-09-01")}["INC0010014"] == "updated"
-    _stub(monkeypatch)
-    assert "INC0010014" in ingest.pull("servicenow", "2026-09-01")["updated"]
 
 
 def test_a_missing_from_date_is_refused(local_lake):
     with pytest.raises(ValueError):
         ingest.find("servicenow", "")
-
-
-def test_the_statement_is_assembled_the_same_way_every_time():
-    s = ingest.statement({"fired": "pool saturated.", "observed": "", "asset_kind": "an application service",
-                          "signals": ["saturation", "errors"], "early_symptoms": "requests time out"})
-    assert s == ("Fired: pool saturated. Asset: an application service. Signals: saturation, errors. "
-                 "Early symptoms: requests time out.")
 
 
 def test_the_pull_follows_the_links_into_the_incident_folder(local_lake, monkeypatch):
@@ -133,7 +101,8 @@ def test_each_record_is_stamped_with_its_data_date_by_its_writer(local_lake, mon
     assert lake.data_date(ingest.key("INC0010004", "manifest.json")) is None      # ingest's own record
     listing = lake.list_dir("incidents/INC0010004/")
     assert [f["key"].rsplit("/", 1)[-1] for f in listing["files"]] == \
-        ["itsi.json", "manifest.json", "pagerduty.json", "replay.json", "slack.json", "summary.md", "ticket.json"]   # no metadata files
+        ["itsi.json", "manifest.json", "pagerduty.json", "replay.json", "similarity.json", "slack.json", "summary.md",
+         "ticket.json"]   # no metadata files
     assert {f["key"].rsplit("/", 1)[-1]: f["data_date"] for f in listing["files"]}["ticket.json"] == ticket["opened_at"]
 
 
@@ -164,7 +133,7 @@ def test_pull_indexes_each_incident_and_remove_takes_it_out(local_lake, monkeypa
     g = graph.get()
     assert g.numbers() == ["INC0010016", "INC0010017", "INC0010018"]
     node = g.inc["INC0010017"]
-    assert node["folder"] == "incidents/INC0010017/" and node["statement"].startswith("Fired:")
+    assert node["folder"] == "incidents/INC0010017/" and node["statement"].startswith("a short statement of")
     assert all(r["indexed"] for r in ingest.tickets())
     ingest.remove(["INC0010017"])
     assert g.numbers() == ["INC0010016", "INC0010018"]
@@ -223,20 +192,12 @@ def test_groups_follow_the_likeness_and_only_chosen_groups_are_saved_each_in_its
         incident_types.choose(0.8, ["INC0010001", "INC0010003"])                    # not a group at 0.8
 
 
-def test_the_vector_is_built_from_the_signature_and_a_new_recipe_is_offered_again(local_lake, monkeypatch):
-    calls = _stub(monkeypatch)
+def test_the_vector_is_built_from_the_similarity_statement(local_lake, monkeypatch):
+    _stub(monkeypatch)
     ingest.pull("servicenow", "2026-10-01")
-    rec = json.loads(lake.get(ingest.key("INC0010017")))
-    assert rec["trigger"]["signature"] == "database connections exhausted · a database · saturation"
-    assert rec["vector"]["values"] == [round(x, 6) for x in embed.fake(rec["trigger"]["signature"])]
+    fp = ingest.fingerprint("INC0010017")
+    assert fp["vector"]["values"] == [round(x, 6) for x in embed.fake(fp["statement"]["text"])]
     assert {t["status"] for t in ingest.find("servicenow", "2026-10-01")} == {"unchanged"}
-    monkeypatch.setattr(ingest, "SIGNATURE_VERSION", 99)        # the way signatures are made changes
-    assert {t["status"] for t in ingest.find("servicenow", "2026-10-01")} == {"updated"}
-
-
-def test_the_signature_drops_numbers_and_keeps_kinds():
-    t = {"problem": "Pool 96% saturated", "asset_kind": "An application service", "signals": ["saturation"]}
-    assert ingest.signature(t) == "pool saturated · an application service · saturation"
 
 
 def test_the_pull_replays_each_incident_it_brings(local_lake, monkeypatch):
@@ -248,6 +209,10 @@ def test_the_pull_replays_each_incident_it_brings(local_lake, monkeypatch):
         assert rep["incident"] == n and rep["stamp"] == source_extract.stamp_of(n) and len(rep["timeline"]) == 4
         assert lake.get(ingest.key(n, "summary.md")).startswith("It happened.")
         assert lake.get(ingest.key(n, "summary.json")) is None                       # the old summary is gone
+        fp = ingest.fingerprint(n)
+        assert fp["statement"]["text"].startswith("a short statement of It happened.")
+        assert fp["vector"]["from"] == "similarity statement"                        # the search uses it
+        assert "vector" not in json.loads(lake.get(ingest.key(n)))                  # the ticket stays as pulled
     assert all(t["summarized"] for t in ingest.tickets())
 
 
@@ -255,7 +220,7 @@ def test_a_failed_summary_never_stops_the_pull_and_is_retried(local_lake, monkey
     _stub(monkeypatch, summary_fail=("INC0010014",))
     r = ingest.pull("servicenow", "2026-09-01")
     assert "INC0010014" in r["new"] and r["unsummarized"][0].startswith("INC0010014")
-    assert source_extract.load("INC0010014", source_extract.REPLAY) is None and json.loads(lake.get(ingest.key("INC0010014")))["vector"]
+    assert source_extract.load("INC0010014", source_extract.REPLAY) is None and ingest.fingerprint("INC0010014") == {}
     assert {t["number"]: t["status"] for t in ingest.find("servicenow", "2026-09-01")}["INC0010014"] == "updated"
     _stub(monkeypatch)
     r = ingest.pull("servicenow", "2026-09-01")
@@ -266,7 +231,7 @@ def test_a_saved_group_is_vectorized_as_the_centroid_of_its_members(local_lake, 
     _stub(monkeypatch)
     ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002"])
     members = ["INC0010001", "INC0010002"]
-    vecs = [json.loads(lake.get(ingest.key(m)))["vector"]["values"] for m in members]
+    vecs = [ingest.fingerprint(m)["vector"]["values"] for m in members]
     v = incident_types.centroid(members)
     mean = [(a + b) / 2 for a, b in zip(*vecs)]
     assert v["dimension"] == 384 and v["members"] == members

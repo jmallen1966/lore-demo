@@ -24,9 +24,6 @@ def group(tmp_path, monkeypatch):
     set_store(LocalStore(config.RECORDS_DIR))
     for src in (servicenow, itsi, pagerduty, slack):
         src.seed()
-    monkeypatch.setattr(ingest, "_trigger", lambda opening: {
-        "problem": "p", "fired": "f", "observed": "", "asset_kind": "a database", "signals": ["saturation"],
-        "early_symptoms": ""})
     monkeypatch.setattr(summarize, "_call", lambda system, task, kind: f"{kind} text")
     stub_replay(monkeypatch)
     ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002"])

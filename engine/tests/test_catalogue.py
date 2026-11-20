@@ -27,7 +27,9 @@ def lake_of(tmp_path, monkeypatch):
 
     def put(n, vec, day="01"):
         lake.put(f"incidents/{n}/ticket.json", json.dumps({"number": n, "opened_at": f"2026-07-{day}T00:00:00Z",
-                 "short_description": n, "trigger": {"statement": f"statement {n}"}, "vector": {"values": vec}}))
+                 "short_description": n}))
+        lake.put(f"incidents/{n}/similarity.json", json.dumps({"trigger": {"statement": f"statement {n}"},
+                                                               "vector": {"values": vec}}))
     yield put
     set_store(None)
 
@@ -134,3 +136,10 @@ def test_the_base_is_recommended_by_code_and_saved_with_who_chose_it(lake_of):
     t = catalogue.accept(["A1", "A2", "A3"], 0.9, base="A1", chosen_by="Priya Raman", selected=["A1", "A2"])
     assert t["base"]["incident"] == "A1" and t["base"]["chosen_by"] == "Priya Raman" and t["selected"] == ["A1", "A2"]
     assert json.loads(lake.get(t["folder"] + "group.json"))["base"]["incident"] == "A1"
+
+
+def test_the_tightest_likeness_leaves_every_incident_alone_and_does_not_fail(lake_of):
+    for n in ("A1", "A2"):
+        lake_of(n, unit(1, 0.05 * int(n[1])))
+    f = catalogue.find(1.0)
+    assert f["proposals"] == [] and sorted(f["alone"]) == ["A1", "A2"]

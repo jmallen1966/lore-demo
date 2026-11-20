@@ -22,9 +22,6 @@ def pulled(tmp_path, monkeypatch):
     set_store(LocalStore(config.RECORDS_DIR))
     for src in (servicenow, itsi, pagerduty, slack):
         src.seed()
-    monkeypatch.setattr(ingest, "_trigger", lambda opening: {
-        "problem": "p", "fired": "f", "observed": "", "asset_kind": "a database", "signals": ["saturation"],
-        "early_symptoms": ""})
     replays = stub_replay(monkeypatch)
     calls = []
 

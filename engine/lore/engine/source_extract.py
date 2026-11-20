@@ -24,7 +24,7 @@ PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "summarize" / "source
 # Each source: its kind as the prompt names it, its short label for citations, and the file it is kept in.
 SOURCES = (("monitoring", "mon", "itsi.json"), ("ticket", "ticket", "ticket.json"),
            ("paging", "page", "pagerduty.json"), ("chat", "chat", "slack.json"))
-LORE_FIELDS = ("trigger", "vector")   # what Lore added to the ticket at ingest; not part of the record
+LORE_FIELDS = ("trigger", "vector", "similarity")   # what Lore added to the ticket; not part of the record
 MAX_TOKENS = 64000
 
 
@@ -646,10 +646,12 @@ def run(number: str, progress=None) -> dict:
     grouped into acts (one call), the replay built in code, and the render (one call) written as summary.md. Each
     step is redone only when what it reads has changed; an up-to-date replay costs nothing. Raises when a source
     could not be extracted, so no replay is ever built with a source missing. Then the guardrails the incident shows
-    and its forks (one call each), merged into the replay, so `replay.json` is the one document for the machine."""
+    and its forks (one call each), merged into the replay, so `replay.json` is the one document for the machine.
+    Last, the similarity statement from the narrative (one Haiku call), whose vector the similarity search uses."""
     stamp = stamp_of(number)
     have = load(number, REPLAY)
     if have and have.get("stamp") == stamp and lake.get(ingest.key(number, "summary.md")) is not None:
+        ingest.restate(number)                        # the similarity statement, if the narrative is newer
         return {**have, "reused": True}
     from concurrent.futures import ThreadPoolExecutor
     from ..observability import telemetry
@@ -674,6 +676,7 @@ def run(number: str, progress=None) -> dict:
     rep["stamp"] = stamp
     lake.put(_key(number, REPLAY), json.dumps(rep, indent=1) + "\n")
     render(number)
+    ingest.restate(number)                            # last: the similarity statement, from the narrative
     return rep
 
 

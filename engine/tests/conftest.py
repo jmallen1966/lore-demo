@@ -79,4 +79,10 @@ def stub_replay(monkeypatch, fail=()):
         calls.append("forks")
         return json.dumps({"forks": []})
     monkeypatch.setattr(se, "_fork_call", forks)
+
+    def statement(task):
+        calls.append("statement")
+        return "a short statement of " + task.rsplit("THE NARRATIVE:\n", 1)[-1][:40]
+    from lore.collection import ingest
+    monkeypatch.setattr(ingest, "_restate_call", statement)
     return calls

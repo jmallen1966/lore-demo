@@ -15,8 +15,7 @@ import { Md, when } from "./Md";
 
 type Row = { id: string; name: string; label: string; sentence: string | null; count: number; selected: number;
   new: number; builds: number; shared: number; likeness: number };
-type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; folder: string;
-  problem?: string | null; fired?: string | null };
+type Inc = { number: string; opened_at: string; short_description: string; statement: string | null; folder: string };
 // The base incident recommended by code (catalogue.shortlist): ranked complete, then typical start, then recent.
 type Ranked = { incident: string; opened_at: string | null; sources: number; replayed: boolean; close_notes: boolean;
   stated_reasons: number; closeness: number | null; acts: number; narrative: string | null };
@@ -62,7 +61,9 @@ function Likeness({ value, onChange }: { value: number; onChange: (v: number) =>
     <span className="vrlike">
       <label>How alike</label>
       <span className="muted">broader</span>
-      <input type="range" min={0} max={1} step={0.05} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      {/* 0.6 to 0.95: below it every incident is one group, above it each stands alone */}
+      <input type="range" min={0.6} max={0.95} step={0.01} value={Math.min(0.95, Math.max(0.6, value))}
+        onChange={(e) => onChange(Number(e.target.value))} />
       <span className="muted">tighter</span>
       <strong>{value.toFixed(2)}</strong>
     </span>
@@ -78,7 +79,7 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
   if (!found.proposals.length) return <p className="muted">No groups at this likeness.</p>;
   return (
     <table className="small grouptable trtable">
-      <thead><tr><th className="num">Incidents</th><th>How the most typical one started</th><th>Incidents</th><th></th></tr></thead>
+      <thead><tr><th className="num">Incidents</th><th>The most typical one</th><th>Incidents</th><th></th></tr></thead>
       <tbody>{found.proposals.map((p) => {
         const key = p.members.join();
         return (
@@ -112,7 +113,9 @@ export function ConnectScreen() {
     if (likeness === null) return;
     let alive = true;
     const t = setTimeout(() => {
-      post<Found>("/api/catalogue/find", { likeness, everything: true }).then((f) => alive && setFound(f)).catch((e) => alive && setErr(e));
+      post<Found>("/api/catalogue/find", { likeness, everything: true })
+        .then((f) => { if (alive) { setFound(f); setErr(null); } })
+        .catch((e) => { if (alive) { setFound(null); setErr(e); } });      // never leave the last answer showing
     }, 200);
     return () => { alive = false; clearTimeout(t); };
   }, [likeness]);

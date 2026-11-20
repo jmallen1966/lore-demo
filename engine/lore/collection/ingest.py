@@ -1,10 +1,10 @@
 """Ingest (DESIGN.md, "Ingest: replaying flows into the lake").
 
-1. Pull, fingerprint and link, one step: find the source's tickets opened since a date (new, updated or unchanged
-   against the incidents zone); each ticked one is copied as it is into its incident's folder, fingerprinted in
-   the same pass (a trigger statement from the opening fields only, names masked first, and its vector), and its
-   links followed: the ITSI episode, the PagerDuty incident and the Slack channel. The tickets pulled are the
-   batch, which the panel shows.
+1. Pull and link, one step: find the source's tickets opened since a date (new, updated or unchanged against the
+   incidents zone); each ticked one is copied as it is into its incident's folder and its links followed: the ITSI
+   episode, the PagerDuty incident and the Slack channel. Then each is replayed (source_extract.run), and last its
+   similarity statement is written from the narrative, with the vector the similarity search uses. The tickets
+   pulled are the batch, which the panel shows.
 2. Incident types (not built yet).
 """
 from __future__ import annotations
@@ -12,12 +12,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-
-import yaml
 
 from .. import config
 from ..engine import gateway
@@ -38,96 +35,25 @@ def source_range(source: str = "servicenow") -> dict:
     return {"from": min(dates) if dates else "", "to": max(dates) if dates else "", "tickets": len(recs)}
 
 
-# ------------------------------------------------------------------ the fingerprint
-
-OPENING_FIELDS = ("short_description", "description", "cmdb_ci", "category", "priority")
-PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "ingest" / "trigger.md"
-SIGNALS = yaml.safe_load((config.SEED_DIR / "team.yaml").read_text())["signals"]
-TRIGGER_SCHEMA = {
-    "type": "object", "additionalProperties": False,
-    "properties": {"problem": {"type": "string"}, "fired": {"type": "string"}, "observed": {"type": "string"},
-                   "asset_kind": {"type": "string"},
-                   "signals": {"type": "array", "items": {"type": "string", "enum": SIGNALS}},
-                   "early_symptoms": {"type": "string"}},
-    "required": ["problem", "fired", "observed", "asset_kind", "signals", "early_symptoms"],
-}
-
-
-def trigger_model() -> str:
-    return config.env("LORE_TRIGGER_MODEL", "claude-haiku-5-5")
-
-
-def prompt() -> str:
-    return PROMPT.read_text().replace("{signals}", ", ".join(SIGNALS))
-
+# ------------------------------------------------------------------ the fingerprint: the similarity statement
 
 def _hash(obj) -> str:
     return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def statement(t: dict) -> str:
-    """The trigger statement, assembled by code from the model's fields, always in the same order and form."""
-    parts = [f"Fired: {t['fired'].rstrip('.')}.", f"Asset: {t['asset_kind'].rstrip('.')}."]
-    if t["signals"]:
-        parts.append(f"Signals: {', '.join(t['signals'])}.")
-    if t["observed"]:
-        parts.append(f"Observed: {t['observed'].rstrip('.')}.")
-    if t["early_symptoms"]:
-        parts.append(f"Early symptoms: {t['early_symptoms'].rstrip('.')}.")
-    return " ".join(parts)
+SIM = "similarity.json"   # Lore's fingerprint of an incident, beside its records; ticket.json stays as pulled
 
 
-SIGNATURE_VERSION = 1   # how the signature is made; part of the stamp, so a change redoes every fingerprint
+def fingerprint(number: str) -> dict:
+    """What the similarity search finds the incident by, kept in `incidents/<number>/similarity.json`: the statement
+    the model wrote from the narrative at the top of its summary.md (`statement`), and that statement's vector
+    (`vector`). Empty until the incident is replayed."""
+    body = lake.get(key(number, SIM))
+    return json.loads(body) if body else {}
 
 
-def started(rec: dict) -> dict:
-    """How the incident started, for people: the kind of problem as a headline and what fired, as the model wrote
-    them at ingest (the statement keeps everything)."""
-    f = (rec.get("trigger") or {}).get("fields") or {}
-    return {"problem": f.get("problem") or None, "fired": f.get("fired") or None}
-
-
-def signature(t: dict) -> str:
-    """What the vector is built from: the kind of problem, the asset kind and the signals, in a fixed form, with any
-    numbers removed. Readings, observations and symptoms stay out: they are specific to each incident."""
-    def clean(x: str) -> str:
-        x = re.sub(r"[-+]?\d[\d.,]*\s*(%|ms|s|/s|/min)?", "", x or "")
-        return re.sub(r"\s+", " ", x).strip(" .,;:-").lower()
-    parts = [clean(t.get("problem", "")), clean(t.get("asset_kind", "")), ", ".join(t.get("signals") or [])]
-    return " · ".join(p for p in parts if p)
-
-
-def masked(opening: dict) -> dict:
-    """The opening fields with the names the ticket itself gives (its CI, and the service and monitor the episode
-    names) replaced by placeholders, so the statement describes kinds, never names."""
-    names = {}
-    if opening.get("cmdb_ci"):
-        names[opening["cmdb_ci"]] = "[the CI]"
-    for line in (opening.get("description") or "").splitlines():
-        for label, ph in (("Service:", "[the service]"), ("Source:", "[the monitor]")):
-            if line.startswith(label) and line[len(label):].strip():
-                names.setdefault(line[len(label):].strip(), ph)
-    out = {}
-    for k, v in opening.items():
-        if isinstance(v, str):
-            for name in sorted(names, key=len, reverse=True):
-                v = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", names[name], v)
-        out[k] = v
-    return out
-
-
-def _trigger(opening: dict) -> dict:
-    """The model's fields for one ticket; replies are cached on their input, so re-running costs nothing."""
-    task = prompt() + "\n\nTHE TICKET'S OPENING FIELDS:\n" + json.dumps(masked(opening), indent=1)
-    return gateway.job("ingest", {"v": 1, "model": trigger_model(), "task": task}, lambda: gateway.json_call(
-        "You describe how incidents started, for similarity search.", task, TRIGGER_SCHEMA, max_tokens=32000,
-        effort="medium", model=trigger_model(), stream=True))
-
-
-def stamp(opening: dict) -> str:
-    """What a fingerprint depends on: the opening fields, the prompt and both models."""
-    return _hash({"opening": opening, "prompt": prompt(), "trigger_model": trigger_model(),
-                  "embed_model": embed.model_name(), "signature": SIGNATURE_VERSION})
+def _save_fingerprint(number: str, fp: dict) -> None:
+    lake.put(key(number, SIM), json.dumps(fp) + "\n")
 
 
 def _has_fingerprint(rec: dict) -> bool:
@@ -192,11 +118,10 @@ def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
             status = "new"
         else:
             copy = json.loads(have)
+            fp = fingerprint(rec["number"])
             later = (rec.get("sys_updated_on") or "") > (copy.get("sys_updated_on") or "")
             man = json.loads(lake.get(key(rec["number"], "manifest.json")) or "{}")
-            recipe = stamp({f: rec.get(f) for f in OPENING_FIELDS})   # a fingerprint made another way is stale
-            stale = (not _has_fingerprint(copy) or not man.get("indexed", False)
-                     or (copy.get("trigger") or {}).get("stamp") != recipe
+            stale = (not _has_fingerprint(fp) or not man.get("indexed", False)
                      or lake.get(key(rec["number"], "replay.json")) is None)   # not replayed yet
             status = "updated" if later or stale else "unchanged"
         out.append((rec, status))
@@ -239,43 +164,16 @@ def _pull(source: str, opened_from: str, numbers: list[str] | None, progress) ->
         else:
             todo.append((rec, status))
     failed: list[str] = []
-
-    def fields(item):
-        rec, status = item
-        opening = {f: rec.get(f) for f in OPENING_FIELDS}
-        st = stamp(opening)
-        before = lake.get(key(rec["number"]))
-        prev = json.loads(before) if before else {}
-        if prev.get("trigger", {}).get("stamp") == st and _has_fingerprint(prev):
-            return rec, status, st, prev["trigger"]["fields"], prev["vector"]["values"]
-        try:
-            return rec, status, st, _trigger(opening), None
-        except Exception as e:  # reported; the ticket is still pulled
-            failed.append(f"{rec['number']}: {type(e).__name__}: {e}")
-            return rec, status, st, None, None
-
-    done = []
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        for n, r in enumerate(pool.map(telemetry.carry(fields), todo), start=1):
-            done.append(r)
-            if progress:
-                progress(n, len(todo), "pulling")
-    to_embed = [r for r in done if r[3] is not None and r[4] is None]
-    vectors = dict(zip((r[0]["number"] for r in to_embed), embed.embed([signature(r[3]) for r in to_embed]))) \
-        if to_embed else {}
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     new, updated, unlinked, unindexed = [], [], [], []
-    for rec, status, st, t, kept in done:
-        out = dict(rec)
-        values = kept or vectors.get(rec["number"])
-        if t is not None and values is not None:
-            out["trigger"] = {"statement": statement(t), "signature": signature(t), "fields": t, "read": list(OPENING_FIELDS),
-                              "model": trigger_model(), "prompt": _hash(prompt()), "stamp": st, "made_at": now}
-            out["vector"] = {"model": embed.model_name(), "dimension": len(values),
-                             "values": [round(x, 6) for x in values]}
+    for n, (rec, status) in enumerate(todo, start=1):
+        out = dict(rec)                                    # the ticket exactly as pulled
         lake.put(key(rec["number"]), json.dumps(out) + "\n", data_date=rec["opened_at"])
+        fp = fingerprint(rec["number"])                    # kept from an earlier pull, if any
+        if progress:
+            progress(n, len(todo), "pulling")
         man = link(rec)
-        ok, why = index(out)
+        ok, why = index(out, fp)
         man.update(indexed=ok, index_error=why)
         lake.put(key(rec["number"], "manifest.json"), json.dumps(man, indent=1) + "\n")
         if not ok:
@@ -329,11 +227,11 @@ def tickets() -> list[dict]:
         if body is None:
             continue
         rec = json.loads(body)
+        fp = fingerprint(number)
         man = json.loads(lake.get(key(number, "manifest.json")) or '{"links": []}')
         rows.append({"number": number, **{k: rec.get(k) for k in ("opened_at", "short_description", "cmdb_ci",
                                                                   "priority", "state")},
-                     "statement": rec.get("trigger", {}).get("statement"), "key": key(number),
-                     **started(rec),
+                     "statement": (fp.get("statement") or {}).get("text"), "key": key(number),
                      "folder": f"{INCIDENTS}{number}/",
                      "indexed": bool(man.get("indexed")), "index_error": man.get("index_error"),
                      "summarized": lake.get(key(number, "summary.md")) is not None,
@@ -390,20 +288,70 @@ def remove(numbers: list[str]) -> dict:
 
 # ------------------------------------------------------------------ the graph index
 
-def index(rec: dict) -> tuple[bool, str | None]:
-    """Write an incident's node and vector to the graph. Never fatal: the lake is the record, and an incident
-    not indexed now is indexed on the next pull or by Rebuild index."""
-    if not _has_fingerprint(rec):
+def index(rec: dict, fp: dict | None = None) -> tuple[bool, str | None]:
+    """Write an incident's node and vector to the graph, from its ticket and its fingerprint. Never fatal: the lake
+    is the record, and an incident not indexed now is indexed on the next pull or by Rebuild index."""
+    fp = fp if fp is not None else fingerprint(rec["number"])
+    if not _has_fingerprint(fp):
         return False, "no fingerprint"
     node = {"number": rec["number"], "folder": f"{INCIDENTS}{rec['number']}/", "opened_at": rec.get("opened_at"),
-            "short_description": rec.get("short_description"), "statement": rec["trigger"]["statement"],
-            "signature": rec["trigger"].get("signature", ""),
-            "vector": rec["vector"]["values"]}
+            "short_description": rec.get("short_description"),
+            "statement": (fp.get("statement") or {}).get("text", ""), "signature": "",
+            "vector": fp["vector"]["values"]}
     try:
         graph.get().upsert(node)
         return True, None
     except Exception as e:
         return False, f"{type(e).__name__}: {e}"[:200]
+
+
+# ---------------------------------------------------------------- the statement the similarity search uses
+
+STATEMENT_PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "ingest" / "statement.md"
+
+
+def statement_model() -> str:
+    """Haiku by default. LORE_STATEMENT_MODEL overrides it."""
+    return config.env("LORE_STATEMENT_MODEL", "claude-haiku-5-5")
+
+
+def _restate_call(task: str) -> str:
+    from ..engine import gateway
+    m = statement_model()
+    return gateway.job("statement", {"v": 1, "model": m, "task": task}, lambda: {
+        "text": gateway.call(None, task, m, 2000, {"effort": "low"})[0]})["text"]
+
+
+def restate(number: str) -> dict | None:
+    """The incident's similarity statement (prompts/ingest/statement.md): one short statement written by the model
+    from the narrative at the top of its summary.md, once the incident is replayed, and its vector, kept in
+    similarity.json and in the graph, so the similarity search, the likeness slider and the catalogue all work from
+    it. Redone only when the narrative, the prompt or the model changes; None while the incident has no summary."""
+    md = lake.get(key(number, "summary.md"))
+    body = lake.get(key(number))
+    if not md or not body:
+        return None
+    rec, fp = json.loads(body), fingerprint(number)
+    narrative = md.split("\n\n## ", 1)[0].strip()
+    st = _hash({"narrative": narrative, "prompt": STATEMENT_PROMPT.read_text(), "model": statement_model(),
+                "embed_model": embed.model_name()})
+    have = fp.get("statement") or {}
+    if have.get("stamp") == st and (fp.get("vector") or {}).get("from") == "similarity statement":
+        return have
+    text = _restate_call(STATEMENT_PROMPT.read_text() + "\n\nTHE NARRATIVE:\n" + narrative).strip()
+    values = embed.embed([text])[0]
+    fp["statement"] = {"text": text, "from": "the narrative in summary.md", "model": statement_model(),
+                       "prompt": _hash(STATEMENT_PROMPT.read_text()), "stamp": st,
+                       "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    fp["vector"] = {"model": embed.model_name(), "dimension": len(values), "values": [round(float(x), 6) for x in values],
+                    "from": "similarity statement"}
+    _save_fingerprint(number, fp)
+    ok, why = index(rec, fp)
+    man = json.loads(lake.get(key(number, "manifest.json")) or "{}")
+    if man:
+        man.update(indexed=ok, index_error=why)
+        lake.put(key(number, "manifest.json"), json.dumps(man, indent=1) + "\n")
+    return fp["statement"]
 
 
 @telemetry.traced("lore.storage.reindex incidents")
