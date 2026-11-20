@@ -285,3 +285,130 @@ def group(number: str) -> dict:
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     lake.put(_key(number, GROUPS), json.dumps(rec, indent=1) + "\n")
     return rec
+
+
+# ------------------------------------------------------------------ the replay: the groups as numbered acts, in code
+
+REPLAY = "replay"
+
+
+def _offset(number: str):
+    """The incident's own clock: the ticket's offset, from when it was opened; None when the ticket gives none."""
+    body = lake.get(ingest.key(number))
+    opened = json.loads(body).get("opened_at") if body else None
+    t = _instant(opened)
+    return t.tzinfo if t else None
+
+
+def replay(number: str) -> dict:
+    """The incident as a timeline of acts, by code alone: each group of records becomes one act, numbered in time
+    order (its earliest record's time; a tie goes by merged order), carrying every record with its own source, time,
+    actor and words. Each act's time is its earliest record's, on the incident's own clock (the ticket's offset),
+    so all acts read on one clock; every record keeps its own time as the source gave it. Kept with the sources,
+    identifiers, envelope, people and signals as `incidents/<number>/extracts/replay.json`: the machine's account."""
+    merged, grouped = load(number, MERGED), load(number, GROUPS)
+    if not merged or not grouped or not grouped.get("groups"):
+        raise ValueError(f"{number} has no merged records or no groups")
+    events = merged["events"]
+    index = {f"r{i + 1}": i for i in range(len(events))}
+    tz = _offset(number)
+    acts = []
+    for g in grouped["groups"]:
+        at_ids = sorted((index[x] for x in g if x in index))
+        if not at_ids:
+            continue
+        recs = [events[i] for i in at_ids]
+        times = [t for t in (_instant(r.get("at")) for r in recs) if t is not None]
+        first = min(times) if times else None
+        acts.append({"_key": (first is None, first or datetime.min.replace(tzinfo=timezone.utc), at_ids[0]),
+                     "at": (first.astimezone(tz) if tz else first).isoformat() if first else None,
+                     "records": [{"id": f"r{i + 1}", **{k: v for k, v in events[i].items() if k != "untimed"}}
+                                 for i in at_ids],
+                     "cite": [c for r in recs for c in (r.get("cite") or [])]})
+    acts.sort(key=lambda a: a.pop("_key"))
+    for n, a in enumerate(acts, 1):
+        a["act"] = n
+    out = {"incident": number, "clock": str(tz) if tz else None, "manifests": merged.get("manifests"),
+           "identifiers": merged.get("identifiers"), "envelope": merged.get("envelope"), "people": merged.get("people"),
+           "signals": merged.get("signals"),
+           "timeline": [{"act": a["act"], "at": a["at"], "records": a["records"], "cite": a["cite"]} for a in acts],
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(_key(number, REPLAY), json.dumps(out, indent=1) + "\n")
+    return out
+
+
+# ------------------------------------------------------------------ the render: the replay for people, by the model
+
+RENDER_PROMPT = PROMPT.parent / "render.md"
+RENDER = "render"
+ABSENCE = re.compile(r"\b(not recorded|not stated|not given|unknown|none recorded|no reason|n/?a)\b", re.I)
+
+
+def render_model() -> str:
+    """Sonnet by default. LORE_RENDER_MODEL overrides it."""
+    return config.env("LORE_RENDER_MODEL", "claude-sonnet-5-5")
+
+
+def _render_call(task: str) -> str:
+    m = render_model()
+
+    def make() -> dict:
+        text, stop = gateway.call(None, task, m, MAX_TOKENS, {"effort": "medium"}, stream=True)
+        if stop == "refusal":
+            raise RuntimeError("model refused the request")
+        if stop == "max_tokens":
+            raise RuntimeError(f"reply cut off at max_tokens={MAX_TOKENS}")
+        return {"text": text}
+    return gateway.job("render-incident", {"v": 1, "model": m, "task": task}, make)["text"]
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def check_render(text: str, timeline: list[dict]) -> dict:
+    """The code checks on the table: one row per act, in order; each row's citations belong to its act; no words of
+    absence in why or result; and the narrative's length."""
+    lines = text.splitlines()
+    rows = [_cells(l) for l in lines if l.strip().startswith("|")]
+    head = [c.lower().strip("`") for c in rows[0]] if rows else []
+    body = [r for r in rows[1:] if not all(set(c) <= set(":- ") for c in r)]
+    col = {h: i for i, h in enumerate(head)}
+    acts = {a["act"]: set(a["cite"]) for a in timeline}
+    numbers, foreign, absence = [], [], []
+    for r in body:
+        get = lambda h: r[col[h]] if h in col and col[h] < len(r) else ""   # noqa: E731
+        try:
+            n = int(get("#").strip("` "))
+        except ValueError:
+            n = None
+        numbers.append(n)
+        cites = {c.strip(" `") for c in re.split(r"[,;<>]|br/?", get("cite")) if c.strip(" `")}
+        if n in acts and cites - acts[n]:
+            foreign.append({"act": n, "not_its_own": sorted(cites - acts[n])})
+        for h in ("why", "result"):
+            if ABSENCE.search(get(h)):
+                absence.append({"act": n, "column": h, "text": get(h)})
+    after = "\n".join(l for l in lines if not l.strip().startswith("|")).strip()
+    expected = [a["act"] for a in timeline]
+    return {"columns": head, "rows": len(body), "acts": len(expected), "in_order": numbers == expected,
+            "missing": [n for n in expected if n not in numbers], "extra": [n for n in numbers if n not in acts],
+            "foreign_cites": foreign, "absence_words": absence, "narrative_words": len(after.split())}
+
+
+def render(number: str) -> dict:
+    """The replay as people read it (prompts/summarize/render.md): a table of the acts and a short narrative, for
+    reading and, in the expert interview, correcting; each row's number and citations point at one act and its
+    records in the replay. Kept as `incidents/<number>/extracts/render.json` (the text and the checks)."""
+    rep = load(number, REPLAY) or replay(number)
+    body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at",)}, indent=1)
+    stamp = _hash(body, RENDER_PROMPT.read_text(), render_model())
+    have = load(number, RENDER)
+    if have and have.get("stamp") == stamp and not have.get("error"):
+        return {**have, "reused": True}
+    text = _render_call(RENDER_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + body)
+    rec = {"incident": number, "text": text, "error": None, "checks": check_render(text, rep["timeline"]),
+           "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text()), "stamp": stamp,
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(_key(number, RENDER), json.dumps(rec, indent=1) + "\n")
+    return rec

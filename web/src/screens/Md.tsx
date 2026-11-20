@@ -24,8 +24,27 @@ export function Md({ text }: { text: string }) {
     }
   };
   let fence: string[] | null = null;
+  let table: string[][] = [];                       // a Markdown table's rows, header first
+  const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  const flushTable = () => {
+    if (table.length) {
+      const [head, ...rows] = table;
+      out.push(<div key={out.length} className="mdtablewrap"><table className="small mdtable">
+        <thead><tr>{head.map((c, i) => <th key={i}>{inline(c)}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody>
+      </table></div>);
+      table = [];
+    }
+  };
   for (const raw of text.split("\n")) {
     const line = raw.trimEnd();
+    if (!fence && /^\s*\|/.test(line)) {
+      flush();
+      const c = cells(line);
+      if (!c.every((x) => /^:?-{2,}:?$/.test(x) || x === "")) table.push(c);   // the separator row is skipped
+      continue;
+    }
+    flushTable();
     if (/^\s*```/.test(line)) {
       flush();
       if (fence) { out.push(<pre key={out.length} className="rawtext">{fence.join("\n")}</pre>); fence = null; }
@@ -40,6 +59,7 @@ export function Md({ text }: { text: string }) {
     else if (line.trim()) out.push(<p key={out.length} style={{ marginLeft: indent(line) * 14 }}>{inline(line.trim())}</p>);
   }
   flush();
+  flushTable();
   if (fence) out.push(<pre key={out.length} className="rawtext">{fence.join("\n")}</pre>);
   return <div className="md">{out}</div>;
 }

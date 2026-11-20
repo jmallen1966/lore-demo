@@ -476,3 +476,9 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .irmore summary { cursor: pointer; font-weight: 600; }
 .irtable td { vertical-align: top; }
 
+/* Markdown tables (the incident render) */
+.mdtablewrap { overflow-x: auto; margin: 8px 0; }
+.mdtable { border-collapse: collapse; }
+.mdtable th, .mdtable td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; text-align: left; }
+.mdtable td:last-child { font-size: 11px; color: var(--muted); word-break: break-all; min-width: 160px; }
+

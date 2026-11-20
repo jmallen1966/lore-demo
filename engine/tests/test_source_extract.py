@@ -93,3 +93,26 @@ def test_records_are_grouped_by_id_and_checked(incident, monkeypatch):
     assert c["missing"] == ["r4"] and c["unknown"] == ["r9"] and not c["ok"]
     assert c["same_source_groups"] == [["r1", "r2", "r3"]]                         # two chat records in one act
     assert source_extract.group("INC1")["reused"] and len(tasks) == 1
+
+
+def test_the_replay_numbers_the_acts_on_one_clock_and_the_render_is_checked(incident, monkeypatch):
+    lake.put("incidents/INC1/ticket.json", json.dumps({"number": "INC1", "opened_at": "2026-06-03T10:40:00-04:00"}))
+    merged = {"events": [{"source": "page", "at": "2026-06-03T10:42:27-04:00", "says": "ack", "cite": ["page:1"]},
+                         {"source": "chat", "at": "2026-06-03T14:42:20+00:00", "says": "acked", "cite": ["chat:1"]},
+                         {"source": "ticket", "at": "2026-06-03T10:41:00-04:00", "says": "note", "cite": ["ticket:1"]}]}
+    lake.put("incidents/INC1/extracts/merged.json", json.dumps(merged))
+    lake.put("incidents/INC1/extracts/groups.json", json.dumps({"groups": [["r1", "r2"], ["r3"]]}))
+    r = source_extract.replay("INC1")
+    assert [a["act"] for a in r["timeline"]] == [1, 2]
+    assert r["timeline"][0]["records"][0]["says"] == "note"                       # earlier act first
+    ack = r["timeline"][1]
+    assert ack["at"] == "2026-06-03T10:42:20-04:00"                              # earliest record, on the ticket's clock
+    assert [x["id"] for x in ack["records"]] == ["r1", "r2"] and ack["cite"] == ["page:1", "chat:1"]
+    table = ("| # | time | who | what | why | result | cite |\n|---|---|---|---|---|---|---|\n"
+             "| 1 | 10:41 | Ravi | wrote a note | | | ticket:1 |\n"
+             "| 2 | 10:42 | Ravi | acknowledged | not recorded | | page:1, chat:1, ticket:1 |\n\nRavi acknowledged.")
+    monkeypatch.setattr(source_extract, "_render_call", lambda task: table)
+    c = source_extract.render("INC1")["checks"]
+    assert c["rows"] == 2 and c["in_order"] and c["missing"] == [] and c["narrative_words"] == 2
+    assert c["foreign_cites"] == [{"act": 2, "not_its_own": ["ticket:1"]}]
+    assert c["absence_words"] == [{"act": 2, "column": "why", "text": "not recorded"}]
