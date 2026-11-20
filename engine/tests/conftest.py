@@ -69,4 +69,9 @@ def stub_replay(monkeypatch, fail=()):
     monkeypatch.setattr(se, "_call", extract)
     monkeypatch.setattr(se, "_group_call", group)
     monkeypatch.setattr(se, "_render_call", render)
+
+    def guardrails(task):
+        calls.append("guardrails")
+        return json.dumps({"guardrails": []})
+    monkeypatch.setattr(se, "_guard_call", guardrails)
     return calls

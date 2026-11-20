@@ -398,12 +398,38 @@ def check_render(text: str, timeline: list[dict]) -> dict:
             "foreign_cites": foreign, "absence_words": absence, "narrative_words": len(after.split())}
 
 
-def summary_text(text: str) -> str:
-    """The render as people read it: the narrative on top, then the table (the model writes the table first)."""
+def _plain(v) -> str | None:
+    return v if isinstance(v, str) and v.strip() else None
+
+
+def guardrails_text(items: list[dict] | None) -> str:
+    """The incident's guardrails as people read them, by code from guardrails.json: one line each."""
+    lines = []
+    for g in items or []:
+        acts = ", ".join(f"#{n}" for n in g.get("acts") or [])
+        if g.get("kind") == "approval":
+            line = f"- **Only with approval:** {g.get('action')}"
+            if _plain(g.get("approver")):
+                line += f", approved by {g['approver']}"
+            if _plain(g.get("condition")):
+                line += f"; when “{g['condition']}”"
+        else:
+            line = f"- **Never:** {g.get('action')}"
+        if _plain(g.get("reason")):
+            line += f" — “{g['reason']}”"
+        lines.append(f"{line} ({g.get('stated_by')}; act {acts})")
+    return "\n".join(lines)
+
+
+def summary_text(text: str, guardrails_: list[dict] | None = None) -> str:
+    """The render as people read it: the narrative on top, then the incident's guardrails, then the table of acts
+    (the model writes the table first)."""
     lines = text.strip().splitlines()
     table = "\n".join(l for l in lines if l.strip().startswith("|")).strip()
     narrative = "\n".join(l for l in lines if not l.strip().startswith("|")).strip()
-    return f"{narrative}\n\n{table}\n" if narrative else f"{table}\n"
+    rails = guardrails_text(guardrails_)
+    parts = [narrative, f"## Guardrails\n\n{rails}" if rails else "", f"## Acts\n\n{table}" if narrative or rails else table]
+    return "\n\n".join(p for p in parts if p) + "\n"
 
 
 def render(number: str) -> dict:
@@ -412,39 +438,110 @@ def render(number: str) -> dict:
     records in the replay. The model's reply and the checks are kept as `incidents/<number>/extracts/render.json`;
     what people read, the narrative on top and the table under it, as `incidents/<number>/summary.md`."""
     rep = load(number, REPLAY) or replay(number)
-    body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1)
+    body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1)   # guardrails too
     stamp = _hash(body, RENDER_PROMPT.read_text(), render_model())
     have = load(number, RENDER)
     if have and have.get("stamp") == stamp and not have.get("error"):
-        lake.put(ingest.key(number, "summary.md"), summary_text(have["text"]))
+        lake.put(ingest.key(number, "summary.md"), summary_text(have["text"], rep.get("guardrails")))
         return {**have, "reused": True}
     text = _render_call(RENDER_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + body)
     rec = {"incident": number, "text": text, "error": None, "checks": check_render(text, rep["timeline"]),
            "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text()), "stamp": stamp,
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     lake.put(_key(number, RENDER), json.dumps(rec, indent=1) + "\n")
-    lake.put(ingest.key(number, "summary.md"), summary_text(text))
+    lake.put(ingest.key(number, "summary.md"), summary_text(text, rep.get("guardrails")))
+    return rec
+
+
+# ------------------------------------------------------------------ the guardrails the incident shows, by the model
+
+GUARD_PROMPT = PROMPT.parent / "guardrails.md"
+GUARDRAILS = "guardrails"
+_GAP = {"type": "object", "additionalProperties": False, "required": ["value", "why"],
+        "properties": {"value": {"type": "null"}, "why": {"type": "string"}}}
+_TEXT_OR_GAP = {"anyOf": [{"type": "string"}, _GAP]}
+GUARDRAILS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["guardrails"], "properties": {
+    "guardrails": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+        "required": ["id", "kind", "action", "approver", "condition", "reason", "stated_by", "acts", "cite"],
+        "properties": {"id": {"type": "string"}, "kind": {"type": "string", "enum": ["never", "approval"]},
+                       "action": {"type": "string"}, "approver": _TEXT_OR_GAP, "condition": _TEXT_OR_GAP,
+                       "reason": _TEXT_OR_GAP, "stated_by": {"type": "string"},
+                       "acts": {"type": "array", "items": {"type": "integer"}},
+                       "cite": {"type": "array", "items": {"type": "string"}}}}}}}
+
+
+def guard_model() -> str:
+    """Sonnet by default. LORE_GUARDRAILS_MODEL overrides it."""
+    return config.env("LORE_GUARDRAILS_MODEL", "claude-sonnet-5-5")
+
+
+def _guard_call(task: str) -> str:
+    m = guard_model()
+    return json.dumps(gateway.job("incident-guardrails", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
+        None, task, GUARDRAILS_SCHEMA, max_tokens=MAX_TOKENS, effort="medium", model=m, stream=True)))
+
+
+def check_guardrails(items: list[dict], timeline: list[dict]) -> dict:
+    """The code checks: each guardrail rests on acts that exist and cites only what those acts carry; identifiers
+    are lowercase, hyphenated and used once; and, as a warning, an approval with no approver."""
+    acts = {a["act"]: set(a["cite"]) for a in timeline}
+    ids = [g.get("id") for g in items]
+    return {"guardrails": len(items),
+            "unknown_acts": [{"id": g.get("id"), "acts": [n for n in g.get("acts") or [] if n not in acts]}
+                             for g in items if any(n not in acts for n in g.get("acts") or [])],
+            "foreign_cites": [{"id": g.get("id"), "not_its_acts": sorted(set(g.get("cite") or [])
+                                                                         - set().union(*(acts.get(n, set()) for n in g.get("acts") or [])))}
+                              for g in items if set(g.get("cite") or []) - set().union(*(acts.get(n, set()) for n in g.get("acts") or []))],
+            "bad_ids": [i for i in ids if not isinstance(i, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)+", i)],
+            "twice": sorted({i for i in ids if ids.count(i) > 1}),
+            "approval_without_approver": [g.get("id") for g in items if g.get("kind") == "approval"
+                                          and not isinstance(g.get("approver"), str)]}
+
+
+def guardrails(number: str) -> dict:
+    """The guardrails the incident shows (prompts/summarize/guardrails.md), from its replay: what the responders would
+    not do, and what they did only once a role approved it, each resting on acts and citing their records. Kept with
+    the checks as `incidents/<number>/extracts/guardrails.json`; the replay carries them too."""
+    rep = load(number, REPLAY)
+    if not rep:
+        raise ValueError(f"{number} has no replay")
+    body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp", "guardrails")}, indent=1)
+    stamp = _hash(body, GUARD_PROMPT.read_text(), guard_model())
+    have = load(number, GUARDRAILS)
+    if have and have.get("stamp") == stamp and not have.get("error"):
+        return {**have, "reused": True}
+    parsed, error = _parse(_guard_call(GUARD_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + body))
+    items = (parsed or {}).get("guardrails")
+    if not isinstance(items, list):
+        error, items = error or "no guardrails list", None
+    rec = {"incident": number, "guardrails": items, "error": error,
+           "checks": check_guardrails(items, rep["timeline"]) if items is not None else None,
+           "model": guard_model(), "prompt": _hash(GUARD_PROMPT.read_text()), "stamp": stamp,
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(_key(number, GUARDRAILS), json.dumps(rec, indent=1) + "\n")
     return rec
 
 
 # ------------------------------------------------------------------ one incident, start to end
 
 def models() -> dict:
-    return {"source": model(), "group": group_model(), "render": render_model()}
+    return {"source": model(), "group": group_model(), "guardrails": guard_model(), "render": render_model()}
 
 
 def stamp_of(number: str) -> str:
     """What an incident's replay is compared on: its sources as ingested, the prompts and the models. No model is
     called; a replay with this stamp is up to date."""
     texts = [source(number, fname) or "" for _, _, fname in SOURCES]
-    return _hash(*texts, prompt(), GROUP_PROMPT.read_text(), RENDER_PROMPT.read_text(), json.dumps(models()))
+    return _hash(*texts, prompt(), GROUP_PROMPT.read_text(), GUARD_PROMPT.read_text(), RENDER_PROMPT.read_text(),
+                 json.dumps(models()))
 
 
 def run(number: str, progress=None) -> dict:
     """The incident's replay, start to end: each source extracted (one call each), merged in code, its records
     grouped into acts (one call), the replay built in code, and the render (one call) written as summary.md. Each
     step is redone only when what it reads has changed; an up-to-date replay costs nothing. Raises when a source
-    could not be extracted, so no replay is ever built with a source missing."""
+    could not be extracted, so no replay is ever built with a source missing. Then the guardrails the incident shows
+    (one call), merged into the replay, so `replay.json` is the one document for the machine."""
     stamp = stamp_of(number)
     have = load(number, REPLAY)
     if have and have.get("stamp") == stamp and lake.get(ingest.key(number, "summary.md")) is not None:
@@ -460,6 +557,11 @@ def run(number: str, progress=None) -> dict:
     if g.get("error") or not (g.get("checks") or {}).get("ok"):
         raise RuntimeError(f"the records were not grouped into acts: {g.get('error') or g.get('checks')}")
     rep = replay(number)
+    lake.put(_key(number, REPLAY), json.dumps(rep, indent=1) + "\n")
+    g = guardrails(number)
+    if g.get("error"):
+        raise RuntimeError(f"the guardrails were not extracted: {g['error']}")
+    rep["guardrails"] = g["guardrails"]               # one document: the replay carries the incident's guardrails
     rep["stamp"] = stamp
     lake.put(_key(number, REPLAY), json.dumps(rep, indent=1) + "\n")
     render(number)

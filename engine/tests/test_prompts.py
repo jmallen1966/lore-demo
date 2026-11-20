@@ -23,7 +23,7 @@ def test_the_type_name_prompt_carries_no_words_from_the_test_incidents():
     assert [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}" + ("" if w.islower() else r"\b"), text, re.I if w.islower() else 0)] == []
 
 
-@pytest.mark.parametrize("name", ["brief", "merge", "source", "group", "render"])
+@pytest.mark.parametrize("name", ["brief", "merge", "source", "group", "render", "guardrails"])
 def test_the_summarize_prompts_carry_no_words_from_the_test_incidents_or_products(name):
     from lore.engine import summarize
     text = summarize.prompt(name)

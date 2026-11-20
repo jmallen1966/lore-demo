@@ -118,4 +118,27 @@ def test_the_replay_numbers_the_acts_on_one_clock_and_the_render_is_checked(inci
     assert c["absence_words"] == [{"act": 2, "column": "why", "text": "not recorded"}]
     assert lake.get("incidents/INC1/replay.json") and not lake.get("incidents/INC1/extracts/replay.json")
     md = lake.get("incidents/INC1/summary.md")
-    assert md.startswith("Ravi acknowledged.\n\n| # |") and md.rstrip().endswith("| page:1, chat:1, ticket:1 |")
+    assert md.startswith("Ravi acknowledged.\n\n## Acts\n\n| # |") and md.rstrip().endswith("| page:1, chat:1, ticket:1 |")
+
+
+def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_and_acts(incident, monkeypatch):
+    lake.put("incidents/INC1/ticket.json", json.dumps({"number": "INC1", "opened_at": "2026-06-03T10:40:00-04:00"}))
+    rep = {"incident": "INC1", "timeline": [{"act": 1, "at": "t", "records": [], "cite": ["chat:1"]},
+                                            {"act": 2, "at": "t", "records": [], "cite": ["chat:2", "page:2"]}]}
+    lake.put("incidents/INC1/replay.json", json.dumps(rep))
+    rails = [{"id": "clear-cache", "kind": "never", "action": "clear the cache", "approver": {"value": None, "why": "not_recorded"},
+              "condition": {"value": None, "why": "not_recorded"}, "reason": "it took the site down", "stated_by": "Ravi",
+              "acts": [1], "cite": ["chat:1"]},
+             {"id": "Roll_back", "kind": "approval", "action": "roll back", "approver": {"value": None, "why": "not_recorded"},
+              "condition": "inside the window", "reason": {"value": None, "why": "not_recorded"}, "stated_by": "Mei",
+              "acts": [2, 9], "cite": ["page:2", "chat:1"]}]
+    monkeypatch.setattr(source_extract, "_guard_call", lambda task: json.dumps({"guardrails": rails}))
+    g = source_extract.guardrails("INC1")
+    c = g["checks"]
+    assert c["guardrails"] == 2 and c["unknown_acts"] == [{"id": "Roll_back", "acts": [9]}]
+    assert c["foreign_cites"] == [{"id": "Roll_back", "not_its_acts": ["chat:1"]}] and c["bad_ids"] == ["Roll_back"]
+    assert c["approval_without_approver"] == ["Roll_back"] and c["twice"] == []
+    md = source_extract.summary_text("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.", rails)
+    assert md.index("It happened.") < md.index("## Guardrails") < md.index("## Acts")
+    assert "- **Never:** clear the cache — “it took the site down” (Ravi; act #1)" in md
+    assert "- **Only with approval:** roll back; when “inside the window” (Mei; act #2, #9)" in md

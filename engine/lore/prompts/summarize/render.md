@@ -53,7 +53,8 @@ reader.
 
 Write it from the table, and from the ticket's closing fields — close code, close notes and
 cause — where the replay carries them and they are not empty. Say how it was resolved as
-the close notes put it. Nothing else may appear here.
+the close notes put it. Where the replay carries guardrails, say what was held or declined,
+and why, as the guardrails state it. Nothing else may appear here.
 
 Do not assess, rate, praise or criticise. Do not draw lessons or say what the incident
 shows. Do not open by announcing what you are about to describe. Where the records carry
