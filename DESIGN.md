@@ -206,6 +206,12 @@ works from the lake.
      collated in batches under the same headings and merged by union.
    - **A responder's reference to a written procedure is noted,** as they said it, with its citation. The
      model never reads the runbook itself in this step.
+   - **Extract each source, first (being tested; not wired in):** one model call per source of an incident
+     (`source_extract.py`, `prompts/summarize/source.md`, Sonnet, `LORE_SOURCE_MODEL`), each handed one record as
+     ingested with its kind and short label (monitoring `mon`, ticket `ticket`, paging `page`, chat `chat`), returning
+     a structured extract of what that source says. Kept as `incidents/<number>/extracts/<kind>.json` with code checks:
+     every citation uses the source's label, every envelope value cites a listed field path, and the events are
+     counted against the manifest's entries. A second pass will stitch the extracts into the incident summary.
    - **The incident summary is a structured record** (`prompts/summarize/incident.md`): one JSON object in a fixed
      shape, every fact cited to its source entry, gaps given as a value with a reason. It is stored parsed
      (`record`, or null with the reason in `error`) and as text (`summary`, which the brief reads).
