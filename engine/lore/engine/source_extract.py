@@ -42,7 +42,9 @@ def _hash(*parts: str) -> str:
 
 
 def _key(number: str, kind: str) -> str:
-    return ingest.key(number, f"extracts/{kind}.json")
+    """Where each step's output is kept: the replay, the machine's account, in the incident's own folder; the rest
+    in its extracts folder."""
+    return ingest.key(number, "replay.json" if kind == "replay" else f"extracts/{kind}.json")
 
 
 def source(number: str, fname: str) -> str | None:
@@ -305,7 +307,7 @@ def replay(number: str) -> dict:
     order (its earliest record's time; a tie goes by merged order), carrying every record with its own source, time,
     actor and words. Each act's time is its earliest record's, on the incident's own clock (the ticket's offset),
     so all acts read on one clock; every record keeps its own time as the source gave it. Kept with the sources,
-    identifiers, envelope, people and signals as `incidents/<number>/extracts/replay.json`: the machine's account."""
+    identifiers, envelope, people and signals as `incidents/<number>/replay.json`: the machine's account."""
     merged, grouped = load(number, MERGED), load(number, GROUPS)
     if not merged or not grouped or not grouped.get("groups"):
         raise ValueError(f"{number} has no merged records or no groups")
@@ -396,19 +398,30 @@ def check_render(text: str, timeline: list[dict]) -> dict:
             "foreign_cites": foreign, "absence_words": absence, "narrative_words": len(after.split())}
 
 
+def summary_text(text: str) -> str:
+    """The render as people read it: the narrative on top, then the table (the model writes the table first)."""
+    lines = text.strip().splitlines()
+    table = "\n".join(l for l in lines if l.strip().startswith("|")).strip()
+    narrative = "\n".join(l for l in lines if not l.strip().startswith("|")).strip()
+    return f"{narrative}\n\n{table}\n" if narrative else f"{table}\n"
+
+
 def render(number: str) -> dict:
     """The replay as people read it (prompts/summarize/render.md): a table of the acts and a short narrative, for
     reading and, in the expert interview, correcting; each row's number and citations point at one act and its
-    records in the replay. Kept as `incidents/<number>/extracts/render.json` (the text and the checks)."""
+    records in the replay. The model's reply and the checks are kept as `incidents/<number>/extracts/render.json`;
+    what people read, the narrative on top and the table under it, as `incidents/<number>/summary.md`."""
     rep = load(number, REPLAY) or replay(number)
     body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at",)}, indent=1)
     stamp = _hash(body, RENDER_PROMPT.read_text(), render_model())
     have = load(number, RENDER)
     if have and have.get("stamp") == stamp and not have.get("error"):
+        lake.put(ingest.key(number, "summary.md"), summary_text(have["text"]))
         return {**have, "reused": True}
     text = _render_call(RENDER_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + body)
     rec = {"incident": number, "text": text, "error": None, "checks": check_render(text, rep["timeline"]),
            "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text()), "stamp": stamp,
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     lake.put(_key(number, RENDER), json.dumps(rec, indent=1) + "\n")
+    lake.put(ingest.key(number, "summary.md"), summary_text(text))
     return rec

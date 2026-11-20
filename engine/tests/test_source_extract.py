@@ -116,3 +116,6 @@ def test_the_replay_numbers_the_acts_on_one_clock_and_the_render_is_checked(inci
     assert c["rows"] == 2 and c["in_order"] and c["missing"] == [] and c["narrative_words"] == 2
     assert c["foreign_cites"] == [{"act": 2, "not_its_own": ["ticket:1"]}]
     assert c["absence_words"] == [{"act": 2, "column": "why", "text": "not recorded"}]
+    assert lake.get("incidents/INC1/replay.json") and not lake.get("incidents/INC1/extracts/replay.json")
+    md = lake.get("incidents/INC1/summary.md")
+    assert md.startswith("Ravi acknowledged.\n\n| # |") and md.rstrip().endswith("| page:1, chat:1, ticket:1 |")

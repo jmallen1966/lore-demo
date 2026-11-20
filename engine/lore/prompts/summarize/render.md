@@ -51,7 +51,9 @@ After the table, about 100 words of plain prose: what fired, what was done, how 
 Past tense, short sentences, no headings or bullets, times only where they anchor the
 reader.
 
-Write it from the table. Nothing may appear here that is not in a row above.
+Write it from the table, and from the ticket's closing fields — close code, close notes and
+cause — where the replay carries them and they are not empty. Say how it was resolved as
+the close notes put it. Nothing else may appear here.
 
 Do not assess, rate, praise or criticise. Do not draw lessons or say what the incident
 shows. Do not open by announcing what you are about to describe. Where the records carry
