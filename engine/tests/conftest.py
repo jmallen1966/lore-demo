@@ -82,7 +82,9 @@ def stub_replay(monkeypatch, fail=()):
 
     def statement(task):
         calls.append("statement")
-        return "a short statement of " + task.rsplit("THE NARRATIVE:\n", 1)[-1][:40]
+        rep = json.loads(task.split("THE REPLAY:\n", 1)[1])
+        return {"symptom": f"a short statement of {rep['incident']}", "entities": ["a database"], "signals": [],
+                "cause": "", "action": "ended it"}
     from lore.collection import ingest
     monkeypatch.setattr(ingest, "_restate_call", statement)
     return calls

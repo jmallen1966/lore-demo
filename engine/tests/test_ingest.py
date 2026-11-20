@@ -210,7 +210,8 @@ def test_the_pull_replays_each_incident_it_brings(local_lake, monkeypatch):
         assert lake.get(ingest.key(n, "summary.md")).startswith("It happened.")
         assert lake.get(ingest.key(n, "summary.json")) is None                       # the old summary is gone
         fp = ingest.fingerprint(n)
-        assert fp["statement"]["text"].startswith("a short statement of It happened.")
+        assert fp["statement"]["text"] == f"a short statement of {n} · a database · ended it"   # from the replay
+        assert fp["statement"]["fields"]["action"] == "ended it"
         assert fp["vector"]["from"] == "similarity statement"                        # the search uses it
         assert "vector" not in json.loads(lake.get(ingest.key(n)))                  # the ticket stays as pulled
     assert all(t["summarized"] for t in ingest.tickets())
@@ -234,6 +235,7 @@ def test_a_saved_group_is_vectorized_as_the_centroid_of_its_members(local_lake, 
     vecs = [ingest.fingerprint(m)["vector"]["values"] for m in members]
     v = incident_types.centroid(members)
     mean = [(a + b) / 2 for a, b in zip(*vecs)]
+    mean = [x / sum(y * y for y in mean) ** 0.5 for x in mean]                    # to unit length, as the centroid is
     assert v["dimension"] == 384 and v["members"] == members
     assert embed.cosine(v["values"], mean) > 0.9999 and abs(sum(x * x for x in v["values"]) - 1) < 1e-4   # unit length
     assert incident_types.centroid(["INC0099999"]) is None                          # no vectors, no centroid

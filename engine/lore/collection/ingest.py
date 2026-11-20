@@ -3,7 +3,7 @@
 1. Pull and link, one step: find the source's tickets opened since a date (new, updated or unchanged against the
    incidents zone); each ticked one is copied as it is into its incident's folder and its links followed: the ITSI
    episode, the PagerDuty incident and the Slack channel. Then each is replayed (source_extract.run), and last its
-   similarity statement is written from the narrative, with the vector the similarity search uses. The tickets
+   similarity statement is written from the replay, with the vector the similarity search uses. The tickets
    pulled are the batch, which the panel shows.
 2. Incident types (not built yet).
 """
@@ -46,8 +46,8 @@ SIM = "similarity.json"   # Lore's fingerprint of an incident, beside its record
 
 def fingerprint(number: str) -> dict:
     """What the similarity search finds the incident by, kept in `incidents/<number>/similarity.json`: the statement
-    the model wrote from the narrative at the top of its summary.md (`statement`), and that statement's vector
-    (`vector`). Empty until the incident is replayed."""
+    the model wrote from its replay (`statement`: the fields and the one line made from them), and that line's
+    vector (`vector`). Empty until the incident is replayed."""
     body = lake.get(key(number, SIM))
     return json.loads(body) if body else {}
 
@@ -315,36 +315,53 @@ def statement_model() -> str:
     return config.env("LORE_STATEMENT_MODEL", "claude-haiku-5-5")
 
 
-def _restate_call(task: str) -> str:
+STATEMENT_SCHEMA = {"type": "object", "additionalProperties": False,
+                    "required": ["symptom", "entities", "signals", "cause", "action"],
+                    "properties": {"symptom": {"type": "string"}, "entities": {"type": "array", "items": {"type": "string"}},
+                                   "signals": {"type": "array", "items": {"type": "string"}}, "cause": {"type": "string"},
+                                   "action": {"type": "string"}}}
+
+
+def _restate_call(task: str) -> dict:
     from ..engine import gateway
     m = statement_model()
-    return gateway.job("statement", {"v": 1, "model": m, "task": task}, lambda: {
-        "text": gateway.call(None, task, m, 2000, {"effort": "low"})[0]})["text"]
+    return gateway.job("statement", {"v": 2, "model": m, "task": task}, lambda: gateway.json_call(
+        None, task, STATEMENT_SCHEMA, max_tokens=2000, effort="low", model=m))
+
+
+def statement_text(f: dict) -> str:
+    """The statement's fields as one line, the text the vector is built from and the tables show:
+    symptom · entities · signals · cause · action, empty ones left out."""
+    parts = [f.get("symptom"), ", ".join(f.get("entities") or []), ", ".join(f.get("signals") or []), f.get("cause"),
+             f.get("action")]
+    return " · ".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
 
 
 def restate(number: str) -> dict | None:
-    """The incident's similarity statement (prompts/ingest/statement.md): one short statement written by the model
-    from the narrative at the top of its summary.md, once the incident is replayed, and its vector, kept in
+    """The incident's similarity statement (prompts/ingest/statement.md): short strings the model writes from its
+    replay (symptom, entities, signals, cause, action), joined into one line, and that line's vector, kept in
     similarity.json and in the graph, so the similarity search, the likeness slider and the catalogue all work from
-    it. Redone only when the narrative, the prompt or the model changes; None while the incident has no summary."""
-    md = lake.get(key(number, "summary.md"))
+    it. Redone only when the replay, the prompt or the model changes; None while the incident has no replay."""
+    from ..engine import source_extract
+    rep = source_extract.load(number, source_extract.REPLAY)
     body = lake.get(key(number))
-    if not md or not body:
+    if not rep or not body:
         return None
     rec, fp = json.loads(body), fingerprint(number)
-    narrative = md.split("\n\n## ", 1)[0].strip()
-    st = _hash({"narrative": narrative, "prompt": STATEMENT_PROMPT.read_text(), "model": statement_model(),
+    replay = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1)
+    st = _hash({"replay": replay, "prompt": STATEMENT_PROMPT.read_text(), "model": statement_model(),
                 "embed_model": embed.model_name()})
     have = fp.get("statement") or {}
     if have.get("stamp") == st and (fp.get("vector") or {}).get("from") == "similarity statement":
         return have
-    text = _restate_call(STATEMENT_PROMPT.read_text() + "\n\nTHE NARRATIVE:\n" + narrative).strip()
+    fields = _restate_call(STATEMENT_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + replay)
+    text = statement_text(fields)
     values = embed.embed([text])[0]
-    fp["statement"] = {"text": text, "from": "the narrative in summary.md", "model": statement_model(),
-                       "prompt": _hash(STATEMENT_PROMPT.read_text()), "stamp": st,
-                       "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    fp["vector"] = {"model": embed.model_name(), "dimension": len(values), "values": [round(float(x), 6) for x in values],
-                    "from": "similarity statement"}
+    fp = {"statement": {"text": text, "fields": fields, "from": "the replay", "model": statement_model(),
+                        "prompt": _hash(STATEMENT_PROMPT.read_text()), "stamp": st,
+                        "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+          "vector": {"model": embed.model_name(), "dimension": len(values),
+                     "values": [round(float(x), 6) for x in values], "from": "similarity statement"}}
     _save_fingerprint(number, fp)
     ok, why = index(rec, fp)
     man = json.loads(lake.get(key(number, "manifest.json")) or "{}")

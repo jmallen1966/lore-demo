@@ -651,7 +651,7 @@ def run(number: str, progress=None) -> dict:
     stamp = stamp_of(number)
     have = load(number, REPLAY)
     if have and have.get("stamp") == stamp and lake.get(ingest.key(number, "summary.md")) is not None:
-        ingest.restate(number)                        # the similarity statement, if the narrative is newer
+        ingest.restate(number)                        # the similarity statement, if out of date
         return {**have, "reused": True}
     from concurrent.futures import ThreadPoolExecutor
     from ..observability import telemetry
@@ -676,7 +676,7 @@ def run(number: str, progress=None) -> dict:
     rep["stamp"] = stamp
     lake.put(_key(number, REPLAY), json.dumps(rep, indent=1) + "\n")
     render(number)
-    ingest.restate(number)                            # last: the similarity statement, from the narrative
+    ingest.restate(number)                            # last: the similarity statement, from the replay
     return rep
 
 
