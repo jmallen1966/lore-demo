@@ -28,7 +28,7 @@ def pulled(tmp_path, monkeypatch):
 
     def fake(system, task, kind):
         calls.append((kind, task))
-        return f"{kind} text {len(calls)}"
+        return json.dumps({"narrative": f"{kind} text {len(calls)}"}) if kind == "incident" else f"{kind} text {len(calls)}"
     monkeypatch.setattr(summarize, "_call", fake)
     ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])   # summarizes each
     for gid in ("G1", "G2"):                       # saved groups to brief, in their own folders
@@ -51,7 +51,9 @@ def test_summaries_are_stored_and_reused_until_the_records_change(pulled):
     lake.delete(ingest.key("INC0010002", "summary.json"))                # one missing: Summarize selected makes it
     r = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
     assert r["summarized"] == ["INC0010002"] and r["reused"] == ["INC0010001"] and r["batches"] == 1
-    assert summarize.summary("INC0010001")["summary"].startswith("incident text")
+    s = summarize.summary("INC0010001")
+    assert s["record"]["narrative"].startswith("incident text") and s["error"] is None and "text" not in s
+    assert "incident text" in summarize.summary_text(s)
     first = summarize.brief("G1")
     assert first["incidents"] == ["INC0010001", "INC0010002"] and r["brief"] == first["id"]
     assert lake.get(f"groups/test-group-G1/briefs/{first['id']}.json") and first["id"].startswith("brief-")
@@ -80,3 +82,11 @@ def test_the_brief_has_its_own_model(monkeypatch):
     assert (summarize.model(), summarize.brief_model()) == ("claude-sonnet-5-5", "claude-opus-5-5")
     monkeypatch.setenv("LORE_BRIEF_MODEL", "model-b")
     assert summarize.brief_model() == "model-b"
+
+
+def test_a_reply_that_is_not_json_is_kept_as_written(pulled, monkeypatch):
+    monkeypatch.setattr(summarize, "_call", lambda system, task, kind: "not json at all")
+    lake.delete(ingest.key("INC0010003", "summary.json"))
+    s = summarize.summarize_incident("INC0010003")
+    assert s["record"] is None and s["error"].startswith("not JSON") and s["text"] == "not json at all"
+    assert summarize.summary_text(s) == "not json at all"

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { get } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
-import { Md } from "./Md";
+import { IncidentRecord, isIncidentRecord } from "./IncidentRecord";
+import { Doc, Md, docText } from "./Md";
 
 // The data lake explorer: read-only. Folders and files at one level, and a viewer for the chosen file.
 // The folder and file are in the address (#/lake?prefix=...&key=...), so a link opens the same view.
@@ -157,6 +158,7 @@ function Viewer({ k }: { k: string }) {
   const [raw, setRaw] = useState(false);
   const [all, setAll] = useState<{ key: string; obj: Obj | null; error: unknown } | null>(null);   // the whole file, once asked for
   const [copied, setCopied] = useState("");
+  const shown = useRef<HTMLDivElement>(null);       // the file as rendered, whose text Copy takes in Rendered
   if (o.error) return <ErrorNote error={o.error} />;
   if (!o.data || o.data.key !== k) return <div className="muted">Loading…</div>;
   const whole = all && all.key === k ? all : null;
@@ -175,13 +177,18 @@ function Viewer({ k }: { k: string }) {
       parsed = null;
     }
   }
+  // An incident summary is shown as its record in plain words (IncidentRecord); Raw still shows the file.
+  type Rec = { incident?: string; made_at?: string; model?: string; record?: unknown };
+  const asRecord = !!parsed && parsed.length === 1 && isIncidentRecord((parsed[0] as Rec)?.record);
   return (
     <div>
       <div className="vhead">
         <span className="muted">{size(d.size)}</span>
-        <button className="btn small" title="Copy the file's whole contents to the clipboard" onClick={async () => {
+        <button className="btn small" title="Copy the file as shown: the rendered text, or in Raw the file as written" onClick={async () => {
           try {
-            const text = d.truncated ? (await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`)).text : d.text;
+            const rendered = raw ? undefined : asRecord ? shown.current?.innerText
+              : parsed ? parsed.map((v) => docText(v)).join("\n\n") : kind === "md" ? shown.current?.innerText : undefined;
+            const text = rendered ?? (d.truncated ? (await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`)).text : d.text);
             await navigator.clipboard.writeText(text);
             setCopied("Copied");
           } catch { setCopied("Could not copy"); }
@@ -196,45 +203,15 @@ function Viewer({ k }: { k: string }) {
         {whole && !whole.obj && !whole.error ? <span className="muted">Loading the rest…</span>
           : <button className="btn small" onClick={showAll}>Show all</button>}</div>}
       {whole?.error ? <ErrorNote error={whole.error} /> : null}
-      {!raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
+      <div ref={shown}>
+      {asRecord ? <><div className="muted">{String((parsed![0] as Rec).incident)} · written {String((parsed![0] as Rec).made_at || "").slice(0, 16).replace("T", " ")} by {String((parsed![0] as Rec).model)}</div>
+        <IncidentRecord record={(parsed![0] as Rec).record} /></>
+        : !raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
         : parsed ? <div className="jdoc">{parsed.length === 1 ? <Doc v={parsed[0]} depth={0} />
           : parsed.map((v, i) => <section key={i}><h3 className="jdh">Record {i + 1}</h3><Doc v={v} depth={1} /></section>)}</div>
         : <pre className="rawtext">{d.text}</pre>}
+      </div>
     </div>
   );
 }
 
-// JSON laid out as a document to read: keys as labels, nested objects as indented sections under their label,
-// lists as bullet lists (a list of records as numbered sections), long text rendered as Markdown. Nothing folds.
-const labelOf = (k: string) => { const s = k.replace(/[_-]+/g, " ").trim(); return s ? s[0].toUpperCase() + s.slice(1) : k; };
-const isPlain = (v: unknown) => v === null || typeof v !== "object";
-const isLong = (v: unknown) => typeof v === "string" && (v.includes("\n") || v.length > 160);
-const plain = (v: unknown) => v === null ? <span className="muted">none</span> : typeof v === "boolean" ? (v ? "yes" : "no") : String(v);
-
-function Doc({ v, depth }: { v: unknown; depth: number }) {
-  if (isLong(v)) return <div className="jtext"><Md text={v as string} /></div>;
-  if (isPlain(v)) return <span>{plain(v)}</span>;
-  if (Array.isArray(v)) {
-    if (!v.length) return <span className="muted">none</span>;
-    if (v.length > 6 && v.every((x) => typeof x === "number")) {   // a vector: the numbers as one wrapped line
-      return <div className="jnums">{v.length} numbers: {v.map((x) => String(x)).join(", ")}</div>;
-    }
-    if (v.every((x) => isPlain(x) && !isLong(x))) {
-      const items = v.map(plain);
-      return v.length <= 6 && v.every((x) => String(x).length < 40)
-        ? <span>{items.map((x, i) => <span key={i}>{i ? ", " : ""}{x}</span>)}</span>
-        : <ul className="jlist">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
-    }
-    return <div>{v.map((x, i) => <section key={i} className="jsec"><div className="jdh small muted">{i + 1}</div><Doc v={x} depth={depth + 1} /></section>)}</div>;
-  }
-  const entries = Object.entries(v as object);
-  if (!entries.length) return <span className="muted">none</span>;
-  return (
-    <div className={depth ? "jsec" : ""}>
-      {entries.map(([k, x]) => isPlain(x) && !isLong(x)
-        || (Array.isArray(x) && (!x.length || (x.every((y) => isPlain(y) && !isLong(y)) && x.length <= 6 && x.every((y) => String(y).length < 40))))
-        ? <div key={k} className="jrow"><span className="jlabel">{labelOf(k)}</span><span><Doc v={x} depth={depth + 1} /></span></div>
-        : <div key={k} className="jblock"><div className="jdh">{labelOf(k)}</div><Doc v={x} depth={depth + 1} /></div>)}
-    </div>
-  );
-}

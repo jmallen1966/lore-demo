@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api";
 import { ErrorNote, useData } from "../components";
-import { type Brief, Md, when } from "./Md";
+import { type Brief, Md, Readable, when } from "./Md";
 
 // The artefacts of one type's builds, one at a time: a dropdown of its builds (newest first) and a button for each
 // artefact (the incident summaries, the brief, the guardrails, the playbook, the audit, the full runbook). Shared by
@@ -25,13 +25,18 @@ const PARTS = [["incidents", "Incident summaries"], ["brief", "Brief"], ["guardr
   ["playbook", "Playbook"], ["audit", "Audit"], ["full", "Full runbook"]] as const;
 type Part = (typeof PARTS)[number][0];
 
+
 function IncidentSummaries({ numbers, onOpen }: { numbers: string[]; onOpen: (open: Record<string, string>) => void }) {
   const [open, setOpen] = useState<Record<string, string>>({});
   useEffect(() => onOpen(open), [open]);
   const [err, setErr] = useState<unknown>(null);
   const toggle = async (n: string) => {
     if (n in open) { const o = { ...open }; delete o[n]; setOpen(o); return; }
-    try { const r = await get<{ summary: string }>(`/api/summarize/incident/${n}`); setOpen({ ...open, [n]: r.summary }); }
+    try {
+      // The record as JSON (what Copy takes); a summary from before the record, or a reply that was not JSON, as text.
+      const r = await get<{ record?: object | null; text?: string; summary?: string }>(`/api/summarize/incident/${n}`);
+      setOpen({ ...open, [n]: r.record ? JSON.stringify(r.record, null, 1) : r.text || r.summary || "" });
+    }
     catch (e) { setErr(e); }
   };
   return (
@@ -40,7 +45,7 @@ function IncidentSummaries({ numbers, onOpen }: { numbers: string[]; onOpen: (op
       {numbers.map((n) => (
         <div key={n} className="vrinc">
           <button className="btn small" onClick={() => toggle(n)}>{n in open ? "Hide" : "Read"}</button> <strong>{n}</strong>
-          {n in open && <Md text={open[n]} />}
+          {n in open && <Readable text={open[n]} />}
         </div>
       ))}
     </div>
@@ -110,7 +115,9 @@ export function ArtefactViewer({ gid, tick = 0, focus, pinned = false }: { gid: 
     brief: b.brief?.brief || "", guardrails: b.gates?.gates || "", playbook: b.procedure?.procedure || "",
     audit: b.audit?.audit || "", full: b.virtual_runbook || "" };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(shown[part]); setCopied("Copied"); }
+    // The incident summaries as shown (records rendered as text); the rest as written.
+    const text = part === "incidents" && Object.keys(summaries).length ? box.current?.innerText || shown[part] : shown[part];
+    try { await navigator.clipboard.writeText(text); setCopied("Copied"); }
     catch { setCopied("Could not copy"); }
     setTimeout(() => setCopied(""), 1500);
   };

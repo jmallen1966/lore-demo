@@ -248,7 +248,7 @@ def test_the_pull_summarizes_each_incident_it_brings(local_lake, monkeypatch):
     assert r["unsummarized"] == []
     for n in r["new"]:
         s = summarize.summary(n)
-        assert s["incident"] == n and s["summary"].startswith("## How it started")
+        assert s["incident"] == n and summarize.summary_text(s).startswith("## How it started")
     assert all(t["summarized"] for t in ingest.tickets())
 
 

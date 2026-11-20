@@ -82,13 +82,37 @@ def records(number: str) -> str:
     return "\n\n".join(parts)
 
 
-def _call(system: str, task: str, kind: str) -> str:
-    m = model() if kind == "incident" else brief_model()
+def _call(system: str | None, task: str, kind: str) -> str:
+    if kind == "incident":                      # the incident record: one JSON object, as the prompt shapes it
+        return _record_call(task)
+    m = brief_model()
     return gateway.job("summarize", {"v": 1, "model": m, "system": system, "task": task}, lambda: gateway.json_call(
         system, task, TEXT_SCHEMA, max_tokens=64000, effort="medium", model=m, stream=True))["text"]
 
 
 # ------------------------------------------------------------------ first pass: an incident summary
+# The summary is a structured record of the incident, one JSON object in the prompt's shape, kept as JSON in
+# `record`. When the reply is not JSON, `record` is null, `error` says why, and `text` keeps the reply as written.
+
+def _record_call(task: str) -> str:
+    m = model()
+    def make() -> dict:
+        text, stop = gateway.call(None, task, m, 64000, {"effort": "medium"}, stream=True)
+        if stop == "refusal":
+            raise RuntimeError("model refused the request")
+        if stop == "max_tokens":
+            raise RuntimeError("reply cut off at max_tokens=64000")
+        return {"text": text}
+    return gateway.job("summarize", {"v": 2, "model": m, "task": task}, make)["text"]
+
+
+def _parse(text: str) -> tuple[dict | None, str | None]:
+    try:
+        v = json.loads(text)
+    except ValueError as e:
+        return None, f"not JSON: {e}"
+    return (v, None) if isinstance(v, dict) else (None, "not a JSON object")
+
 
 def summary(number: str) -> dict | None:
     body = lake.get(ingest.key(number, "summary.json"))
@@ -107,9 +131,10 @@ def summarize_incident(number: str) -> dict:
     have = summary(number)
     if have and have.get("stamp") == stamp:
         return {**have, "reused": True}
-    text = _call("You summarize past incidents from their records, saying only what the records show.",
-                 prompt("incident") + "\n\nTHE RECORDS:\n" + recs, "incident")
-    rec = {"incident": number, "summary": text, "model": model(), "prompt": _hash(prompt("incident")),
+    text = _call(None, prompt("incident") + "\n\nTHE RECORDS:\n" + recs, "incident")
+    parsed, error = _parse(text)
+    rec = {"incident": number, "record": parsed, "error": error, **({"text": text} if parsed is None else {}),
+           "model": model(), "prompt": _hash(prompt("incident")),
            "stamp": stamp, "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     lake.put(ingest.key(number, "summary.json"), json.dumps(rec, indent=1) + "\n")
     return rec
@@ -118,7 +143,13 @@ def summarize_incident(number: str) -> dict:
 # ------------------------------------------------------------------ second pass: the group brief
 
 def _summaries_text(items: list[dict]) -> str:
-    return "\n\n".join(f"=== INCIDENT {s['incident']} ===\n{s['summary']}" for s in items)
+    return "\n\n".join(f"=== INCIDENT {s['incident']} ===\n{summary_text(s)}" for s in items)
+
+
+def summary_text(s: dict) -> str:
+    """An incident summary as the brief reads it: the record as JSON, or the reply as written when it was not JSON
+    (and the text of a summary from before the record)."""
+    return json.dumps(s["record"], indent=1) if s.get("record") is not None else s.get("text") or s.get("summary", "")
 
 
 def write_brief(summaries: list[dict], progress=None, note: str | None = None) -> tuple[str, int]:

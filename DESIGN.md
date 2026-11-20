@@ -83,7 +83,7 @@ works from the lake.
 | --- | --- | --- |
 | The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
 | Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
-| Incident summary | `incidents/<number>/summary.json` | The first pass: the incident's summary as structured prose |
+| Incident summary | `incidents/<number>/summary.json` | The first pass: a structured record of the incident, one JSON object with every fact cited (`record`, and as text in `summary`) |
 | Incident groups | `groups/<name>-<id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `briefs/brief-<time>.json` (the second pass: the briefs, one file each, the newest being the latest); `virtual-runbooks/virtual-runbook-<time>/` (one folder per virtual runbook build: the brief it used, its three parts and the consolidated runbook). Later steps add theirs here (the comparison with the written runbook, the review) |
 
 1. **Pull, fingerprint, link and summarize, one step (code, and model calls per ticket).**
@@ -206,6 +206,9 @@ works from the lake.
      collated in batches under the same headings and merged by union.
    - **A responder's reference to a written procedure is noted,** as they said it, with its citation. The
      model never reads the runbook itself in this step.
+   - **The incident summary is a structured record** (`prompts/summarize/incident.md`): one JSON object in a fixed
+     shape, every fact cited to its source entry, gaps given as a value with a reason. It is stored parsed
+     (`record`, or null with the reason in `error`) and as text (`summary`, which the brief reads).
    - **Stored in the lake:** each incident's `summary.json` in its folder (the summary, the model, the
      prompt version, and a stamp of its records so it is redone only when they change); the brief in its
      group's folder (`groups/<name>-<id>/briefs/brief-<time>.json`, one file per brief, the newest being

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { get, post } from "../api";
 import { ErrorNote, useData } from "../components";
 import { STEPS } from "./HowItWorks";
+import { Readable } from "./Md";
 
 // The ingest panel (DESIGN.md, "Ingest"): find tickets, pull and fingerprint the selected ones in one step, and the
 // batch just pulled with its trigger statements.
@@ -28,6 +29,15 @@ export default function IngestScreen() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [owned, setOwned] = useState<{ number: string; opened_at: string; short_description: string }[] | null>(null);
   const [doomed, setDoomed] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<{ number: string; text: string | null } | null>(null);   // the summary shown in place
+  const read = async (n: string) => {
+    if (open?.number === n) { setOpen(null); return; }
+    setOpen({ number: n, text: null });
+    try {
+      const r = await get<{ record?: object | null; text?: string; summary?: string }>(`/api/summarize/incident/${n}`);
+      setOpen({ number: n, text: r.record ? JSON.stringify(r.record, null, 1) : r.text || r.summary || "" });
+    } catch (e) { setErr(e); setOpen(null); }
+  };
   const src = d.data?.sources.find((s) => s.id === source);
   const job = d.data?.job;
   useEffect(() => { if (src && !from) setFrom(src.from); }, [src, from]);
@@ -150,7 +160,7 @@ export default function IngestScreen() {
         <table className="small">
           <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Trigger statement</th><th>Summary</th></tr></thead>
           <tbody>{tickets.map((t) => (
-            <tr key={t.number}>
+            <Fragment key={t.number}><tr>
               <td><a href={`#/lake?prefix=${encodeURIComponent(t.folder)}&key=${encodeURIComponent(t.key)}`}
                 title="Open in the Machine Data Lake">{t.number}</a></td>
               <td>{t.opened_at?.slice(0, 16).replace("T", " ")}</td>
@@ -159,10 +169,12 @@ export default function IngestScreen() {
                 {t.missing.map((h) => <span key={h} className="zone miss" title="link could not be followed">{LABEL[h] || h}</span>)}</td>
               <td className="stmt">{t.statement || <span className="warn">no fingerprint</span>}</td>
               <td>{t.summarized
-                ? <a href={`#/lake?prefix=${encodeURIComponent(t.folder)}&key=${encodeURIComponent(t.folder + "summary.json")}`}
-                    title="Open the incident summary in the Machine Data Lake">summary</a>
+                ? <button className="btn small" onClick={() => read(t.number)}>{open?.number === t.number ? "Hide" : "Read"}</button>
                 : <span className="warn">not summarized</span>}</td>
             </tr>
+            {open?.number === t.number && <tr><td colSpan={9}>
+              {open.text === null ? <span className="muted">Loading…</span> : <Readable text={open.text} />}</td></tr>}
+            </Fragment>
           ))}</tbody>
         </table>
       </>}
