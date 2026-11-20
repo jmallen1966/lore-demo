@@ -97,6 +97,9 @@ def _invoke(chat: Any, messages: list, model: str, max_tokens: int, output_confi
             stop = (msg.response_metadata or {}).get("stop_reason")
             s.set_attribute("gen_ai.usage.input_tokens", inp)
             s.set_attribute("gen_ai.usage.output_tokens", out)
+            details = u.get("input_token_details") or {}
+            s.set_attribute("gen_ai.usage.cache_read.input_tokens", int(details.get("cache_read", 0) or 0))
+            s.set_attribute("gen_ai.usage.cache_write.input_tokens", int(details.get("cache_creation", 0) or 0))
             if stop:
                 s.set_attribute("gen_ai.response.finish_reasons", [stop])
             resp_model = (msg.response_metadata or {}).get("model") or (msg.response_metadata or {}).get("model_name")
@@ -115,9 +118,10 @@ def _invoke(chat: Any, messages: list, model: str, max_tokens: int, output_confi
     raise RuntimeError("model call failed")
 
 
-def call(system: str | None, user: str, model: str, max_tokens: int,
+def call(system: str | None, user: str | list, model: str, max_tokens: int,
          output_config: dict | None = None, stream: bool = False) -> tuple[str, str | None]:
-    """One model call on the current route: the reply's text and why it stopped."""
+    """One model call on the current route: the reply's text and why it stopped. `user` is the text, or content
+    blocks (see `cached`)."""
     from langchain_core.messages import HumanMessage, SystemMessage
     chat = model_route.chat_model(model, max_tokens, output_config, stream)
     messages = ([SystemMessage(system)] if system else []) + [HumanMessage(user)]
@@ -134,7 +138,17 @@ def converse(messages: list, model: str, tools: list[dict], max_tokens: int = 80
     return _invoke(chat, messages, model, max_tokens, output_config)
 
 
-def json_call(system: str, user: str, schema: dict, max_tokens: int = 16000,
+def cached(text: str, marker: str) -> str | list[dict]:
+    """The user text as two content blocks, split where `marker` begins, the part before it marked for the prompt
+    cache: calls that start with the same text read it from the cache at a fraction of the price. The text sent is
+    unchanged. Without the marker, the text as it is."""
+    i = text.find(marker)
+    if i <= 0:
+        return text
+    return [{"type": "text", "text": text[:i], "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": text[i:]}]
+
+
+def json_call(system: str, user: str | list, schema: dict, max_tokens: int = 16000,
               effort: str | None = None, model: str | None = None, stream: bool = False) -> dict:
     """One call whose reply is JSON matching the schema (structured outputs)."""
     text, stop = call(system, user, model or config.model(), max_tokens,

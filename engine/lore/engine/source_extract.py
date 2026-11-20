@@ -58,8 +58,11 @@ def source(number: str, fname: str) -> str | None:
     return body
 
 
+SOURCE_MARK = "\n\nTHE SOURCE: "
+
+
 def _task(kind: str, label: str, text: str) -> str:
-    return f"{prompt()}\n\nTHE SOURCE: kind {kind}, label {label}\n\n{text}"
+    return f"{prompt()}{SOURCE_MARK}kind {kind}, label {label}\n\n{text}"
 
 
 def _call(task: str) -> str:
@@ -67,7 +70,8 @@ def _call(task: str) -> str:
     m = model()
 
     def make() -> dict:
-        text, stop = gateway.call(None, task, m, MAX_TOKENS, {"effort": "medium"}, stream=True)
+        # the prompt is the same for every source: cached, so the next source reads it at a fraction of the price
+        text, stop = gateway.call(None, gateway.cached(task, SOURCE_MARK), m, MAX_TOKENS, {"effort": "medium"}, stream=True)
         if stop == "refusal":
             raise RuntimeError("model refused the request")
         if stop == "max_tokens":
@@ -342,6 +346,15 @@ def replay(number: str) -> dict:
 # ------------------------------------------------------------------ the render: the replay for people, by the model
 
 RENDER_PROMPT = PROMPT.parent / "render.md"
+# The guardrails and the render both read the replay first, identically, then their own instructions: the replay is
+# cached by the first and read from the cache by the second.
+REPLAY_END = "\n\n=== END OF THE REPLAY ===\n\n"
+
+
+def _replay_core(rep: dict) -> str:
+    """The replay as both the guardrails and the render read it: everything but its own guardrails and when it was
+    made."""
+    return json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp", "guardrails")}, indent=1)
 RENDER = "render"
 ABSENCE = re.compile(r"\b(not recorded|not stated|not given|unknown|none recorded|no reason|n/?a)\b", re.I)
 
@@ -355,7 +368,7 @@ def _render_call(task: str) -> str:
     m = render_model()
 
     def make() -> dict:
-        text, stop = gateway.call(None, task, m, MAX_TOKENS, {"effort": "medium"}, stream=True)
+        text, stop = gateway.call(None, gateway.cached(task, REPLAY_END), m, MAX_TOKENS, {"effort": "medium"}, stream=True)
         if stop == "refusal":
             raise RuntimeError("model refused the request")
         if stop == "max_tokens":
@@ -440,11 +453,13 @@ def render(number: str) -> dict:
     rep = load(number, REPLAY) or replay(number)
     body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1)   # guardrails too
     stamp = _hash(body, RENDER_PROMPT.read_text(), render_model())
+    rails = json.dumps({"guardrails": rep.get("guardrails") or []}, indent=1)
     have = load(number, RENDER)
     if have and have.get("stamp") == stamp and not have.get("error"):
         lake.put(ingest.key(number, "summary.md"), summary_text(have["text"], rep.get("guardrails")))
         return {**have, "reused": True}
-    text = _render_call(RENDER_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + body)
+    text = _render_call("THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS IT CARRIES:\n" + rails
+                        + "\n\n" + RENDER_PROMPT.read_text())
     rec = {"incident": number, "text": text, "error": None, "checks": check_render(text, rep["timeline"]),
            "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text()), "stamp": stamp,
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -478,7 +493,8 @@ def guard_model() -> str:
 def _guard_call(task: str) -> str:
     m = guard_model()
     return json.dumps(gateway.job("incident-guardrails", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-        None, task, GUARDRAILS_SCHEMA, max_tokens=MAX_TOKENS, effort="medium", model=m, stream=True)))
+        None, gateway.cached(task, REPLAY_END), GUARDRAILS_SCHEMA, max_tokens=MAX_TOKENS, effort="medium", model=m,
+        stream=True)))
 
 
 def check_guardrails(items: list[dict], timeline: list[dict]) -> dict:
@@ -505,12 +521,12 @@ def guardrails(number: str) -> dict:
     rep = load(number, REPLAY)
     if not rep:
         raise ValueError(f"{number} has no replay")
-    body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp", "guardrails")}, indent=1)
+    body = _replay_core(rep)
     stamp = _hash(body, GUARD_PROMPT.read_text(), guard_model())
     have = load(number, GUARDRAILS)
     if have and have.get("stamp") == stamp and not have.get("error"):
         return {**have, "reused": True}
-    parsed, error = _parse(_guard_call(GUARD_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + body))
+    parsed, error = _parse(_guard_call("THE REPLAY:\n" + body + REPLAY_END + GUARD_PROMPT.read_text()))
     items = (parsed or {}).get("guardrails")
     if not isinstance(items, list):
         error, items = error or "no guardrails list", None

@@ -63,7 +63,7 @@ def stub_replay(monkeypatch, fail=()):
 
     def render(task):
         calls.append("render")
-        rep = json.loads(task.split("THE REPLAY:\n", 1)[1])
+        rep = json.loads(task.split("THE REPLAY:\n", 1)[1].split("\n\n=== END OF THE REPLAY ===", 1)[0])
         rows = "\n".join(f"| {a['act']} | t | x | y | | | {', '.join(a['cite'])} |" for a in rep["timeline"])
         return "| # | time | who | what | why | result | cite |\n|---|---|---|---|---|---|---|\n" + rows + "\n\nIt happened."
     monkeypatch.setattr(se, "_call", extract)
