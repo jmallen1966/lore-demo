@@ -49,3 +49,29 @@ def test_each_source_is_extracted_alone_checked_and_kept(incident):
     assert bad["extract"] is None and bad["error"].startswith("not JSON") and bad["text"] == "not json"
     again = source_extract.extract_all("INC1")
     assert len(tasks) == 2 and again["chat"]["reused"]                         # unchanged: not redone
+
+
+def test_the_merge_puts_every_source_in_one_time_order_and_removes_nothing(incident, monkeypatch):
+    def ex(kind, label, events, people=()):
+        return {"manifest": {"kind": kind, "label": label}, "identifiers": [{"value": label, "cite": [label + ":id"]}],
+                "envelope_fields_found": [], "envelope": [], "people": list(people), "signals": [], "events": events,
+                "unextracted": []}
+    chat = ex("chat", "chat", [{"at": "2026-06-03T14:42:30+00:00", "says": "c1"},     # 10:42:30 in -04:00
+                               {"at": "1780497748", "says": "no usable time"}],
+              [{"name": "Ravi", "role": {"value": None, "why": "not_recorded"}, "mentions": ["chat:1"]}])
+    ticket = ex("ticket", "ticket", [{"at": "2026-06-03T10:42:30-04:00", "says": "t1"},
+                                     {"at": "2026-06-03T10:40:00-04:00", "says": "t0"}],
+                [{"name": "Ravi", "role": "on-call", "mentions": ["ticket:x"]}, {"name": "Ravi Kumar", "mentions": []}])
+    replies = {"kind chat": chat, "kind ticket": ticket}
+    monkeypatch.setattr(source_extract, "_call",
+                        lambda task: json.dumps(next(v for k, v in replies.items() if k in task)))
+    source_extract.extract_all("INC1")
+    m = source_extract.merge("INC1")
+    assert [e["says"] for e in m["events"]] == ["t0", "t1", "c1", "no usable time"]   # a tie: ticket before chat
+    assert [e["source"] for e in m["events"]] == ["ticket", "ticket", "chat", "chat"] and m["events"][-1]["untimed"]
+    assert "source_order" not in m["events"][0]
+    assert sorted(p["name"] for p in m["people"]) == ["Ravi", "Ravi Kumar"]              # exact names only
+    ravi = next(p for p in m["people"] if p["name"] == "Ravi")
+    assert [s["source"] for s in ravi["by_source"]] == ["ticket", "chat"] or [s["source"] for s in ravi["by_source"]] == ["chat", "ticket"]
+    assert {i["source"] for i in m["identifiers"]} == {"chat", "ticket"} and m["not_merged"] == []
+    assert source_extract.load("INC1", "merged")["events"] == m["events"]

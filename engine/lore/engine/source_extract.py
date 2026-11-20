@@ -143,3 +143,75 @@ def extract_all(number: str) -> dict[str, dict]:
         if rec is not None:
             out[kind] = rec
     return out
+
+
+# ------------------------------------------------------------------ the merge: all the extracts as one, in code
+
+ORDER = [kind for kind, _, _ in SOURCES]          # where two entries share a time: monitoring, ticket, paging, chat
+MERGED = "merged"
+
+
+def _instant(at) -> datetime | None:
+    """A time as a real instant, so times in different offsets sort together; None when it is not one."""
+    if not isinstance(at, str):
+        return None
+    try:
+        t = datetime.fromisoformat(at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None
+
+
+def _in_order(items: list[dict]) -> list[dict]:
+    """Items from every source in time order; a tie goes by source (ORDER), then by the source's own order. An item
+    with no usable time goes at the end, marked, never dropped."""
+    timed = [x for x in items if _instant(x.get("at")) is not None]
+    untimed = [{**x, "untimed": True} for x in items if _instant(x.get("at")) is None]
+    timed.sort(key=lambda x: (_instant(x["at"]), ORDER.index(x["source_kind"]), x["source_order"]))
+    return timed + untimed
+
+
+def merge(number: str) -> dict:
+    """The incident's extracts put together by code, with no judgement: every event and signal from every source in
+    one time order, each kept with its source; identifiers, envelope and unextracted items together, each labelled by
+    source; people by exact name, every source's role and mentions side by side. Nothing is removed as a duplicate:
+    two sources recording one thing stay two entries. Kept as `incidents/<number>/extracts/merged.json`."""
+    got, missing = {}, []
+    for kind, label, fname in SOURCES:
+        if lake.get(ingest.key(number, fname)) is None:
+            continue
+        rec = load(number, kind)
+        if not rec or not rec.get("extract"):
+            missing.append({"source": label, "kind": kind,
+                            "why": "not extracted yet" if not rec else rec.get("error") or "no extract"})
+            continue
+        got[kind] = (label, rec)
+
+    def each(field: str) -> list[dict]:
+        return [{"source": label, "source_kind": kind, "source_order": i, **x}
+                for kind, (label, rec) in got.items() for i, x in enumerate(rec["extract"].get(field) or [])
+                if isinstance(x, dict)]
+
+    def plain(items: list[dict]) -> list[dict]:
+        return [{k: v for k, v in x.items() if k not in ("source_kind", "source_order")} for x in items]
+
+    people: dict[str, dict] = {}
+    for kind, (label, rec) in got.items():
+        for p in rec["extract"].get("people") or []:
+            name = p.get("name") if isinstance(p.get("name"), str) else json.dumps(p.get("name"))
+            people.setdefault(name, {"name": name, "by_source": []})["by_source"].append(
+                {"source": label, **{k: v for k, v in p.items() if k != "name"}})
+
+    out = {"incident": number, "sources": [label for label, _ in got.values()], "not_merged": missing,
+           "from": {kind: {"stamp": rec.get("stamp"), "made_at": rec.get("made_at")} for kind, (_, rec) in got.items()},
+           "manifests": {label: rec["extract"].get("manifest") for label, rec in got.values()},
+           "identifiers": plain(each("identifiers")),
+           "envelope_fields_found": {label: rec["extract"].get("envelope_fields_found") or [] for label, rec in got.values()},
+           "envelope": plain(each("envelope")),
+           "people": list(people.values()),
+           "signals": plain(_in_order(each("signals"))),
+           "events": plain(_in_order(each("events"))),
+           "unextracted": plain(each("unextracted")),
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(_key(number, MERGED), json.dumps(out, indent=1) + "\n")
+    return out
