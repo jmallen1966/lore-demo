@@ -142,3 +142,24 @@ def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_
     assert md.index("It happened.") < md.index("## Guardrails") < md.index("## Acts")
     assert "- **Never:** clear the cache — “it took the site down” (Ravi; act #1)" in md
     assert "- **Only with approval:** roll back; when “inside the window” (Mei; act #2, #9)" in md
+
+
+def test_the_forks_rest_on_acts_in_order_and_are_checked(incident, monkeypatch):
+    rep = {"incident": "INC1", "timeline": [{"act": 1, "at": "t", "records": [], "cite": ["chat:1"]},
+                                            {"act": 2, "at": "t", "records": [], "cite": ["chat:2"]}]}
+    lake.put("incidents/INC1/replay.json", json.dumps(rep))
+    gap = {"value": None, "why": "not_recorded"}
+    forks = [{"id": "hold-rollback", "kind": "held", "decision": "roll back now?", "taken": "waited", "set_aside": ["roll back now"],
+              "showed": gap, "reason": "inside the window", "released_by": gap, "decided_by": "Mei", "acts": [2], "cite": ["chat:2"]},
+             {"id": "clear-cache", "kind": "declined", "decision": "clear the cache?", "taken": "left it", "set_aside": [],
+              "showed": gap, "reason": gap, "released_by": "x", "decided_by": "Ravi", "acts": [1], "cite": ["chat:1"]}]
+    monkeypatch.setattr(source_extract, "_fork_call", lambda task: json.dumps({"forks": forks}))
+    c = source_extract.forks("INC1")["checks"]
+    f = source_extract.load("INC1", "forks")["forks"]
+    assert c["forks"] == 2 and [x["id"] for x in f] == ["clear-cache", "hold-rollback"]    # sorted by first act
+    assert c["unknown_acts"] == [] and c["foreign_cites"] == []
+    assert c["held_without_release"] == ["hold-rollback"] and c["no_alternative"] == ["clear-cache"]
+    assert c["release_on_other_kind"] == ["clear-cache"]
+    md = source_extract.summary_text("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.", [], f)
+    assert md.index("It happened.") < md.index("## Forks") < md.index("## Acts") and "## Guardrails" not in md
+    assert "- **Held:** roll back now? — waited; reason “inside the window” (Mei; act #2)" in md

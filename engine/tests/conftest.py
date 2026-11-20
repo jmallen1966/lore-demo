@@ -74,4 +74,9 @@ def stub_replay(monkeypatch, fail=()):
         calls.append("guardrails")
         return json.dumps({"guardrails": []})
     monkeypatch.setattr(se, "_guard_call", guardrails)
+
+    def forks(task):
+        calls.append("forks")
+        return json.dumps({"forks": []})
+    monkeypatch.setattr(se, "_fork_call", forks)
     return calls

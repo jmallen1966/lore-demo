@@ -352,9 +352,9 @@ REPLAY_END = "\n\n=== END OF THE REPLAY ===\n\n"
 
 
 def _replay_core(rep: dict) -> str:
-    """The replay as both the guardrails and the render read it: everything but its own guardrails and when it was
-    made."""
-    return json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp", "guardrails")}, indent=1)
+    """The replay as the guardrails, the forks and the render read it: everything but its own guardrails and forks
+    and when it was made."""
+    return json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp", "guardrails", "forks")}, indent=1)
 RENDER = "render"
 ABSENCE = re.compile(r"\b(not recorded|not stated|not given|unknown|none recorded|no reason|n/?a)\b", re.I)
 
@@ -434,14 +434,33 @@ def guardrails_text(items: list[dict] | None) -> str:
     return "\n".join(lines)
 
 
-def summary_text(text: str, guardrails_: list[dict] | None = None) -> str:
-    """The render as people read it: the narrative on top, then the incident's guardrails, then the table of acts
-    (the model writes the table first)."""
+FORK_WORD = {"ruled_out": "Ruled out", "declined": "Declined", "held": "Held", "chosen": "Chosen"}
+
+
+def forks_text(items: list[dict] | None) -> str:
+    """The incident's forks as people read them, by code from forks.json: one line each, in the order reached."""
+    lines = []
+    for f in items or []:
+        acts = ", ".join(f"#{n}" for n in f.get("acts") or [])
+        line = f"- **{FORK_WORD.get(f.get('kind'), f.get('kind'))}:** {f.get('decision')} — {f.get('taken')}"
+        if f.get("set_aside") and f.get("kind") in ("declined", "chosen"):
+            line += f"; set aside: {'; '.join(f['set_aside'])}"
+        for label, k in (("showed", "showed"), ("reason", "reason"), ("released by", "released_by")):
+            if _plain(f.get(k)):
+                line += f"; {label} “{f[k]}”"
+        lines.append(f"{line} ({f.get('decided_by')}; act {acts})")
+    return "\n".join(lines)
+
+
+def summary_text(text: str, guardrails_: list[dict] | None = None, forks_: list[dict] | None = None) -> str:
+    """The render as people read it: the narrative on top, then the incident's guardrails and its forks, then the
+    table of acts (the model writes the table first)."""
     lines = text.strip().splitlines()
     table = "\n".join(l for l in lines if l.strip().startswith("|")).strip()
     narrative = "\n".join(l for l in lines if not l.strip().startswith("|")).strip()
-    rails = guardrails_text(guardrails_)
-    parts = [narrative, f"## Guardrails\n\n{rails}" if rails else "", f"## Acts\n\n{table}" if narrative or rails else table]
+    rails, paths = guardrails_text(guardrails_), forks_text(forks_)
+    parts = [narrative, f"## Guardrails\n\n{rails}" if rails else "", f"## Forks\n\n{paths}" if paths else "",
+             f"## Acts\n\n{table}" if narrative or rails or paths else table]
     return "\n\n".join(p for p in parts if p) + "\n"
 
 
@@ -453,18 +472,18 @@ def render(number: str) -> dict:
     rep = load(number, REPLAY) or replay(number)
     body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1)   # guardrails too
     stamp = _hash(body, RENDER_PROMPT.read_text(), render_model())
-    rails = json.dumps({"guardrails": rep.get("guardrails") or []}, indent=1)
+    rails = json.dumps({"guardrails": rep.get("guardrails") or [], "forks": rep.get("forks") or []}, indent=1)
     have = load(number, RENDER)
     if have and have.get("stamp") == stamp and not have.get("error"):
-        lake.put(ingest.key(number, "summary.md"), summary_text(have["text"], rep.get("guardrails")))
+        lake.put(ingest.key(number, "summary.md"), summary_text(have["text"], rep.get("guardrails"), rep.get("forks")))
         return {**have, "reused": True}
-    text = _render_call("THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS IT CARRIES:\n" + rails
+    text = _render_call("THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS AND FORKS IT CARRIES:\n" + rails
                         + "\n\n" + RENDER_PROMPT.read_text())
     rec = {"incident": number, "text": text, "error": None, "checks": check_render(text, rep["timeline"]),
            "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text()), "stamp": stamp,
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     lake.put(_key(number, RENDER), json.dumps(rec, indent=1) + "\n")
-    lake.put(ingest.key(number, "summary.md"), summary_text(text, rep.get("guardrails")))
+    lake.put(ingest.key(number, "summary.md"), summary_text(text, rep.get("guardrails"), rep.get("forks")))
     return rec
 
 
@@ -538,18 +557,88 @@ def guardrails(number: str) -> dict:
     return rec
 
 
+# ------------------------------------------------------------------ the forks of the incident, by the model
+
+FORK_PROMPT = PROMPT.parent / "forks.md"
+FORKS = "forks"
+FORKS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["forks"], "properties": {
+    "forks": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+        "required": ["id", "kind", "decision", "taken", "set_aside", "showed", "reason", "released_by", "decided_by",
+                     "acts", "cite"],
+        "properties": {"id": {"type": "string"},
+                       "kind": {"type": "string", "enum": ["ruled_out", "declined", "held", "chosen"]},
+                       "decision": {"type": "string"}, "taken": {"type": "string"},
+                       "set_aside": {"type": "array", "items": {"type": "string"}},
+                       "showed": _TEXT_OR_GAP, "reason": _TEXT_OR_GAP, "released_by": _TEXT_OR_GAP,
+                       "decided_by": {"type": "string"},
+                       "acts": {"type": "array", "items": {"type": "integer"}},
+                       "cite": {"type": "array", "items": {"type": "string"}}}}}}}
+
+
+def fork_model() -> str:
+    """Sonnet by default. LORE_FORKS_MODEL overrides it."""
+    return config.env("LORE_FORKS_MODEL", "claude-sonnet-5-5")
+
+
+def _fork_call(task: str) -> str:
+    m = fork_model()
+    return json.dumps(gateway.job("incident-forks", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
+        None, gateway.cached(task, REPLAY_END), FORKS_SCHEMA, max_tokens=MAX_TOKENS, effort="medium", model=m,
+        stream=True)))
+
+
+def check_forks(items: list[dict], timeline: list[dict]) -> dict:
+    """The code checks: each fork rests on acts that exist and cites only what those acts carry; identifiers are
+    lowercase, hyphenated and used once; and, as warnings, a
+    held fork with nothing recorded as releasing it, a declined or chosen fork naming no alternative, and a fork
+    other than held that names what released it."""
+    base = check_guardrails(items, timeline)                 # the same act, cite and identifier checks
+    return {"forks": len(items), **{k: v for k, v in base.items() if k in ("unknown_acts", "foreign_cites", "bad_ids", "twice")},
+            "held_without_release": [f.get("id") for f in items if f.get("kind") == "held" and not isinstance(f.get("released_by"), str)],
+            "no_alternative": [f.get("id") for f in items if f.get("kind") in ("declined", "chosen") and not f.get("set_aside")],
+            "release_on_other_kind": [f.get("id") for f in items if f.get("kind") != "held" and isinstance(f.get("released_by"), str)]}
+
+
+def forks(number: str) -> dict:
+    """The forks of the incident (prompts/summarize/forks.md), from its replay: where the responders chose between
+    paths, which they took and what they set aside, each resting on acts and citing their records. Kept with the
+    checks as `incidents/<number>/extracts/forks.json`. Reads the replay as the guardrails and the render do, so the
+    replay is read from the prompt cache."""
+    rep = load(number, REPLAY)
+    if not rep:
+        raise ValueError(f"{number} has no replay")
+    body = _replay_core(rep)
+    stamp = _hash(body, FORK_PROMPT.read_text(), fork_model())
+    have = load(number, FORKS)
+    if have and have.get("stamp") == stamp and not have.get("error"):
+        return {**have, "reused": True}
+    parsed, error = _parse(_fork_call("THE REPLAY:\n" + body + REPLAY_END + FORK_PROMPT.read_text()))
+    items = (parsed or {}).get("forks")
+    if not isinstance(items, list):
+        error, items = error or "no forks list", None
+    else:                                                    # in the order the incident reached them, by code
+        items = sorted(items, key=lambda f: min(f.get("acts") or [10 ** 9]))
+    rec = {"incident": number, "forks": items, "error": error,
+           "checks": check_forks(items, rep["timeline"]) if items is not None else None,
+           "model": fork_model(), "prompt": _hash(FORK_PROMPT.read_text()), "stamp": stamp,
+           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    lake.put(_key(number, FORKS), json.dumps(rec, indent=1) + "\n")
+    return rec
+
+
 # ------------------------------------------------------------------ one incident, start to end
 
 def models() -> dict:
-    return {"source": model(), "group": group_model(), "guardrails": guard_model(), "render": render_model()}
+    return {"source": model(), "group": group_model(), "guardrails": guard_model(), "forks": fork_model(),
+            "render": render_model()}
 
 
 def stamp_of(number: str) -> str:
     """What an incident's replay is compared on: its sources as ingested, the prompts and the models. No model is
     called; a replay with this stamp is up to date."""
     texts = [source(number, fname) or "" for _, _, fname in SOURCES]
-    return _hash(*texts, prompt(), GROUP_PROMPT.read_text(), GUARD_PROMPT.read_text(), RENDER_PROMPT.read_text(),
-                 json.dumps(models()))
+    return _hash(*texts, prompt(), GROUP_PROMPT.read_text(), GUARD_PROMPT.read_text(), FORK_PROMPT.read_text(),
+                 RENDER_PROMPT.read_text(), json.dumps(models()))
 
 
 def run(number: str, progress=None) -> dict:
@@ -557,7 +646,7 @@ def run(number: str, progress=None) -> dict:
     grouped into acts (one call), the replay built in code, and the render (one call) written as summary.md. Each
     step is redone only when what it reads has changed; an up-to-date replay costs nothing. Raises when a source
     could not be extracted, so no replay is ever built with a source missing. Then the guardrails the incident shows
-    (one call), merged into the replay, so `replay.json` is the one document for the machine."""
+    and its forks (one call each), merged into the replay, so `replay.json` is the one document for the machine."""
     stamp = stamp_of(number)
     have = load(number, REPLAY)
     if have and have.get("stamp") == stamp and lake.get(ingest.key(number, "summary.md")) is not None:
@@ -578,6 +667,10 @@ def run(number: str, progress=None) -> dict:
     if g.get("error"):
         raise RuntimeError(f"the guardrails were not extracted: {g['error']}")
     rep["guardrails"] = g["guardrails"]               # one document: the replay carries the incident's guardrails
+    f = forks(number)
+    if f.get("error"):
+        raise RuntimeError(f"the forks were not extracted: {f['error']}")
+    rep["forks"] = f["forks"]                          # ... and its forks
     rep["stamp"] = stamp
     lake.put(_key(number, REPLAY), json.dumps(rep, indent=1) + "\n")
     render(number)
