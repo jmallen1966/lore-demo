@@ -76,11 +76,14 @@ function Likeness({ value, onChange }: { value: number; onChange: (v: number) =>
 function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = "Accept as a type", rowOnly = false, busy }: {
   found: Found; onAccept: (p: Proposal) => void; onOpen?: (id: string) => void; onSelect?: (p: Proposal) => void;
   selected?: string; acceptLabel?: string; rowOnly?: boolean; busy: boolean }) {
-  if (!found.proposals.length) return <p className="muted">No groups at this likeness.</p>;
+  // An incident like no other at this likeness is a group of its own, a row like any other.
+  const ones: Proposal[] = (found.alone || []).map((n) => ({ members: [n], count: 1, typical: n, scores: { [n]: 1 } } as Proposal));
+  const rows = [...found.proposals, ...ones];
+  if (!rows.length) return <p className="muted">No groups at this likeness.</p>;
   return (
     <table className="small grouptable trtable">
       <thead><tr><th className="num">Incidents</th><th>The most typical one</th><th>Incidents</th><th></th></tr></thead>
-      <tbody>{found.proposals.map((p) => {
+      <tbody>{rows.map((p) => {
         const key = p.members.join();
         return (
           <tr key={key} className={onSelect ? "trpick" + (selected === key ? " on" : "") : ""} onClick={() => onSelect?.(p)}>
@@ -93,7 +96,8 @@ function Proposals({ found, onAccept, onOpen, onSelect, selected, acceptLabel = 
               : <>{p.overlaps && p.overlaps.length > 0 && <div className="muted">shares {p.overlaps.map((o) => `${o.shared} with ${o.label}`).join("; ")}</div>}
                 <button className="btn small" disabled={busy} onClick={() => onAccept(p)}>{acceptLabel}</button></>}</td>}
           </tr>);
-      })}</tbody>
+      })}
+      </tbody>
     </table>
   );
 }
@@ -141,8 +145,6 @@ export function ConnectScreen() {
         {found && <>
           <Proposals found={found} busy={false} rowOnly onOpen={(id) => go(`#/capture/${id}`)} onAccept={capture}
             onSelect={(p) => (p.is ? go(`#/capture/${p.is.id}`) : capture(p))} />
-          {found.alone && found.alone.length > 0 && <p className="muted">Close to no other incident at this likeness:{" "}
-            {found.alone.join(", ")}.</p>}
         </>}
       </section>
     </>

@@ -472,4 +472,3 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .basecard.off { opacity: 0.5; cursor: default; }
 .basehead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .basecard .md p { margin: 6px 0 0; }
-
