@@ -472,3 +472,41 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .basecard.off { opacity: 0.5; cursor: default; }
 .basehead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .basecard .md p { margin: 6px 0 0; }
+
+/* The Lake's own layouts for each kind of JSON file (lakeViews.tsx) */
+.lv { font-size: 14px; max-width: 1000px; }
+.lvhead { margin: 2px 0 10px; }
+.lvhead h2 { margin: 2px 0 4px; text-wrap: balance; }
+.lvid { font-size: 12px; color: var(--muted); letter-spacing: 0.02em; }
+.lvtags { display: flex; flex-wrap: wrap; gap: 6px; }
+.lvtag { display: inline-block; font-size: 12px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin-left: 6px; }
+.lvtags .lvtag { margin-left: 0; }
+.lvfacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin: 8px 0 12px; }
+.lvfacts > div { min-width: 0; }
+.lvfacts dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.lvfacts dd { margin: 0; overflow-wrap: anywhere; }
+.lvsec { margin: 14px 0 6px; }
+.lvsec h3 { font-size: 16px; border-bottom: 1px solid var(--line); padding-bottom: 3px; margin-bottom: 6px; }
+.lvnote { font-family: var(--sans); font-size: 12px; }
+.lvtext { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lvtablewrap { overflow-x: auto; }
+.lvtable td, .lvtable th { padding: 5px 8px; font-size: 13px; }
+.lvtable tr.lvday td { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel); padding: 3px 8px; }
+.lvtable tr.lvquiet td { color: var(--muted); font-size: 12px; }
+.lvtime { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); width: 1%; }
+.lvwho { white-space: nowrap; font-weight: 600; width: 1%; }
+.lvkind { white-space: nowrap; color: var(--muted); width: 1%; }
+.lvbot { color: var(--accent); }
+.lvsev { display: inline-block; font-size: 11.5px; padding: 0 7px; border-radius: 9px; border: 1px solid var(--line); }
+.lvsev-critical { color: #fff; background: var(--mismatch); border-color: var(--mismatch); }
+.lvsev-high { color: var(--mismatch); border-color: var(--mismatch); }
+.lvsev-medium { color: var(--partial); border-color: var(--partial); }
+.lvsev-low, .lvsev-info { color: var(--muted); }
+.lvsev-normal { color: var(--match); border-color: var(--match); }
+.lvsmall { font-size: 11.5px; }
+.lvpeople, .lvmembers { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.lvlist { margin: 0; padding-left: 18px; }
+.lvlink { cursor: pointer; }
+.lvmiss { color: var(--mismatch); }
+.lvout { color: var(--faint); }
+.lvfoot { font-size: 12px; margin-top: 14px; }

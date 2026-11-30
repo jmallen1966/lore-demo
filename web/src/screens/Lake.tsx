@@ -4,6 +4,7 @@ import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
 import { Doc, Md, docText } from "./Md";
 import { fileHelp, folderHelp } from "./lakeKinds";
+import { Fallback, viewOf } from "./lakeViews";
 
 // The data lake explorer: read-only. Folders and files at one level, and a viewer for the chosen file.
 // The folder and file are in the address (#/lake?prefix=...&key=...), so a link opens the same view.
@@ -156,7 +157,8 @@ function Help({ kind }: { kind?: { label: string; note: string } }) {
   return kind ? <div className="knote"><strong>{kind.label}</strong> · {kind.note}</div> : null;
 }
 
-// What a file can be shown as besides its raw text: Markdown rendered, JSON and JSON Lines as a tree.
+// What a file can be shown as besides its raw text: Markdown rendered; JSON in its own layout where it has one
+// (lakeViews), otherwise JSON and JSON Lines as a document tree.
 const kindOf = (k: string) => (k.endsWith(".md") ? "md" : k.endsWith(".json") ? "json" : k.endsWith(".jsonl") ? "jsonl" : "text");
 // An incident's replay, which Rendered shows as people read it: laid out by code from the file (the narrative, the
 // guardrails, the forks and the table of acts) rather than as a tree.
@@ -169,6 +171,7 @@ function Viewer({ k }: { k: string }) {
   const [copied, setCopied] = useState("");
   const shown = useRef<HTMLDivElement>(null);       // the file as rendered, whose text Copy takes in Rendered
   const incident = replayOf(k);
+  const View = viewOf(k);
   const people = useData<{ summary: string }>(incident ? `/api/summarize/incident/${incident}` : null, [incident]);
   if (o.error) return <ErrorNote error={o.error} />;
   if (!o.data || o.data.key !== k) return <div className="muted">Loading…</div>;
@@ -195,8 +198,8 @@ function Viewer({ k }: { k: string }) {
         <span className="muted">{size(d.size)}</span>
         <button className="btn small" title="Copy the file as shown: the rendered text, or in Raw the file as written" onClick={async () => {
           try {
-            const rendered = raw ? undefined : incident ? people.data?.summary : parsed ? parsed.map((v) => docText(v)).join("\n\n")
-              : kind === "md" ? shown.current?.innerText : undefined;
+            const rendered = raw ? undefined : incident ? people.data?.summary : View && parsed ? shown.current?.innerText
+              : parsed ? parsed.map((v) => docText(v)).join("\n\n") : kind === "md" ? shown.current?.innerText : undefined;
             const text = rendered ?? (d.truncated ? (await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`)).text : d.text);
             await navigator.clipboard.writeText(text);
             setCopied("Copied");
@@ -216,6 +219,8 @@ function Viewer({ k }: { k: string }) {
       {!raw && incident ? (people.error ? <ErrorNote error={people.error} /> : !people.data ? <div className="muted">Loading…</div>
           : <div className="mdview"><Md text={people.data.summary} /></div>)
         : !raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
+        : parsed && View && parsed.length === 1 && parsed[0] && typeof parsed[0] === "object"
+          ? <Fallback k={k} fallback={<div className="jdoc"><Doc v={parsed[0]} depth={0} /></div>}><View v={parsed[0] as Record<string, unknown>} k={k} /></Fallback>
         : parsed ? <div className="jdoc">{parsed.length === 1 ? <Doc v={parsed[0]} depth={0} />
           : parsed.map((v, i) => <section key={i}><h3 className="jdh">Record {i + 1}</h3><Doc v={v} depth={1} /></section>)}</div>
         : <pre className="rawtext">{d.text}</pre>}
