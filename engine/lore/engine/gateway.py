@@ -16,7 +16,6 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from pathlib import Path
 from typing import Any, Callable
 
 import anthropic
@@ -162,47 +161,18 @@ def json_call(system: str, user: str | list, schema: dict, max_tokens: int = 160
 
 
 def job(kind: str, key_parts: dict, make: Callable[[], dict]) -> dict:
-    """One AI job: its saved reply while its key is unchanged, else `make()` (the call), saved with its run record.
-    `key_parts` is everything the reply depends on (the job's version, model, instructions and inputs)."""
-    key = stable_hash(key_parts)
-    with telemetry.span(f"lore.ai.job {kind}", **{"lore.job": kind, "gen_ai.request.model": key_parts.get("model")}) as s:
-        hit = cache_get(kind, key)
-        s.set_attribute("lore.saved_reply", hit is not None)
-        telemetry.count("lore.ai.jobs", description="AI jobs run, saved replies included",
-                        **{"lore.job": kind, "lore.saved_reply": hit is not None})
-        if hit is not None:
-            get_index().execute("UPDATE usage SET cache_hits = cache_hits + 1 WHERE id=1")
-            return {k: v for k, v in hit.items() if k != "_run"}
-        out = make()
-        cache_put(kind, key, {**out, "_run": {"route": model_route.name(), "trace": telemetry.trace_id(),
-                                              "model": key_parts.get("model")}})
-        return out
+    """One AI job: `make()`, the call, in a span and counted. Every call is real; nothing is saved beside the lake.
+    What a job made is kept, with its stamp, in the artefact it belongs to, and that stamp is what spares a rerun.
+    `key_parts` names what the job depends on (its version, model, instructions and inputs); only its model is
+    recorded."""
+    with telemetry.span(f"lore.ai.job {kind}", **{"lore.job": kind, "gen_ai.request.model": key_parts.get("model")}):
+        telemetry.count("lore.ai.jobs", description="AI jobs run", **{"lore.job": kind})
+        return make()
 
-
-# ---------------------------------------------------------------- saved replies
 
 def stable_hash(obj: Any) -> str:
     data = json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(data.encode()).hexdigest()
-
-
-def _cache_path(kind: str, key: str) -> Path:
-    return config.STATE_DIR / "cache" / kind / key[:2] / f"{key}.json"
-
-
-def cache_get(kind: str, key: str) -> dict | None:
-    p = _cache_path(kind, key)
-    if p.exists():
-        return json.loads(p.read_text())
-    return None
-
-
-def cache_put(kind: str, key: str, value: dict) -> None:
-    p = _cache_path(kind, key)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(value, indent=1, default=str))
-    tmp.replace(p)
 
 
 def ping() -> str:

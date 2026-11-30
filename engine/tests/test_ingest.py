@@ -75,7 +75,7 @@ def test_the_pull_follows_the_links_into_the_incident_folder(local_lake, monkeyp
     assert ep["episode_id"] == ticket["correlation_id"]
     assert page["id"] == ticket["pagerduty_incident"]["id"]
     assert ch["channel"]["id"] == page["conference_bridge"]["slack_channel"]["id"]
-    man = json.loads(lake.get(ingest.key("INC0010004", "manifest.json")))
+    man = json.loads(lake.get(ingest.key("INC0010004", "pull.json")))
     assert [x["record"] for x in man["links"] if x["found"]] == ["itsi", "pagerduty", "slack"]
     assert ingest.tickets()[0]["holds"] == ["ticket", "itsi", "pagerduty", "slack"]
 
@@ -98,11 +98,15 @@ def test_each_record_is_stamped_with_its_data_date_by_its_writer(local_lake, mon
     assert lake.data_date(ingest.key("INC0010004")) == ticket["opened_at"]
     ep = json.loads(lake.get(ingest.key("INC0010004", "itsi.json")))
     assert lake.data_date(ingest.key("INC0010004", "itsi.json")) == ep["first_event_time"]
-    assert lake.data_date(ingest.key("INC0010004", "manifest.json")) is None      # ingest's own record
-    listing = lake.list_dir("incidents/INC0010004/")
+    assert lake.data_date(ingest.key("INC0010004", "pull.json")) is None      # ingest's own record
+    assert lake.list_dir("incidents/INC0010004/")["folders"] == ["incidents/INC0010004/inputs/",
+                                                                "incidents/INC0010004/replay/"]
+    listing = lake.list_dir("incidents/INC0010004/inputs/")
     assert [f["key"].rsplit("/", 1)[-1] for f in listing["files"]] == \
-        ["itsi.json", "manifest.json", "pagerduty.json", "replay.json", "similarity.json", "slack.json", "summary.md",
-         "ticket.json"]   # no metadata files
+        ["itsi.json", "pagerduty.json", "pull.json", "slack.json", "ticket.json"]   # as pulled, and the pull's record
+    made = lake.list_dir("incidents/INC0010004/replay/")
+    assert [f["key"].rsplit("/", 1)[-1] for f in made["files"]] == ["replay.json", "similarity.json", "summary.md"]
+    assert not lake.keys("incidents/INC0010004/extracts/")                       # the steps are not kept
     assert {f["key"].rsplit("/", 1)[-1]: f["data_date"] for f in listing["files"]}["ticket.json"] == ticket["opened_at"]
 
 
@@ -158,7 +162,6 @@ def test_groups_follow_the_likeness_and_only_chosen_groups_are_saved_each_in_its
     _stub(monkeypatch)
     monkeypatch.setattr(incident_types, "summarize", lambda statements: {"label": f"label of {len(statements)}",
                                                                          "sentence": f"sentence of {len(statements)}"})
-    monkeypatch.setattr(incident_types, "_cached_summary", lambda statements: None)
     incident_types._links_cache.clear()
     ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])
     g = graph.get()

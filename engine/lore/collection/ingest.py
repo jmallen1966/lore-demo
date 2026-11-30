@@ -23,7 +23,9 @@ from ..storage import embed, graph, lake
 from . import itsi, pagerduty, servicenow, slack
 
 log = logging.getLogger("lore.collection")
-INCIDENTS = "incidents/"   # one folder per incident: ticket.json, itsi.json, pagerduty.json, slack.json, manifest.json
+INCIDENTS = "incidents/"   # one folder per incident: inputs/ (as pulled) and replay/ (what Lore made from them)
+PULL = "pull.json"         # in inputs/: each link followed from the ticket, by what, found or not, and when
+MADE = ("replay.json", "summary.md", "similarity.json")   # what Lore makes, kept in replay/; everything else is an input
 BATCH = "ingest/batch.json"   # the tickets of the last pull: what the panel shows
 SOURCES = {"servicenow": {"label": "ServiceNow", "list": servicenow.list_incidents}}
 
@@ -41,11 +43,11 @@ def _hash(obj) -> str:
     return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:12]
 
 
-SIM = "similarity.json"   # Lore's fingerprint of an incident, beside its records; ticket.json stays as pulled
+SIM = "similarity.json"   # Lore's fingerprint of an incident, in its replay/ folder; the inputs stay as pulled
 
 
 def fingerprint(number: str) -> dict:
-    """What the similarity search finds the incident by, kept in `incidents/<number>/similarity.json`: the statement
+    """What the similarity search finds the incident by, kept in `incidents/<number>/replay/similarity.json`: the statement
     the model wrote from its replay (`statement`: the fields and the one line made from them), and that line's
     vector (`vector`). Empty until the incident is replayed."""
     body = lake.get(key(number, SIM))
@@ -60,8 +62,46 @@ def _has_fingerprint(rec: dict) -> bool:
     return bool(rec.get("vector", {}).get("values"))
 
 
+def folder(number: str) -> str:
+    return f"{INCIDENTS}{number}/"
+
+
 def key(number: str, name: str = "ticket.json") -> str:
-    return f"{INCIDENTS}{number}/{name}"
+    """Where one of the incident's files is kept: what Lore made from it in replay/, everything else (the ticket,
+    each linked record, pull.json) in inputs/, so a new source is one more file in inputs/."""
+    return f"{folder(number)}{'replay' if name in MADE else 'inputs'}/{name}"
+
+
+def _pull_record(number: str) -> dict:
+    body = lake.get(key(number, PULL))
+    return json.loads(body) if body else {"links": []}
+
+
+# Whether each incident is in the graph index: the app's own bookkeeping, kept in the local database, not the lake.
+_INDEXED = """CREATE TABLE IF NOT EXISTS graph_index (number TEXT PRIMARY KEY, indexed INTEGER, error TEXT, at TEXT)"""
+
+
+def _mark_indexed(number: str, ok: bool, why: str | None) -> None:
+    from ..storage.db import get_index
+    db = get_index()
+    db.execute(_INDEXED)
+    db.execute("INSERT OR REPLACE INTO graph_index (number, indexed, error, at) VALUES (?, ?, ?, ?)",
+               (number, int(ok), why, datetime.now(timezone.utc).isoformat(timespec="seconds")))
+
+
+def _indexed(number: str) -> tuple[bool, str | None]:
+    from ..storage.db import get_index
+    db = get_index()
+    db.execute(_INDEXED)
+    row = db.one("SELECT indexed, error FROM graph_index WHERE number = ?", (number,))
+    return (bool(row["indexed"]), row["error"]) if row else (False, None)
+
+
+def _forget_indexed(number: str) -> None:
+    from ..storage.db import get_index
+    db = get_index()
+    db.execute(_INDEXED)
+    db.execute("DELETE FROM graph_index WHERE number = ?", (number,))
 
 
 # ------------------------------------------------------------------ following the links
@@ -69,7 +109,7 @@ def key(number: str, name: str = "ticket.json") -> str:
 def link(ticket: dict) -> dict:
     """Follow the ticket's ids to its other records and write each into the incident's folder: the ITSI episode by
     correlation_id, the PagerDuty incident by pagerduty_incident, the Slack channel from the PagerDuty incident.
-    A link that cannot be followed is recorded, never fatal. Returns the manifest."""
+    A link that cannot be followed is recorded, never fatal. Returns the pull record, kept as inputs/pull.json."""
     number = ticket["number"]
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     links = []
@@ -97,9 +137,9 @@ def link(ticket: dict) -> dict:
                  pagerduty.get_incident)
     channel_id = ((page or {}).get("conference_bridge") or {}).get("slack_channel", {}).get("id")
     fetch("slack", "Slack", channel_id, "the PagerDuty incident's Slack channel", slack.get_channel)
-    manifest = {"incident": number, "made_at": now, "ticket": key(number), "links": links}
-    lake.put(key(number, "manifest.json"), json.dumps(manifest, indent=1) + "\n")
-    return manifest
+    pulled = {"incident": number, "made_at": now, "ticket": key(number), "links": links}
+    lake.put(key(number, PULL), json.dumps(pulled, indent=1) + "\n")
+    return pulled
 
 
 # ------------------------------------------------------------------ 1. pull and fingerprint
@@ -120,8 +160,7 @@ def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
             copy = json.loads(have)
             fp = fingerprint(rec["number"])
             later = (rec.get("sys_updated_on") or "") > (copy.get("sys_updated_on") or "")
-            man = json.loads(lake.get(key(rec["number"], "manifest.json")) or "{}")
-            stale = (not _has_fingerprint(fp) or not man.get("indexed", False)
+            stale = (not _has_fingerprint(fp) or not _indexed(rec["number"])[0]
                      or lake.get(key(rec["number"], "replay.json")) is None)   # not replayed yet
             status = "updated" if later or stale else "unchanged"
         out.append((rec, status))
@@ -174,8 +213,7 @@ def _pull(source: str, opened_from: str, numbers: list[str] | None, progress) ->
             progress(n, len(todo), "pulling")
         man = link(rec)
         ok, why = index(out, fp)
-        man.update(indexed=ok, index_error=why)
-        lake.put(key(rec["number"], "manifest.json"), json.dumps(man, indent=1) + "\n")
+        _mark_indexed(rec["number"], ok, why)
         if not ok:
             unindexed.append(f"{rec['number']}: {why}")
         missing = [x["record"] for x in man["links"] if not x["found"]]
@@ -228,12 +266,13 @@ def tickets() -> list[dict]:
             continue
         rec = json.loads(body)
         fp = fingerprint(number)
-        man = json.loads(lake.get(key(number, "manifest.json")) or '{"links": []}')
+        man = _pull_record(number)
+        indexed, index_error = _indexed(number)
         rows.append({"number": number, **{k: rec.get(k) for k in ("opened_at", "short_description", "cmdb_ci",
                                                                   "priority", "state")},
                      "statement": (fp.get("statement") or {}).get("text"), "key": key(number),
-                     "folder": f"{INCIDENTS}{number}/",
-                     "indexed": bool(man.get("indexed")), "index_error": man.get("index_error"),
+                     "folder": folder(number),
+                     "indexed": indexed, "index_error": index_error,
                      "summarized": lake.get(key(number, "summary.md")) is not None,
                      "holds": ["ticket"] + [x["record"] for x in man["links"] if x.get("found")],
                      "missing": [x["record"] for x in man["links"] if not x.get("found")]})
@@ -270,6 +309,7 @@ def remove(numbers: list[str]) -> dict:
         ks = lake.keys(f"{INCIDENTS}{n}/")
         for k in ks:
             lake.delete(k)
+        _forget_indexed(n)
         try:
             graph.get().delete(n)
         except Exception as e:   # the lake wins; Rebuild index removes it later
@@ -294,7 +334,7 @@ def index(rec: dict, fp: dict | None = None) -> tuple[bool, str | None]:
     fp = fp if fp is not None else fingerprint(rec["number"])
     if not _has_fingerprint(fp):
         return False, "no fingerprint"
-    node = {"number": rec["number"], "folder": f"{INCIDENTS}{rec['number']}/", "opened_at": rec.get("opened_at"),
+    node = {"number": rec["number"], "folder": folder(rec["number"]), "opened_at": rec.get("opened_at"),
             "short_description": rec.get("short_description"),
             "statement": (fp.get("statement") or {}).get("text", ""), "signature": "",
             "vector": fp["vector"]["values"]}
@@ -348,7 +388,7 @@ def restate(number: str) -> dict | None:
     if not rep or not body:
         return None
     rec, fp = json.loads(body), fingerprint(number)
-    replay = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1)
+    replay = json.dumps({k: v for k, v in rep.items() if k not in source_extract.NOT_FOR_MODELS}, indent=1)
     st = _hash({"replay": replay, "prompt": STATEMENT_PROMPT.read_text(), "model": statement_model(),
                 "embed_model": embed.model_name()})
     have = fp.get("statement") or {}
@@ -364,10 +404,7 @@ def restate(number: str) -> dict | None:
                      "values": [round(float(x), 6) for x in values], "from": "similarity statement"}}
     _save_fingerprint(number, fp)
     ok, why = index(rec, fp)
-    man = json.loads(lake.get(key(number, "manifest.json")) or "{}")
-    if man:
-        man.update(indexed=ok, index_error=why)
-        lake.put(key(number, "manifest.json"), json.dumps(man, indent=1) + "\n")
+    _mark_indexed(number, ok, why)
     return fp["statement"]
 
 
@@ -380,9 +417,6 @@ def rebuild_index() -> dict:
         n = row["number"]
         rec = json.loads(lake.get(key(n)) or "{}")
         ok, why = index(rec)
-        man = json.loads(lake.get(key(n, "manifest.json")) or "{}")
-        if man:
-            man.update(indexed=ok, index_error=why)
-            lake.put(key(n, "manifest.json"), json.dumps(man, indent=1) + "\n")
+        _mark_indexed(n, ok, why)
         (done if ok else skipped).append(n if ok else f"{n}: {why}")
     return {"indexed": done, "skipped": skipped}

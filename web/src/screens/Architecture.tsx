@@ -88,7 +88,7 @@ const HOLDS: MapBox[] = [
   { id: "summaries", label: "Incident\nsummaries", text: "One summary per incident, made from its records: what happened, in order, and what the team did." },
   { id: "groups", label: "Groups and\nbriefs", text: "Each group of similar incidents a person chose, with which incidents were picked and when, and the brief made from them, named by the time it was made." },
   { id: "runbooks", label: "Virtual\nrunbooks", text: "One folder per build, named by the time it was made: the procedure, gates and audit, the brief they were built from, and the joined runbook. Earlier builds are kept." },
-  { id: "runs", label: "Run\nrecords", text: "A record of each AI job: a stamp of its inputs and instructions, the model that answered, and how much text it read and wrote. A saved reply is reused when nothing has changed, so work isn't repeated." },
+  { id: "runs", label: "Run\nrecords", text: "A record of each AI job: the model that answered, and how much text it read and wrote. Work isn't repeated: each result is kept in the lake with a stamp of its inputs and instructions, and redone only when they change." },
 ].map((b, i) => ({ ...b, x: lx(i), y: Y_STORE, w: SB, h: STOREBOX_H })) as MapBox[];
 HOLDS.push(
   { id: "similar", label: "Similar\nincidents", x: ix(0), y: Y_STORE, w: SB, h: STOREBOX_H,
@@ -166,7 +166,7 @@ ENGINE.push(...([
     text: "Runs each multi-step AI run as a graph of steps, in a fixed order that code sets, with every step traced. A step can later become an agent with tools.",
     eg: "E.g., LangGraph, which Lore uses." },
   { id: "gateway", label: "AI gateway",
-    text: "Lore's own. Every model call goes through it: it checks the usage limit, reuses a saved reply when the inputs and instructions haven't changed, counts the text read and written, and writes a run record for each job." },
+    text: "Lore's own. Every model call goes through it: it checks the usage limit, counts the text read and written, and writes a run record for each job." },
   { id: "route", label: "Model route",
     text: "How Lore reaches the AI models, chosen by a setting: the only way out to an AI service, sending only the records each job needs. Each kind of job uses the model chosen for it, and the models can change.",
     eg: "E.g., the Anthropic API (today), Amazon Bedrock, Azure AI Foundry, Google Vertex AI." },
@@ -177,7 +177,7 @@ const OBS_X = RIGHT + 14, OBS_W = 34;
 const WIDTH = OBS_X + OBS_W + 12;
 const OBSERVABILITY: MapBox = { id: "observability", label: "Observability: OpenTelemetry", x: OBS_X, y: Y_COMMS, w: OBS_W,
   h: Y_METHODS + BH - Y_COMMS, kind: "tech", vertical: true,
-  text: "Every layer of Lore reports traces, metrics and logs through OpenTelemetry into one Collector in your environment, which sends them on. Only metadata leaves; prompt and reply text stays in the lake. Communication: API requests, response times, sign-in failures, guardrail checks allowed or blocked. Engine: each job and model call, with model, route, tokens, timing, saved replies reused and errors. Storage: writes, sizes, index rebuilds. Collection: each pull, records found, links not followed, failures by source.",
+  text: "Every layer of Lore reports traces, metrics and logs through OpenTelemetry into one Collector in your environment, which sends them on. Only metadata leaves; prompt and reply text stays in the lake. Communication: API requests, response times, sign-in failures, guardrail checks allowed or blocked. Engine: each job and model call, with model, route, tokens, timing and errors. Storage: writes, sizes, index rebuilds. Collection: each pull, records found, links not followed, failures by source.",
   eg: "E.g., Splunk Observability Cloud, through the Splunk Distribution of the OpenTelemetry Collector, which Lore uses (its files stand in for Splunk until Lore is connected)." };
 
 const LABELS: MapBox[] = [

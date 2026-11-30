@@ -226,7 +226,7 @@ def genericize(number: str) -> dict:
         raise ValueError(f"{number} has no replay")
     cast = roles(rep)
     task = (RULES.read_text() + "\n" + GENERIC_PROMPT.read_text() + "\n\nTHE ROLES:\n" + json.dumps(cast, indent=1)
-            + "\n\nTHE REPLAY:\n" + json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1))
+            + "\n\nTHE REPLAY:\n" + json.dumps({k: v for k, v in rep.items() if k not in source_extract.NOT_FOR_MODELS}, indent=1))
     doc = _generic_call(task)
     doc["steps"] = sorted(doc.get("steps") or [], key=lambda s: s.get("step", 0))
     return {"base": number, "runbook": doc, "checks": check_runbook(doc, rep, set(cast)), "model": runbook_model(),

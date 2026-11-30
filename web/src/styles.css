@@ -386,7 +386,6 @@ tr.dim td { color: var(--muted); }
 .trbar { display: inline-block; border-radius: 2px; background: var(--muted); }
 .trbar.step { background: var(--ink); }
 .trbar.job { background: var(--accent); }
-.trbar.saved { background: #c9a7e6; }
 .trbar.call { background: #e0a800; }
 .trbar.err { background: var(--mismatch); }
 .trkey { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }

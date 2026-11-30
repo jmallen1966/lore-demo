@@ -24,8 +24,8 @@ def _replay(n, first_at, people, acts):
 def lake_with_replays(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
     set_store(LocalStore(tmp_path / "records"))
-    lake.put("incidents/INC2/replay.json", json.dumps(_replay("INC2", "2026-07-01T10:00:00-04:00", [("Ravi", "primary on-call"), ("Mei", None)], ["Mei acked", "@Ravi's call; Sam said hi, ok mei"])))
-    lake.put("incidents/INC1/replay.json", json.dumps(_replay("INC1", "2026-06-01T15:00:00+00:00", [("Ravi", "dba")], ["x", "Ravi again", "z"])))
+    lake.put("incidents/INC2/replay/replay.json", json.dumps(_replay("INC2", "2026-07-01T10:00:00-04:00", [("Ravi", "primary on-call"), ("Mei", None)], ["Mei acked", "@Ravi's call; Sam said hi, ok mei"])))
+    lake.put("incidents/INC1/replay/replay.json", json.dumps(_replay("INC1", "2026-06-01T15:00:00+00:00", [("Ravi", "dba")], ["x", "Ravi again", "z"])))
     yield
     set_store(None)
 

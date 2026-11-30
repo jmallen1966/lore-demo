@@ -40,7 +40,7 @@ def test_runs_summed_up(monkeypatch):
     assert d["available"] and len(d["traces"]) == 1
     t = d["traces"][0]
     assert (t["kind"], t["group"], t["ms"]) == ("run", "g1", 2000.0)
-    assert (t["jobs"], t["saved_replies"], t["model_calls"], t["tokens_in"], t["tokens_out"]) == (2, 1, 1, 100, 40)
+    assert (t["jobs"], t["model_calls"], t["tokens_in"], t["tokens_out"]) == (2, 1, 100, 40)
     assert t["models"] == ["m-1"]
 
 

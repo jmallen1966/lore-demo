@@ -75,7 +75,7 @@ def _summary(spans: list[dict]) -> dict:
     return {"id": root["trace"], "name": root["name"], "kind": _kind(root),
             "started": datetime.fromtimestamp(root["start"] / 1e9, timezone.utc).isoformat(timespec="seconds"),
             "ms": round((max(s["end"] for s in spans) - root["start"]) / 1e6, 1), "spans": len(spans),
-            "jobs": len(jobs), "saved_replies": sum(1 for s in jobs if s["attrs"].get("lore.saved_reply")),
+            "jobs": len(jobs),
             "model_calls": len(calls), "models": sorted({s["attrs"].get("gen_ai.request.model") for s in calls} - {None}),
             "tokens_in": sum(s["attrs"].get("gen_ai.usage.input_tokens", 0) for s in calls),
             "tokens_out": sum(s["attrs"].get("gen_ai.usage.output_tokens", 0) for s in calls),

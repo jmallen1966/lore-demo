@@ -7,7 +7,7 @@ import { ErrorNote, useData } from "../components";
 // server from the trace viewer; metadata only.
 
 type Summary = { id: string; name: string; kind: "run" | "pull" | "api" | "other"; started: string; ms: number;
-  spans: number; jobs: number; saved_replies: number; model_calls: number; models: string[]; tokens_in: number;
+  spans: number; jobs: number; model_calls: number; models: string[]; tokens_in: number;
   tokens_out: number; errors: number; group: string | null };
 type Span = { id: string; parent: string | null; name: string; scope: string; at_ms: number; ms: number;
   error: boolean; attrs: Record<string, string | number | boolean | null> };
@@ -22,11 +22,11 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "
 const what = (t: Summary) => t.kind === "run" ? t.name.replace(/^lore\.run /, "") : t.kind === "pull" ? "pull" : t.name;
 const n = (x: number) => x.toLocaleString();
 
-// The kind of a span, for its colour: a model call, an AI job (saved reply or not), a step or run, or the rest.
+// The kind of a span, for its colour: a model call, an AI job, a step or run, or the rest.
 function spanKind(s: Span): string {
   if (s.error) return "err";
   if (s.name.startsWith("chat ") || s.name === "anthropic.messages.create") return "call";
-  if (s.name.startsWith("lore.ai.job ")) return s.attrs["lore.saved_reply"] ? "saved" : "job";
+  if (s.name.startsWith("lore.ai.job ")) return "job";
   if (s.name.startsWith("lore.run ") || s.name.startsWith("lore.step ")) return "step";
   return "other";
 }
@@ -72,8 +72,8 @@ function Timeline({ id }: { id: string }) {
         ))}
       </div>
       <div className="trkey">
-        <span><i className="trbar step" />run or step</span><span><i className="trbar job" />AI job, model called</span>
-        <span><i className="trbar saved" />AI job, saved reply</span><span><i className="trbar call" />model call</span>
+        <span><i className="trbar step" />run or step</span><span><i className="trbar job" />AI job</span>
+        <span><i className="trbar call" />model call</span>
         <span><i className="trbar err" />error</span>
       </div>
       {chosen && (
@@ -104,7 +104,7 @@ export default function TracesScreen() {
   }, [hours, api]);
   return (
     <div>
-      <p className="lede compact">What each of Lore's runs did, step by step: how long it took, its model calls, the saved replies it used, and its tokens.</p>
+      <p className="lede compact">What each of Lore's runs did, step by step: how long it took, its model calls and its tokens.</p>
       <div className="controls">
         <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
           {WINDOWS.map(([h, label]) => <option key={h} value={h}>{label}</option>)}
@@ -120,7 +120,7 @@ export default function TracesScreen() {
         <table className="small trtable">
           <thead><tr>
             <th>When</th><th>What</th><th>Group</th><th className="num">Took</th><th className="num">Model calls</th>
-            <th className="num">Saved replies</th><th className="num">Tokens in</th><th className="num">Tokens out</th><th className="num">Errors</th>
+            <th className="num">Tokens in</th><th className="num">Tokens out</th><th className="num">Errors</th>
           </tr></thead>
           <tbody>
             {data.traces.map((t) => (<Fragment key={t.id}>
@@ -130,7 +130,6 @@ export default function TracesScreen() {
                 <td>{t.group || ""}</td>
                 <td className="num">{took(t.ms)}</td>
                 <td className="num">{n(t.model_calls)}</td>
-                <td className="num">{n(t.saved_replies)}</td>
                 <td className="num">{n(t.tokens_in)}</td>
                 <td className="num">{n(t.tokens_out)}</td>
                 <td className={"num" + (t.errors ? " trbad" : "")}>{n(t.errors)}</td>

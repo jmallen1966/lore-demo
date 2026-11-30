@@ -99,13 +99,8 @@ def _tidy(x: dict) -> dict:
     return {"label": x["label"].strip().rstrip("."), "sentence": x["sentence"].strip()}
 
 
-def _cached_summary(statements: list[str]) -> dict | None:
-    hit = gateway.cache_get("types", gateway.stable_hash({"v": 3, "model": summary_model(), "task": _summary_task(statements)}))
-    return _tidy(hit) if hit else None
-
-
 def summarize(statements: list[str]) -> dict:
-    """A short label and one sentence covering how all these incidents started (one model call, cached)."""
+    """A short label and one sentence covering how all these incidents started (one model call)."""
     task = _summary_task(statements)
     out = gateway.job("types", {"v": 3, "model": summary_model(), "task": task}, lambda: gateway.json_call(
         "You describe how a group of incidents start.", task, SUMMARY_SCHEMA, max_tokens=16000, effort="low",
@@ -140,7 +135,7 @@ def groups(threshold: float, with_summaries: bool = False) -> list[dict]:
         if len(members) == 1:
             summary = _own(nodes[members[0]])
         else:
-            summary = summarize(statements) if with_summaries else _cached_summary(statements)
+            summary = summarize(statements) if with_summaries else None
         inside = [s for (a, b), s in pairs.items() if a in members and b in members and s >= threshold]
         scores = {m: (round(typical(m), 3) if len(members) > 1 else None) for m in members}
         out.append({"key": _key(members), "members": members, "count": len(members), "typical": rep, "scores": scores,

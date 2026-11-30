@@ -26,9 +26,9 @@ def lake_of(tmp_path, monkeypatch):
     monkeypatch.setattr(incident_types, "summarize", lambda st: {"label": f"type of {len(st)}", "sentence": "s"})
 
     def put(n, vec, day="01"):
-        lake.put(f"incidents/{n}/ticket.json", json.dumps({"number": n, "opened_at": f"2026-07-{day}T00:00:00Z",
+        lake.put(f"incidents/{n}/inputs/ticket.json", json.dumps({"number": n, "opened_at": f"2026-07-{day}T00:00:00Z",
                  "short_description": n}))
-        lake.put(f"incidents/{n}/similarity.json", json.dumps({"trigger": {"statement": f"statement {n}"},
+        lake.put(f"incidents/{n}/replay/similarity.json", json.dumps({"trigger": {"statement": f"statement {n}"},
                                                                "vector": {"values": vec}}))
     yield put
     set_store(None)
@@ -120,10 +120,10 @@ def test_the_base_is_recommended_by_code_and_saved_with_who_chose_it(lake_of):
     lake_of("A3", unit(1, 0.02), "03")
     for n in ("A1", "A2", "A3"):                          # A1 is the only one with every source and close notes
         if n == "A1":
-            t = json.loads(lake.get("incidents/A1/ticket.json"))
-            lake.put("incidents/A1/ticket.json", json.dumps({**t, "close_notes": "ended the sessions"}))
+            t = json.loads(lake.get("incidents/A1/inputs/ticket.json"))
+            lake.put("incidents/A1/inputs/ticket.json", json.dumps({**t, "close_notes": "ended the sessions"}))
             for f in ("itsi.json", "pagerduty.json", "slack.json"):
-                lake.put(f"incidents/A1/{f}", "{}")
+                lake.put(f"incidents/A1/inputs/{f}", "{}")
     s = catalogue.shortlist(["A2", "A3", "A1"])
     assert s["recommended"] == "A1" and s["shortlist"][0] == "A1" and len(s["shortlist"]) == 3
     a1 = s["ranked"][0]

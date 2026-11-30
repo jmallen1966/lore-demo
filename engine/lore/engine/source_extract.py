@@ -1,11 +1,11 @@
-"""Extract each source (DESIGN.md, "Ingest", the first of the summary's two passes): one model call per source of an
-incident, each handed one record exactly as ingested, labelled with its kind and short label, returning a structured
-extract of what that source says (prompts/summarize/source.md). The second pass, which will stitch the extracts into
-one account of the incident, is not built yet; nothing reads the extracts so far.
+"""The replay of one incident (DESIGN.md, "Ingest"): each source extracted on its own (one model call per source,
+prompts/summarize/source.md), the extracts merged in code, the records grouped into acts (one call), the acts numbered
+in code, then the guardrails and the forks (one call each) and the render for people (one call).
 
-Code does plumbing and checks only. Each extract is kept beside its incident, `incidents/<number>/extracts/<kind>.json`:
-the extract as JSON (or null, with the reply as written, when it is not JSON), the code checks, the model, the prompt
-version and a stamp of the source, so it is redone only when the source, the prompt or the model changes.
+Code does plumbing and checks only. The steps hand their output to the next in memory; nothing between them is kept in
+the lake. What is kept is in the incident's `replay/` folder: `replay.json` (the acts, guardrails and forks, with every
+step's checks), `summary.md` (for people) and `similarity.json`. The replay's stamp (stamp_of) is what spares a rerun:
+an incident whose inputs, prompts and models are unchanged is not replayed again.
 """
 from __future__ import annotations
 
@@ -41,10 +41,8 @@ def _hash(*parts: str) -> str:
     return hashlib.sha256("\n\x00".join(parts).encode()).hexdigest()[:12]
 
 
-def _key(number: str, kind: str) -> str:
-    """Where each step's output is kept: the replay, the machine's account, in the incident's own folder; the rest
-    in its extracts folder."""
-    return ingest.key(number, "replay.json" if kind == "replay" else f"extracts/{kind}.json")
+# What the replay keeps for people and for Lore, never handed to a model: when it was made, its stamp, the steps' checks.
+NOT_FOR_MODELS = ("made_at", "stamp", "checks")
 
 
 def source(number: str, fname: str) -> str | None:
@@ -116,45 +114,38 @@ def check(extract: dict, label: str) -> dict:
             "events_match_entries": events == entries}
 
 
-def load(number: str, kind: str) -> dict | None:
-    body = lake.get(_key(number, kind))
+def load(number: str, kind: str = "replay") -> dict | None:
+    """The incident's replay (replay/replay.json); None until it has one."""
+    if kind != REPLAY:
+        raise ValueError(f"only the replay is kept, not {kind!r}")
+    body = lake.get(ingest.key(number, "replay.json"))
     return json.loads(body) if body else None
 
 
 def extract(number: str, kind: str, label: str, fname: str) -> dict | None:
-    """One source's extract, redone only when the source, the prompt or the model changes; None when the incident
-    has no such source."""
+    """One source's extract, with its checks; None when the incident has no such source."""
     text = source(number, fname)
     if text is None:
         return None
-    stamp = _hash(text, prompt(), model())
-    have = load(number, kind)
-    if have and have.get("stamp") == stamp:
-        return {**have, "reused": True}
     reply = _call(_task(kind, label, text))
     parsed, error = _parse(reply)
-    rec = {"incident": number, "kind": kind, "label": label, "extract": parsed, "error": error,
-           **({"text": reply} if parsed is None else {}), "checks": check(parsed, label) if parsed else None,
-           "model": model(), "prompt": _hash(prompt()), "stamp": stamp,
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    lake.put(_key(number, kind), json.dumps(rec, indent=1) + "\n")
-    return rec
+    return {"incident": number, "kind": kind, "label": label, "extract": parsed, "error": error,
+            **({"text": reply} if parsed is None else {}), "checks": check(parsed, label) if parsed else None,
+            "model": model(), "prompt": _hash(prompt())}
 
 
 def extract_all(number: str) -> dict[str, dict]:
-    """Every source the incident has, one call each."""
-    out = {}
-    for kind, label, fname in SOURCES:
-        rec = extract(number, kind, label, fname)
-        if rec is not None:
-            out[kind] = rec
-    return out
+    """Every source the incident has, one call each, four at a time."""
+    from concurrent.futures import ThreadPoolExecutor
+    from ..observability import telemetry
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        got = list(pool.map(telemetry.carry(lambda s: extract(number, *s)), SOURCES))
+    return {kind: rec for (kind, _, _), rec in zip(SOURCES, got) if rec is not None}
 
 
 # ------------------------------------------------------------------ the merge: all the extracts as one, in code
 
 ORDER = [kind for kind, _, _ in SOURCES]          # where two entries share a time: monitoring, ticket, paging, chat
-MERGED = "merged"
 
 
 def _instant(at) -> datetime | None:
@@ -177,16 +168,16 @@ def _in_order(items: list[dict]) -> list[dict]:
     return timed + untimed
 
 
-def merge(number: str) -> dict:
+def merge(number: str, extracts: dict[str, dict]) -> dict:
     """The incident's extracts put together by code, with no judgement: every event and signal from every source in
     one time order, each kept with its source; identifiers, envelope and unextracted items together, each labelled by
     source; people by exact name, every source's role and mentions side by side. Nothing is removed as a duplicate:
-    two sources recording one thing stay two entries. Kept as `incidents/<number>/extracts/merged.json`."""
+    two sources recording one thing stay two entries. `extracts` is each source's extract, by kind (extract_all)."""
     got, missing = {}, []
     for kind, label, fname in SOURCES:
         if lake.get(ingest.key(number, fname)) is None:
             continue
-        rec = load(number, kind)
+        rec = extracts.get(kind)
         if not rec or not rec.get("extract"):
             missing.append({"source": label, "kind": kind,
                             "why": "not extracted yet" if not rec else rec.get("error") or "no extract"})
@@ -209,7 +200,6 @@ def merge(number: str) -> dict:
                 {"source": label, **{k: v for k, v in p.items() if k != "name"}})
 
     out = {"incident": number, "sources": [label for label, _ in got.values()], "not_merged": missing,
-           "from": {kind: {"stamp": rec.get("stamp"), "made_at": rec.get("made_at")} for kind, (_, rec) in got.items()},
            "manifests": {label: rec["extract"].get("manifest") for label, rec in got.values()},
            "identifiers": plain(each("identifiers")),
            "envelope_fields_found": {label: rec["extract"].get("envelope_fields_found") or [] for label, rec in got.values()},
@@ -217,16 +207,13 @@ def merge(number: str) -> dict:
            "people": list(people.values()),
            "signals": plain(_in_order(each("signals"))),
            "events": plain(_in_order(each("events"))),
-           "unextracted": plain(each("unextracted")),
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    lake.put(_key(number, MERGED), json.dumps(out, indent=1) + "\n")
+           "unextracted": plain(each("unextracted"))}
     return out
 
 
 # ------------------------------------------------------------------ records of the same act, grouped by the model
 
 GROUP_PROMPT = PROMPT.parent / "group.md"
-GROUPS = "groups"
 
 
 def group_model() -> str:
@@ -266,19 +253,11 @@ def check_groups(groups, records: list[dict]) -> dict:
             "ok": set(seen) == set(ids) and len(seen) == len(ids)}
 
 
-def group(number: str) -> dict:
-    """The merged records of one incident grouped into acts, the whole incident in one call. Kept as
-    `incidents/<number>/extracts/groups.json`: the records with their ids (and each one's citations), the groups as
-    ids, and the checks; redone only when the merged records, the prompt or the model change."""
-    merged = load(number, MERGED)
-    if not merged:
-        raise ValueError(f"{number} has no merged extract")
+def group(number: str, merged: dict) -> dict:
+    """The merged records of one incident grouped into acts, the whole incident in one call: the records with their
+    ids (and each one's citations), the groups as ids, and the checks."""
     records = _records(merged)
     body = json.dumps(records, indent=1)
-    stamp = _hash(body, GROUP_PROMPT.read_text(), group_model())
-    have = load(number, GROUPS)
-    if have and have.get("stamp") == stamp and not have.get("error"):     # a failed reply is tried again
-        return {**have, "reused": True}
     reply = _group_call(GROUP_PROMPT.read_text() + "\n\nTHE RECORDS (group them by their id):\n" + body)
     parsed, error = _parse(reply)
     groups = (parsed or {}).get("groups") if parsed else None
@@ -287,9 +266,7 @@ def group(number: str) -> dict:
            "groups": groups, "error": error if parsed is None else (None if isinstance(groups, list) else "no groups list"),
            **({"text": reply} if parsed is None else {}),
            "checks": check_groups(groups, records) if isinstance(groups, list) else None,
-           "model": group_model(), "prompt": _hash(GROUP_PROMPT.read_text()), "stamp": stamp,
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    lake.put(_key(number, GROUPS), json.dumps(rec, indent=1) + "\n")
+           "model": group_model(), "prompt": _hash(GROUP_PROMPT.read_text())}
     return rec
 
 
@@ -306,13 +283,12 @@ def _offset(number: str):
     return t.tzinfo if t else None
 
 
-def replay(number: str) -> dict:
+def replay(number: str, merged: dict, grouped: dict) -> dict:
     """The incident as a timeline of acts, by code alone: each group of records becomes one act, numbered in time
     order (its earliest record's time; a tie goes by merged order), carrying every record with its own source, time,
     actor and words. Each act's time is its earliest record's, on the incident's own clock (the ticket's offset),
     so all acts read on one clock; every record keeps its own time as the source gave it. Kept with the sources,
-    identifiers, envelope, people and signals as `incidents/<number>/replay.json`: the machine's account."""
-    merged, grouped = load(number, MERGED), load(number, GROUPS)
+    identifiers, envelope, people and signals: the machine's account (run keeps it as replay/replay.json)."""
     if not merged or not grouped or not grouped.get("groups"):
         raise ValueError(f"{number} has no merged records or no groups")
     events = merged["events"]
@@ -339,7 +315,6 @@ def replay(number: str) -> dict:
            "signals": merged.get("signals"),
            "timeline": [{"act": a["act"], "at": a["at"], "records": a["records"], "cite": a["cite"]} for a in acts],
            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    lake.put(_key(number, REPLAY), json.dumps(out, indent=1) + "\n")
     return out
 
 
@@ -354,8 +329,7 @@ REPLAY_END = "\n\n=== END OF THE REPLAY ===\n\n"
 def _replay_core(rep: dict) -> str:
     """The replay as the guardrails, the forks and the render read it: everything but its own guardrails and forks
     and when it was made."""
-    return json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp", "guardrails", "forks")}, indent=1)
-RENDER = "render"
+    return json.dumps({k: v for k, v in rep.items() if k not in NOT_FOR_MODELS + ("guardrails", "forks")}, indent=1)
 ABSENCE = re.compile(r"\b(not recorded|not stated|not given|unknown|none recorded|no reason|n/?a)\b", re.I)
 
 
@@ -464,25 +438,16 @@ def summary_text(text: str, guardrails_: list[dict] | None = None, forks_: list[
     return "\n\n".join(p for p in parts if p) + "\n"
 
 
-def render(number: str) -> dict:
+def render(number: str, rep: dict) -> dict:
     """The replay as people read it (prompts/summarize/render.md): a table of the acts and a short narrative, for
     reading and, in the expert interview, correcting; each row's number and citations point at one act and its
-    records in the replay. The model's reply and the checks are kept as `incidents/<number>/extracts/render.json`;
-    what people read, the narrative on top and the table under it, as `incidents/<number>/summary.md`."""
-    rep = load(number, REPLAY) or replay(number)
-    body = json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp")}, indent=1)   # guardrails too
-    stamp = _hash(body, RENDER_PROMPT.read_text(), render_model())
+    records in the replay. What people read, the narrative on top and the table under it, is kept as
+    replay/summary.md; the checks go back with the reply."""
     rails = json.dumps({"guardrails": rep.get("guardrails") or [], "forks": rep.get("forks") or []}, indent=1)
-    have = load(number, RENDER)
-    if have and have.get("stamp") == stamp and not have.get("error"):
-        lake.put(ingest.key(number, "summary.md"), summary_text(have["text"], rep.get("guardrails"), rep.get("forks")))
-        return {**have, "reused": True}
     text = _render_call("THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS AND FORKS IT CARRIES:\n" + rails
                         + "\n\n" + RENDER_PROMPT.read_text())
     rec = {"incident": number, "text": text, "error": None, "checks": check_render(text, rep["timeline"]),
-           "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text()), "stamp": stamp,
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    lake.put(_key(number, RENDER), json.dumps(rec, indent=1) + "\n")
+           "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text())}
     lake.put(ingest.key(number, "summary.md"), summary_text(text, rep.get("guardrails"), rep.get("forks")))
     return rec
 
@@ -490,7 +455,6 @@ def render(number: str) -> dict:
 # ------------------------------------------------------------------ the guardrails the incident shows, by the model
 
 GUARD_PROMPT = PROMPT.parent / "guardrails.md"
-GUARDRAILS = "guardrails"
 _GAP = {"type": "object", "additionalProperties": False, "required": ["value", "why"],
         "properties": {"value": {"type": "null"}, "why": {"type": "string"}}}
 _TEXT_OR_GAP = {"anyOf": [{"type": "string"}, _GAP]}
@@ -533,34 +497,24 @@ def check_guardrails(items: list[dict], timeline: list[dict]) -> dict:
                                           and not isinstance(g.get("approver"), str)]}
 
 
-def guardrails(number: str) -> dict:
+def guardrails(number: str, rep: dict) -> dict:
     """The guardrails the incident shows (prompts/summarize/guardrails.md), from its replay: what the responders would
-    not do, and what they did only once a role approved it, each resting on acts and citing their records. Kept with
-    the checks as `incidents/<number>/extracts/guardrails.json`; the replay carries them too."""
-    rep = load(number, REPLAY)
-    if not rep:
-        raise ValueError(f"{number} has no replay")
+    not do, and what they did only once a role approved it, each resting on acts and citing their records; with the
+    checks. The replay carries them."""
     body = _replay_core(rep)
-    stamp = _hash(body, GUARD_PROMPT.read_text(), guard_model())
-    have = load(number, GUARDRAILS)
-    if have and have.get("stamp") == stamp and not have.get("error"):
-        return {**have, "reused": True}
     parsed, error = _parse(_guard_call("THE REPLAY:\n" + body + REPLAY_END + GUARD_PROMPT.read_text()))
     items = (parsed or {}).get("guardrails")
     if not isinstance(items, list):
         error, items = error or "no guardrails list", None
     rec = {"incident": number, "guardrails": items, "error": error,
            "checks": check_guardrails(items, rep["timeline"]) if items is not None else None,
-           "model": guard_model(), "prompt": _hash(GUARD_PROMPT.read_text()), "stamp": stamp,
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    lake.put(_key(number, GUARDRAILS), json.dumps(rec, indent=1) + "\n")
+           "model": guard_model(), "prompt": _hash(GUARD_PROMPT.read_text())}
     return rec
 
 
 # ------------------------------------------------------------------ the forks of the incident, by the model
 
 FORK_PROMPT = PROMPT.parent / "forks.md"
-FORKS = "forks"
 FORKS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["forks"], "properties": {
     "forks": {"type": "array", "items": {"type": "object", "additionalProperties": False,
         "required": ["id", "kind", "decision", "taken", "set_aside", "showed", "reason", "released_by", "decided_by",
@@ -599,19 +553,11 @@ def check_forks(items: list[dict], timeline: list[dict]) -> dict:
             "release_on_other_kind": [f.get("id") for f in items if f.get("kind") != "held" and isinstance(f.get("released_by"), str)]}
 
 
-def forks(number: str) -> dict:
+def forks(number: str, rep: dict) -> dict:
     """The forks of the incident (prompts/summarize/forks.md), from its replay: where the responders chose between
-    paths, which they took and what they set aside, each resting on acts and citing their records. Kept with the
-    checks as `incidents/<number>/extracts/forks.json`. Reads the replay as the guardrails and the render do, so the
-    replay is read from the prompt cache."""
-    rep = load(number, REPLAY)
-    if not rep:
-        raise ValueError(f"{number} has no replay")
+    paths, which they took and what they set aside, each resting on acts and citing their records; with the checks.
+    Reads the replay as the guardrails and the render do, so the replay is read from the prompt cache."""
     body = _replay_core(rep)
-    stamp = _hash(body, FORK_PROMPT.read_text(), fork_model())
-    have = load(number, FORKS)
-    if have and have.get("stamp") == stamp and not have.get("error"):
-        return {**have, "reused": True}
     parsed, error = _parse(_fork_call("THE REPLAY:\n" + body + REPLAY_END + FORK_PROMPT.read_text()))
     items = (parsed or {}).get("forks")
     if not isinstance(items, list):
@@ -620,9 +566,7 @@ def forks(number: str) -> dict:
         items = sorted(items, key=lambda f: min(f.get("acts") or [10 ** 9]))
     rec = {"incident": number, "forks": items, "error": error,
            "checks": check_forks(items, rep["timeline"]) if items is not None else None,
-           "model": fork_model(), "prompt": _hash(FORK_PROMPT.read_text()), "stamp": stamp,
-           "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    lake.put(_key(number, FORKS), json.dumps(rec, indent=1) + "\n")
+           "model": fork_model(), "prompt": _hash(FORK_PROMPT.read_text())}
     return rec
 
 
@@ -633,54 +577,55 @@ def models() -> dict:
             "render": render_model()}
 
 
+SHAPE = "2"   # raised when what replay.json holds changes (2: the steps' checks), so every replay is made again
+
+
 def stamp_of(number: str) -> str:
-    """What an incident's replay is compared on: its sources as ingested, the prompts and the models. No model is
-    called; a replay with this stamp is up to date."""
+    """What an incident's replay is compared on: its sources as ingested, the prompts, the models and the replay's own
+    shape (SHAPE). No model is called; a replay with this stamp is up to date."""
     texts = [source(number, fname) or "" for _, _, fname in SOURCES]
-    return _hash(*texts, prompt(), GROUP_PROMPT.read_text(), GUARD_PROMPT.read_text(), FORK_PROMPT.read_text(),
+    return _hash(SHAPE, *texts, prompt(), GROUP_PROMPT.read_text(), GUARD_PROMPT.read_text(), FORK_PROMPT.read_text(),
                  RENDER_PROMPT.read_text(), json.dumps(models()))
 
 
 def run(number: str, progress=None) -> dict:
     """The incident's replay, start to end: each source extracted (one call each), merged in code, its records
-    grouped into acts (one call), the replay built in code, and the render (one call) written as summary.md. Each
-    step is redone only when what it reads has changed; an up-to-date replay costs nothing. Raises when a source
-    could not be extracted, so no replay is ever built with a source missing. Then the guardrails the incident shows
-    and its forks (one call each), merged into the replay, so `replay.json` is the one document for the machine.
-    Last, the similarity statement from the narrative (one Haiku call), whose vector the similarity search uses."""
+    grouped into acts (one call), the replay built in code, the guardrails the incident shows and its forks (one call
+    each) merged into it, and the render (one call) written as summary.md. Raises when a step fails, so no replay is
+    ever kept with a source missing. The replay is kept once whole, with every step's checks, as replay/replay.json,
+    the one document for the machine. An up-to-date replay costs nothing. Last, the similarity statement from the
+    replay (one Haiku call)."""
     stamp = stamp_of(number)
-    have = load(number, REPLAY)
+    have = load(number)
     if have and have.get("stamp") == stamp and lake.get(ingest.key(number, "summary.md")) is not None:
         ingest.restate(number)                        # the similarity statement, if out of date
         return {**have, "reused": True}
-    from concurrent.futures import ThreadPoolExecutor
-    from ..observability import telemetry
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(telemetry.carry(lambda s: extract(number, *s)), SOURCES))
-    merged = merge(number)
+    extracts = extract_all(number)
+    merged = merge(number, extracts)
     if merged["not_merged"]:
         raise RuntimeError("a source was not extracted: " + "; ".join(f"{m['kind']}: {m['why']}" for m in merged["not_merged"]))
-    g = group(number)
+    g = group(number, merged)
     if g.get("error") or not (g.get("checks") or {}).get("ok"):
         raise RuntimeError(f"the records were not grouped into acts: {g.get('error') or g.get('checks')}")
-    rep = replay(number)
-    lake.put(_key(number, REPLAY), json.dumps(rep, indent=1) + "\n")
-    g = guardrails(number)
-    if g.get("error"):
-        raise RuntimeError(f"the guardrails were not extracted: {g['error']}")
-    rep["guardrails"] = g["guardrails"]               # one document: the replay carries the incident's guardrails
-    f = forks(number)
-    if f.get("error"):
-        raise RuntimeError(f"the forks were not extracted: {f['error']}")
-    rep["forks"] = f["forks"]                          # ... and its forks
+    rep = replay(number, merged, g)
+    rails = guardrails(number, rep)
+    if rails.get("error"):
+        raise RuntimeError(f"the guardrails were not extracted: {rails['error']}")
+    rep["guardrails"] = rails["guardrails"]           # one document: the replay carries the incident's guardrails
+    paths = forks(number, rep)
+    if paths.get("error"):
+        raise RuntimeError(f"the forks were not extracted: {paths['error']}")
+    rep["forks"] = paths["forks"]                     # ... and its forks
+    shown = render(number, rep)
+    rep["checks"] = {"sources": {k: x["checks"] for k, x in extracts.items()}, "acts": g["checks"],
+                     "guardrails": rails["checks"], "forks": paths["checks"], "summary": shown["checks"]}
     rep["stamp"] = stamp
-    lake.put(_key(number, REPLAY), json.dumps(rep, indent=1) + "\n")
-    render(number)
+    lake.put(ingest.key(number, "replay.json"), json.dumps(rep, indent=1) + "\n")
     ingest.restate(number)                            # last: the similarity statement, from the replay
     return rep
 
 
 def replay_text(rep: dict) -> str:
     """An incident's replay as the brief reads it: compact JSON, everything but when it was made."""
-    return json.dumps({k: v for k, v in rep.items() if k not in ("made_at", "stamp", "reused")}, separators=(",", ":"),
+    return json.dumps({k: v for k, v in rep.items() if k not in NOT_FOR_MODELS + ("reused",)}, separators=(",", ":"),
                       ensure_ascii=False)

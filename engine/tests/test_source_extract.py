@@ -1,4 +1,4 @@
-"""The per-source extract: plumbing and code checks only, the model stubbed."""
+"""The replay's steps: plumbing and code checks only, the model stubbed."""
 import json
 
 import pytest
@@ -21,8 +21,8 @@ GOOD = {"manifest": {"kind": "chat", "label": "chat", "covers": [], "entries": 2
 def incident(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
     set_store(LocalStore(tmp_path / "records"))
-    lake.put("incidents/INC1/slack.json", json.dumps({"channel": {"name": "c"}, "messages": []}))
-    lake.put("incidents/INC1/ticket.json", json.dumps({"number": "INC1", "trigger": {"x": 1}, "vector": [1, 2]}))
+    lake.put("incidents/INC1/inputs/slack.json", json.dumps({"channel": {"name": "c"}, "messages": []}))
+    lake.put("incidents/INC1/inputs/ticket.json", json.dumps({"number": "INC1", "trigger": {"x": 1}, "vector": [1, 2]}))
     tasks = []
 
     def fake(task):
@@ -33,22 +33,21 @@ def incident(tmp_path, monkeypatch):
     set_store(None)
 
 
-def test_each_source_is_extracted_alone_checked_and_kept(incident):
+def test_each_source_is_extracted_alone_and_checked(incident):
     tasks = incident
     out = source_extract.extract_all("INC1")
     assert set(out) == {"chat", "ticket"} and len(tasks) == 2                  # no monitoring or paging record
     assert all(t.count("THE SOURCE:") == 1 for t in tasks)
     ticket = next(t for t in tasks if "kind ticket" in t)
     assert '"vector"' not in ticket and '"trigger"' not in ticket                # what Lore added is left out
-    chat = source_extract.load("INC1", "chat")
+    chat = out["chat"]
     assert chat["extract"]["manifest"]["label"] == "chat" and chat["error"] is None
     assert chat["checks"]["wrong_label"] == ["mon:1"]
     assert chat["checks"]["envelope_cites_not_listed"] == ["chat:bots.name"]
     assert chat["checks"]["events"] == 1 and chat["checks"]["events_match_entries"] is False
-    bad = source_extract.load("INC1", "ticket")
+    bad = out["ticket"]
     assert bad["extract"] is None and bad["error"].startswith("not JSON") and bad["text"] == "not json"
-    again = source_extract.extract_all("INC1")
-    assert len(tasks) == 2 and again["chat"]["reused"]                         # unchanged: not redone
+    assert lake.keys("incidents/INC1/") == ["incidents/INC1/inputs/slack.json", "incidents/INC1/inputs/ticket.json"]
 
 
 def test_the_merge_puts_every_source_in_one_time_order_and_removes_nothing(incident, monkeypatch):
@@ -65,8 +64,7 @@ def test_the_merge_puts_every_source_in_one_time_order_and_removes_nothing(incid
     replies = {"kind chat": chat, "kind ticket": ticket}
     monkeypatch.setattr(source_extract, "_call",
                         lambda task: json.dumps(next(v for k, v in replies.items() if k in task)))
-    source_extract.extract_all("INC1")
-    m = source_extract.merge("INC1")
+    m = source_extract.merge("INC1", source_extract.extract_all("INC1"))
     assert [e["says"] for e in m["events"]] == ["t0", "t1", "c1", "no usable time"]   # a tie: ticket before chat
     assert [e["source"] for e in m["events"]] == ["ticket", "ticket", "chat", "chat"] and m["events"][-1]["untimed"]
     assert "source_order" not in m["events"][0]
@@ -74,7 +72,6 @@ def test_the_merge_puts_every_source_in_one_time_order_and_removes_nothing(incid
     ravi = next(p for p in m["people"] if p["name"] == "Ravi")
     assert [s["source"] for s in ravi["by_source"]] == ["ticket", "chat"] or [s["source"] for s in ravi["by_source"]] == ["chat", "ticket"]
     assert {i["source"] for i in m["identifiers"]} == {"chat", "ticket"} and m["not_merged"] == []
-    assert source_extract.load("INC1", "merged")["events"] == m["events"]
 
 
 def test_records_are_grouped_by_id_and_checked(incident, monkeypatch):
@@ -82,27 +79,23 @@ def test_records_are_grouped_by_id_and_checked(incident, monkeypatch):
                          {"source": "chat", "at": "t", "says": "acked", "cite": ["chat:1"]},
                          {"source": "chat", "at": "t", "says": "hi", "cite": ["chat:2"]},
                          {"source": "ticket", "at": "t", "says": "note", "cite": ["ticket:1"]}]}
-    lake.put("incidents/INC1/extracts/merged.json", json.dumps(merged))
     tasks = []
     monkeypatch.setattr(source_extract, "_group_call",
                         lambda task: tasks.append(task) or json.dumps({"groups": [["r1", "r2", "r3"], ["r9"]]}))
-    g = source_extract.group("INC1")
+    g = source_extract.group("INC1", merged)
     assert '"id": "r4"' in tasks[0] and '"cite"' not in tasks[0]                 # ids, not citations, go to the model
     assert g["records"][0]["cite"] == ["page:1"]                                   # each id maps back to its record
     c = g["checks"]
     assert c["missing"] == ["r4"] and c["unknown"] == ["r9"] and not c["ok"]
     assert c["same_source_groups"] == [["r1", "r2", "r3"]]                         # two chat records in one act
-    assert source_extract.group("INC1")["reused"] and len(tasks) == 1
 
 
 def test_the_replay_numbers_the_acts_on_one_clock_and_the_render_is_checked(incident, monkeypatch):
-    lake.put("incidents/INC1/ticket.json", json.dumps({"number": "INC1", "opened_at": "2026-06-03T10:40:00-04:00"}))
+    lake.put("incidents/INC1/inputs/ticket.json", json.dumps({"number": "INC1", "opened_at": "2026-06-03T10:40:00-04:00"}))
     merged = {"events": [{"source": "page", "at": "2026-06-03T10:42:27-04:00", "says": "ack", "cite": ["page:1"]},
                          {"source": "chat", "at": "2026-06-03T14:42:20+00:00", "says": "acked", "cite": ["chat:1"]},
                          {"source": "ticket", "at": "2026-06-03T10:41:00-04:00", "says": "note", "cite": ["ticket:1"]}]}
-    lake.put("incidents/INC1/extracts/merged.json", json.dumps(merged))
-    lake.put("incidents/INC1/extracts/groups.json", json.dumps({"groups": [["r1", "r2"], ["r3"]]}))
-    r = source_extract.replay("INC1")
+    r = source_extract.replay("INC1", merged, {"groups": [["r1", "r2"], ["r3"]]})
     assert [a["act"] for a in r["timeline"]] == [1, 2]
     assert r["timeline"][0]["records"][0]["says"] == "note"                       # earlier act first
     ack = r["timeline"][1]
@@ -112,20 +105,17 @@ def test_the_replay_numbers_the_acts_on_one_clock_and_the_render_is_checked(inci
              "| 1 | 10:41 | Ravi | wrote a note | | | ticket:1 |\n"
              "| 2 | 10:42 | Ravi | acknowledged | not recorded | | page:1, chat:1, ticket:1 |\n\nRavi acknowledged.")
     monkeypatch.setattr(source_extract, "_render_call", lambda task: table)
-    c = source_extract.render("INC1")["checks"]
+    c = source_extract.render("INC1", r)["checks"]
     assert c["rows"] == 2 and c["in_order"] and c["missing"] == [] and c["narrative_words"] == 2
     assert c["foreign_cites"] == [{"act": 2, "not_its_own": ["ticket:1"]}]
     assert c["absence_words"] == [{"act": 2, "column": "why", "text": "not recorded"}]
-    assert lake.get("incidents/INC1/replay.json") and not lake.get("incidents/INC1/extracts/replay.json")
-    md = lake.get("incidents/INC1/summary.md")
+    md = lake.get("incidents/INC1/replay/summary.md")
     assert md.startswith("Ravi acknowledged.\n\n## Acts\n\n| # |") and md.rstrip().endswith("| page:1, chat:1, ticket:1 |")
 
 
 def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_and_acts(incident, monkeypatch):
-    lake.put("incidents/INC1/ticket.json", json.dumps({"number": "INC1", "opened_at": "2026-06-03T10:40:00-04:00"}))
     rep = {"incident": "INC1", "timeline": [{"act": 1, "at": "t", "records": [], "cite": ["chat:1"]},
                                             {"act": 2, "at": "t", "records": [], "cite": ["chat:2", "page:2"]}]}
-    lake.put("incidents/INC1/replay.json", json.dumps(rep))
     rails = [{"id": "clear-cache", "kind": "never", "action": "clear the cache", "approver": {"value": None, "why": "not_recorded"},
               "condition": {"value": None, "why": "not_recorded"}, "reason": "it took the site down", "stated_by": "Ravi",
               "acts": [1], "cite": ["chat:1"]},
@@ -133,7 +123,7 @@ def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_
               "condition": "inside the window", "reason": {"value": None, "why": "not_recorded"}, "stated_by": "Mei",
               "acts": [2, 9], "cite": ["page:2", "chat:1"]}]
     monkeypatch.setattr(source_extract, "_guard_call", lambda task: json.dumps({"guardrails": rails}))
-    g = source_extract.guardrails("INC1")
+    g = source_extract.guardrails("INC1", rep)
     c = g["checks"]
     assert c["guardrails"] == 2 and c["unknown_acts"] == [{"id": "Roll_back", "acts": [9]}]
     assert c["foreign_cites"] == [{"id": "Roll_back", "not_its_acts": ["chat:1"]}] and c["bad_ids"] == ["Roll_back"]
@@ -147,15 +137,14 @@ def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_
 def test_the_forks_rest_on_acts_in_order_and_are_checked(incident, monkeypatch):
     rep = {"incident": "INC1", "timeline": [{"act": 1, "at": "t", "records": [], "cite": ["chat:1"]},
                                             {"act": 2, "at": "t", "records": [], "cite": ["chat:2"]}]}
-    lake.put("incidents/INC1/replay.json", json.dumps(rep))
     gap = {"value": None, "why": "not_recorded"}
     forks = [{"id": "hold-rollback", "kind": "held", "decision": "roll back now?", "taken": "waited", "set_aside": ["roll back now"],
               "showed": gap, "reason": "inside the window", "released_by": gap, "decided_by": "Mei", "acts": [2], "cite": ["chat:2"]},
              {"id": "clear-cache", "kind": "declined", "decision": "clear the cache?", "taken": "left it", "set_aside": [],
               "showed": gap, "reason": gap, "released_by": "x", "decided_by": "Ravi", "acts": [1], "cite": ["chat:1"]}]
     monkeypatch.setattr(source_extract, "_fork_call", lambda task: json.dumps({"forks": forks}))
-    c = source_extract.forks("INC1")["checks"]
-    f = source_extract.load("INC1", "forks")["forks"]
+    out = source_extract.forks("INC1", rep)
+    c, f = out["checks"], out["forks"]
     assert c["forks"] == 2 and [x["id"] for x in f] == ["clear-cache", "hold-rollback"]    # sorted by first act
     assert c["unknown_acts"] == [] and c["foreign_cites"] == []
     assert c["held_without_release"] == ["hold-rollback"] and c["no_alternative"] == ["clear-cache"]
@@ -163,3 +152,23 @@ def test_the_forks_rest_on_acts_in_order_and_are_checked(incident, monkeypatch):
     md = source_extract.summary_text("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.", [], f)
     assert md.index("It happened.") < md.index("## Forks") < md.index("## Acts") and "## Guardrails" not in md
     assert "- **Held:** roll back now? — waited; reason “inside the window” (Mei; act #2)" in md
+
+
+def test_the_run_keeps_only_the_replay_with_every_step_s_checks(tmp_path, monkeypatch):
+    from tests.conftest import stub_replay
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr("lore.collection.ingest.restate", lambda n: None)
+    set_store(LocalStore(tmp_path / "records"))
+    lake.put("incidents/INC1/inputs/ticket.json", json.dumps({"number": "INC1", "opened_at": "2026-06-01T10:00:00+00:00"}))
+    lake.put("incidents/INC1/inputs/slack.json", json.dumps({"channel": {"name": "c"}, "messages": []}))
+    calls = stub_replay(monkeypatch)
+    rep = source_extract.run("INC1")
+    assert set(rep["checks"]) == {"sources", "acts", "guardrails", "forks", "summary"}
+    assert set(rep["checks"]["sources"]) == {"ticket", "chat"} and rep["checks"]["acts"]["ok"]
+    assert sorted(lake.keys("incidents/INC1/replay/")) == ["incidents/INC1/replay/replay.json",
+                                                         "incidents/INC1/replay/summary.md"]
+    assert json.loads(lake.get("incidents/INC1/replay/replay.json"))["checks"] == rep["checks"]
+    assert not lake.keys("incidents/INC1/extracts/")
+    n = len(calls)
+    assert source_extract.run("INC1")["reused"] and len(calls) == n          # up to date: nothing is called
+    set_store(None)

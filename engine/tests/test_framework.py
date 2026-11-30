@@ -6,6 +6,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from lore import config
 from lore.engine import framework, gateway, model_route
 
 SPANS = InMemorySpanExporter()
@@ -65,16 +66,13 @@ def test_json_call_sends_effort_and_format_as_given(fake_route):
     assert gateway.usage()["calls"] == 1 and gateway.usage()["input_tokens"] == 11
 
 
-def test_job_saves_and_reuses_with_the_same_key(fake_route):
+def test_every_job_is_a_real_call_and_nothing_is_saved(fake_route, tmp_path):
     parts = {"v": 1, "model": "m-1", "system": "s", "task": "t"}
     make = lambda: gateway.json_call("s", "t", {}, model="m-1")   # noqa: E731
     first = gateway.job("gates", parts, make)
     again = gateway.job("gates", parts, make)
-    assert first == again == {"text": "the reply"}           # the run record is kept beside the reply, not in it
-    assert len(fake_route["seen"]) == 1                        # the second one was the saved reply
-    saved = gateway.cache_get("gates", gateway.stable_hash(parts))   # the key is the one jobs have always used
-    assert saved["_run"]["route"] == "anthropic" and saved["_run"]["model"] == "m-1"
-    assert gateway.usage()["cache_hits"] == 1
+    assert first == again == {"text": "the reply"} and len(fake_route["seen"]) == 2
+    assert not (config.STATE_DIR / "cache").exists()
 
 
 def test_a_run_is_its_steps_in_order(fake_route):
@@ -96,6 +94,5 @@ def test_one_trace_per_run_and_no_text_in_it(fake_route):
     chat = spans["chat m-1"].attributes
     assert chat["gen_ai.operation.name"] == "chat" and chat["gen_ai.provider.name"] == "anthropic"
     assert chat["gen_ai.usage.input_tokens"] == 11 and chat["gen_ai.usage.output_tokens"] == 7
-    assert spans["lore.ai.job gates"].attributes["lore.saved_reply"] is False
     for s in spans.values():
         assert not any(secret in str(v) or "the reply" in str(v) for v in s.attributes.values())
