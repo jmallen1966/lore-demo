@@ -69,6 +69,7 @@ tr.touched td { background: var(--accent-soft); }
 .lpanelhead { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 1; }
 .lakegrip { flex: none; width: 10px; cursor: col-resize; margin: 0 2px; background: linear-gradient(var(--line), var(--line)) center / 2px 40px no-repeat; }
 .lakegrip:hover { background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat; }
+.knote { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); font-size: 13px; max-width: 900px; }
 .lakestrip { flex: none; width: 26px; margin-right: 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--muted); }
 .lakestrip:hover { color: var(--accent); border-color: var(--accent); }
 .lrow { padding: 5px 10px; border-bottom: 1px solid var(--line); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }

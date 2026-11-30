@@ -3,6 +3,7 @@ import { get } from "../api";
 import { ErrorNote, useData } from "../components";
 import type { Route } from "../main";
 import { Doc, Md, docText } from "./Md";
+import { fileHelp, folderHelp } from "./lakeKinds";
 
 // The data lake explorer: read-only. Folders and files at one level, and a viewer for the chosen file.
 // The folder and file are in the address (#/lake?prefix=...&key=...), so a link opens the same view.
@@ -117,6 +118,7 @@ export default function LakeScreen({ route }: { route: Route }) {
         ))}
       </div>
       <ErrorNote error={list.error} />
+      <Help kind={folderHelp(prefix)} />
       <div className="lake">
         {panel.collapsed ? <button className="lakestrip" onClick={() => panel.setCollapsed(false)} title="Show the files">»</button> : <>
         <div className="lakelist" style={{ width: panel.width }}>
@@ -149,6 +151,11 @@ export default function LakeScreen({ route }: { route: Route }) {
   );
 }
 
+// The help text for what is open: what this kind of folder or file is for.
+function Help({ kind }: { kind?: { label: string; note: string } }) {
+  return kind ? <div className="knote"><strong>{kind.label}</strong> · {kind.note}</div> : null;
+}
+
 // What a file can be shown as besides its raw text: Markdown rendered, JSON and JSON Lines as a tree.
 const kindOf = (k: string) => (k.endsWith(".md") ? "md" : k.endsWith(".json") ? "json" : k.endsWith(".jsonl") ? "jsonl" : "text");
 
@@ -178,6 +185,7 @@ function Viewer({ k }: { k: string }) {
   }
   return (
     <div>
+      <Help kind={fileHelp(k)} />
       <div className="vhead">
         <span className="muted">{size(d.size)}</span>
         <button className="btn small" title="Copy the file as shown: the rendered text, or in Raw the file as written" onClick={async () => {
