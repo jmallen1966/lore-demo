@@ -199,6 +199,16 @@ function NewCapturePage({ members, likeness }: { members: string[]; likeness: nu
       <a href="#/connect">← All groups</a>
       <ErrorNote error={err || error} />
       <div className="vrtypehead"><h1 className="vrtitle">A new group</h1></div>
+      <div className="vrbar">
+        <span><strong>{picked.length}</strong> incident{picked.length === 1 ? "" : "s"} · base <strong>{base || "none"}</strong></span>
+        <select value={who} onChange={(e) => setWho(Number(e.target.value))} aria-label="Who is choosing">
+          <option value={-1}>Chosen by…</option>
+          {(people.data?.experts || []).map((p, i) => <option key={i} value={i}>{p.name}, {p.title}</option>)}
+        </select>
+        <button className="btn primary" disabled={busy || !picked.length || !base || !ticked.has(base) || !me} onClick={save}>
+          {busy ? "Saving…" : "Save the group"}</button>
+        <span className="muted">Saves the group, its base and who chose it.</span>
+      </div>
       {data && typical && <div className="groupsentence"><Started inc={data.incidents[typical]} /></div>}
       <h3>Choose the base incident</h3>
       <p className="muted compact">The runbook is built from one incident, then checked against the rest. Lore
@@ -223,16 +233,6 @@ function NewCapturePage({ members, likeness }: { members: string[]; likeness: nu
           </select>
         </div>}
       </div>}
-      <div className="vrbar">
-        <span><strong>{picked.length}</strong> incident{picked.length === 1 ? "" : "s"} · base <strong>{base || "none"}</strong></span>
-        <select value={who} onChange={(e) => setWho(Number(e.target.value))} aria-label="Who is choosing">
-          <option value={-1}>Chosen by…</option>
-          {(people.data?.experts || []).map((p, i) => <option key={i} value={i}>{p.name}, {p.title}</option>)}
-        </select>
-        <button className="btn primary" disabled={busy || !picked.length || !base || !ticked.has(base) || !me} onClick={save}>
-          {busy ? "Saving…" : "Save the group"}</button>
-        <span className="muted">Saves the group, its base and who chose it.</span>
-      </div>
       <div className="controls">
         <button className="btn small" onClick={() => setShowIncidents(!showIncidents)}>{showIncidents ? "Hide the incidents" : "Show the incidents"}</button>
       </div>
