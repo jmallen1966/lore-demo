@@ -11,7 +11,7 @@ cites; signals, identifiers and envelope are pooled by incident, each item label
 The runbook goes by role, never by name (prompts/rules.md). In each incident, every person's name is replaced, in
 code, by the roles that incident's records state for them (every distinct one, in source order: "payments-sre
 primary on-call / SRE"), or by "a responder" where none is stated. Roles are taken per incident, never borrowed
-from another. Systems keep their names. The names stay in each incident's replay and summary.md, the evidence.
+from another. Systems keep their names. The names stay in each incident's replay, the evidence.
 Citations are left as they are: they are keys into the records. Kept in the type's folder as `replays.json`.
 """
 from __future__ import annotations

@@ -143,11 +143,11 @@ def shortlist(members: list[str]) -> dict:
         sources = sum(lake.get(ingest.key(n, f)) is not None for _, _, f in source_extract.SOURCES)
         rep = source_extract.load(n, source_extract.REPLAY) or {}
         reasons = sum(isinstance(g.get("reason"), str) and bool(g["reason"].strip()) for g in rep.get("guardrails") or [])
-        md = lake.get(ingest.key(n, "summary.md")) or ""
+        narrative = ((rep.get("summary") or {}).get("narrative") or "").strip()
         rows.append({"incident": n, "opened_at": ticket.get("opened_at"), "sources": sources,
-                     "replayed": bool(rep.get("timeline")) and bool(md), "close_notes": bool((ticket.get("close_notes") or "").strip()),
+                     "replayed": bool(rep.get("timeline")) and bool(rep.get("summary")), "close_notes": bool((ticket.get("close_notes") or "").strip()),
                      "stated_reasons": reasons, "closeness": near.get(n), "acts": len(rep.get("timeline") or []),
-                     "narrative": md.split("\n\n## ", 1)[0].strip() or None})
+                     "narrative": narrative or None})
     rows.sort(key=lambda r: r["opened_at"] or "", reverse=True)          # newest first, where all else is equal
     rows.sort(key=lambda r: (-r["sources"], not r["replayed"], not r["close_notes"], -r["stated_reasons"],
                              -(r["closeness"] or 0)))

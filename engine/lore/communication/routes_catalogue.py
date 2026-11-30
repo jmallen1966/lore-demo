@@ -29,7 +29,7 @@ def _incidents(numbers: set[str] | None = None) -> dict:
             continue
         fp = ingest.fingerprint(row["number"])
         out[row["number"]] = {**row, "statement": (fp.get("statement") or {}).get("text"),
-                              "summarized": lake.get(ingest.key(row["number"], "summary.md")) is not None,
+                              "summarized": ingest._summarized(row["number"]),
                               "folder": f"{ingest.INCIDENTS}{row['number']}/"}
     return out
 

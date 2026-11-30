@@ -158,6 +158,9 @@ function Help({ kind }: { kind?: { label: string; note: string } }) {
 
 // What a file can be shown as besides its raw text: Markdown rendered, JSON and JSON Lines as a tree.
 const kindOf = (k: string) => (k.endsWith(".md") ? "md" : k.endsWith(".json") ? "json" : k.endsWith(".jsonl") ? "jsonl" : "text");
+// An incident's replay, which Rendered shows as people read it: laid out by code from the file (the narrative, the
+// guardrails, the forks and the table of acts) rather than as a tree.
+const replayOf = (k: string) => k.match(/^incidents\/([^/]+)\/replay\/replay\.json$/)?.[1];
 
 function Viewer({ k }: { k: string }) {
   const o = useData<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}`, [k]);
@@ -165,6 +168,8 @@ function Viewer({ k }: { k: string }) {
   const [all, setAll] = useState<{ key: string; obj: Obj | null; error: unknown } | null>(null);   // the whole file, once asked for
   const [copied, setCopied] = useState("");
   const shown = useRef<HTMLDivElement>(null);       // the file as rendered, whose text Copy takes in Rendered
+  const incident = replayOf(k);
+  const people = useData<{ summary: string }>(incident ? `/api/summarize/incident/${incident}` : null, [incident]);
   if (o.error) return <ErrorNote error={o.error} />;
   if (!o.data || o.data.key !== k) return <div className="muted">Loading…</div>;
   const whole = all && all.key === k ? all : null;
@@ -176,7 +181,7 @@ function Viewer({ k }: { k: string }) {
   };
   const kind = kindOf(k);
   let parsed: unknown[] | null = null;
-  if (!raw && (kind === "json" || kind === "jsonl")) {
+  if (!raw && !incident && (kind === "json" || kind === "jsonl")) {
     try {
       parsed = kind === "json" ? [JSON.parse(d.text)] : d.text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
     } catch {
@@ -190,7 +195,7 @@ function Viewer({ k }: { k: string }) {
         <span className="muted">{size(d.size)}</span>
         <button className="btn small" title="Copy the file as shown: the rendered text, or in Raw the file as written" onClick={async () => {
           try {
-            const rendered = raw ? undefined : parsed ? parsed.map((v) => docText(v)).join("\n\n")
+            const rendered = raw ? undefined : incident ? people.data?.summary : parsed ? parsed.map((v) => docText(v)).join("\n\n")
               : kind === "md" ? shown.current?.innerText : undefined;
             const text = rendered ?? (d.truncated ? (await get<Obj>(`/api/lake/object?key=${encodeURIComponent(k)}&full=true`)).text : d.text);
             await navigator.clipboard.writeText(text);
@@ -208,7 +213,9 @@ function Viewer({ k }: { k: string }) {
           : <button className="btn small" onClick={showAll}>Show all</button>}</div>}
       {whole?.error ? <ErrorNote error={whole.error} /> : null}
       <div ref={shown}>
-      {!raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
+      {!raw && incident ? (people.error ? <ErrorNote error={people.error} /> : !people.data ? <div className="muted">Loading…</div>
+          : <div className="mdview"><Md text={people.data.summary} /></div>)
+        : !raw && kind === "md" ? <div className="mdview"><Md text={d.text} /></div>
         : parsed ? <div className="jdoc">{parsed.length === 1 ? <Doc v={parsed[0]} depth={0} />
           : parsed.map((v, i) => <section key={i}><h3 className="jdh">Record {i + 1}</h3><Doc v={v} depth={1} /></section>)}</div>
         : <pre className="rawtext">{d.text}</pre>}

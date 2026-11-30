@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ..collection import ingest
 from ..engine import summarize
-from ..storage import lake
 from .app import app
 
 
@@ -18,8 +16,11 @@ def summarize_get(group: str | None = None) -> dict:
 
 @app.get("/api/summarize/incident/{number}")
 def summarize_incident(number: str) -> dict:
-    """The incident's summary as people read it: summary.md, the narrative and the table of acts."""
-    text = lake.get(ingest.key(number, "summary.md"))
+    """The incident's summary as people read it, laid out by code from replay.json: the narrative, the guardrails,
+    the forks and the table of acts."""
+    from ..engine import source_extract
+    rep = source_extract.load(number)
+    text = source_extract.summary_text(rep) if rep else None
     if text is None:
         raise HTTPException(404, "not replayed yet")
     return {"incident": number, "summary": text}

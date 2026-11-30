@@ -105,7 +105,7 @@ def test_each_record_is_stamped_with_its_data_date_by_its_writer(local_lake, mon
     assert [f["key"].rsplit("/", 1)[-1] for f in listing["files"]] == \
         ["itsi.json", "pagerduty.json", "pull.json", "slack.json", "ticket.json"]   # as pulled, and the pull's record
     made = lake.list_dir("incidents/INC0010004/replay/")
-    assert [f["key"].rsplit("/", 1)[-1] for f in made["files"]] == ["replay.json", "similarity.json", "summary.md"]
+    assert [f["key"].rsplit("/", 1)[-1] for f in made["files"]] == ["replay.json", "similarity.json"]
     assert not lake.keys("incidents/INC0010004/extracts/")                       # the steps are not kept
     assert {f["key"].rsplit("/", 1)[-1]: f["data_date"] for f in listing["files"]}["ticket.json"] == ticket["opened_at"]
 
@@ -210,8 +210,7 @@ def test_the_pull_replays_each_incident_it_brings(local_lake, monkeypatch):
     for n in r["new"]:
         rep = source_extract.load(n, source_extract.REPLAY)
         assert rep["incident"] == n and rep["stamp"] == source_extract.stamp_of(n) and len(rep["timeline"]) == 4
-        assert lake.get(ingest.key(n, "summary.md")).startswith("It happened.")
-        assert lake.get(ingest.key(n, "summary.json")) is None                       # the old summary is gone
+        assert source_extract.summary_text(rep).startswith("It happened.")          # laid out from the replay
         fp = ingest.fingerprint(n)
         assert fp["statement"]["text"] == f"a short statement of {n} · a database · ended it"   # from the replay
         assert fp["statement"]["fields"]["action"] == "ended it"

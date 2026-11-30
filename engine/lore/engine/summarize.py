@@ -1,7 +1,7 @@
 """Summarize (DESIGN.md, "Ingest", 3): one brief for a group, from its incidents' replays.
 
-Each incident's replay (source_extract.run: every source extracted, merged, grouped into acts, rendered as
-summary.md) is the machine's account of it; the brief reads the replays. Code does plumbing only: it hands the
+Each incident's replay (source_extract.run: every source extracted, merged, grouped into acts, with its
+summary for people) is the machine's account of it; the brief reads the replays. Code does plumbing only: it hands the
 replays to the brief, splits a large group into fixed-size batches in stored order, and stores the result. No
 counting, ordering, clustering or assembly.
 """

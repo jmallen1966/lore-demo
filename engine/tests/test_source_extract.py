@@ -105,11 +105,17 @@ def test_the_replay_numbers_the_acts_on_one_clock_and_the_render_is_checked(inci
              "| 1 | 10:41 | Ravi | wrote a note | | | ticket:1 |\n"
              "| 2 | 10:42 | Ravi | acknowledged | not recorded | | page:1, chat:1, ticket:1 |\n\nRavi acknowledged.")
     monkeypatch.setattr(source_extract, "_render_call", lambda task: table)
-    c = source_extract.render("INC1", r)["checks"]
+    out = source_extract.render("INC1", r)
+    c = out["checks"]
     assert c["rows"] == 2 and c["in_order"] and c["missing"] == [] and c["narrative_words"] == 2
     assert c["foreign_cites"] == [{"act": 2, "not_its_own": ["ticket:1"]}]
     assert c["absence_words"] == [{"act": 2, "column": "why", "text": "not recorded"}]
-    md = lake.get("incidents/INC1/replay/summary.md")
+    sm = out["summary"]                                                          # kept in the replay, cell by cell
+    assert sm["narrative"] == "Ravi acknowledged." and sm["columns"][:2] == ["#", "time"]
+    assert sm["rows"][1] == {"#": "2", "time": "10:42", "who": "Ravi", "what": "acknowledged", "why": "not recorded",
+                             "result": "", "cite": "page:1, chat:1, ticket:1"}
+    assert not lake.keys("incidents/INC1/replay/")                                # nothing written but by the run
+    md = source_extract.summary_text({**r, "summary": sm})                       # laid out by code for people
     assert md.startswith("Ravi acknowledged.\n\n## Acts\n\n| # |") and md.rstrip().endswith("| page:1, chat:1, ticket:1 |")
 
 
@@ -128,7 +134,7 @@ def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_
     assert c["guardrails"] == 2 and c["unknown_acts"] == [{"id": "Roll_back", "acts": [9]}]
     assert c["foreign_cites"] == [{"id": "Roll_back", "not_its_acts": ["chat:1"]}] and c["bad_ids"] == ["Roll_back"]
     assert c["approval_without_approver"] == ["Roll_back"] and c["twice"] == []
-    md = source_extract.summary_text("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.", rails)
+    md = source_extract.summary_text({"guardrails": rails, "summary": source_extract.summary_of("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.")})
     assert md.index("It happened.") < md.index("## Guardrails") < md.index("## Acts")
     assert "- **Never:** clear the cache — “it took the site down” (Ravi; act #1)" in md
     assert "- **Only with approval:** roll back; when “inside the window” (Mei; act #2, #9)" in md
@@ -149,7 +155,7 @@ def test_the_forks_rest_on_acts_in_order_and_are_checked(incident, monkeypatch):
     assert c["unknown_acts"] == [] and c["foreign_cites"] == []
     assert c["held_without_release"] == ["hold-rollback"] and c["no_alternative"] == ["clear-cache"]
     assert c["release_on_other_kind"] == ["clear-cache"]
-    md = source_extract.summary_text("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.", [], f)
+    md = source_extract.summary_text({"forks": f, "summary": source_extract.summary_of("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.")})
     assert md.index("It happened.") < md.index("## Forks") < md.index("## Acts") and "## Guardrails" not in md
     assert "- **Held:** roll back now? — waited; reason “inside the window” (Mei; act #2)" in md
 
@@ -165,8 +171,8 @@ def test_the_run_keeps_only_the_replay_with_every_step_s_checks(tmp_path, monkey
     rep = source_extract.run("INC1")
     assert set(rep["checks"]) == {"sources", "acts", "guardrails", "forks", "summary"}
     assert set(rep["checks"]["sources"]) == {"ticket", "chat"} and rep["checks"]["acts"]["ok"]
-    assert sorted(lake.keys("incidents/INC1/replay/")) == ["incidents/INC1/replay/replay.json",
-                                                         "incidents/INC1/replay/summary.md"]
+    assert lake.keys("incidents/INC1/replay/") == ["incidents/INC1/replay/replay.json"]       # one file
+    assert rep["summary"]["narrative"] == "It happened." and len(rep["summary"]["rows"]) == len(rep["timeline"])
     assert json.loads(lake.get("incidents/INC1/replay/replay.json"))["checks"] == rep["checks"]
     assert not lake.keys("incidents/INC1/extracts/")
     n = len(calls)

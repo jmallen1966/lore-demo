@@ -25,7 +25,7 @@ from . import itsi, pagerduty, servicenow, slack
 log = logging.getLogger("lore.collection")
 INCIDENTS = "incidents/"   # one folder per incident: inputs/ (as pulled) and replay/ (what Lore made from them)
 PULL = "pull.json"         # in inputs/: each link followed from the ticket, by what, found or not, and when
-MADE = ("replay.json", "summary.md", "similarity.json")   # what Lore makes, kept in replay/; everything else is an input
+MADE = ("replay.json", "similarity.json")   # what Lore makes, kept in replay/; everything else is an input
 BATCH = "ingest/batch.json"   # the tickets of the last pull: what the panel shows
 SOURCES = {"servicenow": {"label": "ServiceNow", "list": servicenow.list_incidents}}
 
@@ -70,6 +70,12 @@ def key(number: str, name: str = "ticket.json") -> str:
     """Where one of the incident's files is kept: what Lore made from it in replay/, everything else (the ticket,
     each linked record, pull.json) in inputs/, so a new source is one more file in inputs/."""
     return f"{folder(number)}{'replay' if name in MADE else 'inputs'}/{name}"
+
+
+def _summarized(number: str) -> bool:
+    """Whether the incident's replay has its summary for people."""
+    body = lake.get(key(number, "replay.json"))
+    return bool(body) and bool(json.loads(body).get("summary"))
 
 
 def _pull_record(number: str) -> dict:
@@ -273,7 +279,7 @@ def tickets() -> list[dict]:
                      "statement": (fp.get("statement") or {}).get("text"), "key": key(number),
                      "folder": folder(number),
                      "indexed": indexed, "index_error": index_error,
-                     "summarized": lake.get(key(number, "summary.md")) is not None,
+                     "summarized": _summarized(number),
                      "holds": ["ticket"] + [x["record"] for x in man["links"] if x.get("found")],
                      "missing": [x["record"] for x in man["links"] if not x.get("found")]})
     return sorted(rows, key=lambda r: r.get("opened_at") or "")

@@ -3,8 +3,9 @@ prompts/summarize/source.md), the extracts merged in code, the records grouped i
 in code, then the guardrails and the forks (one call each) and the render for people (one call).
 
 Code does plumbing and checks only. The steps hand their output to the next in memory; nothing between them is kept in
-the lake. What is kept is in the incident's `replay/` folder: `replay.json` (the acts, guardrails and forks, with every
-step's checks), `summary.md` (for people) and `similarity.json`. The replay's stamp (stamp_of) is what spares a rerun:
+the lake. What is kept is in the incident's `replay/` folder: `replay.json` (the acts, guardrails and forks, the
+summary for people, and every step's checks), and `similarity.json`. What people read is laid out from replay.json
+by code (summary_text). The replay's stamp (stamp_of) is what spares a rerun:
 an incident whose inputs, prompts and models are unchanged is not replayed again.
 """
 from __future__ import annotations
@@ -41,8 +42,9 @@ def _hash(*parts: str) -> str:
     return hashlib.sha256("\n\x00".join(parts).encode()).hexdigest()[:12]
 
 
-# What the replay keeps for people and for Lore, never handed to a model: when it was made, its stamp, the steps' checks.
-NOT_FOR_MODELS = ("made_at", "stamp", "checks")
+# What the replay keeps for people and for Lore, never handed to a model: when it was made, its stamp, the steps' checks
+# and the summary for people.
+NOT_FOR_MODELS = ("made_at", "stamp", "checks", "summary")
 
 
 def source(number: str, fname: str) -> str | None:
@@ -426,30 +428,42 @@ def forks_text(items: list[dict] | None) -> str:
     return "\n".join(lines)
 
 
-def summary_text(text: str, guardrails_: list[dict] | None = None, forks_: list[dict] | None = None) -> str:
-    """The render as people read it: the narrative on top, then the incident's guardrails and its forks, then the
-    table of acts (the model writes the table first)."""
+def summary_of(text: str) -> dict:
+    """The render's reply as the replay keeps it: the narrative, and the table's rows by column, each cell as the
+    model wrote it. Code only, no judgement."""
     lines = text.strip().splitlines()
-    table = "\n".join(l for l in lines if l.strip().startswith("|")).strip()
-    narrative = "\n".join(l for l in lines if not l.strip().startswith("|")).strip()
-    rails, paths = guardrails_text(guardrails_), forks_text(forks_)
+    rows = [_cells(l) for l in lines if l.strip().startswith("|")]
+    columns = rows[0] if rows else []
+    body = [r for r in rows[1:] if not all(set(c) <= set(":- ") for c in r)]
+    return {"narrative": "\n".join(l for l in lines if not l.strip().startswith("|")).strip(), "columns": columns,
+            "rows": [{c: (r[i] if i < len(r) else "") for i, c in enumerate(columns)} for r in body]}
+
+
+def summary_text(rep: dict) -> str | None:
+    """The replay as people read it, laid out by code from replay.json: the narrative on top, then the incident's
+    guardrails and its forks, then the table of acts. None while the replay has no summary."""
+    sm = rep.get("summary")
+    if not sm:
+        return None
+    cols = sm.get("columns") or []
+    table = "\n".join(["| " + " | ".join(cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
+                      + ["| " + " | ".join(r.get(c, "") for c in cols) + " |" for r in sm.get("rows") or []]) if cols else ""
+    narrative = (sm.get("narrative") or "").strip()
+    rails, paths = guardrails_text(rep.get("guardrails")), forks_text(rep.get("forks"))
     parts = [narrative, f"## Guardrails\n\n{rails}" if rails else "", f"## Forks\n\n{paths}" if paths else "",
-             f"## Acts\n\n{table}" if narrative or rails or paths else table]
+             f"## Acts\n\n{table}" if table and (narrative or rails or paths) else table]
     return "\n\n".join(p for p in parts if p) + "\n"
 
 
 def render(number: str, rep: dict) -> dict:
-    """The replay as people read it (prompts/summarize/render.md): a table of the acts and a short narrative, for
+    """The replay for people (prompts/summarize/render.md): a short narrative and a plain line for each act, for
     reading and, in the expert interview, correcting; each row's number and citations point at one act and its
-    records in the replay. What people read, the narrative on top and the table under it, is kept as
-    replay/summary.md; the checks go back with the reply."""
+    records in the replay. The reply is kept in the replay as its `summary` (summary_of); summary_text lays it out."""
     rails = json.dumps({"guardrails": rep.get("guardrails") or [], "forks": rep.get("forks") or []}, indent=1)
     text = _render_call("THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS AND FORKS IT CARRIES:\n" + rails
                         + "\n\n" + RENDER_PROMPT.read_text())
-    rec = {"incident": number, "text": text, "error": None, "checks": check_render(text, rep["timeline"]),
-           "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text())}
-    lake.put(ingest.key(number, "summary.md"), summary_text(text, rep.get("guardrails"), rep.get("forks")))
-    return rec
+    return {"incident": number, "summary": summary_of(text), "error": None, "checks": check_render(text, rep["timeline"]),
+            "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text())}
 
 
 # ------------------------------------------------------------------ the guardrails the incident shows, by the model
@@ -577,7 +591,7 @@ def models() -> dict:
             "render": render_model()}
 
 
-SHAPE = "2"   # raised when what replay.json holds changes (2: the steps' checks), so every replay is made again
+SHAPE = "3"   # raised when what replay.json holds changes (2: the steps' checks; 3: the summary), so every replay is made again
 
 
 def stamp_of(number: str) -> str:
@@ -591,13 +605,13 @@ def stamp_of(number: str) -> str:
 def run(number: str, progress=None) -> dict:
     """The incident's replay, start to end: each source extracted (one call each), merged in code, its records
     grouped into acts (one call), the replay built in code, the guardrails the incident shows and its forks (one call
-    each) merged into it, and the render (one call) written as summary.md. Raises when a step fails, so no replay is
+    each) merged into it, and the render (one call), the summary for people, kept in it too. Raises when a step fails, so no replay is
     ever kept with a source missing. The replay is kept once whole, with every step's checks, as replay/replay.json,
     the one document for the machine. An up-to-date replay costs nothing. Last, the similarity statement from the
     replay (one Haiku call)."""
     stamp = stamp_of(number)
     have = load(number)
-    if have and have.get("stamp") == stamp and lake.get(ingest.key(number, "summary.md")) is not None:
+    if have and have.get("stamp") == stamp and have.get("summary"):
         ingest.restate(number)                        # the similarity statement, if out of date
         return {**have, "reused": True}
     extracts = extract_all(number)
@@ -617,6 +631,7 @@ def run(number: str, progress=None) -> dict:
         raise RuntimeError(f"the forks were not extracted: {paths['error']}")
     rep["forks"] = paths["forks"]                     # ... and its forks
     shown = render(number, rep)
+    rep["summary"] = shown["summary"]                 # ... and what people read, in their words
     rep["checks"] = {"sources": {k: x["checks"] for k, x in extracts.items()}, "acts": g["checks"],
                      "guardrails": rails["checks"], "forks": paths["checks"], "summary": shown["checks"]}
     rep["stamp"] = stamp
