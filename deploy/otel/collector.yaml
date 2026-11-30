@@ -26,10 +26,13 @@ processors:
 exporters:
   file/traces:
     path: /telemetry/traces.jsonl
+    rotation: { max_megabytes: 50, max_days: 7, max_backups: 3 }   # caps each kind at about 200 MB
   file/metrics:
     path: /telemetry/metrics.jsonl
+    rotation: { max_megabytes: 50, max_days: 7, max_backups: 3 }   # caps each kind at about 200 MB
   file/logs:
     path: /telemetry/logs.jsonl
+    rotation: { max_megabytes: 50, max_days: 7, max_backups: 3 }   # caps each kind at about 200 MB
   otlphttp/viewer:
     endpoint: http://127.0.0.1:4318
   # Splunk Observability Cloud (add to the pipelines when connecting):

@@ -36,7 +36,7 @@ export const KINDS: Kind[] = [
     note: "The runbook for the machine, made from the base incident: its acts turned into plain steps in order, each taken by a role rather than a named person, with no clock times and the chatter left out. Every fork and guardrail stays with its step, and every step traces back to the acts it came from. The group's other incidents are compared against it." },
   { label: "runbook.md", files: ["groups/runbook.md"], note: "The same runbook, written for people: how this kind of incident starts, the steps in order and who takes each, then the forks and the guardrails. It is made for the experts to read, question and correct." },
 
-  { label: "Ingest", folder: "ingest/", note: "The last pull from the ticketing system: when it ran, the date it pulled from, and which tickets it brought in. Each ticket pulled becomes an incident folder, with its linked records and its replay." },
+  { label: "Ingest", folder: "ingest/", note: "The record of the last pull from the sources: when it ran, the date it pulled from, and which incidents it brought in." },
   { label: "experts.json", files: ["experts.json"], note: "The people who can sign in to Lore, and their titles: the experts who choose a group's base, answer what the records couldn't, and sign off what Lore learned." },
 ];
 
