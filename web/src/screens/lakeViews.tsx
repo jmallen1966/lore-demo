@@ -294,14 +294,15 @@ const Group: View = ({ v }) => {
   const replay = (n: string) => `incidents/${n}/replay/replay.json`;
   return (
     <div className="lv">
-      <Head id={v.id && <>Group <code>{v.id}</code></>} title={v.label || v.name} />
+      <Head id={v.id && <>Group <code>{v.id}</code></>} title={v.label} />
       <Text t={v.sentence} />
       <Facts rows={[
         ["Base incident", base.incident && <><FileLink to={replay(base.incident)}>{base.incident}</FileLink>
           {base.chosen_by && <span className="muted"> · chosen by {base.chosen_by}</span>}{base.chosen_at && <span className="muted">, {at(base.chosen_at)}</span>}</>],
         ["Brought together at", has(v.threshold) && <>likeness {v.threshold} or more</>],
-        ["Saved", has(v.saved_at) && at(v.saved_at)],
         ["Named by", v.model],
+        ["Split from", v.split_from], ["Merged into", v.merged_into], ["Split into", list(v.split_into).join(", ")],
+        ["Retired", v.retired && "yes, every incident moved to another group"],
       ]} />
       <Section title="Incidents" note={`${members.length} in the group`}>
         <ul className="lvmembers">{members.map((n) => (
@@ -311,8 +312,78 @@ const Group: View = ({ v }) => {
             {!selected.has(n) && <span className="muted"> · left out</span>}
           </li>))}</ul>
       </Section>
-      {list(v.links).length > 0 && <Section title="Linked"><ul className="lvlist">{list(v.links).map((l, i) => <li key={i}>{typeof l === "string" ? l : JSON.stringify(l)}</li>)}</ul></Section>}
-      {v.vector?.model && <div className="muted lvfoot">Vector: {v.vector.of || "the group"}, {v.vector.model}, {v.vector.dimension ?? list(v.vector.values).length} numbers</div>}
+      {v.vector?.model && <div className="muted lvfoot">Vector: {v.vector.of || "the group"}, {v.vector.model}, {v.vector.dimension ?? list(v.vector.values).length} numbers
+        {list(v.vector.without).length > 0 && <> · without {list(v.vector.without).join(", ")}, which have none</>}</div>}
+    </div>
+  );
+};
+
+// --- runbook.json: the group's runbook, made from its base incident ---
+
+const FORK: Record<string, string> = { ruled_out: "Ruled out", declined: "Declined", held: "Held", chosen: "Chosen" };
+const forkKind = (k: string) => FORK[k] || String(k || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+const Runbook: View = ({ v, k }) => {
+  const doc = v.runbook || {};
+  const c = v.checks || {};
+  const steps = list(doc.steps);
+  const forks = list(doc.forks), rails = list(doc.guardrails);
+  const marks = (n: number) => [
+    ...forks.filter((f) => f.step === n).map((f) => <span key={`f${f.id}`} className="lvtag">fork · {f.id}</span>),
+    ...rails.filter((g) => g.step === n).map((g) => <span key={`g${g.id}`} className="lvtag lvrail">{g.kind === "never" ? "never" : "approval"} · {g.id}</span>),
+  ];
+  const acts = (xs: unknown) => list(xs).map((n) => `#${n}`).join(", ");
+  const problems = (x: unknown) => list(x).length;
+  const CHECKS: [string, boolean, ReactNode][] = [
+    ["Steps numbered 1 to " + (c.steps ?? steps.length), c.numbered !== false, null],
+    ["Steps in the base's order", c.in_base_order !== false, null],
+    ["Every step rests on acts in the base", !problems(c.unknown_acts), acts(c.unknown_acts)],
+    ["Every fork in the base is carried", !problems(c.forks_missing), list(c.forks_missing).join(", ")],
+    ["Every guardrail in the base is carried", !problems(c.guardrails_missing), list(c.guardrails_missing).join(", ")],
+    ["Every fork and guardrail points at a step", !problems(c.bad_step_refs), list(c.bad_step_refs).join(", ")],
+    ["No person's name left", !problems(c.names_left), list(c.names_left).join(", ")],
+  ];
+  return (
+    <div className="lv">
+      <Head id="Runbook" title={<>Made from {v.base ? <FileLink to={`incidents/${v.base}/replay/replay.json`}>{v.base}</FileLink> : "the base"}</>} />
+      <Facts rows={[["Steps", steps.length], ["Forks", forks.length], ["Guardrails", rails.length],
+        ["Written by", v.model], ["Made", has(v.made_at) && at(v.made_at)]]} />
+      <Section title="How it starts">
+        <ul className="lvlist">{list(doc.starts_with).map((x, i) => <li key={i}>{x.signal}{list(x.acts).length > 0 && <span className="muted"> · {acts(x.acts)}</span>}</li>)}</ul>
+      </Section>
+      <Section title="Steps" note="each taken by a role; the base's acts it came from on the right">
+        <div className="lvtablewrap"><table className="lvtable">
+          <thead><tr><th className="num">#</th><th>Who</th><th>Do</th><th>Base acts</th></tr></thead>
+          <tbody>{steps.map((x) => (
+            <tr key={x.step}>
+              <td className="num">{x.step}</td>
+              <td className="lvrole">{x.role}</td>
+              <td>{x.do}{x.reason && <div className="muted lvsmall">Why: {x.reason}</div>}
+                {marks(x.step).length > 0 && <div className="lvmarks">{marks(x.step)}</div>}</td>
+              <td className="muted lvtime">{acts(x.acts)}</td>
+            </tr>))}</tbody>
+        </table></div>
+      </Section>
+      {forks.length > 0 && <Section title="Forks" note="where the team chose one path over another">
+        <ul className="lvitems">{forks.map((f) => (
+          <li key={f.id}><strong>{forkKind(f.kind)}</strong> <span className="muted">· step {f.step}</span><br />{f.decision}: {f.taken}
+            {list(f.set_aside).length > 0 && <div className="muted">Set aside: {list(f.set_aside).join("; ")}</div>}
+            {f.reason && <div className="muted">{f.reason}</div>}</li>))}</ul>
+      </Section>}
+      {rails.length > 0 && <Section title="Guardrails" note="what the team kept to">
+        <ul className="lvitems">{rails.map((g) => (
+          <li key={g.id}><strong>{g.kind === "never" ? "Never" : "Only with approval"}</strong> <span className="muted">· step {g.step}</span><br />{g.action}
+            {g.approver && <>, approved by {g.approver}</>}{g.condition && <div className="muted">When: {g.condition}</div>}
+            {g.reason && <div className="muted">{g.reason}</div>}</li>))}</ul>
+      </Section>}
+      <Section title="Checks" note="made by code on the runbook against the base's replay">
+        <ul className="lvchecks">{CHECKS.map(([label, ok, what]) => (
+          <li key={label} className={ok ? "ok" : "bad"}>{ok ? "✓" : "✗"} {label}{!ok && what ? <span>: {what}</span> : null}</li>))}
+          {problems(c.clock_times) > 0 && <li className="warn">! Clock times in the words, to look at: {list(c.clock_times).join(", ")}</li>}
+          {problems(c.left_out) > 0 && <li className="note">· {problems(c.left_out)} of the base's acts left out as chatter, for a person to confirm: {acts(c.left_out)}</li>}
+        </ul>
+      </Section>
+      <div className="muted lvfoot">{folderOf(k)}</div>
     </div>
   );
 };
@@ -327,6 +398,7 @@ const VIEWS: [RegExp, View][] = [
   [/^incidents\/[^/]+\/inputs\/pull\.json$/, Pull],
   [/^incidents\/[^/]+\/replay\/similarity\.json$/, Similarity],
   [/^groups\/[^/]+\/group\.json$/, Group],
+  [/^groups\/[^/]+\/runbook\.json$/, Runbook],
 ];
 export const viewOf = (k: string): View | undefined => VIEWS.find(([re]) => re.test(k))?.[1];
 

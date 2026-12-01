@@ -183,7 +183,10 @@ def test_groups_follow_the_likeness_and_only_chosen_groups_are_saved_each_in_its
     assert rec["members"] == ["INC0010001", "INC0010002"] and (rec["label"], rec["sentence"]) == ("label of 2", "sentence of 2")
     assert g.types[gid]["members"] == ["INC0010001", "INC0010002"] and rec["selected"] == ["INC0010001", "INC0010002"]
     part = incident_types.choose(0.8, ["INC0010001", "INC0010002"], ["INC0010002"])
-    assert part["selected"] == ["INC0010002"] and part["saved_at"] == rec["saved_at"]   # the same group, updated
+    assert part["selected"] == ["INC0010002"] and part["folder"] == rec["folder"]       # the same group, updated
+    kept = json.loads(lake.get(f"{rec['folder']}group.json"))
+    assert set(kept) == {"id", "label", "sentence", "members", "selected", "threshold", "model", "vector"}   # nothing derivable
+    assert "members" not in kept["vector"] and part["count"] == 2                    # filled in on reading
     monkeypatch.setattr(incident_types, "summarize", lambda statements: {"label": "a new label", "sentence": "s"})
     again = incident_types.choose(0.8, ["INC0010001", "INC0010002"])
     assert again["folder"] == rec["folder"] and again["label"] == "a new label"         # never renamed
@@ -238,7 +241,8 @@ def test_a_saved_group_is_vectorized_as_the_centroid_of_its_members(local_lake, 
     v = incident_types.centroid(members)
     mean = [(a + b) / 2 for a, b in zip(*vecs)]
     mean = [x / sum(y * y for y in mean) ** 0.5 for x in mean]                    # to unit length, as the centroid is
-    assert v["dimension"] == 384 and v["members"] == members
+    assert v["dimension"] == 384 and "without" not in v                             # every member has a vector
+    assert incident_types.centroid(members + ["INC0099999"])["without"] == ["INC0099999"]   # one without is named
     assert embed.cosine(v["values"], mean) > 0.9999 and abs(sum(x * x for x in v["values"]) - 1) < 1e-4   # unit length
     assert incident_types.centroid(["INC0099999"]) is None                          # no vectors, no centroid
 

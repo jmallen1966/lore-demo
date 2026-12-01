@@ -193,9 +193,9 @@ def check_runbook(doc: dict, rep: dict, names: set[str]) -> dict:
             "left_out": sorted(acts - used)}
 
 
-def runbook_text(doc: dict, rep: dict) -> str:
-    """The runbook as people read it, by code from the JSON: how it starts, the steps, the forks and guardrails,
-    and the base's acts left out."""
+def runbook_text(doc: dict) -> str:
+    """The runbook as people read it, laid out by code from runbook.json when it is shown: how it starts, the steps,
+    the forks and the guardrails."""
     by_step: dict[int, list[str]] = {}
     for f in doc.get("forks") or []:
         by_step.setdefault(f.get("step"), []).append(f"fork: {f.get('id')}")
@@ -238,7 +238,7 @@ def genericize(number: str) -> dict:
 
 import threading   # noqa: E402
 
-RUNBOOK, RUNBOOK_MD = "runbook.json", "runbook.md"
+RUNBOOK = "runbook.json"
 _JOBS: dict[str, dict] = {}            # the runbook being written for a group: running, and the error if it failed
 
 
@@ -249,8 +249,8 @@ def load_runbook(gid: str) -> dict | None:
 
 def build(gid: str) -> dict:
     """The group's first runbook: its base incident genericized (one Opus call), kept in the group's folder as
-    runbook.json (the machine's runbook, with the checks) and runbook.md (the human's, rendered by code). Redone only
-    when the base, its replay or the prompts change."""
+    runbook.json, with its checks; people read it through runbook_text. Redone only when the base, its replay or the
+    prompts change."""
     group = incident_types.saved(gid)
     if group is None:
         raise ValueError(f"no saved group {gid}")
@@ -264,9 +264,8 @@ def build(gid: str) -> dict:
     have = load_runbook(gid)
     if have and have.get("stamp") == stamp:
         return {**have, "reused": True}
-    r = {"group": gid, **genericize(base), "chosen_by": group["base"].get("chosen_by"), "stamp": stamp}
+    r = {**genericize(base), "stamp": stamp}
     lake.put(incident_types.key(gid, RUNBOOK), json.dumps(r, indent=1) + "\n")
-    lake.put(incident_types.key(gid, RUNBOOK_MD), runbook_text(r["runbook"], rep))
     return r
 
 
@@ -292,4 +291,4 @@ def status(gid: str) -> dict:
     r = load_runbook(gid)
     job = _JOBS.get(gid) or {"running": False, "error": None}
     return {**job, "base": (r or {}).get("base"), "made_at": (r or {}).get("made_at"), "model": (r or {}).get("model"),
-            "checks": (r or {}).get("checks"), "text": lake.get(incident_types.key(gid, RUNBOOK_MD)) if r else None}
+            "checks": (r or {}).get("checks"), "text": runbook_text(r["runbook"]) if r else None}

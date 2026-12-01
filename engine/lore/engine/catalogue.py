@@ -180,15 +180,15 @@ def accept(members: list[str], likeness: float, split_from: str | None = None, b
         raise ValueError("that type is already in the catalogue")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     where = f"{incident_types.GROUPS}{incident_types.folder_name(gid, label['label'])}/"
-    rec = {"id": gid, "name": where[len(incident_types.GROUPS):].rstrip("/"), "folder": where, "label": label["label"],
-           "sentence": label["sentence"], "members": list(members), "count": len(members), "selected": selected,
-           "threshold": likeness, "links": [], "model": incident_types.summary_model(), "saved_at": now,
-           "chosen_at": now, "vector": incident_types.centroid(members)}
+    rec = {"id": gid, "label": label["label"], "sentence": label["sentence"], "members": list(members),
+           "selected": selected, "threshold": likeness, "model": incident_types.summary_model(),
+           "vector": incident_types.centroid(members)}
     if split_from:
         rec["split_from"] = split_from
     if base is not None:
         rec["base"] = {"incident": base, "chosen_by": chosen_by.strip(), "chosen_at": now}
-    lake.put(f"{where}group.json", json.dumps(rec, indent=1) + "\n")
+    incident_types.put(rec, where)
+    rec = incident_types._filled(rec, where)
     incident_types._mirror(rec)
     if split_from:
         _retire_members(split_from, members, gid)
@@ -203,13 +203,12 @@ def _retire_members(gid: str, members: list[str], into: str) -> None:
     gone = set(members)
     rec["members"] = [m for m in rec["members"] if m not in gone]
     rec["selected"] = [m for m in rec["selected"] if m not in gone]
-    rec["count"] = len(rec["members"])
     rec.setdefault("split_into", []).append(into)
     if not rec["members"]:
         rec["retired"] = True
     else:
         rec["vector"] = incident_types.centroid(rec["members"])
-    lake.put(f"{rec['folder']}group.json", json.dumps(rec, indent=1) + "\n")
+    incident_types.put(rec)
     incident_types._mirror(rec)
 
 
@@ -221,7 +220,7 @@ def rename(gid: str, label: str) -> dict:
     if not label:
         raise ValueError("a type needs a name")
     rec["label"] = label   # the folder keeps the name it was first saved under
-    lake.put(f"{rec['folder']}group.json", json.dumps(rec, indent=1) + "\n")
+    incident_types.put(rec)
     incident_types._mirror(rec)
     return rec
 
@@ -237,7 +236,7 @@ def merge(into: str, other: str) -> dict:
     a = incident_types.saved(into)
     rec = incident_types.add_to(into, a["selected"] + [m for m in b["selected"] if m not in a["selected"]], also=b["members"])
     b["merged_into"] = into
-    lake.put(f"{b['folder']}group.json", json.dumps(b, indent=1) + "\n")
+    incident_types.put(b)
     graph.get().link_types(other, "MERGED_INTO", into)
     return rec
 

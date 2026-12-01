@@ -58,8 +58,8 @@ def test_the_base_is_genericized_into_the_group_s_runbook_and_checked(lake_with_
     c = r["checks"]
     assert c["steps"] == 1 and c["numbered"] and c["left_out"] == [2] and c["clock_times"] == ["10:42"]
     assert c["names_left"] == [] and r["base"] == "INC2"
-    md = lake.get("groups/a-type-G1/runbook.md")
-    assert "| 1 | primary on-call / SRE | Check it at 10:42 |" in md
+    assert lake.keys("groups/a-type-G1/") == ["groups/a-type-G1/group.json", "groups/a-type-G1/runbook.json"]   # no runbook.md
+    assert "| 1 | primary on-call / SRE | Check it at 10:42 |" in runbook.status("G1")["text"]   # laid out when shown
     assert runbook.build("G1")["reused"] and len(tasks) == 1                          # unchanged: not redone
     doc["steps"][0]["do"] = "Ask Mei"
     monkeypatch.setattr(runbook, "_generic_call", lambda task: doc)

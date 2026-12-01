@@ -254,7 +254,7 @@ function NewCapturePage({ members, likeness }: { members: string[]; likeness: nu
   );
 }
 
-// The group's runbook (runbook.json, runbook.md): its base incident genericized when the group was saved. Shown while it
+// The group's runbook (runbook.json, shown as people read it): its base incident genericized when the group was saved. Shown while it
 // is being written, then as the human runbook, with what was left out of the base for a person to confirm.
 type RunbookStatus = { running: boolean; error: string | null; base: string | null; made_at: string | null; model: string | null;
   checks: { steps: number; left_out: number[]; names_left: string[]; clock_times: string[] } | null; text: string | null };

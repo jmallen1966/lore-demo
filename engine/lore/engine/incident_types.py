@@ -3,9 +3,10 @@
 FalkorDB returns each incident's nearest neighbours once; code forms the groups for any likeness instantly
 (incidents at least that alike are linked, linked incidents form a group). Each group is labelled with a
 summarized trigger statement (a model, cached per set of members; a group of one uses its own statement). Only
-the groups a person chooses are saved, each in its own folder (groups/<group-id>/group.json, where its brief and
-later steps' work also live) with its vector, the centroid of its members' vectors; the graph mirrors each
-(an IncidentType node with the vector, MEMBER_OF and SIMILAR_TO links).
+the groups a person chooses are saved, each in its own folder (groups/<name>-<id>/group.json, where its runbook
+and later steps' work also live) with its vector, the centroid of its members' vectors; the graph mirrors each
+(an IncidentType node with the vector, MEMBER_OF and SIMILAR_TO links). group.json keeps only what the group is:
+its folder, its count and the links between its members are worked out when needed.
 """
 from __future__ import annotations
 
@@ -14,7 +15,6 @@ import json
 import math
 import re
 import threading
-from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import config
@@ -183,10 +183,30 @@ def key(gid: str, name: str = "group.json") -> str:
     return f"{f}{name}"
 
 
+# What a group record says that its file doesn't: its folder (and the folder's name) and how many incidents it
+# holds. Filled in when it is read, left out when it is written.
+DERIVED = ("name", "folder", "count")
+
+
+def _filled(rec: dict, where: str) -> dict:
+    return {**rec, "name": where[len(GROUPS):].rstrip("/"), "folder": where, "count": len(rec.get("members") or [])}
+
+
+def put(rec: dict, where: str | None = None) -> None:
+    """Write a group's group.json in its folder: what the group is, without what its folder and members already say."""
+    where = where or rec["folder"]
+    lake.put(f"{where}group.json", json.dumps({k: v for k, v in rec.items() if k not in DERIVED}, indent=1) + "\n")
+
+
 def saved(gid: str) -> dict | None:
     f = folder(gid)
     body = lake.get(f"{f}group.json") if f else None
-    return json.loads(body) if body else None
+    return _filled(json.loads(body), f) if body else None
+
+
+def _written(where: str) -> str:
+    """When a group's file was last written, from the lake."""
+    return next((x["modified"] for x in lake.list_dir(where)["files"] if x["key"].endswith("/group.json")), "")
 
 
 def saved_groups() -> list[dict]:
@@ -196,8 +216,10 @@ def saved_groups() -> list[dict]:
         if k.endswith("/group.json"):
             g = json.loads(lake.get(k) or "{}")
             if g:
-                out.append({**g, "vector": {x: y for x, y in (g.get("vector") or {}).items() if x != "values"}})
-    return sorted(out, key=lambda g: g.get("chosen_at") or "", reverse=True)
+                where = k[: -len("group.json")]
+                out.append({**_filled(g, where), "written": _written(where),
+                            "vector": {x: y for x, y in (g.get("vector") or {}).items() if x != "values"}})
+    return sorted(out, key=lambda g: g["written"], reverse=True)
 
 
 def centroid(members: list[str]) -> dict | None:
@@ -214,14 +236,20 @@ def centroid(members: list[str]) -> dict | None:
         return None
     mean = [sum(col) / len(vecs) for col in zip(*vecs)]
     norm = math.sqrt(sum(x * x for x in mean)) or 1.0
-    return {"model": embed.model_name(), "dimension": len(mean), "of": "the members' trigger-signature vectors",
-            "members": used, "values": [round(x / norm, 7) for x in mean]}
+    out = {"model": embed.model_name(), "dimension": len(mean), "of": "the members' trigger-signature vectors"}
+    if len(used) < len(members):
+        out["without"] = [m for m in members if m not in used]
+    return {**out, "values": [round(x / norm, 7) for x in mean]}
 
 
 def _mirror(rec: dict) -> None:
-    graph.get().write_group({"id": rec["id"], "name": rec["label"], "members": rec["members"],
-                             "folder": rec["folder"], "vector": (rec.get("vector") or {}).get("values")},
-                            [(l["a"], l["b"], l["similarity"]) for l in rec["links"]])
+    """The group in the graph: its node and vector, its members, and the links between members at least as alike as
+    its likeness (worked out from the incidents' vectors, not kept in the file)."""
+    members, t = rec["members"], rec.get("threshold", default_threshold())
+    links = [(a, b, round(x, 3)) for (a, b), x in sorted(similarities()["pairs"].items())
+             if a in members and b in members and x >= t]
+    graph.get().write_group({"id": rec["id"], "name": rec["label"], "members": members,
+                             "folder": rec["folder"], "vector": (rec.get("vector") or {}).get("values")}, links)
 
 
 def reindex() -> dict:
@@ -252,13 +280,11 @@ def choose(threshold: float, members: list[str], selected: list[str] | None = No
     if saved(gid):   # the same group chosen again takes its label afresh; a group added into keeps its own
         return add_to(gid, picked, also=match["members"], threshold=threshold,
                       label=None if into else (match["label"], match["sentence"]))
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     where = f"{GROUPS}{folder_name(gid, match['label'])}/"   # named once, never renamed
-    rec = {"id": gid, "name": where[len(GROUPS):].rstrip("/"), "folder": where, "label": match["label"],
-           "sentence": match["sentence"], "members": match["members"], "count": match["count"], "selected": picked,
-           "threshold": threshold, "links": match["links"], "model": summary_model(),
-           "saved_at": now, "chosen_at": now, "vector": centroid(match["members"])}
-    lake.put(f"{where}group.json", json.dumps(rec, indent=1) + "\n")
+    rec = {"id": gid, "label": match["label"], "sentence": match["sentence"], "members": match["members"],
+           "selected": picked, "threshold": threshold, "model": summary_model(), "vector": centroid(match["members"])}
+    put(rec, where)
+    rec = _filled(rec, where)
     _mirror(rec)
     return rec
 
@@ -275,17 +301,12 @@ def add_to(gid: str, selected: list[str], also: list[str] | tuple = (), label: t
     picked = [m for m in members if m in set(selected)]
     if not picked:
         raise ValueError("tick at least one incident to summarize")
-    pairs = similarities()["pairs"]
     if threshold is not None:
         rec["threshold"] = threshold
-    t = rec.get("threshold", default_threshold())
     if label:
         rec.update(label=label[0], sentence=label[1])
-    rec.update(members=members, count=len(members), selected=picked,
-               chosen_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), vector=centroid(members),
-               links=[{"a": a, "b": b, "similarity": round(s, 3)} for (a, b), s in sorted(pairs.items())
-                      if a in members and b in members and s >= t])
-    lake.put(f"{rec['folder']}group.json", json.dumps(rec, indent=1) + "\n")
+    rec.update(members=members, count=len(members), selected=picked, vector=centroid(members))
+    put(rec)
     _mirror(rec)
     return rec
 
