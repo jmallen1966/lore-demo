@@ -15,7 +15,7 @@ import WhoUsesScreen from "./screens/WhoUses";
 import MeasuresScreen from "./screens/Measures";
 import TrustScreen from "./screens/Trust";
 import TracesScreen from "./screens/Traces";
-import ExpertsScreen from "./screens/Experts";
+import RunbookGraphScreen from "./screens/RunbookGraph";
 import CaptureScreen from "./screens/Capture";
 
 export type Route = { screen: string; params: URLSearchParams; rest: string[] };
@@ -43,7 +43,7 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "capture" ? <CaptureScreen /> : route.screen === "replay" || route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : route.screen === "experts" ? <ExpertsScreen route={route} /> : <OverviewScreen />;
+  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "capture" ? <CaptureScreen /> : route.screen === "replay" || route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : route.screen === "experts" ? <RunbookGraphScreen /> : <OverviewScreen />;
   return (
     <div className="app">
       <nav className="tabs">

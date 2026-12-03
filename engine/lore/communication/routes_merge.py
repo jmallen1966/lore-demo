@@ -93,3 +93,20 @@ class Merge(BaseModel):
 @app.post("/api/merge/incident/{number}/merge", dependencies=[Depends(require_passcode)])
 def merge_apply(number: str, body: Merge) -> dict:
     return _checked(runbook_merge.merge, number, body.runbook, body.nodes, body.reason)
+
+
+# ------------------------------------------------------------------ the graph view: runbooks as FalkorDB holds them
+
+@app.get("/api/graph/runbooks")
+def graph_runbooks() -> dict:
+    from ..storage import runbook_graph
+    return {"runbooks": runbook_graph.get().list()}
+
+
+@app.get("/api/graph/runbook/{rid}")
+def graph_runbook(rid: str) -> dict:
+    from ..storage import runbook_graph
+    rb = runbook_graph.get().read(rid)
+    if not rb["nodes"]:
+        raise HTTPException(404, f"no runbook {rid}")
+    return rb

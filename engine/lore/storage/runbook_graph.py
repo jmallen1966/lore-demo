@@ -64,6 +64,18 @@ class FalkorRunbooks:
     def delete(self, rid: str) -> None:
         self.g.query("MATCH (n {runbook:$rb}) DETACH DELETE n", {"rb": rid})
 
+    def list(self) -> list[dict]:
+        rows = self.g.query("MATCH (t:Trigger) RETURN t.runbook, t.short_description, t.incidents").result_set
+        return [{"id": r, "label": d, "incidents": n or 0} for r, d, n in rows]
+
+    def read(self, rid: str) -> dict:
+        """The runbook as FalkorDB holds it: its nodes (type and properties, no vector) and its edges."""
+        nodes = [{**{k: v for k, v in p.items() if k not in ("vector", "runbook")}, "type": t}
+                 for t, p in self.g.query("MATCH (n {runbook:$rb}) RETURN labels(n)[0], properties(n)", {"rb": rid}).result_set]
+        edges = [{**{k: v for k, v in (p or {}).items()}, "type": t, "from": a, "to": b} for t, a, b, p in self.g.query(
+            "MATCH (a {runbook:$rb})-[e]->(b) RETURN type(e), a.id, b.id, properties(e)", {"rb": rid}).result_set]
+        return {"id": rid, "nodes": nodes, "edges": edges}
+
 
 class MemoryRunbooks:
     """The same interface in memory, for tests."""
@@ -76,6 +88,18 @@ class MemoryRunbooks:
 
     def delete(self, rid: str) -> None:
         self.books.pop(rid, None)
+
+    def list(self) -> list[dict]:
+        out = []
+        for rid, rb in self.books.items():
+            t = next((n for n in rb["nodes"] if n["type"] == "Trigger"), {})
+            out.append({"id": rid, "label": t.get("short_description"), "incidents": t.get("incidents", 0)})
+        return out
+
+    def read(self, rid: str) -> dict:
+        rb = self.books.get(rid) or {"nodes": [], "edges": []}
+        return {"id": rid, "nodes": [{k: v for k, v in n.items()} for n in rb["nodes"]],
+                "edges": [dict(e) for e in rb["edges"]]}
 
 
 _store = None
