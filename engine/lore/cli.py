@@ -75,8 +75,23 @@ def cmd_seed_estate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_load_estate(args: argparse.Namespace) -> int:
+    """Each estate source's newest pull through its adapter (the AI writes one only when it's missing or the load
+    calls for it); one line per source, the report kept in the lake."""
+    from .collection import adapters
+    from .engine import adapter_builder
+    names = args.sources or list(adapters.SOURCES)
+    for s in names:
+        r = adapter_builder.load(s)
+        print(f"{s}: {'ok' if r['ok'] else 'NOT OK'}; adapter {r['adapter']}"
+              f"{' (new, %d drafts)' % r['drafts'] if r['new_adapter'] else ''}; nodes {r['counts']['nodes']}; "
+              f"edges {r['counts']['edges']}; still to settle: {r['why'] or 'nothing'}; kept in {r['kept_in']}")
+    return 0
+
+
 COMMANDS: dict[str, tuple] = {
     "seed-estate": (cmd_seed_estate, "write one pull of the estate feeds (CMDB, ITSI, Workday, PagerDuty) into the lake"),
+    "load-estate": (cmd_load_estate, "map each estate source's newest pull through its adapter and check the load"),
     "seed-sources": (cmd_seed_sources, "write every faux source (ServiceNow, ITSI, PagerDuty, Slack) into the lake"),
     "seed-itsi": (cmd_seed_itsi, "write the demo episodes into the faux ITSI in the lake"),
     "seed-servicenow": (cmd_seed_servicenow, "write the demo tickets into the faux ServiceNow in the lake"),
@@ -93,6 +108,8 @@ def build_parser() -> argparse.ArgumentParser:
     for name, (fn, help_) in COMMANDS.items():
         sp = sub.add_parser(name, help=help_)
         sp.set_defaults(fn=fn)
+        if name == "load-estate":
+            sp.add_argument("sources", nargs="*", help="the sources to load (default: all)")
     return p
 
 

@@ -1,0 +1,303 @@
+# The estate schema: enterprise intelligence's canonical schema as it is
+# (~/enterprise-intelligence/pipeline/backend/config/canonical.yaml), then Lore's additions at the end.
+# See the process note, "Step 1, the schema".
+
+entity_types:
+
+  LineOfBusiness:
+    canvas: true
+    expected_fields:
+      - name
+    expected_relationships:
+      - entity: BusinessService
+        rel: BELONGS_TO
+        direction: in         # BusinessService -[BELONGS_TO]-> LineOfBusiness
+      - entity: Team
+        rel: OWNED_BY
+        direction: out
+      - entity: Person
+        rel: OWNED_BY
+        direction: out
+
+  BusinessService:
+    canvas: true
+    expected_fields:
+      - name
+      - tier
+      - lifecycle_state  # free-form string from source (operational|retired|deprecated|…); display-only, does not drive behavior
+    expected_relationships:
+      - entity: LineOfBusiness
+        rel: BELONGS_TO
+        direction: out
+      - entity: TechnicalService
+        rel: BELONGS_TO
+        direction: in
+      - entity: Team
+        rel: OWNED_BY
+        direction: out
+      - entity: Person
+        rel: OWNED_BY
+        direction: out
+      - entity: Agreement
+        rel: GOVERNED_BY
+        direction: out
+
+  TechnicalService:
+    canvas: true
+    expected_fields:
+      - name
+      - tier
+      - last_deployed_at
+      - lifecycle_state  # display-only
+    expected_relationships:
+      - entity: BusinessService
+        rel: BELONGS_TO
+        direction: out
+      - entity: TechnicalService
+        rel: DEPENDS_ON
+        direction: out
+      - entity: Platform
+        rel: DEPENDS_ON
+        direction: out
+      - entity: API
+        rel: DEPENDS_ON
+        direction: out
+      - entity: Team
+        rel: OWNED_BY
+        direction: out
+      - entity: Person
+        rel: OWNED_BY
+        direction: out
+      - entity: Repository
+        rel: DEPENDS_ON
+        direction: out
+      - entity: Agreement
+        rel: GOVERNED_BY
+        direction: out
+      - entity: API
+        rel: EXPOSES
+        direction: out
+      - entity: TechnicalService
+        rel: DEPENDS_ON
+        direction: in
+
+  Platform:
+    canvas: true
+    expected_fields:
+      - name
+      - type        # database | cache | queue | broker | load_balancer | api_gateway | orchestrator
+                    # Kubernetes control plane → Platform; individual K8s nodes → Infrastructure
+      - provider    # aws | azure | gcp | on-prem
+      - version
+      - lifecycle_state  # display-only
+    expected_relationships:
+      - entity: Team
+        rel: OWNED_BY
+        direction: out
+      - entity: Infrastructure
+        rel: DEPENDS_ON
+        direction: out        # platform runs on compute
+      - entity: TechnicalService
+        rel: DEPENDS_ON
+        direction: in         # services that depend on this platform
+
+  Infrastructure:
+    canvas: false
+    expected_fields:
+      - name
+      - type        # server | vm | container | cluster | node | region
+      - provider    # aws | azure | gcp | on-prem
+      - region
+      - resource_id # ARN, Azure resource ID, etc — blank for on-prem
+      - lifecycle_state  # display-only
+    expected_relationships:
+      - entity: Team
+        rel: OWNED_BY
+        direction: out
+      - entity: Infrastructure
+        rel: BELONGS_TO
+        direction: out        # node -[BELONGS_TO]-> cluster -[BELONGS_TO]-> region
+      - entity: Infrastructure
+        rel: BELONGS_TO
+        direction: in         # child infra (VMs, hosts) -[BELONGS_TO]-> this node
+      - entity: TechnicalService
+        rel: DEPENDS_ON
+        direction: in         # services that depend on this infra
+      - entity: Platform
+        rel: DEPENDS_ON
+        direction: in         # platform services that run on this infra
+
+  API:
+    canvas: false
+    expected_fields:
+      - name
+      - type         # rest | grpc | graphql | event | soap
+      - endpoint
+      - version
+    expected_relationships:
+      - entity: TechnicalService
+        rel: EXPOSES
+        direction: in         # TechnicalService -[EXPOSES]-> API
+                              # ownership inherited from exposing TechnicalService
+      - entity: TechnicalService
+        rel: DEPENDS_ON
+        direction: in
+
+  Team:
+    canvas: false
+    expected_fields:
+      - name
+      - organisation
+      - slack_channel
+      - email
+      - on_call_url
+    expected_relationships:
+      - entity: Person
+        rel: BELONGS_TO
+        direction: in         # team members
+      - entity: Person
+        rel: OWNED_BY
+        direction: out        # team lead
+
+  Person:
+    canvas: false
+    expected_fields:
+      - name
+      - role
+      - email
+    expected_relationships:
+      - entity: Team
+        rel: BELONGS_TO
+        direction: out
+
+  Agreement:
+    canvas: false
+    expected_fields:
+      - name              # "Orders API p99 latency SLO", "PCI-DSS v4.0", "Checkout RTO"
+      - type              # sla | slo | ola | rpo | rto | golden_signal |
+                          # underpinning_contract | regulation | compliance_policy
+      - obligation        # prose statement: "encrypt cardholder data at rest", "99.9% availability"
+      - metric            # what's measured: availability | p99_latency_ms | error_rate_pct |
+                          # recovery_time_minutes | recovery_point_minutes | saturation_pct
+                          # blank for regulations / compliance policies
+      - threshold         # numeric target paired with metric (e.g. 99.9, 250, 0.1); blank for regulations
+      - last_verified_at  # when a human last confirmed this entry — drift signal for hand-entered data
+      - lifecycle_state   # display-only
+    expected_relationships:
+      - entity: Team
+        rel: OWNED_BY
+        direction: out        # provider side
+      - entity: BusinessService
+        rel: GOVERNED_BY
+        direction: in         # what this agreement covers
+      - entity: TechnicalService
+        rel: GOVERNED_BY
+        direction: in
+
+  Repository:
+    canvas: false
+    expected_fields:
+      - name
+      - url
+      - language
+      - default_branch
+    expected_relationships:
+      - entity: TechnicalService
+        rel: DEPENDS_ON
+        direction: in         # TechnicalService -[DEPENDS_ON]-> Repository
+      - entity: Team
+        rel: OWNED_BY
+        direction: out
+
+
+# ── Relationship types ────────────────────────────────────────────────────────
+# BELONGS_TO — child-to-parent containment:
+#              TechnicalService → BusinessService
+#              BusinessService  → LineOfBusiness
+#              Person           → Team
+#              Infrastructure   → Infrastructure (node → cluster → region)
+# OWNED_BY   — accountability (any entity → Team or Person)
+# DEPENDS_ON — runtime or source dependency; target type carries the meaning:
+#              → TechnicalService: service-to-service dependency
+#              → Platform: shared service dependency (DB, cache, queue, broker, LB)
+#              → Infrastructure: direct compute dependency (VM, cluster, node)
+#              → Repository: source code location
+#              → API: external or internal API dependency
+# GOVERNED_BY — contractual or policy obligation (service → Agreement/SLA/OLA)
+# EXPOSES    — publisher side of an API (TechnicalService → API);
+#              disambiguates from DEPENDS_ON → API (consumer side)
+
+relationship_types:
+  - BELONGS_TO
+  - OWNED_BY
+  - DEPENDS_ON
+  - GOVERNED_BY
+  - EXPOSES
+
+
+# ── Lore's additions ──────────────────────────────────────────────────────────
+# Signals on any component, the Actions that can be taken and the Rules on them, and PagerDuty's escalation
+# policies and schedules. "component" below means BusinessService, TechnicalService, Platform, Infrastructure or API.
+
+added_entity_types:
+
+  Signal:
+    expected_fields:
+      - name
+      - kind          # kpi | change | state
+      - unit
+      - thresholds    # the levels, including "normal" and how long it must hold
+      - monitor_id    # the monitoring tool's id, to match the alert that fired
+      - checks        # the order of checks when it breaches, as text
+    expected_relationships:
+      - {entity: component, rel: HAS, direction: in}        # component -[HAS]-> Signal
+      - {entity: Action, rel: IF, direction: out}           # Signal -[IF {condition}]-> Action
+
+  Action:
+    expected_fields:
+      - name
+      - caveats       # when it won't help or makes it worse, and why
+      - runs_with     # a pointer to the automation (job, script or API id)
+      - autonomy      # suggest | approve | tell | auto; a person sets it
+    expected_relationships:
+      - {entity: component, rel: ACTS_ON, direction: out}
+      - {entity: Rule, rel: LIMITS, direction: in}
+      - {entity: Team, rel: OWNED_BY, direction: out}
+
+  Rule:
+    expected_fields:
+      - condition
+      - requirement
+      - reason
+    expected_relationships:
+      - {entity: Action, rel: LIMITS, direction: out}
+      - {entity: Team, rel: APPROVED_BY, direction: out}
+
+  EscalationPolicy:
+    expected_fields:
+      - name
+      - levels        # who is paged at each level and after how many minutes
+      - repeats
+    expected_relationships:
+      - {entity: component, rel: PAGED_VIA, direction: in}  # component -[PAGED_VIA]-> EscalationPolicy
+      - {entity: Schedule, rel: ESCALATES_TO, direction: out}   # properties: level, delay
+      - {entity: Person, rel: ESCALATES_TO, direction: out}
+
+  Schedule:
+    expected_fields:
+      - name
+      - time_zone
+      - layers        # rotations, handoff times and restrictions
+    expected_relationships:
+      - {entity: Person, rel: ON_ROTA, direction: in}       # Person -[ON_ROTA]-> Schedule
+
+added_relationship_types:
+  - HAS           # component → Signal
+  - IF            # Signal → Action, property: condition
+  - ACTS_ON       # Action → component
+  - LIMITS        # Rule → Action
+  - APPROVED_BY   # Rule → Team
+  - PAGED_VIA     # component → EscalationPolicy
+  - ESCALATES_TO  # EscalationPolicy → Schedule or Person, properties: level, delay
+  - ON_ROTA       # Person → Schedule
+  # OWNED_BY (enterprise intelligence's) also runs Action → Team
