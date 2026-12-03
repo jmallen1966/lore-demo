@@ -110,7 +110,7 @@ def _label(n: dict) -> str:
 
 def statement(g: dict) -> dict:
     """The statement's fields, from the graph's own labels: the Trigger; the services affected, the one the Trigger is
-    ON and each with a Signal on an IF edge (a service only checked and ruled out is left out); and the conditions,
+    ON, those it IMPACTS and each with a Signal on an IF edge (a service only checked and ruled out is left out); and the conditions,
     each IF edge's Signal and condition."""
     nodes = {n.get("id"): n for n in g.get("nodes") or []}
     edges = g.get("edges") or []
@@ -122,9 +122,10 @@ def statement(g: dict) -> dict:
     def add(xs: list[str], x: str | None) -> None:
         if x and x not in xs:
             xs.append(x)
-    for e in edges:
-        if e.get("type") == "ON":
-            add(services, _label(nodes.get(e["to"], {})))
+    for kind in ("ON", "IMPACTS"):
+        for e in edges:
+            if e.get("type") == kind:
+                add(services, _label(nodes.get(e["to"], {})))
     for e in edges:
         if e.get("type") == "IF":
             sig = nodes.get(e["from"], {})

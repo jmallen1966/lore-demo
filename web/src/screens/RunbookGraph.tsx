@@ -21,12 +21,13 @@ const name = (n: RNode) => String(n.title || n.name || n.short_description || n.
 // What clicking a node of each type opens: an edge type and which way to follow it (out: the node is its source).
 const OPENS: Record<string, [string, "out" | "in"][]> = {
   Trigger: [["OWNS", "in"]],
-  Service: [["HAS", "out"], ["OWNS", "in"]],
+  Service: [["DEPENDS_ON", "out"], ["HAS", "out"], ["OWNS", "in"]],
   Signal: [["IF", "out"]],
   Action: [["DOES", "in"], ["LIMITS", "in"]],
   Rule: [["APPROVED_BY", "out"]],
   Team: [["DOES", "out"]],
 };
+const GAP = 30;
 
 function next(rb: Runbook, byId: Record<string, RNode>, id: string): string[] {
   const t = byId[id]?.type || "";
@@ -34,47 +35,64 @@ function next(rb: Runbook, byId: Record<string, RNode>, id: string): string[] {
     .map((e) => (way === "out" ? e.to : e.from)));
 }
 
-// The nodes shown: the Trigger and its ON and CHECK Services, then whatever each opened node leads to.
+// The nodes shown: the Trigger, the Services it is ON, IMPACTS and CHECKs, and the Services those depend on; then
+// whatever each opened node leads to.
 function visible(rb: Runbook, byId: Record<string, RNode>, open: Set<string>): Set<string> {
   const trig = rb.nodes.find((n) => n.type === "Trigger");
   if (!trig) return new Set(rb.nodes.map((n) => n.id));
-  const seen = new Set([trig.id, ...rb.edges.filter((e) => e.from === trig.id && ["ON", "CHECK"].includes(e.type)).map((e) => e.to)]);
+  const seen = new Set([trig.id, ...rb.edges.filter((e) => e.from === trig.id && ["ON", "IMPACTS", "CHECK"].includes(e.type))
+    .map((e) => e.to)]);
   const todo = [...seen];
   while (todo.length) {
     const id = todo.pop()!;
-    if (!open.has(id)) continue;
-    for (const m of next(rb, byId, id)) if (!seen.has(m)) { seen.add(m); todo.push(m); }
+    const deps = rb.edges.filter((e) => e.type === "DEPENDS_ON" && e.from === id).map((e) => e.to);
+    for (const m of [...deps, ...(open.has(id) ? next(rb, byId, id) : [])]) if (!seen.has(m)) { seen.add(m); todo.push(m); }
   }
   return seen;
 }
 
+// Laid out top to bottom by dagre: a service above what it depends on, so who is hurt sits at the top and infra at
+// the bottom. The Trigger sits beside the service it is ON (laid out as one wide box), and its edges to services
+// don't decide the rows.
 function layout(rb: Runbook, byId: Record<string, RNode>, open: Set<string>): { nodes: Node[]; edges: Edge[] } {
   const shown = visible(rb, byId, open);
   const trig = rb.nodes.find((n) => n.type === "Trigger");
-  const on = new Set(rb.edges.filter((e) => e.type === "ON" && e.from === trig?.id).map((e) => e.to));
+  const onId = rb.edges.find((e) => e.type === "ON" && e.from === trig?.id && shown.has(e.to))?.to;
+  const at = (id: string) => (trig && id === trig.id && onId ? onId : id);
   const ns = rb.nodes.filter((n) => shown.has(n.id));
   const es = rb.edges.filter((e) => shown.has(e.from) && shown.has(e.to));
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "TB", nodesep: 30, ranksep: 80 });
+  g.setGraph({ rankdir: "TB", nodesep: GAP, ranksep: 80 });
   g.setDefaultEdgeLabel(() => ({}));
-  ns.forEach((n) => g.setNode(n.id, { width: W, height: H }));
-  es.forEach((e) => g.setEdge(e.from, e.to));
+  ns.forEach((n) => { if (at(n.id) === n.id) g.setNode(n.id, { width: n.id === onId ? 2 * W + GAP : W, height: H }); });
+  es.forEach((e) => { if (e.from !== trig?.id && at(e.from) !== at(e.to)) g.setEdge(at(e.from), at(e.to)); });
   dagre.layout(g);
   const nodes: Node[] = ns.map((n) => {
-    const p = g.node(n.id);
+    const p = g.node(at(n.id));
+    const x = n.id === onId ? p.x - W - GAP / 2 : n.id === trig?.id && onId ? p.x + GAP / 2 : p.x - W / 2;
     const c = COLOUR[n.type] || "#555";
-    const more = next(rb, byId, n.id).length;
-    const mark = more ? (open.has(n.id) ? " −" : ` +${more}`) : "";
-    return { id: n.id, position: { x: p.x - W / 2, y: p.y - H / 2 },
-      data: { label: <div><div style={{ fontSize: 10, color: c, fontWeight: 600 }}>{n.type}{on.has(n.id) ? " · ON" : ""}
+    const all = next(rb, byId, n.id);
+    const hidden = all.filter((m) => !shown.has(m)).length;
+    const mark = open.has(n.id) && all.length ? " −" : hidden ? ` +${hidden}` : "";
+    const on = n.id === onId;
+    return { id: n.id, position: { x, y: p.y - H / 2 },
+      data: { label: <div><div style={{ fontSize: 10, color: c, fontWeight: 600 }}>{n.type}{on ? " · alert fired here" : ""}
         <span style={{ float: "right", color: "#666" }}>{mark}</span></div><div>{name(n)}</div></div> },
-      style: { width: W, fontSize: 12, border: `${on.has(n.id) ? 3 : 1.5}px solid ${c}`, borderRadius: 6,
-        background: on.has(n.id) ? "#eef2ff" : "#fff", padding: 6, cursor: more ? "pointer" : "default",
+      style: { width: W, fontSize: 12, border: `${on ? 3 : 1.5}px solid ${c}`, borderRadius: 6,
+        background: on ? "#eef2ff" : "#fff", padding: 6, cursor: all.length ? "pointer" : "default",
         borderStyle: n.basis === "ai_suggested" ? "dashed" : "solid" } };
   });
-  const edges: Edge[] = es.map((e, i) => ({ id: `${e.type}-${e.from}-${e.to}-${i}`, source: e.from, target: e.to,
-    label: e.type === "IF" && e.condition ? `IF ${e.condition}` : e.type, labelStyle: { fontSize: 10 },
-    markerEnd: { type: MarkerType.ArrowClosed }, style: { stroke: "#999" } }));
+  // one line per pair of nodes; two edges on the same pair (e.g. ON and CHECK) share it
+  const pairs = new Map<string, { from: string; to: string; labels: string[] }>();
+  es.forEach((e) => {
+    const k = `${e.from}>${e.to}`;
+    const p = pairs.get(k) || { from: e.from, to: e.to, labels: [] };
+    p.labels.push(e.type === "IF" && e.condition ? `IF ${e.condition}` : e.type);
+    pairs.set(k, p);
+  });
+  const edges: Edge[] = [...pairs.values()].map((e) => ({ id: `${e.from}>${e.to}`, source: e.from, target: e.to,
+    label: e.labels.join(" · "), labelStyle: { fontSize: 10 }, markerEnd: { type: MarkerType.ArrowClosed },
+    style: { stroke: "#999" } }));
   return { nodes, edges };
 }
 

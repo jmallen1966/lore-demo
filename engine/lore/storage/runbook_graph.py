@@ -11,7 +11,7 @@ from .. import config
 from . import embed, graph
 
 NODE_TYPES = {"Trigger", "Service", "Signal", "Team", "Action", "Rule"}
-EDGE_TYPES = {"ON", "CHECK", "HAS", "OWNS", "DOES", "IF", "LIMITS", "APPROVED_BY"}
+EDGE_TYPES = {"ON", "IMPACTS", "CHECK", "DEPENDS_ON", "HAS", "OWNS", "DOES", "IF", "LIMITS", "APPROVED_BY"}
 
 
 def name() -> str:

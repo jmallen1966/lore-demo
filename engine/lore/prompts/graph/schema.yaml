@@ -38,8 +38,10 @@ nodes:
     - reason
 
 edges:
-  ON:    {from: Trigger, to: Service, count: "1"}      # the affected service
-  CHECK: {from: Trigger, to: Service, count: "1..n"}   # no properties; look at the service's Signals
+  ON:      {from: Trigger, to: Service, count: "1"}      # the service the alert fired on
+  IMPACTS: {from: Trigger, to: Service, count: "0..n"}   # a service users feel it on (e.g. the business or customer-facing service); may be the one it is ON
+  CHECK:   {from: Trigger, to: Service, count: "1..n"}   # no properties; look at the service's Signals
+  DEPENDS_ON: {from: Service, to: Service}               # the first uses the second (e.g. an API on its database)
   HAS:   {from: Service, to: Signal,  count: "1..n"}   # the service's Signals; a responder reads them all
   OWNS:  {from: Team,    to: [Service, Trigger]}       # Trigger: owns the response to it (e.g. incident commander)
   DOES:  {from: Team,    to: Action}                   # who carries the action out; bringing a team in is itself an Action
