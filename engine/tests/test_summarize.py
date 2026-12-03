@@ -6,7 +6,7 @@ import pytest
 
 from lore import config
 from lore.collection import ingest, itsi, pagerduty, servicenow, slack
-from lore.engine import source_extract, summarize
+from lore.engine import incident_graph, source_extract, summarize
 from lore.storage import graph, lake
 from lore.storage import set_store
 from lore.storage.local import LocalStore
@@ -29,7 +29,8 @@ def pulled(tmp_path, monkeypatch):
         calls.append((kind, task))
         return f"{kind} text {len(calls)}"
     monkeypatch.setattr(summarize, "_call", fake)
-    ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])   # replays each
+    monkeypatch.setattr(incident_graph, "run", lambda n: (True, None))   # ingest's own steps are not what this tests
+    ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002", "INC0010003"])
     for gid in ("G1", "G2"):                       # saved groups to brief, in their own folders
         lake.put(f"groups/test-group-{gid}/group.json", json.dumps({"id": gid}))
     yield calls, replays
@@ -38,8 +39,8 @@ def pulled(tmp_path, monkeypatch):
 
 def test_the_brief_reads_the_replays_and_is_reused_until_they_change(pulled):
     calls, replays = pulled
-    assert replays.count("render") == 3 and calls == []                    # replayed at ingest; no brief yet
-    lake.delete(ingest.key("INC0010002", "replay.json"))                   # one missing: the run makes it again
+    assert replays.count("render") == 0 and calls == []                    # ingest makes no replay.json
+    summarize.replay("INC0010001")                                         # one current, one missing: the run makes it
     r = summarize.run({"id": "G1", "label": "L", "selected": ["INC0010001", "INC0010002"]})
     assert r["summarized"] == ["INC0010002"] and r["reused"] == ["INC0010001"] and r["batches"] == 1
     task = calls[0][1]

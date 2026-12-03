@@ -30,6 +30,7 @@ def lake_of(tmp_path, monkeypatch):
                  "short_description": n}))
         lake.put(f"incidents/{n}/replay/similarity.json", json.dumps({"trigger": {"statement": f"statement {n}"},
                                                                "vector": {"values": vec}}))
+        graph.get().upsert({"number": n, "vector": vec})                  # the search reads the index
     yield put
     set_store(None)
 
