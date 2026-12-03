@@ -115,8 +115,6 @@ def test_the_replay_numbers_the_acts_on_one_clock_and_the_render_is_checked(inci
     assert sm["rows"][1] == {"#": "2", "time": "10:42", "who": "Ravi", "what": "acknowledged", "why": "not recorded",
                              "result": "", "cite": "page:1, chat:1, ticket:1"}
     assert not lake.keys("incidents/INC1/replay/")                                # nothing written but by the run
-    md = source_extract.summary_text({**r, "summary": sm})                       # laid out by code for people
-    assert md.startswith("Ravi acknowledged.\n\n## Acts\n\n| # |") and md.rstrip().endswith("| page:1, chat:1, ticket:1 |")
 
 
 def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_and_acts(incident, monkeypatch):
@@ -134,10 +132,6 @@ def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_
     assert c["guardrails"] == 2 and c["unknown_acts"] == [{"id": "Roll_back", "acts": [9]}]
     assert c["foreign_cites"] == [{"id": "Roll_back", "not_its_acts": ["chat:1"]}] and c["bad_ids"] == ["Roll_back"]
     assert c["approval_without_approver"] == ["Roll_back"] and c["twice"] == []
-    md = source_extract.summary_text({"guardrails": rails, "summary": source_extract.summary_of("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.")})
-    assert md.index("It happened.") < md.index("## Guardrails") < md.index("## Acts")
-    assert "- **Never:** clear the cache — “it took the site down” (Ravi; act #1)" in md
-    assert "- **Only with approval:** roll back; when “inside the window” (Mei; act #2, #9)" in md
 
 
 def test_the_forks_rest_on_acts_in_order_and_are_checked(incident, monkeypatch):
@@ -155,9 +149,6 @@ def test_the_forks_rest_on_acts_in_order_and_are_checked(incident, monkeypatch):
     assert c["unknown_acts"] == [] and c["foreign_cites"] == []
     assert c["held_without_release"] == ["hold-rollback"] and c["no_alternative"] == ["clear-cache"]
     assert c["release_on_other_kind"] == ["clear-cache"]
-    md = source_extract.summary_text({"forks": f, "summary": source_extract.summary_of("| # | x |\n|---|---|\n| 1 | a |\n\nIt happened.")})
-    assert md.index("It happened.") < md.index("## Forks") < md.index("## Acts") and "## Guardrails" not in md
-    assert "- **Held:** roll back now? — waited; reason “inside the window” (Mei; act #2)" in md
 
 
 def test_the_run_keeps_only_the_replay_with_every_step_s_checks(tmp_path, monkeypatch):

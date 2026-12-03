@@ -2,9 +2,8 @@
 
 1. Pull and link, one step: find the source's tickets opened since a date (new, updated or unchanged against the
    incidents zone); each ticked one is copied as it is into its incident's folder and its links followed: the ITSI
-   episode, the PagerDuty incident and the Slack channel. Then each is replayed (source_extract.run), and last its
-   similarity statement is written from the replay, with the vector the similarity search uses. The tickets
-   pulled are the batch, which the panel shows.
+   episode, the PagerDuty incident and the Slack channel. Then each gets its graph, its replay, and its statement
+   and vector, indexed for the similarity search (engine/incident_graph.py). The tickets pulled are the batch, which the panel shows.
 2. Incident types (not built yet).
 """
 from __future__ import annotations
@@ -25,7 +24,7 @@ from . import itsi, pagerduty, servicenow, slack
 log = logging.getLogger("lore.collection")
 INCIDENTS = "incidents/"   # one folder per incident: inputs/ (as pulled) and replay/ (what Lore made from them)
 PULL = "pull.json"         # in inputs/: each link followed from the ticket, by what, found or not, and when
-MADE = ("replay.json", "similarity.json")   # what Lore makes, kept in replay/; everything else is an input
+MADE = ("replay.json", "similarity.json", "graph.json", "replay.md")   # what Lore makes, kept in replay/; everything else is an input
 BATCH = "ingest/batch.json"   # the tickets of the last pull: what the panel shows
 SOURCES = {"servicenow": {"label": "ServiceNow", "list": servicenow.list_incidents}}
 
@@ -73,9 +72,21 @@ def key(number: str, name: str = "ticket.json") -> str:
 
 
 def _summarized(number: str) -> bool:
-    """Whether the incident's replay has its summary for people."""
-    body = lake.get(key(number, "replay.json"))
-    return bool(body) and bool(json.loads(body).get("summary"))
+    """Whether the incident's replay for people has been written."""
+    return lake.get(key(number, "replay.md")) is not None
+
+
+def _trigger(number: str) -> str | None:
+    """The short description of the incident's Trigger, from its graph; None until the graph is made."""
+    body = lake.get(key(number, "graph.json"))
+    if body is None:
+        return None
+    try:
+        nodes = json.loads(body).get("nodes") or []
+    except ValueError:
+        return None
+    t = next((n for n in nodes if n.get("type") == "Trigger"), None)
+    return (t or {}).get("short_description")
 
 
 def _pull_record(number: str) -> dict:
@@ -167,7 +178,7 @@ def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
             fp = fingerprint(rec["number"])
             later = (rec.get("sys_updated_on") or "") > (copy.get("sys_updated_on") or "")
             stale = (not _has_fingerprint(fp) or not _indexed(rec["number"])[0]
-                     or lake.get(key(rec["number"], "replay.json")) is None)   # not replayed yet
+                     or lake.get(key(rec["number"], "replay.md")) is None)   # not replayed yet
             status = "updated" if later or stale else "unchanged"
         out.append((rec, status))
     return out
@@ -214,28 +225,25 @@ def _pull(source: str, opened_from: str, numbers: list[str] | None, progress) ->
     for n, (rec, status) in enumerate(todo, start=1):
         out = dict(rec)                                    # the ticket exactly as pulled
         lake.put(key(rec["number"]), json.dumps(out) + "\n", data_date=rec["opened_at"])
-        fp = fingerprint(rec["number"])                    # kept from an earlier pull, if any
         if progress:
             progress(n, len(todo), "pulling")
         man = link(rec)
-        ok, why = index(out, fp)
-        _mark_indexed(rec["number"], ok, why)
-        if not ok:
-            unindexed.append(f"{rec['number']}: {why}")
         missing = [x["record"] for x in man["links"] if not x["found"]]
         if missing:
             unlinked.append(f"{rec['number']}: {', '.join(missing)}")
         (new if status == "new" else updated).append(rec["number"])
-    # Last in the pass: replay each pulled incident from the records just gathered (redone only if they changed).
-    from ..engine import source_extract
+    # Last in the pass: each pulled incident's graph, its replay, then its statement and vector, from the records.
+    from ..engine import incident_graph
     pulled = new + updated
     unsummarized: list[str] = []
     count = {"n": 0}
 
     def summ(number: str) -> None:
         try:
-            source_extract.run(number)
-        except Exception as e:   # never fatal: shown, and replayed on the next pull
+            ok, why = incident_graph.run(number)
+            if not ok:
+                unindexed.append(f"{number}: {why}")
+        except Exception as e:   # never fatal: shown, and made again on the next pull
             unsummarized.append(f"{number}: {type(e).__name__}: {e}"[:200])
         count["n"] += 1
         if progress:
@@ -243,13 +251,7 @@ def _pull(source: str, opened_from: str, numbers: list[str] | None, progress) ->
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(telemetry.carry(summ), pulled))
-    # Then each pulled incident joins every incident type it is close enough to (never fatal: shown).
     placed: dict = {}
-    try:
-        from ..engine import catalogue
-        placed = catalogue.place(pulled)["added"] if pulled else {}
-    except Exception as e:
-        unsummarized.append(f"placing in types: {type(e).__name__}: {e}"[:200])
     result = {"source": source, "from": opened_from, "new": new, "updated": updated, "unchanged": unchanged,
               "not_selected": skipped, "failed": failed, "unlinked": unlinked, "unindexed": unindexed,
               "unsummarized": unsummarized, "placed": placed, "pulled_at": now}
@@ -264,21 +266,17 @@ def batch() -> dict:
 
 
 def tickets() -> list[dict]:
-    """The batch's tickets with their trigger statements."""
+    """The batch's tickets, each with its Trigger from its graph."""
     rows = []
     for number in batch()["numbers"]:
         body = lake.get(key(number))
         if body is None:
             continue
         rec = json.loads(body)
-        fp = fingerprint(number)
         man = _pull_record(number)
-        indexed, index_error = _indexed(number)
         rows.append({"number": number, **{k: rec.get(k) for k in ("opened_at", "short_description", "cmdb_ci",
                                                                   "priority", "state")},
-                     "statement": (fp.get("statement") or {}).get("text"), "key": key(number),
-                     "folder": folder(number),
-                     "indexed": indexed, "index_error": index_error,
+                     "trigger": _trigger(number), "key": key(number), "folder": folder(number),
                      "summarized": _summarized(number),
                      "holds": ["ticket"] + [x["record"] for x in man["links"] if x.get("found")],
                      "missing": [x["record"] for x in man["links"] if not x.get("found")]})

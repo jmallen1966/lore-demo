@@ -23,7 +23,6 @@ from datetime import datetime, timezone
 from ..storage import lake
 from . import incident_types, source_extract
 
-MERGED = "replays.json"
 
 
 def address(number: str, act: int) -> str:
@@ -118,16 +117,6 @@ def merge(numbers: list[str]) -> dict:
         "signals": pooled("signals"), "identifiers": pooled("identifiers"), "envelope": pooled("envelope"),
         "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     out["names_left"] = names_left(out, every_name)
-    return out
-
-
-def merge_type(gid: str) -> dict:
-    """The saved type's selected incidents' replays merged, kept in the type's folder."""
-    group = incident_types.saved(gid)
-    if group is None:
-        raise ValueError(f"no saved group {gid}")
-    out = {"group": gid, **merge(group["selected"])}
-    lake.put(incident_types.key(gid, MERGED), json.dumps(out, indent=1) + "\n")
     return out
 
 

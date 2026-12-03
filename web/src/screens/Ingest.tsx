@@ -1,18 +1,18 @@
 import { Fragment, useEffect, useState } from "react";
 import { get, post } from "../api";
-import { ErrorNote, Started, useData } from "../components";
+import { ErrorNote, useData } from "../components";
 import { STEPS } from "./HowItWorks";
 import { Readable } from "./Md";
 
-// The ingest panel (DESIGN.md, "Ingest"): find tickets, pull and fingerprint the selected ones in one step, and the
-// batch just pulled with its trigger statements.
+// The ingest panel (DESIGN.md, "Ingest"): find tickets, pull the selected ones and make each one's graph and replay in
+// one step, and the batch just pulled with each incident's Trigger.
 
 type Source = { id: string; label: string; from: string; to: string; tickets: number };
 type Ticket = { number: string; opened_at?: string; short_description?: string; cmdb_ci?: string; priority?: string;
-  state?: string; statement?: string | null; key: string; folder: string; holds: string[]; missing: string[]; summarized?: boolean };
+  state?: string; trigger?: string | null; key: string; folder: string; holds: string[]; missing: string[]; summarized?: boolean };
 type Stage = { id: string; label: string; built: boolean };
 type PullResult = { from: string; new: string[]; updated: string[]; unchanged: string[]; not_selected: string[];
-  failed: string[]; unlinked: string[]; unindexed: string[]; unsummarized?: string[] };
+  unlinked: string[]; unindexed: string[]; unsummarized?: string[] };
 type Job = { running: boolean; stage?: string | null; done: number; total: number; error: string | null; result: PullResult | null };
 type Data = { sources: Source[]; batch: { pulled_at: string | null; from: string | null; numbers: string[] };
   tickets: Ticket[]; stages: Stage[]; job: Job };
@@ -29,12 +29,12 @@ export default function IngestScreen() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [owned, setOwned] = useState<{ number: string; opened_at: string; short_description: string }[] | null>(null);
   const [doomed, setDoomed] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState<{ number: string; text: string | null } | null>(null);   // the summary shown in place
+  const [open, setOpen] = useState<{ number: string; text: string | null } | null>(null);   // the replay shown in place
   const read = async (n: string) => {
     if (open?.number === n) { setOpen(null); return; }
     setOpen({ number: n, text: null });
     try {
-      const r = await get<{ summary: string }>(`/api/summarize/incident/${n}`);   // summary.md: narrative, then table
+      const r = await get<{ summary: string }>(`/api/summarize/incident/${n}`);   // replay.md, as written
       setOpen({ number: n, text: r.summary });
     } catch (e) { setErr(e); setOpen(null); }
   };
@@ -137,13 +137,12 @@ export default function IngestScreen() {
                   <td><span className={`fstat ${t.status}`}>{t.status}</span></td>
                 </tr>))}</tbody></table>
           </div>}
-          {job?.running && <div className="notice">{job.stage === "summarizing" ? "Summarizing" : "Pulling"}… {job.done} of {job.total}</div>}
+          {job?.running && <div className="notice">{job.stage === "replaying" ? "Replaying" : "Pulling"}… {job.done} of {job.total}</div>}
           {res && !job?.running && <div className="notice">Pulled {res.new.length + res.updated.length}: {res.new.length} new,
             {" "}{res.updated.length} updated. Not selected {res.not_selected.length}; unchanged {res.unchanged.length}.
-            {res.failed.length > 0 && <> No fingerprint for {res.failed.length} (retried on the next pull): {res.failed.join("; ")}</>}
             {res.unlinked.length > 0 && <> Links not followed: {res.unlinked.join("; ")}</>}
-            {res.unindexed.length > 0 && <> Not in the graph index yet (caught up on the next pull): {res.unindexed.join("; ")}</>}
-            {(res.unsummarized?.length ?? 0) > 0 && <> Not summarized (retried on the next pull): {res.unsummarized!.join("; ")}</>}</div>}
+            {res.unindexed.length > 0 && <> Not in the search index yet (retried on the next pull): {res.unindexed.join("; ")}</>}
+            {(res.unsummarized?.length ?? 0) > 0 && <> No graph or replay (retried on the next pull): {res.unsummarized!.join("; ")}</>}</div>}
           {job?.error && <div className="notice error">{job.error}</div>}
         </div>
       </div>
@@ -158,7 +157,7 @@ export default function IngestScreen() {
           {" "}(opened since {d.data.batch.from}) · everything ingested is in the{" "}
           <a href="#/lake?prefix=incidents%2F">Machine Data Lake</a></div>}
         <table className="small">
-          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Statement</th><th>Summary</th></tr></thead>
+          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Trigger</th><th>Replay</th></tr></thead>
           <tbody>{tickets.map((t) => (
             <Fragment key={t.number}><tr>
               <td><a href={`#/lake?prefix=${encodeURIComponent(t.folder)}&key=${encodeURIComponent(t.key)}`}
@@ -167,10 +166,10 @@ export default function IngestScreen() {
               <td>{t.short_description}</td><td><code>{t.cmdb_ci}</code></td><td>{t.priority}</td><td>{t.state}</td>
               <td className="holds">{t.holds.map((h) => <span key={h} className="zone in">{LABEL[h] || h}</span>)}
                 {t.missing.map((h) => <span key={h} className="zone miss" title="link could not be followed">{LABEL[h] || h}</span>)}</td>
-              <td className="stmt">{t.statement ? <Started inc={t} /> : <span className="muted">after the replay</span>}</td>
+              <td className="stmt">{t.trigger || <span className="muted">no graph yet</span>}</td>
               <td>{t.summarized
                 ? <button className="btn small" onClick={() => read(t.number)}>{open?.number === t.number ? "Hide" : "Read"}</button>
-                : <span className="warn">not summarized</span>}</td>
+                : <span className="warn">no replay</span>}</td>
             </tr>
             {open?.number === t.number && <tr><td colSpan={9}>
               {open.text === null ? <span className="muted">Loading…</span> : <Readable text={open.text} />}</td></tr>}

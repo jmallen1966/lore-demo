@@ -387,47 +387,6 @@ def check_render(text: str, timeline: list[dict]) -> dict:
             "foreign_cites": foreign, "absence_words": absence, "narrative_words": len(after.split())}
 
 
-def _plain(v) -> str | None:
-    return v if isinstance(v, str) and v.strip() else None
-
-
-def guardrails_text(items: list[dict] | None) -> str:
-    """The incident's guardrails as people read them, by code from guardrails.json: one line each."""
-    lines = []
-    for g in items or []:
-        acts = ", ".join(f"#{n}" for n in g.get("acts") or [])
-        if g.get("kind") == "approval":
-            line = f"- **Only with approval:** {g.get('action')}"
-            if _plain(g.get("approver")):
-                line += f", approved by {g['approver']}"
-            if _plain(g.get("condition")):
-                line += f"; when “{g['condition']}”"
-        else:
-            line = f"- **Never:** {g.get('action')}"
-        if _plain(g.get("reason")):
-            line += f" — “{g['reason']}”"
-        lines.append(f"{line} ({g.get('stated_by')}; act {acts})")
-    return "\n".join(lines)
-
-
-FORK_WORD = {"ruled_out": "Ruled out", "declined": "Declined", "held": "Held", "chosen": "Chosen"}
-
-
-def forks_text(items: list[dict] | None) -> str:
-    """The incident's forks as people read them, by code from forks.json: one line each, in the order reached."""
-    lines = []
-    for f in items or []:
-        acts = ", ".join(f"#{n}" for n in f.get("acts") or [])
-        line = f"- **{FORK_WORD.get(f.get('kind'), f.get('kind'))}:** {f.get('decision')} — {f.get('taken')}"
-        if f.get("set_aside") and f.get("kind") in ("declined", "chosen"):
-            line += f"; set aside: {'; '.join(f['set_aside'])}"
-        for label, k in (("showed", "showed"), ("reason", "reason"), ("released by", "released_by")):
-            if _plain(f.get(k)):
-                line += f"; {label} “{f[k]}”"
-        lines.append(f"{line} ({f.get('decided_by')}; act {acts})")
-    return "\n".join(lines)
-
-
 def summary_of(text: str) -> dict:
     """The render's reply as the replay keeps it: the narrative, and the table's rows by column, each cell as the
     model wrote it. Code only, no judgement."""
@@ -439,26 +398,10 @@ def summary_of(text: str) -> dict:
             "rows": [{c: (r[i] if i < len(r) else "") for i, c in enumerate(columns)} for r in body]}
 
 
-def summary_text(rep: dict) -> str | None:
-    """The replay as people read it, laid out by code from replay.json: the narrative on top, then the incident's
-    guardrails and its forks, then the table of acts. None while the replay has no summary."""
-    sm = rep.get("summary")
-    if not sm:
-        return None
-    cols = sm.get("columns") or []
-    table = "\n".join(["| " + " | ".join(cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
-                      + ["| " + " | ".join(r.get(c, "") for c in cols) + " |" for r in sm.get("rows") or []]) if cols else ""
-    narrative = (sm.get("narrative") or "").strip()
-    rails, paths = guardrails_text(rep.get("guardrails")), forks_text(rep.get("forks"))
-    parts = [narrative, f"## Guardrails\n\n{rails}" if rails else "", f"## Forks\n\n{paths}" if paths else "",
-             f"## Acts\n\n{table}" if table and (narrative or rails or paths) else table]
-    return "\n\n".join(p for p in parts if p) + "\n"
-
-
 def render(number: str, rep: dict) -> dict:
     """The replay for people (prompts/summarize/render.md): a short narrative and a plain line for each act, for
     reading and, in the expert interview, correcting; each row's number and citations point at one act and its
-    records in the replay. The reply is kept in the replay as its `summary` (summary_of); summary_text lays it out."""
+    records in the replay. The reply is kept in the replay as its `summary` (summary_of)."""
     rails = json.dumps({"guardrails": rep.get("guardrails") or [], "forks": rep.get("forks") or []}, indent=1)
     text = _render_call("THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS AND FORKS IT CARRIES:\n" + rails
                         + "\n\n" + RENDER_PROMPT.read_text())

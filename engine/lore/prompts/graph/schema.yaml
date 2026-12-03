@@ -1,0 +1,53 @@
+# Runbook graph schema.
+
+# On every node and every edge:
+#   basis: recorded | ai_suggested | human_verified
+#   recorded = a record said it, even if reworded. ai_suggested = the AI supplied it. human_verified = set by the expert only.
+# On every node:
+#   suggested: [<property names>]   what the AI supplied; empty when none
+#   a node's basis says how the node came about; suggested shows what the AI filled in
+
+nodes:
+  Trigger:
+    - short_description   # generic, e.g. "disk usage over threshold"; no per-incident values
+  Service:
+    - name
+    - type                # business | tech | infra | job | ...; the AI suggests it for now, since the records don't give one
+  Signal:                 # something you look at on a service; replaces KPI
+    - name
+    - kind                # kpi | change | state  (e.g. error rate | recent deploys | job run state or schedule)
+    - title
+    - unit
+    - thresholds          # kpi only, optional; list of {value, severity}; a Signal can have several; severity "normal" = the recovery level, used to verify
+                          # no thresholds = judged by eye (e.g. "idle", "flat")
+  Team:
+    - name                # a team, on-call rotation or incident role (e.g. "incident commander"), not an individual
+    - kind                # human | agent
+  Action:
+    - name
+    - caveats             # list of {when, reason}: notes the executor checks; when the action won't help, and why (tribal knowledge); they don't block (that is a Rule's job)
+    - outcome             # incident graph only; set on every Action:
+                          #   resolved  = this action restored service
+                          #   failed    = taken to fix it, and it didn't
+                          #   done      = taken, but not as the fix (e.g. bringing a team in, a vendor ticket, an update, calling recovery)
+                          #   set_aside = weighed and not taken
+                          # the runbook holds counts of these instead, not the outcome
+  Rule:                   # only what must still hold once an action's IF is met (e.g. an approval); the executor follows it
+    - condition           # when the rule applies, e.g. "during the nightly backup"
+    - requirement         # what must hold first, e.g. change-board approval
+    - reason
+
+edges:
+  ON:    {from: Trigger, to: Service, count: "1"}      # the affected service
+  CHECK: {from: Trigger, to: Service, count: "1..n"}   # no properties; look at the service's Signals
+  HAS:   {from: Service, to: Signal,  count: "1..n"}   # the service's Signals; a responder reads them all
+  OWNS:  {from: Team,    to: [Service, Trigger]}       # Trigger: owns the response to it (e.g. incident commander)
+  DOES:  {from: Team,    to: Action}                   # who carries the action out; bringing a team in is itself an Action
+  IF:    {from: Signal,  to: Action, properties: [condition]}   # kpi: a severity; change or state: the observed state (e.g. "recent deploy", "running")
+                                                                 # a potential fix; no do/don't; one edge per Signal and Action pair
+                                                                 # an Action with no IF is reached only through DOES (e.g. the incident commander's actions)
+  LIMITS:      {from: Rule, to: Action}
+  APPROVED_BY: {from: Rule, to: Team}                                      # when the requirement is a sign-off
+
+# Verify: the Action "Call recovery", which the incident commander DOES, when the kpi Signals of the Service
+# the Trigger is ON (Trigger -[ON]-> Service -[HAS]-> Signal) are back at their "normal" threshold.

@@ -28,14 +28,14 @@ from . import incident_types, virtual_runbook
 
 
 def _vectors(numbers: list[str] | None = None) -> dict[str, np.ndarray]:
-    """Each ingested incident's unit vector (those without one are left out)."""
+    """Each ingested incident's unit vector, from the search index in FalkorDB (those not indexed are left out)."""
     from ..collection import ingest
+    if numbers is None:
+        numbers = [r["number"] for r in ingest.ingested()]
     out = {}
-    for n in numbers if numbers is not None else [r["number"] for r in ingest.ingested()]:
-        v = (ingest.fingerprint(n).get("vector") or {}).get("values")
-        if v:
-            a = np.asarray(v, dtype=float)
-            out[n] = a / (np.linalg.norm(a) or 1.0)
+    for n, v in graph.get().vectors(numbers).items():
+        a = np.asarray(v, dtype=float)
+        out[n] = a / (np.linalg.norm(a) or 1.0)
     return out
 
 

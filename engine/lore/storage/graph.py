@@ -67,6 +67,12 @@ class FalkorGraph:
                        "RETURN node.number, score", {"k": k + 1, "v": [float(x) for x in v[0][0]]}).result_set
         return [(num, round(1 - float(dist), 6)) for num, dist in rows if num != number][:k]
 
+    def vectors(self, numbers: list[str] | None = None) -> dict[str, list[float]]:
+        """Each indexed incident's vector (those named, or all)."""
+        rows = self._q(f"MATCH (i:{LABEL}) WHERE $all OR i.number IN $ns RETURN i.number, i.vector",
+                       {"all": numbers is None, "ns": list(numbers or [])}).result_set
+        return {n: [float(x) for x in v] for n, v in rows if v}
+
     def nodes(self) -> list[dict]:
         rows = self._q(f"MATCH (i:{LABEL}) RETURN i.number, i.folder, i.opened_at, i.short_description, i.statement, "
                        "i.signature")
@@ -141,6 +147,10 @@ class MemoryGraph:
             math.sqrt(sum(a * a for a in v)) * math.sqrt(sum(b * b for b in o["vector"]))), 6))
                 for n, o in self.inc.items() if n != number]
         return sorted(sims, key=lambda x: (-x[1], x[0]))[:k]
+
+    def vectors(self, numbers: list[str] | None = None) -> dict[str, list[float]]:
+        return {n: list(o["vector"]) for n, o in self.inc.items()
+                if o.get("vector") and (numbers is None or n in numbers)}
 
     def nodes(self) -> list[dict]:
         return [{k: v for k, v in n.items() if k != "vector"} for n in self.inc.values()]
