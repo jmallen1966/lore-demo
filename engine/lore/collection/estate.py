@@ -639,11 +639,14 @@ def feeds(name: str = "payments") -> dict[str, dict[str, object]]:
     return {"cmdb": cmdb(c), "itsi": {"service": itsi(c)}, "workday": workday(c), "pagerduty": pagerduty(c)}
 
 
-def seed(name: str = "payments") -> dict:
-    """Write one pull of every estate feed into the lake: a folder per feed, named by the time of the pull."""
+def seed(name: str = "payments", only: list[str] | None = None) -> dict:
+    """Write one pull of every estate feed (or only those named) into the lake: a folder per feed, named by the time
+    of the pull."""
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     written = {}
     for feed, files in feeds(name).items():
+        if only and feed not in only:
+            continue
         folder = f"{FOLDERS[feed]}-{stamp}/"
         for fname, body in files.items():
             lake.put(f"{folder}{fname}.json", json.dumps(body, indent=1) + "\n")

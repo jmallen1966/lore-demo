@@ -39,6 +39,8 @@ SOURCES = {
     "workday": ("sources/workday/workers", "workers"),
     "pagerduty": ("sources/pagerduty/oncall", "oncall"),
 }
+FEEDS = {"servicenow_cmdb": "cmdb", "itsi": "itsi", "workday": "workday", "pagerduty": "pagerduty"}   # estate.py's names
+LABELS = {"servicenow_cmdb": "ServiceNow CMDB", "itsi": "Splunk ITSI", "workday": "Workday", "pagerduty": "PagerDuty"}
 STAMP = re.compile(r"\d{8}T\d{6}Z")
 MOVED = 0.25        # a count or fill rate that moves by more than this since the last load is reported
 SHOWN = 10          # names listed per finding; the count is always given
@@ -97,6 +99,28 @@ def save_adapter(source: str, text: str, stamp: str | None = None) -> str:
     name = f"adapter-{stamp or now()}.yaml"
     lake.put(f"adapters/{source}/{name}", text)
     return name
+
+
+def decide(source: str, adapter: str, decision: str) -> str:
+    """A person's decision on an adapter version (approved | rejected), kept beside it as its own file, named by time."""
+    if decision not in ("approved", "rejected"):
+        raise ValueError("decision must be approved or rejected")
+    if adapter not in adapter_versions(source):
+        raise ValueError(f"{source} has no adapter {adapter}")
+    stamp = now()
+    lake.put(f"adapters/{source}/decision-{stamp}.json", json.dumps({"adapter": adapter, "decision": decision,
+                                                                        "when": stamp}))
+    return stamp
+
+
+def decisions(source: str) -> dict[str, str]:
+    """Each adapter version's decision, the latest winning; a version not in it is still proposed."""
+    out = {}
+    folder = f"adapters/{source}/"
+    for k in sorted(k for k in lake.keys(folder) if k[len(folder):].startswith("decision-")):
+        d = json.loads(lake.get(k))
+        out[d["adapter"]] = d["decision"]
+    return out
 
 
 def loads(source: str) -> list[str]:
