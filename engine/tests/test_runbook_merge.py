@@ -7,7 +7,7 @@ import pytest
 from lore import config
 from lore.collection import ingest, itsi, pagerduty, servicenow, slack
 from lore.engine import gateway, runbook_merge
-from lore.storage import graph, lake, runbook_graph, set_store
+from lore.storage import embed, graph, lake, runbook_graph, set_store
 from lore.storage.local import LocalStore
 from tests.test_ingest import _stub
 
@@ -68,6 +68,8 @@ def test_the_first_incident_starts_a_runbook_with_its_tallies(lore):
     g = runbook_merge._graph("INC0010001")
     assert g["merged"]["runbook"] == rb["id"] and g["merged"]["outcomes"] == {"fo": "resolved"}
     assert runbook_merge.queue() == [] and runbook_graph.get().books[rb["id"]]["id"] == rb["id"]   # mirrored
+    assert rb["statement"]["text"].startswith("a trigger of INC0010001 · affected: the api, the db")
+    assert rb["vector"] == [round(x, 6) for x in embed.fake(rb["statement"]["text"])]       # matched against later
     assert graph.get().inc["INC0010001"]["runbook"] == rb["id"]                         # the index knows it
     h = out["health"]
     assert h["incidents"] == 1 and h["resolved_rate"] == 1.0 and h["actions"][0]["success"] == 1.0

@@ -8,7 +8,7 @@ import json
 import threading
 
 from .. import config
-from . import graph
+from . import embed, graph
 
 NODE_TYPES = {"Trigger", "Service", "Signal", "Team", "Action", "Rule"}
 EDGE_TYPES = {"ON", "CHECK", "HAS", "OWNS", "DOES", "IF", "LIMITS", "APPROVED_BY"}
@@ -36,6 +36,12 @@ class FalkorRunbooks:
         from falkordb import FalkorDB
         db = FalkorDB(host=config.env("LORE_FALKORDB_HOST", "127.0.0.1"), port=int(config.env("LORE_FALKORDB_PORT", "6380")))
         self.g = db.select_graph(name())
+        try:   # each runbook's vector, on its Trigger, for matching incidents to runbooks
+            self.g.query(f"CREATE VECTOR INDEX FOR (n:Trigger) ON (n.vector) "
+                         f"OPTIONS {{dimension:{embed.DIMENSION}, similarityFunction:'cosine'}}")
+        except Exception as e:
+            if "already" not in str(e).lower():
+                raise
 
     def write(self, rb: dict) -> None:
         rid = rb["id"]
@@ -51,6 +57,9 @@ class FalkorRunbooks:
             props = _flat({k: v for k, v in e.items() if k not in ("type", "from", "to")})
             self.g.query(f"MATCH (a {{runbook:$rb, id:$f}}), (b {{runbook:$rb, id:$t}}) CREATE (a)-[r:{e['type']}]->(b) SET r = $p",
                          {"rb": rid, "f": e["from"], "t": e["to"], "p": props})
+        if rb.get("vector"):
+            self.g.query("MATCH (n:Trigger {runbook:$rb}) SET n.statement = $t, n.vector = vecf32($v)",
+                         {"rb": rid, "t": (rb.get("statement") or {}).get("text", ""), "v": [float(x) for x in rb["vector"]]})
 
     def delete(self, rid: str) -> None:
         self.g.query("MATCH (n {runbook:$rb}) DETACH DELETE n", {"rb": rid})

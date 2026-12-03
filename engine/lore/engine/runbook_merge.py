@@ -27,7 +27,7 @@ from pathlib import Path
 
 from .. import config
 from ..collection import ingest
-from ..storage import graph, lake, runbook_graph
+from ..storage import embed, graph, lake, runbook_graph
 from . import gateway
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "merge"
@@ -75,9 +75,24 @@ def _latest_change() -> str:
     return max((r.get("updated_at") or "" for r in runbooks()), default="")
 
 
+def _restate(rb: dict) -> None:
+    """The runbook's statement, built by code from its own labels the way an incident's is (its Trigger, the services
+    affected, the conditions), and its vector: what an incident is matched against. Made again only when the text or
+    the embedding model changes, so it follows the runbook as merges add to it."""
+    from . import incident_graph
+    fields = incident_graph.statement(rb)
+    text = incident_graph.statement_text(fields)
+    stamp = gateway.stable_hash([text, embed.model_name()])[:12]
+    if (rb.get("statement") or {}).get("stamp") == stamp and rb.get("vector"):
+        return
+    rb["statement"] = {"text": text, "fields": fields, "stamp": stamp, "model": embed.model_name()}
+    rb["vector"] = [round(float(x), 6) for x in embed.embed([text])[0]]
+
+
 def save(rb: dict) -> str | None:
-    """Keep the runbook in the lake and mirror it in FalkorDB. The mirror is never fatal: the lake is the record.
-    Returns why the mirror failed, or None."""
+    """Keep the runbook in the lake, with its statement and vector, and mirror it in FalkorDB. The mirror is never
+    fatal: the lake is the record. Returns why the mirror failed, or None."""
+    _restate(rb)
     lake.put(rb_key(rb["id"]), json.dumps(rb, indent=1) + "\n")
     try:
         runbook_graph.get().write(rb)
