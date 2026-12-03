@@ -50,7 +50,7 @@ class FalkorGraph:
     def upsert(self, n: dict) -> None:
         self._q(f"MERGE (i:{LABEL} {{number:$number}}) SET i.folder=$folder, i.opened_at=$opened_at, "
                 "i.short_description=$short_description, i.statement=$statement, i.signature=$signature, "
-                "i.vector=vecf32($vector)", n)
+                "i.runbook=$runbook, i.vector=vecf32($vector)", {"runbook": "", **n})
 
     def delete(self, number: str) -> None:
         self._q(f"MATCH (i:{LABEL} {{number:$n}}) DETACH DELETE i", {"n": number})

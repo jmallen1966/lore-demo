@@ -56,6 +56,7 @@ from . import routes_summarize  # noqa: E402,F401  (summaries and the brief)
 from . import routes_runbook  # noqa: E402,F401  (the virtual runbook, from the group's brief)
 from . import routes_traces  # noqa: E402,F401  (the Traces tab: Lore's own traces)
 from . import routes_interview  # noqa: E402,F401  (the Ask the experts tab)
+from . import routes_merge  # noqa: E402,F401  (the merge queue: incidents into runbooks)
 
 
 # ------------------------------------------------------------------ the built interface

@@ -86,6 +86,11 @@ def build_graph(number: str) -> dict:
     """Step 1: the incident's graph, from its records, kept in the lake."""
     prompt = GRAPH_PROMPT.read_text().replace("<schema.yaml>", SCHEMA.read_text())
     g = _json(_call("incident-graph", graph_model(), prompt + RECORDS_MARK + records(number)))
+    old = lake.get(ingest.key(number, GRAPH))
+    old = json.loads(old) if old else {}
+    prev = old.get("merged") or old.get("previous_merge")
+    if prev:   # made again after a merge: back in the queue; the next merge takes the old one out of its runbook first
+        g["previous_merge"] = prev
     lake.put(ingest.key(number, GRAPH), json.dumps(g, indent=1) + "\n")
     return g
 

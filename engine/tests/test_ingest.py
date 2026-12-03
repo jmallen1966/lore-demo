@@ -32,8 +32,8 @@ def fake_graph(n: str) -> dict:
     edge = lambda t, a, b, **p: {"type": t, "from": a, "to": b, **p, "basis": "recorded", "sources": ["ticket.json"]}
     return {"incident": n, "nodes": [
         node("trg", "Trigger", short_description=f"a trigger of {n}"),
-        node("api", "Service", name="the api", type="tech"), node("db", "Service", name="the db", type="infra"),
-        node("job", "Service", name="the job", type="job"),
+        node("api", "Service", name="the api", service_type="tech"), node("db", "Service", name="the db", service_type="infra"),
+        node("job", "Service", name="the job", service_type="job"),
         node("lat", "Signal", name="latency", kind="kpi", title="Latency", unit="ms", thresholds=[]),
         node("run", "Signal", name="run_state", kind="state", title="Run state", unit="", thresholds=[]),
         node("fo", "Action", name="Fail over", caveats=[], outcome="resolved")],

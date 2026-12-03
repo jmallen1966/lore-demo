@@ -25,6 +25,7 @@ log = logging.getLogger("lore.collection")
 INCIDENTS = "incidents/"   # one folder per incident: inputs/ (as pulled) and replay/ (what Lore made from them)
 PULL = "pull.json"         # in inputs/: each link followed from the ticket, by what, found or not, and when
 MADE = ("replay.json", "similarity.json", "graph.json", "replay.md")   # what Lore makes, kept in replay/; everything else is an input
+MADE_KINDS = ("suggestion-", "match-", "review-")   # the merge's records, one per time made (runbook_merge.py), also in replay/
 BATCH = "ingest/batch.json"   # the tickets of the last pull: what the panel shows
 SOURCES = {"servicenow": {"label": "ServiceNow", "list": servicenow.list_incidents}}
 
@@ -68,7 +69,8 @@ def folder(number: str) -> str:
 def key(number: str, name: str = "ticket.json") -> str:
     """Where one of the incident's files is kept: what Lore made from it in replay/, everything else (the ticket,
     each linked record, pull.json) in inputs/, so a new source is one more file in inputs/."""
-    return f"{folder(number)}{'replay' if name in MADE else 'inputs'}/{name}"
+    made = name in MADE or name.startswith(MADE_KINDS)
+    return f"{folder(number)}{'replay' if made else 'inputs'}/{name}"
 
 
 def _summarized(number: str) -> bool:
@@ -87,6 +89,15 @@ def _trigger(number: str) -> str | None:
         return None
     t = next((n for n in nodes if n.get("type") == "Trigger"), None)
     return (t or {}).get("short_description")
+
+
+def _merged_into(number: str) -> str:
+    """The runbook the incident was merged into, from its graph's `merged` block; empty while it is queued."""
+    body = lake.get(key(number, "graph.json"))
+    try:
+        return ((json.loads(body) if body else {}).get("merged") or {}).get("runbook") or ""
+    except ValueError:
+        return ""
 
 
 def _pull_record(number: str) -> dict:
@@ -341,7 +352,7 @@ def index(rec: dict, fp: dict | None = None) -> tuple[bool, str | None]:
     node = {"number": rec["number"], "folder": folder(rec["number"]), "opened_at": rec.get("opened_at"),
             "short_description": rec.get("short_description"),
             "statement": (fp.get("statement") or {}).get("text", ""), "signature": "",
-            "vector": fp["vector"]["values"]}
+            "runbook": _merged_into(rec["number"]), "vector": fp["vector"]["values"]}
     try:
         graph.get().upsert(node)
         return True, None
