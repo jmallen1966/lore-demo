@@ -1,0 +1,660 @@
+"""The estate feeds: what ServiceNow's CMDB (with the CSDM tables), Splunk ITSI, Workday and PagerDuty return from
+their APIs for one company. The company is an archetype file in data/records/estate/ (the truth, plus what each feed
+gets wrong on purpose, written next to the thing it gets wrong under the feed's name). This module renders each feed in
+its API's own shape and writes it to the lake, one folder per pull, one file per API call:
+
+  sources/servicenow/cmdb/cmdb-<UTC>/<table>.json          GET /api/now/table/<table>              {"result": [...]}
+  sources/itsi/services/services-<UTC>/service.json         GET .../SA-ITOA/itoa_interface/service  [...]
+  sources/workday/workers/workers-<UTC>/<resource>.json    GET /ccx/api/staffing/v6/<tenant>/...   {"total", "data"}
+  sources/pagerduty/oncall/oncall-<UTC>/<resource>.json    GET https://api.pagerduty.com/...       {"<resource>": [...], ...}
+
+The shapes follow the vendors' own references (ServiceNow Table API docs and examples; the ITSI 5.0 REST API reference
+and schema; Workday's staffing v6 OpenAPI file; PagerDuty's OpenAPI spec). ServiceNow publishes few per-table field
+lists, so the CMDB rows use the fields its official examples show, with every field present and "" when empty, as the
+Table API returns them (sysparm_display_value=false). Ids are made from names, so an archetype renders the same feeds
+every time."""
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import yaml
+
+from .. import config
+from ..storage import lake
+
+ARCHETYPES = config.RECORDS_DIR / "estate"
+FOLDERS = {"cmdb": "sources/servicenow/cmdb/cmdb", "itsi": "sources/itsi/services/services",
+           "workday": "sources/workday/workers/workers", "pagerduty": "sources/pagerduty/oncall/oncall"}
+
+
+def load(name: str = "payments") -> dict:
+    return yaml.safe_load((ARCHETYPES / f"{name}.yaml").read_text())
+
+
+# --- small helpers -------------------------------------------------------------------------------------------------
+
+def _hex(*parts: str, n: int = 32) -> str:
+    return hashlib.md5(":".join(parts).encode()).hexdigest()[:n]
+
+
+def _pd_id(*parts: str) -> str:
+    """A PagerDuty id: P and six upper-case letters and digits."""
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    n = int(_hex("pd", *parts), 16)
+    return "P" + "".join(alphabet[(n >> (6 * i)) % 36] for i in range(6))
+
+
+def _ago(c: dict, days: int) -> datetime:
+    as_of = datetime.fromisoformat(c["company"]["as_of"].replace("Z", "+00:00"))
+    return as_of - timedelta(days=days, hours=days % 7, minutes=days * 7 % 60, seconds=days * 13 % 60)
+
+
+def _sn_time(d: datetime) -> str:
+    return d.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _feed(item: dict, feed: str) -> dict:
+    """What this feed says differently about the item (other names, gaps), if anything."""
+    return item.get(feed) or {}
+
+
+def _display(p: dict) -> str:
+    return f"{p.get('preferred') or p['first']} {p['last']}"
+
+
+def _email(c: dict, p: dict) -> str:
+    return f"{(p.get('preferred') or p['first']).lower()}.{p['last'].lower()}@{c['company']['domain']}"
+
+
+# --- ServiceNow CMDB with the CSDM tables -------------------------------------------------------------------------
+
+REL_TYPES = {   # cmdb_rel_type; the first is confirmed in ServiceNow's own example, the others are the usual base ids
+    "Depends on::Used by": "1a9cb166f1571100a92eb60da2bce5c5",
+    "Runs on::Runs": "60bc4e22c0a8010e01f074cbe6bd73c3",
+    "Contains::Contained by": "55c95bf6c0a8010e0118ec7056ebc54d",
+    "Consumes::Consumed by": "41008aa6ef32010098d5925495c0fb94",
+}
+
+CI_FIELDS = (   # cmdb_ci, from ServiceNow's cmdb_ci_linux_server and service examples
+    "asset", "asset_tag", "assigned", "assigned_to", "assignment_group", "attestation_score", "attested", "attested_by",
+    "attested_date", "attributes", "can_print", "category", "change_control", "checked_in", "checked_out", "comments",
+    "company", "correlation_id", "cost", "cost_cc", "cost_center", "delivery_date", "department", "discovery_source",
+    "dns_domain", "due", "due_in", "duplicate_of", "environment", "fault_count", "first_discovered", "fqdn",
+    "gl_account", "install_date", "install_status", "invoice_number", "ip_address", "justification", "last_discovered",
+    "lease_id", "life_cycle_stage", "life_cycle_stage_status", "location", "mac_address", "maintenance_schedule",
+    "managed_by", "managed_by_group", "manufacturer", "model_id", "model_number", "monitor", "name",
+    "operational_status", "order_date", "owned_by", "po_number", "purchase_date", "schedule", "serial_number",
+    "short_description", "skip_sync", "start_date", "subcategory", "support_group", "supported_by", "sys_class_name",
+    "sys_class_path", "sys_created_by", "sys_created_on", "sys_domain", "sys_domain_path", "sys_id", "sys_mod_count",
+    "sys_tags", "sys_updated_by", "sys_updated_on", "unverified", "used_for", "vendor", "warranty_expiration")
+SERVICE_FIELDS = (   # the service family: cmdb_ci_service_business, _technical, _auto and service_offering
+    "aliases", "bucket", "business_contact", "business_need", "business_relation_manager", "business_unit",
+    "busines_criticality", "checkout", "compatibility_dependencies", "consumer_type", "delivery_manager", "end_date",
+    "hide_from_dashboard", "last_review_date", "layer", "number", "parent", "portfolio_status", "prerequisites",
+    "price_model", "price_unit", "published_ref", "service_classification", "service_level_requirement",
+    "service_owner_delegate", "service_status", "severity", "sla", "spm_service_portfolio", "spm_taxonomy_node",
+    "stakeholders", "state", "unit_description", "user_group", "version")
+SERVER_FIELDS = (
+    "firewall_status", "os_address_width", "os_service_pack", "cpu_core_thread", "cpu_manufacturer", "cpu_name",
+    "cpu_speed", "ram", "kernel_release", "classification", "disk_space", "object_id", "os_domain", "cd_speed",
+    "floppy", "cpu_count", "os_version", "cd_rom", "form_factor", "cpu_core_count", "cpu_type", "dr_backup",
+    "hardware_substatus", "internet_facing", "hardware_status", "host_name", "default_gateway", "chassis_type",
+    "virtual", "os")
+DB_FIELDS = ("instance_name", "tcp_port", "version", "install_directory", "data_directory", "edition")
+APPL_FIELDS = ("version", "running_process", "running_process_command", "tcp_port", "install_directory",
+               "config_file", "config_directory", "edition")
+APP_FIELDS = ("number", "business_criticality", "application_type", "architecture_type", "install_type", "platform",
+              "it_application_owner", "user_base", "data_classification", "emergency_tier")
+NOT_EMPTY = {"attested": "false", "can_print": "false", "monitor": "false", "skip_sync": "false", "unverified": "false",
+             "fault_count": "0", "cost_cc": "USD", "sys_domain_path": "/", "cd_rom": "false", "floppy": "",
+             "hide_from_dashboard": "false", "consumer_type": "internal", "price_model": "per_unit",
+             "internet_facing": "false"}
+CLASS_PATH = {"cmdb_ci_service_business": "/!!/!7/!$", "cmdb_ci_service_technical": "/!!/!7/!#",
+              "service_offering": "/!!/!7/!%", "cmdb_ci_service_discovered": "/!!/!7/!(/!!",
+              "cmdb_ci_service_by_tags": "/!!/!7/!(/!#", "cmdb_ci_business_app": "/!!/!)",
+              "cmdb_ci_linux_server": "/!!/!2/!(/!!/!0", "cmdb_ci_db_postgresql_instance": "/!!/!$/!!/!0",
+              "cmdb_ci_appl": "/!!/!$", "cmdb_ci_kubernetes_cluster": "/!!/!$/!7"}
+
+
+class _SN:
+    def __init__(self, c: dict):
+        self.c = c
+        self.base = f"https://{c['company']['servicenow_instance']}.service-now.com/api/now/table/"
+        self.tables: dict[str, list] = {}
+        self.numbers: dict[str, int] = {}
+
+    def sid(self, kind: str, name: str) -> str:
+        return _hex("sn", kind, name)
+
+    def ref(self, table: str, kind: str, name: str | None) -> dict | str:
+        """A reference as the Table API returns it without display values: link and sys_id; "" when empty."""
+        if not name:
+            return ""
+        s = self.sid(kind, name)
+        return {"link": f"{self.base}{table}/{s}", "value": s}
+
+    def number(self, prefix: str) -> str:
+        self.numbers[prefix] = self.numbers.get(prefix, 1000) + 1 + len(self.numbers) % 3
+        return f"{prefix}{self.numbers[prefix]:07d}"
+
+    def stamps(self, days: int, by: str = "admin") -> dict:
+        return {"sys_created_on": _sn_time(_ago(self.c, days)), "sys_created_by": by,
+                "sys_updated_on": _sn_time(_ago(self.c, max(1, days // 9))),
+                "sys_updated_by": "discovery.svc" if by == "discovery.svc" else "admin",
+                "sys_mod_count": str(2 + days % 23), "sys_tags": ""}
+
+    def add(self, table: str, row: dict) -> dict:
+        self.tables.setdefault(table, []).append(row)
+        return row
+
+    def ci(self, table: str, cls: str, kind: str, name: str, days: int, fields: tuple, **values) -> dict:
+        """A CI as the Table API returns it: every field present, "" when empty."""
+        discovered = values.get("discovery_source") == "ServiceNow"
+        row = {f: NOT_EMPTY.get(f, "") for f in CI_FIELDS + fields}
+        row.update(self.stamps(days, "discovery.svc" if discovered else "admin"))
+        row.update(sys_id=self.sid(kind, name), name=name, sys_class_name=cls, sys_class_path=CLASS_PATH.get(cls, "/!!"),
+                   sys_domain={"link": f"{self.base}sys_user_group/global", "value": "global"},
+                   operational_status="1", install_status="1", used_for="Production",
+                   company=self.ref("core_company", "company", self.c["company"]["name"]))
+        if discovered:
+            row.update(first_discovered=_sn_time(_ago(self.c, days)), last_discovered=_sn_time(_ago(self.c, 1)))
+        row.update(values)
+        return self.add(table, row)
+
+
+def cmdb(c: dict) -> dict[str, dict]:
+    sn = _SN(c)
+    teams = {t["key"]: t for t in c["teams"]}
+    group = lambda key: teams[key]["cmdb"] if key and teams.get(key, {}).get("cmdb") else None   # noqa: E731
+    user = lambda key: sn.ref("sys_user", "user", key)                                         # noqa: E731
+    grp = lambda name: sn.ref("sys_user_group", "group", name)                                  # noqa: E731
+
+    def owners(team: str | None, owner: str | None, f: dict | None = None) -> dict:
+        f = f or {}
+        g = group(team)
+        return {"owned_by": "" if "owned_by" in f else user(owner), "managed_by": user(owner) if owner else "",
+                "managed_by_group": grp(g), "assignment_group": grp(g),
+                "support_group": "" if "support_group" in f else grp(g)}
+
+    # people and groups
+    for i, p in enumerate(c["people"]):
+        mgr = teams[p["team"]].get("manager")
+        sn.add("sys_user", {
+            "sys_id": sn.sid("user", p["key"]), "user_name": _email(c, p).split("@")[0],
+            "first_name": p["first"], "last_name": p["last"], "name": f"{p['first']} {p['last']}",   # legal name, from HR
+            "email": _email(c, p), "title": p["title"],
+            "department": sn.ref("cmn_department", "department", teams[p["team"]].get("workday")),
+            "manager": user(mgr) if mgr and mgr != p["key"] else "",
+            "location": sn.ref("cmn_location", "location", p["location"]),
+            "company": sn.ref("core_company", "company", c["company"]["name"]), "phone": "",
+            "mobile_phone": f"+1 212 555 {1000 + i * 37:04d}", "employee_number": str(100200 + i * 7),
+            "active": "false" if p.get("left") else "true", "locked_out": "false",
+            "time_zone": p.get("time_zone", c["company"]["time_zone"]), "vip": "false", "source": "",
+            "last_login_time": _sn_time(_ago(c, 80 if p.get("left") else 1 + i % 5)), **sn.stamps(400 + i * 23)})
+    for i, t in enumerate(c["teams"]):
+        if not t.get("cmdb"):
+            continue
+        sn.add("sys_user_group", {
+            "sys_id": sn.sid("group", t["cmdb"]), "name": t["cmdb"], "description": "",
+            "manager": user(t.get("manager")), "email": f"{t['key']}@{c['company']['domain']}", "parent": "",
+            "type": "", "active": "true", "cost_center": "", "default_assignee": "", "exclude_manager": "false",
+            "include_members": "false", "roles": "", "source": "", **sn.stamps(900 + i * 31)})
+        for p in c["people"]:
+            if p["team"] == t["key"] and not p.get("left"):
+                sn.add("sys_user_grmember", {"sys_id": sn.sid("grmember", f"{p['key']}@{t['key']}"),
+                                             "user": user(p["key"]), "group": grp(t["cmdb"]), **sn.stamps(300)})
+
+    # CSDM: business units, business services, offerings and their commitments
+    for i, lob in enumerate(c["lines_of_business"]):
+        sn.add("business_unit", {"sys_id": sn.sid("business_unit", lob["name"]), "name": lob["name"], "description": "",
+                                 "company": sn.ref("core_company", "company", c["company"]["name"]), "parent": "",
+                                 "bu_head": user(lob["head"]), **sn.stamps(1500 + i * 40)})
+    for i, b in enumerate(c["business_services"]):
+        sn.ci("cmdb_ci_service_business", "cmdb_ci_service_business", "business_service", b["name"], 1200 + i * 30,
+              SERVICE_FIELDS, number=sn.number("SNSVC"), busines_criticality=b["criticality"],
+              service_classification="Business Service", portfolio_status="live", service_status="operational",
+              business_unit=sn.ref("business_unit", "business_unit", b["line_of_business"]),
+              discovery_source="Manual Entry", **owners(b["team"], b["owner"]))
+        for j, o in enumerate(b["offerings"]):
+            sn.ci("service_offering", "service_offering", "offering", o["name"], 1100 + j * 12, SERVICE_FIELDS,
+                  number=sn.number("BSN"), parent=sn.ref("cmdb_ci_service_business", "business_service", b["name"]),
+                  busines_criticality=b["criticality"], service_classification="Business Service",
+                  portfolio_status="live", service_status="operational", discovery_source="Manual Entry",
+                  **owners(b["team"], b["owner"]))
+            for cm in o.get("commitments", []):
+                sn.add("service_commitment", {"sys_id": sn.sid("commitment", cm["name"]), "name": cm["name"],
+                                              "type": cm["type"].title(), "sla_percent": str(cm["target"]),
+                                              "description": "", "active": "true", **sn.stamps(1000)})
+                sn.add("service_offering_commitment", {
+                    "sys_id": sn.sid("offering_commitment", f"{o['name']}/{cm['name']}"),
+                    "service_offering": sn.ref("service_offering", "offering", o["name"]),
+                    "service_commitment": sn.ref("service_commitment", "commitment", cm["name"]),
+                    "cmdb_ci": "", **sn.stamps(1000)})
+
+    # application services (service instances), business applications, technical services
+    where: dict[str, tuple] = {}
+    for i, s in enumerate(c["services"]):
+        f = _feed(s, "cmdb")
+        name = f.get("name", s["name"])
+        cls = "cmdb_ci_service_by_tags" if s.get("kind") == "job" else "cmdb_ci_service_discovered"
+        where[s["name"]] = ("cmdb_ci_service_auto", "app_service", name)
+        crit = f["criticality"] if f.get("criticality") else ("" if "criticality" in f else "2 - somewhat critical")
+        row = sn.ci("cmdb_ci_service_auto", cls, "app_service", name, 700 + i * 19, SERVICE_FIELDS + ("view_service",),
+                    number=sn.number("SNSVC"), busines_criticality=crit, service_classification="Application Service",
+                    short_description=s["description"], portfolio_status="live", service_status="operational",
+                    discovery_source="ServiceNow" if s.get("kind") != "job" else "Manual Entry",
+                    **owners(s["team"], s.get("owner"), f))
+        if cls == "cmdb_ci_service_discovered":
+            row["view_service"] = _hex("view", name)
+    for i, a in enumerate(c["business_applications"]):
+        sn.ci("cmdb_ci_business_app", "cmdb_ci_business_app", "business_app", a["name"], 1300 + i * 25, APP_FIELDS,
+              number=sn.number("APM"), business_criticality="1 - most critical", application_type="Custom",
+              architecture_type="Web based", install_type="Cloud", platform="Kubernetes", user_base="External",
+              data_classification="Confidential", it_application_owner=user(a["owner"]), owned_by=user(a["owner"]),
+              discovery_source="Manual Entry")
+    for i, t in enumerate(c["technical_services"]):
+        sn.ci("cmdb_ci_service_technical", "cmdb_ci_service_technical", "tech_service", t["name"], 1100 + i * 15,
+              SERVICE_FIELDS, number=sn.number("SNSVC"), service_classification="Technical Service",
+              busines_criticality="2 - somewhat critical", portfolio_status="live", service_status="operational",
+              discovery_source="Manual Entry", **owners(t["team"], t["owner"]))
+
+    # platforms and hosts
+    hosts = {h["name"]: h for h in c["hosts"]}
+    for i, p in enumerate(c["platforms"]):
+        f = _feed(p, "cmdb")
+        common = dict(short_description=p["description"], discovery_source=f.get("discovery_source", "ServiceNow"),
+                      **owners(p["team"], p["owner"]))
+        if p["product"] == "postgresql":
+            table, fields = "cmdb_ci_db_postgresql_instance", DB_FIELDS
+            spec = dict(instance_name=p["name"].replace("-", "_"), tcp_port=str(p["port"]), version=p["version"],
+                        install_directory="/usr/pgsql-" + p["version"].split(".")[0],
+                        data_directory=f"/var/lib/pgsql/{p['version'].split('.')[0]}/data", edition="Community")
+        elif p["product"] == "kubernetes":
+            table, fields = "cmdb_ci_kubernetes_cluster", ("version",)
+            spec = dict(version=p["version"])
+        else:
+            table, fields = "cmdb_ci_appl", APPL_FIELDS
+            spec = dict(version=p["version"], running_process_command=p["product"]
+                        + ("-server" if p["product"] == "redis" else ".Kafka"), tcp_port="6379" if p["product"] == "redis"
+                        else "9092", install_directory=f"/opt/{p['product']}", category="Middleware")
+        where[p["name"]] = (table, "platform", p["name"])
+        sn.ci(table, table, "platform", p["name"], 800 + i * 21, fields, **spec, **common)
+        dup = f.get("duplicate")
+        if dup:   # Discovery found it again and made its own, half-filled record
+            h = hosts[p["runs_on"][0]]
+            sn.ci(table, table, "platform", dup["name"], 45, fields, discovery_source=dup["discovery_source"],
+                  instance_name=p["name"].split("-")[0], tcp_port=str(p["port"]), version=p["version"],
+                  ip_address=h["ip"], install_directory="/usr/pgsql-" + p["version"].split(".")[0])
+            where[dup["name"]] = (table, "platform", dup["name"])
+    for i, h in enumerate(c["hosts"]):
+        retired = h.get("retired")
+        os_name, os_ver = h["os"].rsplit(" ", 1)
+        sn.ci("cmdb_ci_linux_server", "cmdb_ci_linux_server", "host", h["name"], 900 + i * 13, SERVER_FIELDS,
+              os=os_name, os_version=os_ver, ip_address=h["ip"], host_name=h["name"],
+              fqdn=h.get("fqdn", f"{h['name']}.prod.{c['company']['domain']}"), dns_domain=f"prod.{c['company']['domain']}",
+              cpu_count=str(h["cpus"]), cpu_core_count=str(h["cpus"]), ram=str(h["ram_mb"]), cpu_type="Intel",
+              cpu_manufacturer="GenuineIntel", virtual="true", classification="Production", firewall_status="Intranet",
+              hardware_status="retired" if retired else "installed", subcategory="Computer",
+              location=sn.ref("cmn_location", "location", h["location"]), discovery_source="ServiceNow",
+              install_status="7" if retired else "1", operational_status="6" if retired else "1",
+              serial_number=f"ec2{_hex('serial', h['name'], n=17)}",
+              object_id=f"i-0{_hex('instance', h['name'], n=16)}", category="Hardware")
+        where[h["name"]] = ("cmdb_ci_linux_server", "host", h["name"])
+
+    # relationships
+    def rel(parent: tuple, child: tuple, kind: str) -> None:
+        pt, pk, pn = parent
+        ct, ck, cn = child
+        sn.add("cmdb_rel_ci", {"sys_id": sn.sid("rel", f"{pk}:{pn}>{ck}:{cn}:{kind}"),
+                               "parent": sn.ref(pt, pk, pn), "child": sn.ref(ct, ck, cn),
+                               "type": {"link": f"{sn.base}cmdb_rel_type/{REL_TYPES[kind]}", "value": REL_TYPES[kind]},
+                               "connection_strength": "always", "percent_outage": "", "port": "",
+                               **sn.stamps(500 - len(sn.tables.get("cmdb_rel_ci", [])) % 300)})
+    for b in c["business_services"]:
+        for o in b["offerings"]:
+            rel(("cmdb_ci_service_business", "business_service", b["name"]), ("service_offering", "offering", o["name"]),
+                "Contains::Contained by")
+            for d in o["depends_on"]:
+                rel(("service_offering", "offering", o["name"]), where[d], "Depends on::Used by")
+    for s in c["services"]:
+        for d in s["depends_on"]:
+            rel(where[s["name"]], where[d], "Depends on::Used by")
+        for h in s["runs_on"]:
+            rel(where[s["name"]], where[h], "Runs on::Runs")
+    for p in c["platforms"]:
+        f = _feed(p, "cmdb")
+        for h in f.get("runs_on", p["runs_on"]):
+            rel(where[p["name"]], where[h], "Runs on::Runs")
+        if f.get("duplicate"):
+            rel(where[f["duplicate"]["name"]], where[p["runs_on"][0]], "Runs on::Runs")
+    for t in c["technical_services"]:
+        for d in t["serves"]:
+            rel(("cmdb_ci_service_technical", "tech_service", t["name"]), where[d], "Contains::Contained by")
+    for a in c["business_applications"]:
+        for d in a["serves"]:
+            rel(where[d], ("cmdb_ci_business_app", "business_app", a["name"]), "Consumes::Consumed by")
+    sn.tables["cmdb_rel_type"] = [{"sys_id": v, "name": k, "parent_descriptor": k.split("::")[0],
+                                   "child_descriptor": k.split("::")[1], **sn.stamps(3000, "glide.maint")}
+                                  for k, v in REL_TYPES.items()]
+    return {t: {"result": rows} for t, rows in sn.tables.items()}
+
+
+# --- Splunk ITSI ---------------------------------------------------------------------------------------------------
+
+SEVERITY = {"info": (1, "#AED3E5", "#E3F0F6"), "normal": (2, "#99D18B", "#DCEFD7"), "low": (3, "#FFE98C", "#FFF4C5"),
+            "medium": (4, "#FCB64E", "#FEE6C1"), "high": (5, "#F26A35", "#FBCBB9"), "critical": (6, "#B50101", "#E5A6A6")}
+
+
+def _level(label: str, value: float) -> dict:
+    v, colour, light = SEVERITY[label]
+    return {"severityLabel": label, "severityValue": v, "thresholdValue": value, "severityColor": colour,
+            "severityColorLight": light, "dynamicParam": 0}
+
+
+def _thresholds(k: dict) -> dict:
+    """ITSI threshold levels climb from the base severity; each applies from its value upwards. Higher is worse ("up"):
+    base normal, then high, then critical. Lower is worse ("down"): base critical, then high, then normal. A KPI with
+    no levels set keeps the base and no levels."""
+    if k.get("direction") == "down":
+        levels = ([_level("high", k["critical"])] if "high" in k else []) + [_level("normal", k.get("high", k["critical"]))]
+        base = "critical"
+    else:
+        levels = [_level(x, k[x]) for x in ("high", "critical") if x in k]
+        base = "normal"
+    top = max([x["thresholdValue"] for x in levels] or [100])
+    top = 100 if k.get("unit") == "%" else (1 if top < 1 else top * 1.5)
+    v, colour, light = SEVERITY[base]
+    return {"baseSeverityLabel": base, "baseSeverityValue": v, "baseSeverityColor": colour,
+            "baseSeverityColorLight": light, "metricField": k["field"], "gaugeMin": 0, "gaugeMax": top,
+            "renderBoundaryMin": 0, "renderBoundaryMax": top, "isMinStatic": True, "isMaxStatic": False, "search": "",
+            "thresholdLevels": levels}
+
+
+def itsi(c: dict) -> list[dict]:
+    teams = {t["key"]: t for t in c["teams"]}
+    by_name = {x["name"]: x for x in c["services"] + c["platforms"]}
+    t = lambda d: _ago(c, d).strftime("%Y-%m-%d %H:%M:%S.%f")   # noqa: E731
+    out = []
+    for i, s in enumerate(c["itsi"]["services"]):
+        thing = by_name.get(s["for"], {})
+        if _feed(thing, "itsi").get("skip"):
+            continue
+        title = s.get("title") or _feed(thing, "itsi").get("title") or s["for"]
+        key = str(uuid.uuid5(uuid.NAMESPACE_URL, "itsi:service:" + s["for"]))
+        kpis = [{"_key": f"SHKPI-{key}", "title": "ServiceHealthScore", "type": "service_health", "service_id": key,
+                 "unit": "", "urgency": "11", "search_type": "service_health", "threshold_field": "aggregate",
+                 "aggregate_statop": "avg", "entity_statop": "avg", "alert_on": "aggregate", "alert_period": "1",
+                 "search_alert_earliest": "15", "alert_lag": "30", "enabled": 1,
+                 "aggregate_thresholds": _thresholds({"field": "aggregate", "direction": "down", "high": 60, "critical": 40}),
+                 "entity_thresholds": {**_thresholds({"field": "aggregate"}), "thresholdLevels": []},
+                 "time_variate_thresholds": False}]
+        for k in s["kpis"]:
+            th = _thresholds(k)
+            kpis.append({
+                "_key": _hex("itsi", "kpi", s["for"], k["title"], n=24), "title": k["title"], "description": "",
+                "type": "kpi_primary", "service_id": key, "search_type": "adhoc",
+                "base_search": f"| mstats avg({k['field']}) AS {k['field']} WHERE index=kestrel_metrics "
+                               f"AND service=\"{s['for']}\" BY host span=1m",
+                "kpi_base_search": "", "threshold_field": k["field"], "entity_statop": "avg", "aggregate_statop": "avg",
+                "unit": k.get("unit", ""), "urgency": "8", "alert_on": "aggregate", "alert_period": "1",
+                "search_alert_earliest": "5", "alert_lag": "30", "cron_schedule": "* * * * *",
+                "is_entity_breakdown": False, "is_service_entity_filter": True, "entity_id_fields": "host",
+                "entity_breakdown_id_field": "host", "entity_alias_filtering_fields": None,
+                "datamodel": {"object": "", "datamodel": "", "field": "", "owner_field": ""}, "datamodel_filter": [],
+                "tz_offset": None, "enabled": 1, "target": "", "gap_severity": "unknown", "gap_severity_value": "-1",
+                "gap_severity_color": "#CCCCCC", "gap_severity_color_light": "#EEEEEE",
+                "backfill_enabled": False, "backfill_earliest_time": "-7d",
+                "adaptive_thresholds_is_enabled": False, "adaptive_thresholding_training_window": "-7d",
+                "anomaly_detection_is_enabled": False, "cohesive_anomaly_detection_is_enabled": False,
+                "anomaly_detection_alerting_enabled": False, "anomaly_detection_training_window": "-7d",
+                "aggregate_outlier_detection_enabled": False,
+                "aggregate_thresholds": th, "entity_thresholds": {**th, "thresholdLevels": []},
+                "time_variate_thresholds": False,
+                "time_variate_thresholds_specification": {"policies": {"default_policy": {
+                    "title": "Default", "policy_type": "static", "aggregate_thresholds": th,
+                    "entity_thresholds": {**th, "thresholdLevels": []}, "time_blocks": []}}},
+            })
+        out.append({
+            "_key": key, "object_type": "service", "title": title, "description": thing.get("description", ""),
+            "enabled": 1, "sec_grp": "default_itsi_security_group", "base_service_template_id": "",
+            "service_tags": {"tags": [teams[thing["team"]]["cmdb"]] if thing.get("team") else [], "template_tags": []},
+            "entity_rules": [{"rule_condition": "AND", "rule_items": [
+                {"field": "service", "rule_type": "matches", "value": s["for"], "field_type": "info"}]}],
+            "services_depends_on": [], "services_depending_on_me": [], "kpis": kpis,
+            "create_by": "admin", "create_source": "manual", "create_time": t(400 + i * 30),
+            "mod_source": "manual", "mod_time": t(3 + i * 5), "_owner": "nobody", "_user": "nobody", "_version": "5.0.0",
+        })
+    return out
+
+
+# --- Workday (staffing v6) -----------------------------------------------------------------------------------------
+
+def workday(c: dict) -> dict[str, dict]:
+    tenant = c["company"]["workday_tenant"]
+    base = f"https://wd5-services1.myworkday.com/ccx/api/staffing/v6/{tenant}"
+    people = {p["key"]: p for p in c["people"]}
+    teams = {t["key"]: t for t in c["teams"]}
+    wid = lambda *parts: _hex("wd", *parts)   # noqa: E731
+
+    def org(key: str) -> dict:
+        t = teams[key]
+        m = people.get(t.get("manager"))
+        return {"id": wid("org", key), "descriptor": f"{t['workday']} ({_display(m)})" if m else t["workday"],
+                "Organization_Reference_ID": "SUP-" + "-".join(w[:4].upper() for w in t["workday"].split()[:3])}
+
+    def worker(p: dict, n: int, dup: dict | None = None) -> dict:
+        d = dup or {}
+        title = d.get("title", p["title"])
+        loc = p["location"]
+        country = {"New York": ("United States of America", "USA"), "Austin": ("United States of America", "USA"),
+                   "Toronto": ("Canada", "CAN"), "Berlin": ("Germany", "DEU"), "Lisbon": ("Portugal", "PRT"),
+                   "London": ("United Kingdom", "GBR"), "Bengaluru": ("India", "IND")}[loc]
+        tag = "dup" if dup else ""
+        return {
+            "id": wid("worker", p["key"], tag), "descriptor": _display(p),
+            "workerId": (f"C{30100 + n * 3}" if dup else str(21000 + n * 13)), "prehireId": "",
+            "workerType": {"id": wid("type", d.get("worker_type", "Employee")),
+                           "descriptor": d.get("worker_type", "Employee"),
+                           "href": f"{base}/values/workerType/{wid('type', d.get('worker_type', 'Employee'))}"},
+            "person": {"id": wid("person", p["key"], tag),
+                       "email": _email(c, p) if not dup else f"{p['first'].lower()}.{p['last'].lower()}.ext@{c['company']['domain']}",
+                       "phone": f"+1 (212) 555-{1000 + n * 37:04d}"},
+            "primaryJob": {
+                "id": wid("job", p["key"], tag), "descriptor": f"{title} - {_display(p)}",
+                "Position_ID": f"P-{4000 + n * 11:06d}", "businessTitle": title,
+                "jobProfile": {"id": wid("profile", title), "descriptor": title,
+                               "Job_Profile_ID": "JP-" + "".join(w[0] for w in title.replace(",", "").split()).upper()},
+                "jobType": {"descriptor": "Contractor" if dup else "Professional",
+                            "Job_Type_Name_ID": "Contractor" if dup else "Professional"},
+                "supervisoryOrganization": org(d.get("team", p["team"])),
+                "location": {"id": wid("loc", loc), "descriptor": loc, "Location_ID": "LOC-" + loc[:3].upper(),
+                             "country": {"descriptor": country[0], "ISO_3166-1_Alpha-3_Code": country[1]}},
+                "workSpace": {"id": wid("space", p["key"]), "descriptor": f"{loc[:3].upper()}-{3 + n % 4}-{100 + n * 7}",
+                              "Location_ID": f"WS-{loc[:3].upper()}-{3 + n % 4}-{100 + n * 7}",
+                              "locationChain": f"{loc} > Floor {3 + n % 4}"}},
+            "additionalJobs": [],
+        }
+
+    workers = []
+    for n, p in enumerate(c["people"]):
+        if p.get("left"):
+            continue   # terminated workers are not returned without includeTerminatedWorkers
+        workers.append(worker(p, n))
+        dup = _feed(p, "workday").get("duplicate")
+        if dup:
+            workers.append(worker(p, n, dup))
+    orgs = []
+    for t in c["teams"]:
+        if not t.get("workday"):
+            continue
+        o = org(t["key"])
+        m = people.get(t.get("manager"))
+        orgs.append({**o, "name": t["workday"], "code": o["Organization_Reference_ID"], "inactive": False,
+                     "managers": [{"id": wid("worker", m["key"], ""), "descriptor": _display(m)}] if m else []})
+    return {"workers": {"total": len(workers), "data": workers},
+            "supervisoryOrganizations": {"total": len(orgs), "data": orgs}}
+
+
+# --- PagerDuty -----------------------------------------------------------------------------------------------------
+
+def pagerduty(c: dict) -> dict[str, dict]:
+    api, web = "https://api.pagerduty.com", f"https://{c['company']['pagerduty_subdomain']}.pagerduty.com"
+    people = {p["key"]: p for p in c["people"]}
+    teams = {t["key"]: t for t in c["teams"]}
+    pd = c["pagerduty"]
+    iso = lambda d: _ago(c, d).astimezone(timezone(timedelta(hours=-5))).isoformat(timespec="seconds")   # noqa: E731
+
+    def ref(kind: str, key: str, summary: str, path: str, webpath: str | None) -> dict:
+        i = _pd_id(kind, key)
+        r = {"id": i, "type": f"{kind}_reference", "summary": summary, "self": f"{api}/{path}/{i}"}
+        if webpath:
+            r["html_url"] = f"{web}/{webpath}/{i}"
+        return r
+
+    user_ref = lambda k: ref("user", k, _display(people[k]), "users", "users")                          # noqa: E731
+    team_ref = lambda k: ref("team", k, teams[k]["pagerduty"], "teams", "teams")                       # noqa: E731
+    sched_ref = lambda n: ref("schedule", n, n, "schedules", "schedules")                              # noqa: E731
+    ep_ref = lambda n: ref("escalation_policy", n, n, "escalation_policies", "escalation_policies")    # noqa: E731
+    svc_ref = lambda n: ref("service", n, n, "services", "service-directory")                         # noqa: E731
+
+    def obj(r: dict, kind: str) -> dict:
+        return {"id": r["id"], "type": kind, "summary": r["summary"], "self": r["self"], "html_url": r["html_url"]}
+
+    def page(kind: str, rows: list) -> dict:
+        return {kind: rows, "limit": 100, "offset": 0, "more": False, "total": None}
+
+    pd_teams = [t for t in c["teams"] if t.get("pagerduty")]
+    on_pd = {u for s in pd["schedules"] for layer in s["layers"] for u in layer["users"]}
+    on_pd |= {r["targets"][0]["user"] for e in pd["escalation_policies"] for r in e["rules"] if "user" in r["targets"][0]}
+    on_pd |= {p["key"] for p in c["people"] if teams[p["team"]].get("pagerduty") and not p.get("left")}
+
+    users = []
+    for n, k in enumerate(sorted(on_pd, key=list(people).index)):
+        p = people[k]
+        r = user_ref(k)
+        cm = lambda kind, label: {"id": _pd_id(kind, k), "type": f"{kind}_reference", "summary": label,   # noqa: E731
+                                  "self": f"{api}/users/{r['id']}/contact_methods/{_pd_id(kind, k)}"}
+        users.append({**obj(r, "user"), "name": r["summary"], "email": _email(c, p),
+                      "time_zone": p.get("time_zone", c["company"]["time_zone"]),
+                      "color": ["green", "purple", "teal", "orange", "red", "blue", "brown"][n % 7],
+                      "role": "admin" if any(t.get("manager") == k for t in pd_teams) else "user",
+                      "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+                      "description": None, "invitation_sent": False, "created_via_sso": True, "job_title": p["title"],
+                      "contact_methods": [cm("email_contact_method", "Default"), cm("phone_contact_method", "Mobile"),
+                                          cm("push_notification_contact_method", "iPhone")],
+                      "notification_rules": [{"id": _pd_id("rule", k), "type": "assignment_notification_rule_reference",
+                                              "summary": "Default", "self": f"{api}/users/{r['id']}/notification_rules/{_pd_id('rule', k)}",
+                                              "html_url": None}],
+                      "teams": [team_ref(p["team"])] if teams[p["team"]].get("pagerduty") else []})
+
+    out: dict[str, dict] = {}
+    schedules = []
+    for s in pd["schedules"]:
+        r = sched_ref(s["name"])
+        eps = [ep_ref(e["name"]) for e in pd["escalation_policies"]
+               if any(x["targets"][0].get("schedule") == s["name"] for x in e["rules"])]
+        listed = {**obj(r, "schedule"), "name": s["name"], "time_zone": s["time_zone"], "description": None,
+                  "escalation_policies": eps,
+                  "users": [user_ref(u) for u in dict.fromkeys(u for layer in s["layers"] for u in layer["users"])],
+                  "teams": [team_ref(s["team"])] if s.get("team") else []}
+        schedules.append(listed)
+        layers = []
+        for layer in s["layers"]:
+            restrictions = [{"type": "weekly_restriction", "start_time_of_day": w["from"], "start_day_of_week": w["day"],
+                             "duration_seconds": int(w["hours"] * 3600)} for w in layer.get("weekly", [])]
+            if "daily" in layer:
+                restrictions.append({"type": "daily_restriction", "start_time_of_day": layer["daily"]["from"],
+                                     "duration_seconds": int(layer["daily"]["hours"] * 3600)})
+            layers.append({"id": _pd_id("layer", s["name"], layer["name"]), "name": layer["name"],
+                           "start": layer["start"], "end": None, "rotation_virtual_start": layer["start"],
+                           "rotation_turn_length_seconds": layer["turn_hours"] * 3600,
+                           "users": [{"user": user_ref(u)} for u in layer["users"]], "restrictions": restrictions,
+                           "rendered_schedule_entries": [], "rendered_coverage_percentage": None})
+        out[f"schedules-{r['id']}"] = {"schedule": {
+            **listed, "schedule_layers": layers,
+            "overrides_subschedule": {"name": "Overrides", "rendered_schedule_entries": [], "rendered_coverage_percentage": None},
+            "final_schedule": {"name": "Final Schedule", "rendered_schedule_entries": [], "rendered_coverage_percentage": None}}}
+        out[f"schedules-{r['id']}-overrides"] = {"overrides": [
+            {"id": _pd_id("override", s["name"], o["start"]), "start": o["start"], "end": o["end"], "user": user_ref(o["user"])}
+            for o in s.get("overrides", [])]}
+
+    eps = []
+    for e in pd["escalation_policies"]:
+        r = ep_ref(e["name"])
+        rules = []
+        for n, rule in enumerate(e["rules"]):
+            t = rule["targets"][0]
+            rules.append({"id": _pd_id("escalation_rule", e["name"], str(n)), "escalation_delay_in_minutes": rule["delay"],
+                          "targets": [sched_ref(t["schedule"]) if "schedule" in t else user_ref(t["user"])]})
+        eps.append({**obj(r, "escalation_policy"), "name": e["name"], "description": "",
+                    "on_call_handoff_notifications": "if_has_services", "num_loops": e["loops"],
+                    "escalation_rules": rules,
+                    "services": [svc_ref(sv["name"]) for sv in pd["services"] if sv["escalation_policy"] == e["name"]],
+                    "teams": [team_ref(e["team"])] if e.get("team") else []})
+
+    services = []
+    by_name = {x["name"]: x for x in c["services"] + c["platforms"]}
+    for n, s in enumerate(pd["services"]):
+        thing = by_name.get(s.get("for", ""), {})
+        if _feed(thing, "pagerduty").get("skip"):
+            continue
+        r = svc_ref(s["name"])
+        ep = next(e for e in pd["escalation_policies"] if e["name"] == s["escalation_policy"])
+        services.append({**obj(r, "service"), "name": s["name"], "description": thing.get("description"),
+                         "auto_resolve_timeout": 14400, "acknowledgement_timeout": 1800,
+                         "created_at": iso(700 - n * 37), "status": "active",
+                         "last_incident_timestamp": iso(3 + n * 11) if s.get("for") else None,
+                         "alert_creation": "create_alerts_and_incidents", "alert_grouping_parameters": {"type": "intelligent"},
+                         "integrations": [ref("generic_events_api_inbound_integration", s["name"], "Splunk ITSI",
+                                              f"services/{r['id']}/integrations", f"services/{r['id']}/integrations")],
+                         "escalation_policy": ep_ref(ep["name"]),
+                         "teams": [team_ref(ep["team"])] if ep.get("team") else [],
+                         "incident_urgency_rule": {"type": "constant", "urgency": "high"},
+                         "support_hours": None, "scheduled_actions": [],
+                         "auto_pause_notifications_parameters": {"enabled": False, "timeout": None},
+                         "addons": [], "response_play": None})
+
+    out["services"] = page("services", services)
+    out["escalation_policies"] = page("escalation_policies", eps)
+    out["schedules"] = page("schedules", schedules)
+    out["users"] = page("users", users)
+    out["teams"] = page("teams", [{**obj(team_ref(t["key"]), "team"), "name": t["pagerduty"], "description": None}
+                                  for t in pd_teams])
+    for t in pd_teams:
+        out[f"teams-{team_ref(t['key'])['id']}-members"] = page("members", [
+            {"user": user_ref(p["key"]), "role": "manager" if t.get("manager") == p["key"] else "responder"}
+            for p in c["people"] if p["team"] == t["key"] and p["key"] in on_pd])
+    return out
+
+
+# --- into the lake -------------------------------------------------------------------------------------------------
+
+def feeds(name: str = "payments") -> dict[str, dict[str, object]]:
+    """Every feed's API responses, by feed and file name."""
+    c = load(name)
+    return {"cmdb": cmdb(c), "itsi": {"service": itsi(c)}, "workday": workday(c), "pagerduty": pagerduty(c)}
+
+
+def seed(name: str = "payments") -> dict:
+    """Write one pull of every estate feed into the lake: a folder per feed, named by the time of the pull."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    written = {}
+    for feed, files in feeds(name).items():
+        folder = f"{FOLDERS[feed]}-{stamp}/"
+        for fname, body in files.items():
+            lake.put(f"{folder}{fname}.json", json.dumps(body, indent=1) + "\n")
+        written[feed] = {"folder": folder, "files": len(files)}
+    return {"archetype": name, "pulled_at": stamp, "feeds": written}
+
+
+def write_local(out: Path, name: str = "payments") -> None:
+    """The same feeds as files, for a look without the lake."""
+    for feed, files in feeds(name).items():
+        for fname, body in files.items():
+            p = out / feed / f"{fname}.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(body, indent=1) + "\n")

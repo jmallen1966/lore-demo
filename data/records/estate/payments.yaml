@@ -1,0 +1,473 @@
+# Estate archetype: a mid-sized card payments processor for merchants.
+# The truth about the company. The estate feeds (ServiceNow CMDB, ITSI, Workday, PagerDuty) are rendered from it by
+# engine/lore/collection/estate.py, each in its own API's shape. What a feed gets wrong on purpose (other names,
+# duplicates, gaps, conflicts, stale records) is written here next to the thing it gets wrong, under the feed's name.
+# Built so the incidents in data/records/incidents/ sit on this estate.
+
+company:
+  name: Kestrel Payments
+  domain: kestrelpay.com
+  servicenow_instance: kestrelpay
+  workday_tenant: kestrelpay
+  pagerduty_subdomain: kestrelpay
+  time_zone: America/New_York
+  as_of: "2026-12-03T06:00:00Z"
+
+lines_of_business:
+  - name: Merchant Services
+    head: tomas
+  - name: Finance and Treasury
+    head: grace
+
+business_services:
+  - name: Card Acceptance
+    line_of_business: Merchant Services
+    criticality: 1 - most critical
+    owner: tomas
+    team: payments-platform
+    offerings:
+      - name: Card Acceptance - Online
+        commitments: [{name: Card Acceptance - Online availability, type: availability, target: 99.95, unit: "%"}]
+        depends_on: [payments-api, checkout-gateway, fraud-scoring, tokenization-service]
+      - name: Card Acceptance - In-store
+        depends_on: [payments-api, tokenization-service]
+  - name: Settlement and Reconciliation
+    line_of_business: Finance and Treasury
+    criticality: 1 - most critical
+    owner: grace
+    team: finance-tech
+    offerings:
+      - name: Daily Merchant Settlement
+        commitments: [{name: Settlement file delivered by 06:00 ET, type: timeliness, target: 99.5, unit: "%"}]
+        depends_on: [settlement-service, recon-batch, ledger-service]
+  - name: Merchant Reporting
+    line_of_business: Merchant Services
+    criticality: 3 - less critical
+    owner: tomas
+    team: data-eng
+    offerings:
+      - name: Merchant Statements and Dashboards
+        depends_on: [reporting-job, merchant-portal]
+
+# Application services (CSDM application service), each with what it depends on and where it runs.
+services:
+  - name: payments-api
+    description: Authorizes card payments. Holds the connection pool to payments-db and ledger-db-2.
+    team: payments-sre
+    owner: lena
+    depends_on: [payments-db, payments-db-ro-1, ledger-db-2, fraud-scoring, tokenization-service, auth-service, redis-sessions, kafka-payments]
+    runs_on: [pay-prod-eks]
+  - name: checkout-gateway
+    description: Hosted checkout pages and the merchant API edge.
+    team: payments-platform
+    owner: tomas
+    depends_on: [payments-api, auth-service]
+    runs_on: [pay-prod-eks]
+  - name: tokenization-service
+    description: Swaps card numbers for tokens; the only service in PCI scope for raw card data.
+    team: payments-platform
+    owner: tomas
+    depends_on: [redis-sessions]
+    runs_on: [pay-prod-eks]
+  - name: fraud-scoring
+    description: Scores payments for fraud before authorization. Calls payments-db.
+    team: fraud-eng
+    owner: hana
+    depends_on: [payments-db, kafka-payments]
+    runs_on: [pay-prod-eks]
+  - name: auth-service
+    description: Merchant and staff sign-in, API keys.
+    team: platform-infra
+    owner: noah
+    depends_on: [redis-sessions]
+    runs_on: [pay-prod-eks]
+  - name: settlement-service
+    description: Builds the daily settlement files and sends them to the banks.
+    team: finance-tech
+    owner: grace
+    depends_on: [ledger-db-1, kafka-payments]
+    runs_on: [pay-prod-eks]
+  - name: ledger-service
+    description: Double-entry ledger of every payment and payout.
+    team: finance-tech
+    owner: grace
+    depends_on: [ledger-db-1, ledger-db-2]
+    runs_on: [pay-prod-eks]
+  - name: recon-batch
+    kind: job
+    description: Nightly reconciliation batch. Scheduled at 02:00 US Eastern.
+    team: payments-platform
+    owner: tomas
+    depends_on: [payments-db, ledger-db-2]
+    runs_on: [pay-prod-eks]
+  - name: reporting-job
+    kind: job
+    description: Scheduled reporting extracts. Runs as database user reporting_job.
+    team: data-eng
+    owner: dan
+    depends_on: [payments-db]          # meant to read from payments-db-ro-1; points at the primary
+    runs_on: [pay-prod-eks]
+    cmdb: {name: reporting_job}
+    itsi: {title: Reporting Job}
+  - name: merchant-portal
+    description: Merchant web portal for statements, disputes and settings.
+    team: data-eng
+    owner: dan
+    depends_on: [payments-db-ro-1, auth-service, reporting-job]
+    runs_on: [pay-prod-eks]
+    cmdb: {criticality: null}          # gap: never set
+  - name: notification-service
+    description: Sends merchant emails and webhooks.
+    team: payments-platform
+    owner: tomas
+    depends_on: [kafka-payments]
+    runs_on: [pay-prod-eks]
+    cmdb: {support_group: null, owned_by: null}   # gap: no owner, and no business service links to it
+
+# Platforms: databases, caches, brokers, the container platform.
+platforms:
+  - name: payments-db
+    type: database
+    product: postgresql
+    version: "15.6"
+    role: primary
+    description: Payments primary database, with a synchronous standby.
+    team: dba
+    owner: marco
+    runs_on: [pgsql-prod-01]
+    port: 5432
+    cmdb:
+      runs_on: [pgsql-prod-01, pgsql-prod-00]   # stale: still points at the retired host
+      duplicate: {name: "payments@pgsql-prod-01:5432", discovery_source: ServiceNow}   # Discovery made a second record; the first was entered by hand
+      discovery_source: Manual Entry
+    itsi: {title: payments-db (Postgres)}
+  - name: payments-db-standby
+    type: database
+    product: postgresql
+    version: "15.6"
+    role: standby
+    replica_of: payments-db
+    description: Synchronous standby of payments-db; the failover target.
+    team: dba
+    owner: marco
+    runs_on: [pgsql-prod-02]
+    port: 5432
+  - name: payments-db-ro-1
+    type: database
+    product: postgresql
+    version: "15.6"
+    role: read_replica
+    replica_of: payments-db
+    description: Read replica of payments-db for analytics and read-only queries.
+    team: dba
+    owner: marco
+    runs_on: [pgsql-prod-03]
+    port: 5432
+    itsi: {skip: true}                 # gap: not monitored as a service
+  - name: ledger-db-1
+    type: database
+    product: postgresql
+    version: "14.11"
+    role: primary
+    description: Ledger primary database.
+    team: dba
+    owner: marco
+    runs_on: [ledger-pg-01]
+    port: 5432
+  - name: ledger-db-2
+    type: database
+    product: postgresql
+    version: "14.11"
+    role: read_replica
+    replica_of: ledger-db-1
+    description: Ledger database read replica.
+    team: dba
+    owner: marco
+    runs_on: [ledger-pg-02]
+    port: 5432
+    itsi: {title: Ledger DB}
+  - name: kafka-payments
+    type: broker
+    product: kafka
+    version: "3.6.1"
+    description: Payment events bus.
+    team: platform-infra
+    owner: noah
+    runs_on: [kafka-prod-01, kafka-prod-02, kafka-prod-03]
+    pagerduty: {skip: true}            # gap: nobody is paged for it
+  - name: redis-sessions
+    type: cache
+    product: redis
+    version: "7.2.4"
+    description: Session and token cache.
+    team: platform-infra
+    owner: noah
+    runs_on: [redis-prod-01]
+  - name: pay-prod-eks
+    type: orchestrator
+    product: kubernetes
+    version: "1.29"
+    description: Production Kubernetes cluster (EKS) for the payments applications.
+    team: platform-infra
+    owner: noah
+    runs_on: [eks-node-a, eks-node-b, eks-node-c]
+
+# CSDM technical services: what IT runs as a service for the application teams.
+technical_services:
+  - name: Managed PostgreSQL
+    team: dba
+    owner: marco
+    serves: [payments-db, payments-db-standby, payments-db-ro-1, ledger-db-1, ledger-db-2]
+  - name: Container Platform
+    team: platform-infra
+    owner: noah
+    serves: [pay-prod-eks]
+  - name: Event Streaming
+    team: platform-infra
+    owner: noah
+    serves: [kafka-payments]
+
+business_applications:
+  - name: Kestrel Payments Gateway
+    owner: tomas
+    serves: [payments-api, checkout-gateway, tokenization-service, fraud-scoring]
+  - name: Kestrel Ledger
+    owner: grace
+    serves: [ledger-service, settlement-service, recon-batch]
+  - name: Merchant Portal
+    owner: dan
+    serves: [merchant-portal, reporting-job]
+
+hosts:
+  - {name: pgsql-prod-01, os: Red Hat Enterprise Linux 9.3, ip: 10.20.4.11, cpus: 16, ram_mb: 131072, location: AWS us-east-1}
+  - {name: pgsql-prod-02, os: Red Hat Enterprise Linux 9.3, ip: 10.20.5.11, cpus: 16, ram_mb: 131072, location: AWS us-east-1}
+  - {name: pgsql-prod-03, os: Red Hat Enterprise Linux 9.3, ip: 10.20.4.12, cpus: 8, ram_mb: 65536, location: AWS us-east-1}
+  - {name: pgsql-prod-00, os: Red Hat Enterprise Linux 8.6, ip: 10.20.4.10, cpus: 8, ram_mb: 65536, location: AWS us-east-1, retired: "2026-03-14"}
+  - {name: ledger-pg-01, os: Red Hat Enterprise Linux 9.3, ip: 10.20.6.11, cpus: 8, ram_mb: 65536, location: AWS us-east-1}
+  - {name: ledger-pg-02, os: Red Hat Enterprise Linux 9.3, ip: 10.20.7.11, cpus: 8, ram_mb: 65536, location: AWS us-east-1}
+  - {name: kafka-prod-01, os: Amazon Linux 2023, ip: 10.20.8.11, cpus: 8, ram_mb: 32768, location: AWS us-east-1}
+  - {name: kafka-prod-02, os: Amazon Linux 2023, ip: 10.20.8.12, cpus: 8, ram_mb: 32768, location: AWS us-east-1}
+  - {name: kafka-prod-03, os: Amazon Linux 2023, ip: 10.20.8.13, cpus: 8, ram_mb: 32768, location: AWS us-east-1}
+  - {name: redis-prod-01, os: Amazon Linux 2023, ip: 10.20.9.11, cpus: 4, ram_mb: 32768, location: AWS us-east-1}
+  - {name: eks-node-a, os: Amazon Linux 2023, ip: 10.20.1.11, cpus: 16, ram_mb: 65536, location: AWS us-east-1, fqdn: ip-10-20-1-11.ec2.internal}
+  - {name: eks-node-b, os: Amazon Linux 2023, ip: 10.20.2.11, cpus: 16, ram_mb: 65536, location: AWS us-east-1, fqdn: ip-10-20-2-11.ec2.internal}
+  - {name: eks-node-c, os: Amazon Linux 2023, ip: 10.20.3.11, cpus: 16, ram_mb: 65536, location: AWS us-east-1, fqdn: ip-10-20-3-11.ec2.internal}
+
+# Teams, with each feed's own name for them. A missing name means that feed has no such team.
+teams:
+  - key: payments-sre
+    cmdb: Payments SRE
+    workday: Site Reliability Engineering - Payments
+    pagerduty: Payments SRE
+    manager: jordan
+  - key: dba
+    cmdb: DBA
+    workday: Database Engineering
+    pagerduty: Database Engineering
+    manager: marco
+  - key: payments-platform
+    cmdb: Payments Platform
+    workday: Payments Engineering
+    pagerduty: Payments Platform
+    manager: tomas
+  - key: fraud-eng
+    cmdb: Fraud & Risk Engineering
+    workday: Fraud and Risk Engineering
+    pagerduty: Fraud Eng
+    manager: hana
+  - key: finance-tech
+    cmdb: Finance Technology
+    workday: Finance Technology
+    pagerduty: Finance Tech
+    manager: grace
+  - key: treasury-ops
+    cmdb: treasury-ops
+    workday: Treasury Operations
+    manager: sam
+  - key: data-eng
+    cmdb: Data & Reporting
+    workday: Data Engineering
+    manager: dan
+  - key: platform-infra
+    cmdb: Platform Infrastructure
+    workday: Cloud Platform
+    pagerduty: Platform Infra
+    manager: noah
+  - key: major-incident
+    cmdb: Major Incident Management
+    workday: IT Service Management
+    pagerduty: Incident Commanders
+    manager: jun
+
+people:
+  - {key: jordan, first: Jordan, last: Ellis, title: Director of Site Reliability, team: payments-sre, location: New York, hired: "2019-04-15"}
+  - {key: lena, first: Lena, last: Okafor, title: SRE Lead, team: payments-sre, location: New York, hired: "2020-01-06"}
+  - {key: ravi, first: Ravi, last: Menon, title: Site Reliability Engineer II, team: payments-sre, location: New York, hired: "2022-08-01"}
+  - {key: mei, first: Mei, last: Chen, title: Site Reliability Engineer II, team: payments-sre, location: Toronto, hired: "2021-11-15", time_zone: America/Toronto}
+  - {key: dana, first: Dana, last: Whitfield, title: Senior Site Reliability Engineer, team: payments-sre, location: New York, hired: "2018-06-04"}
+  - {key: priya, first: Priya, last: Raman, title: Senior Site Reliability Engineer, team: payments-sre, location: Austin, hired: "2021-03-01", time_zone: America/Chicago,
+     workday: {duplicate: {worker_type: Contingent Worker, title: SRE Contractor, team: payments-sre}}}   # converted from contractor; the old record was never ended
+  - {key: ana, first: Ana, last: Souza, title: Site Reliability Engineer I, team: payments-sre, location: New York, hired: "2024-02-12"}
+  - {key: tom, first: Thomas, last: Becker, preferred: Tom, title: Site Reliability Engineer II, team: payments-sre, location: Berlin, hired: "2023-05-02", time_zone: Europe/Berlin}
+  - {key: greg, first: Greg, last: Hall, title: Site Reliability Engineer II, team: payments-sre, location: New York, hired: "2020-09-14", left: "2026-09-30"}
+  - {key: marco, first: Marco, last: Rossi, title: Staff Database Engineer, team: dba, location: New York, hired: "2017-10-02"}
+  - {key: dmitri, first: Dmitri, last: Volkov, title: Database Administrator, team: dba, location: Austin, hired: "2022-01-10", time_zone: America/Chicago}
+  - {key: arjun, first: Arjun, last: Nair, title: Database Administrator, team: dba, location: Bengaluru, hired: "2023-07-17", time_zone: Asia/Kolkata}
+  - {key: tomas, first: Tomas, last: Novak, title: Engineering Manager, Payments, team: payments-platform, location: New York, hired: "2018-02-19"}
+  - {key: marcus, first: Marcus, last: Lee, title: Release Engineer, team: payments-platform, location: New York, hired: "2021-06-07"}
+  - {key: kofi, first: Kofi, last: Mensah, title: Senior Software Engineer, team: payments-platform, location: Toronto, hired: "2020-03-23", time_zone: America/Toronto}
+  - {key: elena, first: Elena, last: Petrova, title: Software Engineer II, team: payments-platform, location: New York, hired: "2023-09-11"}
+  - {key: hana, first: Hana, last: Sato, title: Engineering Manager, Fraud and Risk, team: fraud-eng, location: New York, hired: "2019-08-26"}
+  - {key: luis, first: Luis, last: Ortega, title: Senior Software Engineer, team: fraud-eng, location: Austin, hired: "2021-01-18", time_zone: America/Chicago}
+  - {key: grace, first: Grace, last: Kim, title: Director of Finance Technology, team: finance-tech, location: New York, hired: "2016-05-09"}
+  - {key: olu, first: Olu, last: Adeyemi, title: Senior Software Engineer, team: finance-tech, location: New York, hired: "2020-11-02"}
+  - {key: sam, first: Sam, last: Patel, title: Treasury Operations Manager, team: treasury-ops, location: New York, hired: "2019-02-11"}
+  - {key: rachel, first: Rachel, last: Stein, title: Treasury Analyst, team: treasury-ops, location: New York, hired: "2022-04-04"}
+  - {key: dan, first: Dan, last: Murphy, title: Data Engineering Manager, team: data-eng, location: New York, hired: "2018-09-17"}
+  - {key: ines, first: Ines, last: Duarte, title: Data Engineer, team: data-eng, location: Lisbon, hired: "2023-03-06", time_zone: Europe/Lisbon}
+  - {key: noah, first: Noah, last: Fischer, title: Platform Engineering Manager, team: platform-infra, location: New York, hired: "2018-11-26"}
+  - {key: yusuf, first: Yusuf, last: Demir, title: Platform Engineer, team: platform-infra, location: Berlin, hired: "2022-10-03", time_zone: Europe/Berlin}
+  - {key: jun, first: Jun, last: Park, title: Major Incident Manager, team: major-incident, location: New York, hired: "2020-07-13"}
+  - {key: aisha, first: Aisha, last: Bello, title: Major Incident Manager, team: major-incident, location: London, hired: "2021-10-04", time_zone: Europe/London}
+
+# ITSI: services with KPIs and thresholds only; no dependencies. Direction "up": higher is worse; "down": lower is worse.
+itsi:
+  services:
+    - for: payments-api
+      title: Payments API
+      kpis:
+        - {title: Error rate, unit: "%", field: error_rate_pct, direction: up, high: 2, critical: 5}
+        - {title: Latency p99, unit: ms, field: latency_p99_ms, direction: up, high: 800, critical: 1500}
+        - {title: Connection pool in use, unit: "%", field: pool_in_use_pct, direction: up, high: 85, critical: 95}
+        - {title: Request volume, unit: req/min, field: request_count}         # gap: no thresholds set
+    - for: payments-db
+      kpis:
+        - {title: Connections % of max_connections, unit: "%", field: connections_pct, direction: up, high: 80, critical: 90}
+        - {title: Storage read latency, unit: ms, field: read_latency_ms, direction: up, high: 20, critical: 40}
+        - {title: Replication lag, unit: s, field: replication_lag_s, direction: up, high: 5, critical: 30}
+        - {title: Standby sync state, unit: "", field: standby_in_sync, direction: down, critical: 0.5}   # 1 in sync, 0 not
+    - for: fraud-scoring
+      title: Fraud Scoring
+      kpis:
+        - {title: Scoring latency p95, unit: ms, field: latency_p95_ms, direction: up, high: 150, critical: 300}
+        - {title: Error rate, unit: "%", field: error_rate_pct, direction: up, high: 1, critical: 3}
+    - for: recon-batch
+      title: Recon Batch
+      kpis:
+        - {title: Job duration, unit: min, field: duration_min, direction: up, high: 60, critical: 90}
+        - {title: Job status, unit: "", field: job_failed, direction: up, critical: 0.5}   # 1 failed, 0 ok
+    - for: reporting-job
+      kpis:
+        - {title: Active DB sessions, unit: sessions, field: db_sessions, direction: up, high: 50, critical: 80}
+        - {title: Run duration, unit: min, field: duration_min, direction: up, high: 45, critical: 120}
+    - for: ledger-db-2
+      kpis:
+        - {title: Replication lag, unit: s, field: replication_lag_s, direction: up, high: 10, critical: 60}
+        - {title: Disk used, unit: "%", field: disk_used_pct, direction: up, high: 80, critical: 90}
+    - for: Card Acceptance
+      title: Card Acceptance
+      kpis:
+        - {title: Authorization success rate, unit: "%", field: auth_success_pct, direction: down, high: 99.5, critical: 99.0}   # conflicts with the 99.95% availability commitment
+    - for: Settlement and Reconciliation
+      title: Settlement & Recon
+      kpis:
+        - {title: Settlement file delivered on time, unit: "", field: delivered_on_time, direction: down, critical: 0.5}
+
+# PagerDuty: who is paged for what, and when.
+pagerduty:
+  services:
+    - {name: Payments API, for: payments-api, escalation_policy: Payments SRE}
+    - {name: payments-db, for: payments-db, escalation_policy: Payments SRE}       # conflict: the CMDB says DBA support it
+    - {name: Ledger Database, for: ledger-db-2, escalation_policy: Database Engineering}
+    - {name: Fraud Scoring, for: fraud-scoring, escalation_policy: Fraud Eng}
+    - {name: Settlement & Recon, for: recon-batch, escalation_policy: Finance Tech}
+    - {name: Merchant Portal, for: merchant-portal, escalation_policy: Data & Reporting (legacy)}
+    - {name: Platform - EKS, for: pay-prod-eks, escalation_policy: Platform Infra}
+    - {name: Major Incidents, escalation_policy: Incident Commanders}
+  escalation_policies:
+    - name: Payments SRE
+      team: payments-sre
+      loops: 2
+      rules:
+        - {delay: 15, targets: [schedule: Payments SRE - Primary]}
+        - {delay: 15, targets: [schedule: Payments SRE - Secondary]}
+        - {delay: 30, targets: [user: lena]}
+    - name: Database Engineering
+      team: dba
+      loops: 1
+      rules:
+        - {delay: 30, targets: [schedule: DBA On-Call]}
+        - {delay: 30, targets: [user: marco]}
+    - name: Fraud Eng
+      team: fraud-eng
+      loops: 1
+      rules:
+        - {delay: 30, targets: [schedule: Fraud Eng On-Call]}
+        - {delay: 30, targets: [user: hana]}
+    - name: Finance Tech
+      team: finance-tech
+      loops: 0
+      rules:
+        - {delay: 60, targets: [schedule: Finance Tech Business Hours]}
+        - {delay: 60, targets: [user: grace]}
+    - name: Data & Reporting (legacy)
+      loops: 0
+      rules:
+        - {delay: 30, targets: [user: greg]}            # stale: targets someone who has left
+    - name: Platform Infra
+      team: platform-infra
+      loops: 1
+      rules:
+        - {delay: 15, targets: [schedule: Platform Infra On-Call]}
+        - {delay: 30, targets: [user: noah]}
+    - name: Incident Commanders
+      team: major-incident
+      loops: 3
+      rules:
+        - {delay: 10, targets: [schedule: Incident Commander]}
+        - {delay: 10, targets: [user: jun]}
+  schedules:
+    - name: Payments SRE - Primary
+      time_zone: America/New_York
+      team: payments-sre
+      layers:
+        - {name: Weekly, start: "2026-01-05T09:00:00-05:00", turn_hours: 168, users: [ravi, mei, dana, priya, ana, greg]}   # stale: greg left
+    - name: Payments SRE - Secondary
+      time_zone: America/New_York
+      team: payments-sre
+      layers:
+        - {name: Weekly, start: "2026-01-05T09:00:00-05:00", turn_hours: 168, users: [tom, ana, ravi, mei]}
+    - name: DBA On-Call
+      time_zone: America/New_York
+      team: dba
+      layers:
+        # gap: the restriction leaves Sunday 18:00 to midnight with nobody on call
+        - {name: Weekly, start: "2026-01-05T00:00:00-05:00", turn_hours: 168, users: [marco, dmitri, arjun],
+           weekly: [{day: 1, from: "00:00:00", hours: 162}]}
+      overrides:
+        - {start: "2026-12-07T00:00:00-05:00", end: "2026-12-10T00:00:00-05:00", user: arjun}
+    - name: Fraud Eng On-Call
+      time_zone: America/New_York
+      team: fraud-eng
+      layers:
+        - {name: Weekly, start: "2026-01-05T09:00:00-05:00", turn_hours: 168, users: [hana, luis]}
+    - name: Finance Tech Business Hours
+      time_zone: America/New_York
+      team: finance-tech
+      layers:
+        - {name: Weekdays, start: "2026-01-05T08:00:00-05:00", turn_hours: 168, users: [olu, grace],
+           weekly: [{day: 1, from: "08:00:00", hours: 10}, {day: 2, from: "08:00:00", hours: 10}, {day: 3, from: "08:00:00", hours: 10},
+                    {day: 4, from: "08:00:00", hours: 10}, {day: 5, from: "08:00:00", hours: 10}]}
+    - name: Platform Infra On-Call
+      time_zone: America/New_York
+      team: platform-infra
+      layers:
+        - {name: Weekly, start: "2026-01-05T09:00:00-05:00", turn_hours: 168, users: [yusuf, noah]}
+    - name: Incident Commander
+      time_zone: America/New_York
+      team: major-incident
+      layers:
+        - {name: Business hours, start: "2026-01-05T08:00:00-05:00", turn_hours: 168, users: [jun, aisha],
+           daily: {from: "08:00:00", hours: 12}}
+        - {name: After hours, start: "2026-01-05T20:00:00-05:00", turn_hours: 168, users: [priya, dana],
+           daily: {from: "20:00:00", hours: 12}}

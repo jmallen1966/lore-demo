@@ -69,7 +69,14 @@ def cmd_seed_sources(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_estate(args: argparse.Namespace) -> int:
+    from .collection import estate
+    print(estate.seed())
+    return 0
+
+
 COMMANDS: dict[str, tuple] = {
+    "seed-estate": (cmd_seed_estate, "write one pull of the estate feeds (CMDB, ITSI, Workday, PagerDuty) into the lake"),
     "seed-sources": (cmd_seed_sources, "write every faux source (ServiceNow, ITSI, PagerDuty, Slack) into the lake"),
     "seed-itsi": (cmd_seed_itsi, "write the demo episodes into the faux ITSI in the lake"),
     "seed-servicenow": (cmd_seed_servicenow, "write the demo tickets into the faux ServiceNow in the lake"),
