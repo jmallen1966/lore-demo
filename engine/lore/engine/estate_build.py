@@ -1,0 +1,529 @@
+"""Step 3: the sources' newest clean loads made into one estate and written to Falkor (the process note, "Step 3,
+into Falkor").
+
+1. Inputs: each source's newest load whose report is clean (collection/adapters.py). A load that isn't clean never
+   reaches the graph.
+2. Identity: a record's id within its source is already one thing.
+3. Matching, by the AI (prompts/estate/match.md), per family of types that sources describe in common (components,
+   teams, people): which records are one thing, each group with a reason and sure or unsure. The last build's groups
+   stand (an unsure one waits for a person; one a person said is wrong is split); only records new since then go to the
+   model, which may also join them to a standing group. Code checks every record lands in exactly one group.
+4. Contradictions, by the AI (prompts/estate/settle.md), for each group of more than one record: only those across
+   the sources' lanes that change who acts and that the trust table can't settle. A group whose records haven't
+   changed keeps its last look.
+5. Assembly, by code: one node per group; for each kind of fact the trusted source's values and links are shown and
+   the others kept beside them (the trust table, `estate/trust/trust-<UTC>.json`, editable; the default is TRUST);
+   a person's decisions applied. Then written to Falkor by difference (storage/estate_graph.py).
+
+Each build is kept in the lake, `estate/build-<UTC>/`: inputs.json (the loads used), groups.json, settled.json,
+trust.json, estate.json and summary.json. A person's decisions are `estate/decisions/decision-<UTC>.json`.
+Opus by default, the user's choice; LORE_ESTATE_MODEL overrides it.
+"""
+from __future__ import annotations
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any, Callable
+
+from .. import config
+from ..collection import adapters
+from ..storage import estate_graph, lake
+from . import gateway
+
+PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "estate"
+MATCH_PROMPT, SETTLE_PROMPT = PROMPTS / "match.md", PROMPTS / "settle.md"
+MARK = "\n\n=== THE RECORDS ===\n\n"
+FAMILIES = {"component": {"LineOfBusiness", "BusinessService", "TechnicalService", "Platform", "Infrastructure", "API"},
+            "team": {"Team"}, "person": {"Person"}}
+ORDER = ["servicenow_cmdb", "workday", "pagerduty", "itsi"]   # which source's record names a group, and its key
+LINKS_SHOWN = 10
+
+
+def model() -> str:
+    return config.env("LORE_ESTATE_MODEL", "claude-opus-5-5")
+
+
+def family(t: str) -> str | None:
+    return next((f for f, ts in FAMILIES.items() if t in ts), None)
+
+
+def _rank(rec: dict) -> tuple:
+    return (ORDER.index(rec["source"]) if rec["source"] in ORDER else len(ORDER), rec["id"])
+
+
+# --- inputs ------------------------------------------------------------------------------------------------------------
+
+def inputs() -> dict[str, tuple[str, dict]]:
+    """Each source's newest clean load: its name and its mapped records."""
+    out = {}
+    for s in adapters.SOURCES:
+        base, _ = adapters.SOURCES[s]
+        for st in reversed(adapters.loads(s)):
+            rep = lake.get(f"{base}/mapped-{st}/load-report.json")
+            if rep and json.loads(rep).get("ok"):
+                out[s] = (f"mapped-{st}", json.loads(lake.get(f"{base}/mapped-{st}/mapped.json")))
+                break
+    return out
+
+
+def records(inp: dict[str, tuple[str, dict]]) -> tuple[dict[str, dict], list[dict]]:
+    recs, edges = {}, []
+    for s, (_, m) in inp.items():
+        for n in m["nodes"]:
+            recs[n["id"]] = {"id": n["id"], "source": s, "type": n["type"], "name": n["name"], "fields": n.get("fields") or {}}
+        for e in m["edges"]:
+            edges.append({**e, "source": s})
+    return recs, edges
+
+
+def _short(v: Any, n: int = 80) -> str:
+    s = v if isinstance(v, str) else json.dumps(v, default=str)
+    return s if len(s) <= n else s[:n - 3] + "..."
+
+
+def links(recs: dict[str, dict], edges: list[dict], name_of: Callable[[str], str] | None = None) -> dict[str, list[str]]:
+    """Each record's links, in words: "-> DEPENDS_ON pgsql-prod-01", "<- BELONGS_TO Team A"."""
+    name_of = name_of or (lambda i: recs[i]["name"] if i in recs else i)
+    out: dict[str, list[str]] = {}
+
+    def end(v: Any) -> str:
+        return f"{v['name']} (by name)" if isinstance(v, dict) else name_of(v)
+
+    for e in edges:
+        if isinstance(e["from"], str):
+            out.setdefault(e["from"], []).append(f"-> {e['type']} {end(e['to'])}")
+        if isinstance(e["to"], str):
+            out.setdefault(e["to"], []).append(f"<- {e['type']} {end(e['from'])}")
+    return out
+
+
+def line(rec: dict, ls: list[str]) -> str:
+    fields = "; ".join(f"{k}={_short(v)}" for k, v in rec["fields"].items() if not isinstance(v, (dict, list)))
+    shown = sorted(set(ls))
+    more = f" (+{len(shown) - LINKS_SHOWN} more)" if len(shown) > LINKS_SHOWN else ""
+    return (f"- {rec['id']} | {rec['source']} | {rec['type']} | {rec['name']}"
+            + (f" | {fields}" if fields else "") + (f" | links: {', '.join(shown[:LINKS_SHOWN])}{more}" if shown else ""))
+
+
+# --- the lake ----------------------------------------------------------------------------------------------------------
+
+def builds() -> list[str]:
+    return sorted({k.split("/")[1] for k in lake.keys("estate/build-")})
+
+
+def last_build() -> dict | None:
+    b = builds()
+    if not b:
+        return None
+    get = lambda f: json.loads(lake.get(f"estate/{b[-1]}/{f}") or "null")   # noqa: E731
+    return {"name": b[-1], "groups": get("groups.json") or [], "settled": get("settled.json") or {},
+            "summary": get("summary.json")}
+
+
+def decisions() -> dict[str, dict]:
+    """A person's decisions, the latest winning, by (kind, key, about): match: same | different (an unsure match);
+    ask: the option chosen in a contradiction; alias: a name a person added to a thing."""
+    out = {}
+    for k in sorted(lake.keys("estate/decisions/")):
+        d = json.loads(lake.get(k))
+        out[json.dumps([d["kind"], d["key"], d.get("about")])] = d
+    return out
+
+
+def decide(kind: str, key: str, value: str, about: str | None = None) -> str:
+    if kind not in ("match", "ask", "alias") or (kind == "match" and value not in ("same", "different")) \
+            or (kind == "ask" and not about) or (kind == "alias" and not value.strip()):
+        raise ValueError("a decision is a match (same | different), an ask (about, the option chosen) or an alias (a name)")
+    if kind == "alias":
+        value, about = value.strip(), value.strip().casefold()   # one decision per alias
+    stamp = adapters.now()
+    lake.put(f"estate/decisions/decision-{stamp}.json",
+             json.dumps({"kind": kind, "key": key, "about": about, "value": value, "when": stamp}))
+    return stamp
+
+
+def _decision(ds: dict, kind: str, key: str, about: str | None = None) -> str | None:
+    d = ds.get(json.dumps([kind, key, about]))
+    return d["value"] if d else None
+
+
+# --- aliases ---------------------------------------------------------------------------------------------------------
+
+def alias_names(g: dict, recs: dict[str, dict], ds: dict) -> list[str]:
+    """Every name a group goes by: its aliases kept from earlier builds, its records' names, and those a person added."""
+    return ([a["name"] for a in g.get("aliases", [])] + [recs[i]["name"] for i in g["ids"] if i in recs]
+            + [d["value"] for d in ds.values() if d["kind"] == "alias" and d["key"] == g["key"]])
+
+
+def aliases(g: dict, recs: dict[str, dict], ds: dict) -> list[dict]:
+    """A group's aliases, each with where it came from: kept from before, from a source's record, or added by a person.
+    The first name seen for each spelling (ignoring case) is kept."""
+    out: dict[str, dict] = {}
+    for a in g.get("aliases", []):
+        out.setdefault(a["name"].casefold(), a)
+    for i in g["ids"]:
+        if i in recs:
+            out.setdefault(recs[i]["name"].casefold(), {"name": recs[i]["name"], "source": recs[i]["source"]})
+    for d in ds.values():
+        if d["kind"] == "alias" and d["key"] == g["key"]:
+            out.setdefault(d["value"].casefold(), {"name": d["value"], "source": "person"})
+    return sorted(out.values(), key=lambda a: a["name"].casefold())
+
+
+# --- matching ------------------------------------------------------------------------------------------------------------
+
+MATCH_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["groups"], "properties": {"groups": {
+    "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["ids", "join", "sure", "reason"],
+                               "properties": {"ids": {"type": "array", "items": {"type": "string"}},
+                                              "join": {"type": "string"}, "sure": {"type": "boolean"},
+                                              "reason": {"type": "string"}}}}}}
+
+
+def _json_job(kind: str, prompt: Path, task: str, schema: dict) -> dict:
+    text = prompt.read_text().replace("{task}", task)
+
+    def make():
+        return gateway.json_call(None, gateway.cached(text, MARK), schema, max_tokens=32000, effort="medium",
+                                 model=model(), stream=True)
+    return gateway.job(kind, {"v": 1, "model": model(), "task": task}, make)
+
+
+def _key(ids: list[str], recs: dict[str, dict]) -> str:
+    return min(ids, key=lambda i: _rank(recs[i]))
+
+
+def match(fam: str, recs: dict[str, dict], ls: dict[str, list[str]], previous: list[dict], ds: dict) -> list[dict]:
+    """One family's groups: those that stand (a person's decision, or sure last time), and the AI's for the rest."""
+    ids = {i for i, r in recs.items() if family(r["type"]) == fam}
+    fixed, placed = [], set()
+    for g in previous:
+        members = [i for i in g["ids"] if i in ids and i not in placed]
+        if not members:
+            continue
+        d = _decision(ds, "match", g["key"])
+        if d == "different" and len(members) > 1:
+            for i in members:
+                fixed.append({"key": i, "ids": [i], "sure": True, "reason": "a person said these are different",
+                              "by": "person"})
+        else:   # an unsure group stands too, waiting for a person, so it isn't asked again (and answered differently)
+            fixed.append({**g, "ids": members, "by": "person" if d == "same" else g.get("by", "ai")})
+        placed.update(members)
+    # a new record whose name is a known alias of exactly one standing thing joins it, with no AI
+    known: dict[str, set[str]] = {}
+    for g in fixed:
+        for a in alias_names(g, recs, ds):
+            known.setdefault(a.casefold(), set()).add(g["key"])
+    by_key = {g["key"]: g for g in fixed}
+    for i in sorted(ids - placed):
+        hits = known.get(recs[i]["name"].casefold(), set())
+        if len(hits) == 1:
+            g = by_key[next(iter(hits))]
+            g["ids"] = g["ids"] + [i]
+            g["reason"] = f"{g['reason']}; {recs[i]['name']} ({recs[i]['source']}) is a known alias"
+            placed.add(i)
+    open_ids = sorted(ids - placed, key=lambda i: _rank(recs[i]))
+    if not open_ids:
+        return fixed
+    if len(ids) < 2:
+        return fixed + [{"key": i, "ids": [i], "sure": True, "reason": "nothing else like it", "by": "code"} for i in open_ids]
+    standing = {g["key"]: g for g in fixed}
+    task = (f"Family: {fam}.\n\n## Existing groups (they stand; join one by its key)\n"
+            + ("\n".join(f"- {g['key']}: " + "; ".join(f"{recs[i]['name']} ({recs[i]['source']} {recs[i]['type']})"
+                                                       for i in g["ids"]) for g in fixed) or "(none)")
+            + MARK + "## Open records (each goes in exactly one group)\n"
+            + "\n".join(line(recs[i], ls.get(i, [])) for i in open_ids))
+    out, problems = None, []
+    for attempt in range(2):
+        reply = _json_job("estate.match", MATCH_PROMPT, task + ("\n\n## Your last answer was wrong\n" + "\n".join(problems)
+                                                                if problems else ""), MATCH_SCHEMA)
+        seen, problems = {}, []
+        for g in reply["groups"]:
+            for i in g["ids"]:
+                if i not in open_ids:
+                    problems.append(f"{i} is not an open record")
+                elif i in seen:
+                    problems.append(f"{i} is in two groups")
+                seen[i] = True
+            if g["join"] and g["join"] not in standing:
+                problems.append(f"{g['join']} is not an existing group's key")
+        missing = [i for i in open_ids if i not in seen]
+        if missing:
+            problems.append("not placed: " + ", ".join(missing))
+        out = reply
+        if not problems:
+            break
+    groups = list(fixed)
+    taken = set()
+    for g in out["groups"]:
+        members = [i for i in g["ids"] if i in open_ids and i not in taken]
+        taken.update(members)
+        if not members:
+            continue
+        if g["join"] in standing:
+            standing[g["join"]]["ids"] = standing[g["join"]]["ids"] + members
+            standing[g["join"]]["reason"] += f"; joined: {g['reason']}"
+            continue
+        groups.append({"key": _key(members, recs), "ids": members, "sure": bool(g["sure"]), "reason": g["reason"], "by": "ai"})
+    for i in open_ids:
+        if i not in taken:
+            groups.append({"key": i, "ids": [i], "sure": False, "reason": "the AI didn't place it", "by": "code"})
+    return groups
+
+
+# --- settling --------------------------------------------------------------------------------------------------------
+
+SETTLE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["things"], "properties": {"things": {
+    "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["key", "ask"], "properties": {
+        "key": {"type": "string"},
+        "ask": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["about", "options", "why"],
+                                           "properties": {"about": {"type": "string"},
+                                                          "options": {"type": "array", "items": {"type": "string"}},
+                                                          "why": {"type": "string"}}}}}}}}}
+SETTLE_V = 2   # what settling asks for; a group settled under another version is settled again
+
+
+def _signature(g: dict, recs: dict[str, dict], ls: dict[str, list[str]], table: list[dict]) -> str:
+    return gateway.stable_hash([SETTLE_V, table, [[recs[i], sorted(set(ls.get(i, [])))] for i in sorted(g["ids"])]])
+
+
+def settle(groups: list[dict], recs: dict[str, dict], ls: dict[str, list[str]], previous: dict,
+           table: list[dict]) -> dict[str, dict]:
+    """The AI's look, for every group of more than one record, for contradictions across the sources' lanes that
+    change who acts; a group whose records haven't changed keeps its last look."""
+    out, todo = {}, []
+    for g in groups:
+        if len(g["ids"]) < 2:
+            continue
+        sig = _signature(g, recs, ls, table)
+        old = previous.get(g["key"])
+        if old and old.get("signature") == sig:
+            out[g["key"]] = old
+        else:
+            todo.append((g, sig))
+    if not todo:
+        return out
+    lanes = "\n".join(f"- {t['label']}: " + " > ".join(t["sources"]) for t in table)
+    task = (f"## Which source is trusted, per kind of fact\n{lanes}" + MARK
+            + "\n\n".join(f"### {g['key']}\n" + "\n".join(line(recs[i], ls.get(i, [])) for i in sorted(g["ids"], key=lambda i: _rank(recs[i])))
+                          for g, _ in todo))
+    reply = _json_job("estate.settle", SETTLE_PROMPT, task, SETTLE_SCHEMA)
+    sigs = {g["key"]: sig for g, sig in todo}
+    for t in reply["things"]:
+        if t["key"] in sigs:
+            out[t["key"]] = {"ask": t["ask"], "signature": sigs[t["key"]]}
+    return out
+
+
+# --- assembly ----------------------------------------------------------------------------------------------------------
+
+TRUST = [   # the default: which source is trusted for each kind of fact, then the fallbacks, in order
+    {"fact": "exists", "label": "What exists, its type, tier, lifecycle", "sources": ["servicenow_cmdb", "itsi", "pagerduty"]},
+    {"fact": "relationships", "label": "Relationships: belongs to, depends on, runs on", "sources": ["servicenow_cmdb"]},
+    {"fact": "owner", "label": "Who owns it", "sources": ["servicenow_cmdb", "pagerduty"]},
+    {"fact": "signals", "label": "Signals: KPIs and thresholds", "sources": ["itsi"]},
+    {"fact": "people", "label": "People: name, role, email, still employed", "sources": ["workday", "servicenow_cmdb"]},
+    {"fact": "teams", "label": "Teams and who is in them", "sources": ["workday", "servicenow_cmdb", "pagerduty"]},
+    {"fact": "paging", "label": "Who is paged and when: escalation, schedules, rotas", "sources": ["pagerduty"]},
+]
+NODE_FACT = {"Signal": "signals", "Person": "people", "Team": "teams", "EscalationPolicy": "paging", "Schedule": "paging"}
+
+
+def trust() -> list[dict]:
+    """The trust table in use: the newest a person saved (estate/trust/trust-<UTC>.json), else the default."""
+    ks = sorted(lake.keys("estate/trust/"))
+    return json.loads(lake.get(ks[-1])) if ks else TRUST
+
+
+def save_trust(table: list[dict]) -> str:
+    facts = {t["fact"] for t in TRUST}
+    if {t.get("fact") for t in table} != facts or any(not isinstance(t.get("sources"), list) for t in table):
+        raise ValueError("the trust table has one row per kind of fact, each with its sources in order")
+    labels = {t["fact"]: t["label"] for t in TRUST}
+    stamp = adapters.now()
+    lake.put(f"estate/trust/trust-{stamp}.json", json.dumps(
+        [{"fact": t["fact"], "label": labels[t["fact"]], "sources": [s for s in t["sources"] if s in adapters.SOURCES]}
+         for t in table], indent=1))
+    return stamp
+
+
+def link_fact(edge_type: str, from_type: str) -> str:
+    if edge_type in ("PAGED_VIA", "ESCALATES_TO", "ON_ROTA"):
+        return "paging"
+    if edge_type == "HAS" or from_type == "Signal":
+        return "signals"
+    if from_type in ("Person", "Team"):
+        return "teams"
+    if edge_type == "OWNED_BY":
+        return "owner"
+    return "relationships"
+
+
+def assemble(groups: list[dict], settled: dict[str, dict], recs: dict[str, dict], edges: list[dict], ds: dict,
+             table: list[dict] | None = None) -> dict:
+    """One node per group: for each kind of fact, the trusted source's values and links are shown, and the others are
+    kept beside them (the trust table); a gap in the trusted source falls back to the next, marked. The sources' links
+    are joined onto the groups."""
+    order = {t["fact"]: t["sources"] for t in (table or trust())}
+
+    def ranked(fact: str, sources) -> list[str]:
+        listed = order.get(fact, [])
+        return sorted(sources, key=lambda s: listed.index(s) if s in listed else len(listed) + ORDER.index(s))
+
+    key_of = {i: g["key"] for g in groups for i in g["ids"]}
+    ls_count: dict[str, list] = {}
+    for e in edges:
+        for end_ in (e["from"], e["to"]):
+            if isinstance(end_, str):
+                ls_count.setdefault(end_, []).append(e["type"])
+    nodes = {}
+    for g in groups:
+        members = sorted(g["ids"], key=lambda i: _rank(recs[i]))
+        fam = family(recs[members[0]]["type"])
+        fact = "exists" if fam == "component" else NODE_FACT.get(recs[members[0]]["type"], "exists")
+        lead_src = ranked(fact, {recs[i]["source"] for i in members})[0]
+        # the trusted source may hold the thing twice (a duplicate): its record whose name the most sources share leads
+        names_said = [recs[i]["name"].casefold() for i in members]
+        lead = max((recs[i] for i in members if recs[i]["source"] == lead_src),
+                   key=lambda r: (names_said.count(r["name"].casefold()), len(ls_count.get(r["id"], ())), -_rank(r)[0]))
+        values: dict[str, dict[str, Any]] = {}
+        for i in members:
+            for f, v in recs[i]["fields"].items():
+                if not (v is None or v == "" or v == [] or v == {}):
+                    values.setdefault(f, {})[recs[i]["source"]] = v
+        shown, basis = {}, {}
+        for f, vs in values.items():
+            src = ranked(fact, vs)[0]
+            shown[f] = vs[src]
+            basis[f] = {"source": src, "trusted": src == order.get(fact, [None])[0] if order.get(fact) else False}
+        asks = [{**a, "choice": _decision(ds, "ask", g["key"], a["about"])} for a in settled.get(g["key"], {}).get("ask", [])]
+        decision = _decision(ds, "match", g["key"]) if len(members) > 1 else None
+        nodes[g["key"]] = {
+            "id": g["key"], "type": lead["type"], "name": lead["name"],
+            **{f: v for f, v in shown.items() if f not in ("id", "type", "name")},
+            "sources": sorted({recs[i]["source"] for i in members}), "records": members,
+            "names": sorted({recs[i]["name"] for i in members}), "named_by": lead_src,
+            "aliases": [a for a in g.get("aliases", []) if a["name"] != lead["name"]],
+            "trusted": lead_src == (order.get(fact) or [None])[0],
+            "by_source": {f: vs for f, vs in values.items() if len({json.dumps(x, sort_keys=True) for x in vs.values()}) > 1},
+            "match": {"sure": g["sure"] or decision == "same", "reason": g["reason"], "by": g.get("by"),
+                      "decided": decision} if len(members) > 1 else None,
+            "asks": asks, "basis": basis}
+    by_name: dict[str, list[str]] = {}
+    for g in groups:
+        for a in set(alias_names(g, recs, ds)):
+            by_name.setdefault(a.casefold(), []).append(g["key"])
+    joined: dict[tuple, dict] = {}
+    unresolved = 0
+
+    def end(v: Any) -> str | None:
+        if isinstance(v, str):
+            return key_of.get(v)
+        want = v.get("type")
+        want = set(want if isinstance(want, list) else [want]) if want else None
+        hits = sorted({k for k in by_name.get(str(v["name"]).casefold(), [])
+                       if not want or nodes[k]["type"] in want or "component" in want})
+        return hits[0] if len(hits) == 1 else None
+
+    for e in edges:
+        a, b = end(e["from"]), end(e["to"])
+        if not a or not b:
+            unresolved += 1
+            continue
+        if a == b:
+            continue
+        k = (e["type"], a, b)
+        j = joined.setdefault(k, {"type": e["type"], "from": a, "to": b, "sources": [], "properties": {}})
+        if e["source"] not in j["sources"]:
+            j["sources"].append(e["source"])
+        j["properties"].update(e.get("properties") or {})
+    # per thing and kind of link, only the most trusted source that gives any such link is shown; a source the table
+    # doesn't list for that fact isn't shown at all. The rest are kept on the thing, as what the other sources say.
+    lanes: dict[tuple, list[dict]] = {}
+    for j in joined.values():
+        lanes.setdefault((j["from"], j["type"], link_fact(j["type"], nodes[j["from"]]["type"])), []).append(j)
+    shown_links, others = [], {}
+    for (frm, typ, fact), js in lanes.items():
+        listed = order.get(fact, [])
+        given = [s for s in listed if any(s in j["sources"] for j in js)]
+        for j in js:
+            if given and given[0] in j["sources"]:
+                shown_links.append({**j, "trusted": given[0] == listed[0]})
+            else:
+                others.setdefault(frm, []).append({"type": typ, "to": nodes[j["to"]]["name"], "sources": j["sources"]})
+    expected = adapters.schema()["nodes"]
+    for n in nodes.values():
+        n["other_links"] = others.get(n["id"], [])
+        n["missing"] = [f for f in expected.get(n["type"], []) if f != "name" and f not in n["basis"]]
+        n["waiting"] = sum(1 for a in n["asks"] if not a["choice"]) + (1 if n["match"] and not n["match"]["sure"]
+                                                                       and not n["match"]["decided"] else 0)
+    return {"nodes": list(nodes.values()), "edges": shown_links, "unresolved_links": unresolved}
+
+
+# --- one build ---------------------------------------------------------------------------------------------------------
+
+def build(progress: Callable[[str], None] = lambda s: None) -> dict:
+    """Make the estate from the sources' newest clean loads and write it to Falkor. Returns the build's summary."""
+    inp = inputs()
+    if not inp:
+        raise ValueError("no source has a clean load yet")
+    recs, edges = records(inp)
+    ls = links(recs, edges)
+    prev = last_build() or {"groups": [], "settled": {}}
+    ds = decisions()
+    table = trust()
+    progress("matching")
+    with ThreadPoolExecutor(len(FAMILIES)) as pool:
+        futs = [pool.submit(match, f, recs, ls, prev["groups"], ds) for f in FAMILIES]
+        groups = [g for fut in futs for g in fut.result()]
+    grouped = {i for g in groups for i in g["ids"]}
+    groups += [{"key": i, "ids": [i], "sure": True, "reason": "only one source has this kind of thing", "by": "code"}
+               for i in sorted(recs) if i not in grouped]
+    for g in groups:   # an unsure group's names aren't aliases until a person says it's one thing
+        g["aliases"] = aliases(g, recs, ds) if (g["sure"] or _decision(ds, "match", g["key"]) == "same") else g.get("aliases", [])
+    progress("settling")
+    key_of = {i: g["key"] for g in groups for i in g["ids"]}
+    group_name = {g["key"]: recs[_key(g["ids"], recs)]["name"] for g in groups}
+    gls = links(recs, edges, lambda i: group_name.get(key_of.get(i, ""), recs[i]["name"] if i in recs else i))
+    by_family: dict[str, list[dict]] = {}
+    for g in groups:
+        by_family.setdefault(family(recs[g["ids"][0]]["type"]) or "other", []).append(g)
+    with ThreadPoolExecutor(len(by_family)) as pool:
+        futs = [pool.submit(settle, gs, recs, gls, prev["settled"], table) for gs in by_family.values()]
+        settled = {k: v for fut in futs for k, v in fut.result().items()}
+    progress("writing")
+    estate = assemble(groups, settled, recs, edges, ds, table)
+    written = estate_graph.get().write(estate)
+    stamp = adapters.now()
+    multi = [n for n in estate["nodes"] if n["match"]]
+    summary = {"build": f"build-{stamp}", "loads": {s: v[0] for s, v in inp.items()}, "records": len(recs),
+               "things": len(estate["nodes"]), "links": len(estate["edges"]), "unresolved_links": estate["unresolved_links"],
+               "matched": len(multi), "unsure": sum(1 for n in multi if not n["match"]["sure"]),
+               "asks": sum(1 for n in estate["nodes"] for a in n["asks"] if not a["choice"]), "written": written}
+    folder = f"estate/build-{stamp}"
+    lake.put(f"{folder}/inputs.json", json.dumps(summary["loads"], indent=1))
+    lake.put(f"{folder}/trust.json", json.dumps(table, indent=1))
+    lake.put(f"{folder}/groups.json", json.dumps(groups, indent=1))
+    lake.put(f"{folder}/settled.json", json.dumps(settled, indent=1))
+    lake.put(f"{folder}/estate.json", json.dumps(estate, indent=1))
+    lake.put(f"{folder}/summary.json", json.dumps(summary, indent=1))
+    return summary
+
+
+def needs() -> list[dict]:
+    """What a person must settle from the last build: unsure matches, and disagreements that change who acts."""
+    b = builds()
+    if not b:
+        return []
+    estate = json.loads(lake.get(f"estate/{b[-1]}/estate.json"))
+    out = []
+    for n in estate["nodes"]:
+        m = n.get("match")
+        if m and not m["sure"] and not m["decided"]:
+            out.append({"kind": "match", "key": n["id"], "name": n["name"], "type": n["type"], "names": n["names"],
+                        "sources": n["sources"], "reason": m["reason"]})
+        for a in n.get("asks", []):
+            if not a["choice"]:
+                out.append({"kind": "ask", "key": n["id"], "name": n["name"], "type": n["type"], "about": a["about"],
+                            "options": a["options"], "why": a["why"]})
+    return out

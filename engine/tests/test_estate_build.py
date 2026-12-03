@@ -1,0 +1,90 @@
+"""The estate build: groups that stand aren't asked again, every record lands in one group, a person's decisions
+apply, and the graph is written by difference."""
+from lore.engine import estate_build as E
+from lore.storage import estate_graph
+
+RECS = {
+    "a:1": {"id": "a:1", "source": "servicenow_cmdb", "type": "Platform", "name": "store-db", "fields": {"version": "15"}},
+    "a:2": {"id": "a:2", "source": "servicenow_cmdb", "type": "Infrastructure", "name": "host-1", "fields": {}},
+    "b:1": {"id": "b:1", "source": "pagerduty", "type": "TechnicalService", "name": "Store DB", "fields": {"version": "15.1"}},
+    "b:2": {"id": "b:2", "source": "pagerduty", "type": "TechnicalService", "name": "Web", "fields": {}},
+}
+EDGES = [{"type": "DEPENDS_ON", "from": "a:1", "to": "a:2", "source": "servicenow_cmdb"},
+         {"type": "DEPENDS_ON", "from": "b:2", "to": {"name": "store-db", "type": "Platform"}, "source": "pagerduty"}]
+
+
+def test_standing_groups_are_not_asked_again_and_every_record_lands_once(monkeypatch):
+    asked = []
+
+    def fake(kind, prompt, task, schema):
+        asked.append(task)
+        return {"groups": [{"ids": ["b:2"], "join": "", "sure": True, "reason": "nothing like it"},
+                           {"ids": ["a:2"], "join": "", "sure": True, "reason": "a host"}]}
+    monkeypatch.setattr(E, "_json_job", fake)
+    previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": True, "reason": "same name", "by": "ai"}]
+    groups = E.match("component", RECS, E.links(RECS, EDGES), previous, {})
+    assert sorted(sorted(g["ids"]) for g in groups) == [["a:1", "b:1"], ["a:2"], ["b:2"]]
+    assert "a:1 |" not in asked[0] and "b:2 |" in asked[0]          # only the open records go to the model
+
+
+def test_a_person_saying_different_splits_a_group_without_the_model(monkeypatch):
+    monkeypatch.setattr(E, "_json_job", lambda *a: (_ for _ in ()).throw(AssertionError("no model call")))
+    previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": False, "reason": "maybe", "by": "ai"},
+                {"key": "a:2", "ids": ["a:2"], "sure": True, "reason": "", "by": "ai"},
+                {"key": "b:2", "ids": ["b:2"], "sure": True, "reason": "", "by": "ai"}]
+    ds = {'["match", "a:1", null]': {"kind": "match", "key": "a:1", "value": "different"}}
+    groups = E.match("component", RECS, {}, previous, ds)
+    assert sorted(sorted(g["ids"]) for g in groups) == [["a:1"], ["a:2"], ["b:1"], ["b:2"]]
+
+
+def test_a_known_alias_joins_its_thing_without_the_model(monkeypatch):
+    monkeypatch.setattr(E, "_json_job", lambda *a: (_ for _ in ()).throw(AssertionError("no model call")))
+    recs = {**RECS, "c:1": {"id": "c:1", "source": "itsi", "type": "TechnicalService", "name": "STORE-DB", "fields": {}},
+            "c:2": {"id": "c:2", "source": "itsi", "type": "TechnicalService", "name": "web front", "fields": {}}}
+    previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": True, "reason": "same", "by": "ai",
+                 "aliases": [{"name": "store-db", "source": "servicenow_cmdb"}]},
+                {"key": "a:2", "ids": ["a:2"], "sure": True, "reason": "", "by": "ai"},
+                {"key": "b:2", "ids": ["b:2"], "sure": True, "reason": "", "by": "ai"}]
+    ds = {'["alias", "b:2", "web front"]': {"kind": "alias", "key": "b:2", "value": "web front"}}   # a person added it
+    groups = E.match("component", recs, {}, previous, ds)
+    assert sorted(sorted(g["ids"]) for g in groups) == [["a:1", "b:1", "c:1"], ["a:2"], ["b:2", "c:2"]]
+    web = next(g for g in groups if g["key"] == "b:2")
+    assert E.aliases(web, recs, ds) == [{"name": "Web", "source": "pagerduty"}, {"name": "web front", "source": "itsi"}]
+
+
+def test_the_trusted_source_is_shown_and_the_others_kept_beside_it():
+    groups = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": True, "reason": "same", "by": "ai"},
+              {"key": "a:2", "ids": ["a:2"], "sure": True, "reason": "", "by": "code"},
+              {"key": "b:2", "ids": ["b:2"], "sure": True, "reason": "", "by": "code"}]
+    settled = {"a:1": {"ask": [{"about": "owner", "options": ["X (cmdb)", "Y (paging)"], "why": "who acts"}]}}
+    est = E.assemble(groups, settled, RECS, EDGES, {}, E.TRUST)
+    db = next(n for n in est["nodes"] if n["id"] == "a:1")
+    assert (db["type"], db["name"], db["version"]) == ("Platform", "store-db", "15")      # the CMDB is trusted for what exists
+    assert db["by_source"]["version"] == {"servicenow_cmdb": "15", "pagerduty": "15.1"}
+    assert db["basis"]["version"] == {"source": "servicenow_cmdb", "trusted": True}
+    assert db["asks"][0]["choice"] is None and db["waiting"] == 1
+    # relationships are trusted from the CMDB only: the paging tool's dependency isn't shown, but is kept on the thing
+    assert {(e["from"], e["to"]) for e in est["edges"]} == {("a:1", "a:2")}
+    web = next(n for n in est["nodes"] if n["id"] == "b:2")
+    assert web["other_links"] == [{"type": "DEPENDS_ON", "to": "store-db", "sources": ["pagerduty"]}]
+    # trust the paging tool first for relationships, and its link is shown
+    table = [dict(t, sources=["pagerduty"]) if t["fact"] == "relationships" else t for t in E.TRUST]
+    est = E.assemble(groups, settled, RECS, EDGES, {}, table)
+    assert ("b:2", "a:1") in {(e["from"], e["to"]) for e in est["edges"]}
+
+
+def test_the_graph_is_written_by_difference_and_never_deletes():
+    g = estate_graph.MemoryEstate()
+    est = {"nodes": [{"id": "x", "type": "Platform", "name": "x"}, {"id": "y", "type": "Platform", "name": "y"}],
+           "edges": [{"type": "DEPENDS_ON", "from": "x", "to": "y", "sources": ["s"], "properties": {}}]}
+    assert g.write(est) == {"added": 2, "changed": 0, "gone": 0, "links": 1}
+    est2 = {"nodes": [{"id": "x", "type": "Platform", "name": "x2"}], "edges": []}
+    assert g.write(est2) == {"added": 0, "changed": 1, "gone": 1, "links": 0}
+    assert g.nodes["y"]["state"] == "gone" and g.edges == []
+
+
+def test_the_estate_prompts_carry_no_words_from_the_test_incidents():
+    import re
+    from tests.test_prompts import DEV_WORDS
+    text = E.MATCH_PROMPT.read_text() + E.SETTLE_PROMPT.read_text()
+    assert [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}" + ("" if w.islower() else r"\b"), text, re.I if w.islower() else 0)] == []
