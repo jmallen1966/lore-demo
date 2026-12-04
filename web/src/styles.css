@@ -653,3 +653,28 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .eg-hits button:hover { background: #f5f0fc; }
 .eg-hits b { font-weight: 600; color: #1a0040; }
 .eg-hits span { color: #94a3b8; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Learn: the replay as a living document, with a chat about the step you're on */
+.ld .ok { color: var(--match); }
+.ld .tag { margin-left: 6px; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+.ld-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.ld-step { padding: 7px 8px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13.5px; }
+.ld-step.here { background: var(--panel); }
+.ld-step.done { opacity: 0.75; }
+.ld-line { display: flex; gap: 10px; }
+.ld-n { min-width: 42px; font-weight: 600; }
+.ld-t { color: var(--muted); min-width: 64px; font-variant-numeric: tabular-nums; }
+.ld-k { min-width: 52px; font-weight: 600; }
+.ld-was { text-decoration: line-through; }
+.ld-ai { margin: 4px 0 0 52px; }
+.ld-why { font-size: 12px; }
+.ld-btns { display: flex; gap: 6px; margin-top: 6px; }
+.ld-change { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; border: 1px solid var(--line); background: #fff; }
+.ld-change input:not([type=radio]) { width: 100%; }
+.ld-opts { display: flex; flex-direction: column; gap: 3px; }
+.ld-chat { position: sticky; top: 12px; border: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
+.ld-msgs { max-height: 50vh; overflow-y: auto; font-size: 13px; }
+.ld-msgs p { margin: 4px 0; }
+.ld-me { color: var(--ink); }
+.ld-chat textarea { width: 100%; font: inherit; }
+@media (max-width: 900px) { .ld-cols { grid-template-columns: 1fr; } .ld-chat { position: static; } }

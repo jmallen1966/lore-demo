@@ -58,6 +58,7 @@ from . import routes_traces  # noqa: E402,F401  (the Traces tab: Lore's own trac
 from . import routes_interview  # noqa: E402,F401  (the Ask the experts tab)
 from . import routes_merge  # noqa: E402,F401  (the merge queue: incidents into runbooks)
 from . import routes_estate  # noqa: E402,F401  (the Estate tab: sources, what needs a person, what changed)
+from . import routes_learn  # noqa: E402,F401  (the Learn tab: an incident placed on the estate, with a person)
 
 
 # ------------------------------------------------------------------ the built interface
