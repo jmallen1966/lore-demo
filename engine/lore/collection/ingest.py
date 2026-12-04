@@ -2,8 +2,8 @@
 
 1. Pull and link, one step: find the source's tickets opened since a date (new, updated or unchanged against the
    incidents zone); each ticked one is copied as it is into its incident's folder and its links followed: the ITSI
-   episode, the PagerDuty incident and the Slack channel. Then each gets its graph, its replay, and its statement
-   and vector, indexed for the similarity search (engine/incident_graph.py). The tickets pulled are the batch, which the panel shows.
+   episode, the PagerDuty incident and the Slack channel. Last, each gets its replay (engine/incident_graph.py).
+   The tickets pulled are the batch, which the panel shows.
 2. Incident types (not built yet).
 """
 from __future__ import annotations
@@ -186,10 +186,8 @@ def _compare(source: str, opened_from: str) -> list[tuple[dict, str]]:
             status = "new"
         else:
             copy = json.loads(have)
-            fp = fingerprint(rec["number"])
             later = (rec.get("sys_updated_on") or "") > (copy.get("sys_updated_on") or "")
-            stale = (not _has_fingerprint(fp) or not _indexed(rec["number"])[0]
-                     or lake.get(key(rec["number"], "replay.md")) is None)   # not replayed yet
+            stale = lake.get(key(rec["number"], "replay.md")) is None   # not replayed yet
             status = "updated" if later or stale else "unchanged"
         out.append((rec, status))
     return out
@@ -243,7 +241,7 @@ def _pull(source: str, opened_from: str, numbers: list[str] | None, progress) ->
         if missing:
             unlinked.append(f"{rec['number']}: {', '.join(missing)}")
         (new if status == "new" else updated).append(rec["number"])
-    # Last in the pass: each pulled incident's graph, its replay, then its statement and vector, from the records.
+    # Last in the pass: each pulled incident's replay, from its records.
     from ..engine import incident_graph
     pulled = new + updated
     unsummarized: list[str] = []

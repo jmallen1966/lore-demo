@@ -3,19 +3,19 @@
 For the demo, ITSI is a folder in the lake, `sources/itsi/episodes/<episode id>.json`, behind a small API that
 answers what the real one would: get one episode. Each episode holds the episode itself, its notable events,
 and its activity. Built by code from the incident's KPI readings (data/faux/<id>.itsi.json, extracted once from
-the telemetry), the faux ITSI's KPI thresholds (data/faux/itsi_kpis.yaml), the alert, and the incident's
-ServiceNow record (so the two sources agree on times).
+the telemetry), the estate archetype's ITSI KPIs and thresholds (data/records/estate/payments.yaml, the same ITSI
+the estate is fed from, so each event carries the KPI and service ids of a Signal in the estate), the alert, and the
+incident's ServiceNow record (so the two sources agree on times).
 """
 from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta
 
-import yaml
 
 from .. import config
 from ..storage import lake
-from . import servicenow
+from . import estate, servicenow
 
 PREFIX = "sources/itsi/episodes/"
 FAUX = config.ROOT / "data" / "faux"
@@ -23,18 +23,24 @@ LEVELS = ["normal", "medium", "high", "critical"]
 WINDOW_BEFORE = timedelta(minutes=30)   # notable events this long before the alert belong to the episode
 
 
-def kpis() -> dict:
-    return yaml.safe_load((FAUX / "itsi_kpis.yaml").read_text())["kpis"]
+def kpis() -> dict[tuple[str, str], dict]:
+    """ITSI's KPIs by (what it monitors, field), with their ids: the estate archetype's."""
+    return estate.itsi_kpis()
 
 
 def level(kpi: dict, value: float) -> str | None:
-    """The severity of a reading under the KPI's thresholds; None for a KPI with no thresholds."""
-    if "medium" not in kpi:
+    """The severity of a reading under the KPI's thresholds (higher is worse); None for a KPI with none set."""
+    set_ = [n for n in ("critical", "high", "medium") if n in kpi]
+    if not set_ or kpi.get("direction") == "down":
         return None
-    for name in ("critical", "high", "medium"):
+    for name in set_:
         if value >= kpi[name]:
             return name
     return "normal"
+
+
+def _ids(k: dict) -> dict:
+    return {"itsi_service_id": k["service_id"], "itsi_kpi_id": k["kpi_id"]}
 
 
 # ------------------------------------------------------------------ the faux API
@@ -52,7 +58,7 @@ def notable_events(readings: list[dict], kp: dict, start: datetime, end: datetim
     current: dict[tuple, str] = {}
     out = []
     for r in sorted(readings, key=lambda r: r["at"]):
-        k = kp.get(r["kpi"])
+        k = kp.get((r["entity"], r["kpi"]))
         lv = level(k, r["value"]) if k else None
         if lv is None:
             continue
@@ -62,11 +68,12 @@ def notable_events(readings: list[dict], kp: dict, start: datetime, end: datetim
         at = datetime.fromisoformat(r["at"])
         if lv == was or not (start <= at <= end):
             continue
-        threshold = k[lv] if lv != "normal" else k["medium"]
+        threshold = k[lv] if lv != "normal" else min(k[n] for n in ("medium", "high", "critical") if n in k)
         verb = "back to normal" if lv == "normal" else f"{lv}: at or above {threshold}{k['unit']}"
         out.append({"time": r["at"], "source": "ITSI KPI threshold", "entity": r["entity"], "kpi": r["kpi"],
                     "kpi_title": k["title"], "value": r["value"], "unit": k["unit"], "threshold": threshold,
-                    "severity": lv, "title": f"{r['entity']} {k['title']} {r['value']:g}{k['unit']} ({verb})"})
+                    "severity": lv, "title": f"{r['entity']} {k['title']} {r['value']:g}{k['unit']} ({verb})",
+                    **_ids(k)})
     return out
 
 
@@ -82,9 +89,10 @@ def episode(incident_id: str) -> dict:
     # The correlation search that fired: the event the aggregation policy acted on (it opened the ticket).
     trigger_sev = max((e["severity"] for e in events if e["time"] <= alert["at"] or abs(
         (datetime.fromisoformat(e["time"]) - fired).total_seconds()) <= 60), key=LEVELS.index, default="high")
-    events.append({"time": alert["at"], "source": alert["source"], "entity": alert["service"], "kpi": "",
-                   "kpi_title": "", "value": None, "unit": "", "threshold": None, "severity": trigger_sev,
-                   "title": f"{alert['title']}: {alert['details']}"})
+    k = kp[(alert["entity"], alert["kpi"])]   # the KPI the alert fired on
+    events.append({"time": alert["at"], "source": alert["source"], "entity": alert["entity"], "kpi": alert["kpi"],
+                   "kpi_title": k["title"], "value": None, "unit": k.get("unit", ""), "threshold": None,
+                   "severity": trigger_sev, "title": f"{alert['title']}: {alert['details']}", **_ids(k)})
     events.sort(key=lambda e: e["time"])
     eid = servicenow.episode_id(incident_id)
     for n, e in enumerate(events, start=1):

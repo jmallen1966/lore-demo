@@ -6,8 +6,9 @@ from lore.collection import itsi, servicenow
 from lore.storage import set_store
 from lore.storage.local import LocalStore
 
-KP = {"conn": {"title": "Connections", "unit": "%", "medium": 80, "high": 90, "critical": 95},
-      "rate": {"title": "Request rate", "unit": "/s"}}
+IDS = {"service_id": "svc", "kpi_id": "kpi"}
+KP = {("db", "conn"): {"title": "Connections", "unit": "%", "medium": 80, "high": 90, "critical": 95, **IDS},
+      ("db", "rate"): {"title": "Request rate", "unit": "/s", **IDS}}
 
 
 def r(at, kpi, value, entity="db"):
@@ -15,8 +16,8 @@ def r(at, kpi, value, entity="db"):
 
 
 def test_levels_follow_the_thresholds():
-    assert [itsi.level(KP["conn"], v) for v in (79, 80, 90, 95, 99)] == ["normal", "medium", "high", "critical", "critical"]
-    assert itsi.level(KP["rate"], 1000) is None
+    assert [itsi.level(KP[("db", "conn")], v) for v in (79, 80, 90, 95, 99)] == ["normal", "medium", "high", "critical", "critical"]
+    assert itsi.level(KP[("db", "rate")], 1000) is None
 
 
 def test_an_event_only_when_the_severity_changes():
@@ -26,6 +27,7 @@ def test_an_event_only_when_the_severity_changes():
     ev = itsi.notable_events(reads, KP, datetime.fromisoformat("2026-01-01T09:00:00-04:00"),
                              datetime.fromisoformat("2026-01-01T11:00:00-04:00"))
     assert [(e["time"][14:16], e["severity"]) for e in ev] == [("01", "medium"), ("03", "critical"), ("04", "normal")]
+    assert all(e["itsi_kpi_id"] == "kpi" and e["itsi_service_id"] == "svc" for e in ev)   # ITSI's ids on each event
 
 
 @pytest.fixture()
@@ -42,5 +44,7 @@ def test_the_episode_matches_its_ticket(local_lake):
     sn = servicenow.record("INC-004")
     assert ep["tickets"] == [{"system": "ServiceNow", "number": sn["number"]}]
     assert ep["first_event_time"] <= sn["opened_at"]
-    assert any(e["source"] == "pool-monitor" for e in ep["notable_events"])
+    fired = next(e for e in ep["notable_events"] if e["source"] == "pool-monitor")
+    kp = itsi.kpis()[("payments-db", "db_connections_pct")]               # the alert fired on payments-db's connections
+    assert (fired["itsi_kpi_id"], fired["itsi_service_id"]) == (kp["kpi_id"], kp["service_id"])
     assert itsi.get_episode("no-such-episode") is None

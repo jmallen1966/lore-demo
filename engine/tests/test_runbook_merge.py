@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+pytestmark = pytest.mark.skip(reason="the merge engine goes: the pull no longer makes incident graphs (process note, 2026-12-04)")
+
 from lore import config
 from lore.collection import ingest, itsi, pagerduty, servicenow, slack
 from lore.engine import gateway, runbook_merge

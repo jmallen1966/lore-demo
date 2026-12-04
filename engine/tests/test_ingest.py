@@ -63,7 +63,7 @@ def test_find_copies_nothing(local_lake):
     assert len(found) == 18 and {t["status"] for t in found} == {"new"} and lake.keys(ingest.INCIDENTS) == []
 
 
-def test_pull_copies_as_is_and_fingerprints_in_one_pass(local_lake, monkeypatch):
+def test_pull_copies_as_is_and_ends_with_the_replay(local_lake, monkeypatch):
     _stub(monkeypatch)
     working = [t["number"] for t in ingest.find("servicenow", "2026-06-01") if t["opened_at"] < "2026-09"]
     r = ingest.pull("servicenow", "2026-06-01", working)
@@ -71,8 +71,7 @@ def test_pull_copies_as_is_and_fingerprints_in_one_pass(local_lake, monkeypatch)
     rec = json.loads(lake.get(ingest.key("INC0010004")))
     src = servicenow.get_incident("INC0010004")
     assert rec == src                                                       # the ticket, exactly as pulled
-    fp = ingest.fingerprint("INC0010004")                                   # Lore's fingerprint, beside it
-    assert set(fp) == {"statement", "vector"} and fp["vector"]["dimension"] == 384
+    assert lake.get(ingest.key("INC0010004", "replay.md")) == "# INC0010004\n\nIt happened.\n"   # the replay, last
     assert [t["number"] for t in ingest.tickets()] == working               # the batch
 
 
@@ -134,7 +133,7 @@ def test_each_record_is_stamped_with_its_data_date_by_its_writer(local_lake, mon
     assert [f["key"].rsplit("/", 1)[-1] for f in listing["files"]] == \
         ["itsi.json", "pagerduty.json", "pull.json", "slack.json", "ticket.json"]   # as pulled, and the pull's record
     made = lake.list_dir("incidents/INC0010004/replay/")
-    assert [f["key"].rsplit("/", 1)[-1] for f in made["files"]] == ["graph.json", "replay.md", "similarity.json"]
+    assert [f["key"].rsplit("/", 1)[-1] for f in made["files"]] == ["replay.md"]
     assert not lake.keys("incidents/INC0010004/extracts/")                       # the steps are not kept
     assert {f["key"].rsplit("/", 1)[-1]: f["data_date"] for f in listing["files"]}["ticket.json"] == ticket["opened_at"]
 
@@ -160,6 +159,7 @@ def test_removing_every_incident_of_the_batch_forgets_it(local_lake, monkeypatch
     assert ingest.batch() == {"pulled_at": None, "from": None, "numbers": []} and ingest.ingested() == []
 
 
+@pytest.mark.skip(reason="the incident graph, statement and vector are no longer made (process note, 2026-12-04)")
 def test_pull_indexes_each_incident_and_remove_takes_it_out(local_lake, monkeypatch):
     _stub(monkeypatch)
     ingest.pull("servicenow", "2026-09-20")                      # INC0010016, 17, 18
@@ -172,6 +172,7 @@ def test_pull_indexes_each_incident_and_remove_takes_it_out(local_lake, monkeypa
     assert g.numbers() == ["INC0010016", "INC0010018"]
 
 
+@pytest.mark.skip(reason="the incident graph, statement and vector are no longer made (process note, 2026-12-04)")
 def test_an_unreachable_graph_never_stops_the_pull_and_is_caught_up(local_lake, monkeypatch):
     _stub(monkeypatch)
 
@@ -188,6 +189,7 @@ def test_an_unreachable_graph_never_stops_the_pull_and_is_caught_up(local_lake, 
     assert all(ingest._indexed(t["number"])[0] for t in ingest.tickets())
 
 
+@pytest.mark.skip(reason="the incident graph, statement and vector are no longer made (process note, 2026-12-04)")
 def test_groups_follow_the_likeness_and_only_chosen_groups_are_saved_each_in_its_folder(local_lake, monkeypatch):
     _stub(monkeypatch)
     monkeypatch.setattr(incident_types, "summarize", lambda statements: {"label": f"label of {len(statements)}",
@@ -228,6 +230,7 @@ def test_groups_follow_the_likeness_and_only_chosen_groups_are_saved_each_in_its
         incident_types.choose(0.8, ["INC0010001", "INC0010003"])                    # not a group at 0.8
 
 
+@pytest.mark.skip(reason="the incident graph, statement and vector are no longer made (process note, 2026-12-04)")
 def test_the_vector_is_built_from_the_similarity_statement(local_lake, monkeypatch):
     _stub(monkeypatch)
     ingest.pull("servicenow", "2026-10-01")
@@ -236,23 +239,18 @@ def test_the_vector_is_built_from_the_similarity_statement(local_lake, monkeypat
     assert {t["status"] for t in ingest.find("servicenow", "2026-10-01")} == {"unchanged"}
 
 
-def test_the_pull_makes_each_incident_s_graph_replay_and_statement(local_lake, monkeypatch):
+def test_the_pull_makes_each_incident_s_replay_from_its_records_only(local_lake, monkeypatch):
     calls = _stub(monkeypatch)
     r = ingest.pull("servicenow", "2026-09-01")
     assert r["unsummarized"] == [] and r["unindexed"] == []
-    assert calls.count("incident-graph") == calls.count("incident-replay") == len(r["new"])   # one call each
+    assert calls == ["incident-replay"] * len(r["new"])                              # one call each, no graph
     for n in r["new"]:
-        assert json.loads(lake.get(ingest.key(n, "graph.json"))) == fake_graph(n)          # as the model wrote it
         assert lake.get(ingest.key(n, "replay.md")) == f"# {n}\n\nIt happened.\n"
-        fp = ingest.fingerprint(n)
-        assert fp["statement"]["fields"] == {"trigger": f"a trigger of {n}", "services": ["the api", "the db"],
-                                             "conditions": ["Latency critical"]}         # the job, only checked, is left out
-        assert fp["statement"]["text"] == f"a trigger of {n} · affected: the api, the db · conditions: Latency critical"
-        assert fp["vector"]["values"] == [round(x, 6) for x in embed.fake(fp["statement"]["text"])]
-        assert "vector" not in json.loads(lake.get(ingest.key(n)))                  # the ticket stays as pulled
-    assert all(t["summarized"] and t["trigger"].startswith("a trigger of") for t in ingest.tickets())
+        assert lake.get(ingest.key(n, "graph.json")) is None and ingest.fingerprint(n) == {}
+    assert all(t["summarized"] for t in ingest.tickets())
 
 
+@pytest.mark.skip(reason="the incident graph, statement and vector are no longer made (process note, 2026-12-04)")
 def test_the_statement_is_embedded_again_only_when_its_text_changes(local_lake, monkeypatch):
     _stub(monkeypatch)
     ingest.pull("servicenow", "2026-10-01", ["INC0010017"])
@@ -277,6 +275,7 @@ def test_a_failed_graph_never_stops_the_pull_and_is_retried(local_lake, monkeypa
     assert r["updated"] == ["INC0010014"] and lake.get(ingest.key("INC0010014", "replay.md"))
 
 
+@pytest.mark.skip(reason="the incident graph, statement and vector are no longer made (process note, 2026-12-04)")
 def test_a_saved_group_is_vectorized_as_the_centroid_of_its_members(local_lake, monkeypatch):
     _stub(monkeypatch)
     ingest.pull("servicenow", "2026-06-01", ["INC0010001", "INC0010002"])

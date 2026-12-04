@@ -2,6 +2,8 @@
   "at": "2026-06-24T16:20:00-04:00",
   "source": "pool-monitor",
   "service": "payments-api",
+  "entity": "payments-db",
+  "kpi": "db_connections_pct",
   "title": "payments-db connections above 90%",
   "details": "payments-db connections 95% of max_connections; payments-api pool 97% in use; payment error rate 6.4%"
 }

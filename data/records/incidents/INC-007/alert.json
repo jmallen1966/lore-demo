@@ -2,6 +2,8 @@
   "at": "2026-07-15T13:30:00-04:00",
   "source": "pool-monitor",
   "service": "payments-api",
+  "entity": "ledger-db-2",
+  "kpi": "db_connections_pct",
   "title": "ledger-db-2 connections above 90%",
   "details": "ledger-db-2 connections 95% of max_connections; payments-api pool 90% in use"
 }

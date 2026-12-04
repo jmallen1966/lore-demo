@@ -1,14 +1,11 @@
-"""Per incident, after the pull: the incident's graph, its replay, then its statement and vector (data/graph/.../process.md).
+"""Per incident, the last thing a pull does: its replay (data/graph/.../process.md, "Runbooks built on the estate").
 
-1. The graph: one call maps the incident's records, exactly as pulled, into nodes and edges of the runbook graph
-   schema (prompts/graph/map.md, with prompts/graph/schema.yaml in it). Kept as `incidents/<number>/replay/graph.json`.
-2. The replay: one call writes what happened, in prose, for people, from the records and the graph, using the
-   graph's names (prompts/replay/write.md). Kept as `incidents/<number>/replay/replay.md`. Nothing waits on it.
-3. The statement: what the similarity search finds the incident by, built by code from the graph's own labels (its
-   Trigger, the services affected, the conditions), and its vector. Kept in `incidents/<number>/replay/similarity.json`,
-   the record, and indexed in FalkorDB, where Capture's similarity search runs.
+The replay: one call writes what happened, step by step, from the incident's records exactly as pulled
+(prompts/replay/write.md). Kept as `incidents/<number>/replay/replay.md`. The incident graph and the statement and
+vector are no longer made (matching is by the Signal the alert fired on); their functions stay for the merge engine
+until it goes.
 
-Both are Opus by default, the user's choice.
+Opus by default, the user's choice.
 """
 from __future__ import annotations
 
@@ -95,10 +92,9 @@ def build_graph(number: str) -> dict:
     return g
 
 
-def write_replay(number: str, g: dict) -> str:
-    """Step 2: the replay for people, from the records and the graph, kept in the lake."""
-    task = (REPLAY_PROMPT.read_text() + RECORDS_MARK + records(number)
-            + "\n\n=== THE INCIDENT'S GRAPH ===\n\n" + json.dumps(g, indent=1))
+def write_replay(number: str) -> str:
+    """The replay, from the incident's records, kept in the lake."""
+    task = REPLAY_PROMPT.read_text() + RECORDS_MARK + records(number)
     text = _call("incident-replay", replay_model(), task).strip() + "\n"
     lake.put(ingest.key(number, REPLAY), text)
     return text
@@ -165,8 +161,6 @@ def index_statement(number: str, g: dict) -> tuple[bool, str | None]:
 
 
 def run(number: str) -> tuple[bool, str | None]:
-    """The three steps for one incident: the graph, the replay from it, then its statement and vector. Returns whether
-    it is in the search index, and why not."""
-    g = build_graph(number)
-    write_replay(number, g)
-    return index_statement(number, g)
+    """The replay for one incident. Returns (True, None) once it is written."""
+    write_replay(number)
+    return True, None

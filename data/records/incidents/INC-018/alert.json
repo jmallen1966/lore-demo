@@ -2,6 +2,8 @@
   "at": "2026-10-08T02:02:00-04:00",
   "source": "pool-monitor",
   "service": "payments-api",
+  "entity": "payments-api",
+  "kpi": "pool_in_use_pct",
   "title": "payments-api connection pool saturated",
   "details": "payments-api pool 92% in use; payments-db connections 91% of max_connections"
 }

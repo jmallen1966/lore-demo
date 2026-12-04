@@ -357,13 +357,13 @@ def _level(label: str, value: float) -> dict:
 
 def _thresholds(k: dict) -> dict:
     """ITSI threshold levels climb from the base severity; each applies from its value upwards. Higher is worse ("up"):
-    base normal, then high, then critical. Lower is worse ("down"): base critical, then high, then normal. A KPI with
+    base normal, then medium, high and critical as set. Lower is worse ("down"): base critical, then high, then normal. A KPI with
     no levels set keeps the base and no levels."""
     if k.get("direction") == "down":
         levels = ([_level("high", k["critical"])] if "high" in k else []) + [_level("normal", k.get("high", k["critical"]))]
         base = "critical"
     else:
-        levels = [_level(x, k[x]) for x in ("high", "critical") if x in k]
+        levels = [_level(x, k[x]) for x in ("medium", "high", "critical") if x in k]
         base = "normal"
     top = max([x["thresholdValue"] for x in levels] or [100])
     top = 100 if k.get("unit") == "%" else (1 if top < 1 else top * 1.5)
@@ -372,6 +372,26 @@ def _thresholds(k: dict) -> dict:
             "baseSeverityColorLight": light, "metricField": k["field"], "gaugeMin": 0, "gaugeMax": top,
             "renderBoundaryMin": 0, "renderBoundaryMax": top, "isMinStatic": True, "isMaxStatic": False, "search": "",
             "thresholdLevels": levels}
+
+
+def itsi_service_id(name: str) -> str:
+    """ITSI's id for the service it monitors `name` as; the incidents' alerts carry the same."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "itsi:service:" + name))
+
+
+def itsi_kpi_id(name: str, title: str) -> str:
+    """ITSI's id for a KPI on that service; the incidents' alerts carry the same."""
+    return _hex("itsi", "kpi", name, title, n=24)
+
+
+def itsi_kpis(name: str = "payments") -> dict[tuple[str, str], dict]:
+    """The archetype's ITSI KPIs by (what it monitors, field), each with its ids: what the incidents' alerts fire on."""
+    out = {}
+    for s in load(name)["itsi"]["services"]:
+        for k in s["kpis"]:
+            out[(s["for"], k["field"])] = {**k, "service_id": itsi_service_id(s["for"]),
+                                           "kpi_id": itsi_kpi_id(s["for"], k["title"])}
+    return out
 
 
 def itsi(c: dict) -> list[dict]:
@@ -384,7 +404,7 @@ def itsi(c: dict) -> list[dict]:
         if _feed(thing, "itsi").get("skip"):
             continue
         title = s.get("title") or _feed(thing, "itsi").get("title") or s["for"]
-        key = str(uuid.uuid5(uuid.NAMESPACE_URL, "itsi:service:" + s["for"]))
+        key = itsi_service_id(s["for"])
         kpis = [{"_key": f"SHKPI-{key}", "title": "ServiceHealthScore", "type": "service_health", "service_id": key,
                  "unit": "", "urgency": "11", "search_type": "service_health", "threshold_field": "aggregate",
                  "aggregate_statop": "avg", "entity_statop": "avg", "alert_on": "aggregate", "alert_period": "1",
@@ -395,7 +415,7 @@ def itsi(c: dict) -> list[dict]:
         for k in s["kpis"]:
             th = _thresholds(k)
             kpis.append({
-                "_key": _hex("itsi", "kpi", s["for"], k["title"], n=24), "title": k["title"], "description": "",
+                "_key": itsi_kpi_id(s["for"], k["title"]), "title": k["title"], "description": "",
                 "type": "kpi_primary", "service_id": key, "search_type": "adhoc",
                 "base_search": f"| mstats avg({k['field']}) AS {k['field']} WHERE index=kestrel_metrics "
                                f"AND service=\"{s['for']}\" BY host span=1m",

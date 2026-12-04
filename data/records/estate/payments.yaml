@@ -163,7 +163,6 @@ platforms:
     owner: marco
     runs_on: [pgsql-prod-03]
     port: 5432
-    itsi: {skip: true}                 # gap: not monitored as a service
   - name: ledger-db-1
     type: database
     product: postgresql
@@ -331,26 +330,36 @@ people:
   - {key: aisha, first: Aisha, last: Bello, title: Major Incident Manager, team: major-incident, location: London, hired: "2021-10-04", time_zone: Europe/London}
 
 # ITSI: services with KPIs and thresholds only; no dependencies. Direction "up": higher is worse; "down": lower is worse.
+# The KPIs the incidents' alerts fire on are the incidents' own (field, title and thresholds as their readings and
+# stories have them), so an alert carries the KPI id of a Signal in the estate.
 itsi:
   services:
     - for: payments-api
       title: Payments API
       kpis:
-        - {title: Error rate, unit: "%", field: error_rate_pct, direction: up, high: 2, critical: 5}
+        - {title: Error rate, unit: "%", field: error_rate_pct, direction: up, medium: 1, high: 2, critical: 5}
         - {title: Latency p99, unit: ms, field: latency_p99_ms, direction: up, high: 800, critical: 1500}
-        - {title: Connection pool in use, unit: "%", field: pool_in_use_pct, direction: up, high: 85, critical: 95}
-        - {title: Request volume, unit: req/min, field: request_count}         # gap: no thresholds set
+        - {title: Connection pool in use, unit: "%", field: pool_in_use_pct, direction: up, medium: 80, high: 90, critical: 95}
+        - {title: Request rate, unit: /s, field: request_rate_rps}               # gap: no thresholds set
+        - {title: Connections held to a database, unit: "", field: client_db_connections}   # gap: no thresholds set
     - for: payments-db
       kpis:
-        - {title: Connections % of max_connections, unit: "%", field: connections_pct, direction: up, high: 80, critical: 90}
-        - {title: Storage read latency, unit: ms, field: read_latency_ms, direction: up, high: 20, critical: 40}
-        - {title: Replication lag, unit: s, field: replication_lag_s, direction: up, high: 5, critical: 30}
+        - {title: "Database connections (% of max_connections)", unit: "%", field: db_connections_pct, direction: up, medium: 80, high: 90, critical: 95}
+        - {title: Storage latency, unit: ms, field: storage_latency_ms, direction: up, medium: 20, high: 100, critical: 180}
+        - {title: Replication lag, unit: s, field: replication_lag_s, direction: up, medium: 10, high: 30, critical: 60}
         - {title: Standby sync state, unit: "", field: standby_in_sync, direction: down, critical: 0.5}   # 1 in sync, 0 not
+    - for: payments-db-ro-1
+      kpis:
+        - {title: "Database connections (% of max_connections)", unit: "%", field: db_connections_pct, direction: up, medium: 80, high: 90, critical: 95}
+        - {title: Storage latency, unit: ms, field: storage_latency_ms, direction: up, medium: 20, high: 100, critical: 180}
+        - {title: Replication lag, unit: s, field: replication_lag_s, direction: up, medium: 10, high: 30, critical: 60}
     - for: fraud-scoring
       title: Fraud Scoring
       kpis:
         - {title: Scoring latency p95, unit: ms, field: latency_p95_ms, direction: up, high: 150, critical: 300}
         - {title: Error rate, unit: "%", field: error_rate_pct, direction: up, high: 1, critical: 3}
+        - {title: Request rate, unit: /s, field: request_rate_rps}               # gap: no thresholds set
+        - {title: Connections held to a database, unit: "", field: client_db_connections}   # gap: no thresholds set
     - for: recon-batch
       title: Recon Batch
       kpis:
@@ -360,9 +369,12 @@ itsi:
       kpis:
         - {title: Active DB sessions, unit: sessions, field: db_sessions, direction: up, high: 50, critical: 80}
         - {title: Run duration, unit: min, field: duration_min, direction: up, high: 45, critical: 120}
+        - {title: Connections held to a database, unit: "", field: client_db_connections}   # gap: no thresholds set
     - for: ledger-db-2
       kpis:
-        - {title: Replication lag, unit: s, field: replication_lag_s, direction: up, high: 10, critical: 60}
+        - {title: "Database connections (% of max_connections)", unit: "%", field: db_connections_pct, direction: up, medium: 80, high: 90, critical: 95}
+        - {title: Storage latency, unit: ms, field: storage_latency_ms, direction: up, medium: 20, high: 100, critical: 180}
+        - {title: Replication lag, unit: s, field: replication_lag_s, direction: up, medium: 10, high: 30, critical: 60}
         - {title: Disk used, unit: "%", field: disk_used_pct, direction: up, high: 80, critical: 90}
     - for: Card Acceptance
       title: Card Acceptance

@@ -2,6 +2,8 @@
   "at": "2026-07-02T09:15:00-04:00",
   "source": "pool-monitor",
   "service": "fraud-scoring",
+  "entity": "payments-db",
+  "kpi": "db_connections_pct",
   "title": "payments-db connections above 90%",
   "details": "payments-db connections 94% of max_connections; payments-api pool 88% in use"
 }

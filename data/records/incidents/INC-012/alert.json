@@ -2,6 +2,8 @@
   "at": "2026-08-20T15:10:00-04:00",
   "source": "pool-monitor",
   "service": "payments-api",
+  "entity": "payments-db-ro-1",
+  "kpi": "db_connections_pct",
   "title": "payments-db-ro-1 connections above 90%",
   "details": "payments-db-ro-1 connections 96% of max_connections"
 }
