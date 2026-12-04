@@ -121,7 +121,7 @@ def estate() -> dict:
                         "adapter": adapter, "adapter_state": decided.get(adapter, "proposed") if adapter else None,
                         "load": loads[-1] if loads else None, "last": _summary(last) if last else None,
                         "pulling": dict(_pulls[s]) if s in _pulls else None})
-        for v in versions:
+        for v in versions[-1:]:   # only the newest waits; an older one nobody decided on is superseded by it
             if v not in decided:
                 text = lake.get(f"adapters/{s}/{v}") or ""
                 ch = _changes(text)

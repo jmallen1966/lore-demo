@@ -469,7 +469,7 @@ def apply_signal_kinds(est: dict, judged: dict) -> None:
 # --- assembly ----------------------------------------------------------------------------------------------------------
 
 TRUST = [   # the default: which source is trusted for each kind of fact, then the fallbacks, in order
-    {"fact": "exists", "label": "What exists, its type, tier, lifecycle", "sources": ["servicenow_cmdb", "itsi", "pagerduty"]},
+    {"fact": "exists", "label": "What exists, its kind, tier, lifecycle", "sources": ["servicenow_cmdb", "itsi", "pagerduty"]},
     {"fact": "relationships", "label": "Relationships: belongs to, depends on, runs on", "sources": ["servicenow_cmdb"]},
     {"fact": "owner", "label": "Who owns it", "sources": ["servicenow_cmdb", "pagerduty"]},
     {"fact": "signals", "label": "Signals: KPIs and thresholds", "sources": ["itsi"]},
@@ -494,7 +494,10 @@ def node_fact(rec: dict) -> str:
 def trust() -> list[dict]:
     """The trust table in use: the newest a person saved (estate/trust/trust-<UTC>.json), else the default."""
     ks = sorted(lake.keys("estate/trust/"))
-    return json.loads(lake.get(ks[-1])) if ks else TRUST
+    if not ks:
+        return TRUST
+    labels = {r["fact"]: r["label"] for r in TRUST}   # a saved table keeps its order; the words are the current ones
+    return [{**r, "label": labels.get(r["fact"], r["label"])} for r in json.loads(lake.get(ks[-1]))]
 
 
 def save_trust(table: list[dict]) -> str:
