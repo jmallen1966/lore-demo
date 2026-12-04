@@ -170,3 +170,25 @@ relationship_types:
   - FILLED_BY      # who fills a role
   - HEADED_BY      # the person who heads a line of business
   - MEASURED_BY    # an agreement's KPI; made by the build
+
+# The properties each link type may carry; a link takes only these, and only what they mean (never the source's own
+# relation names or codes). A link type not listed carries none.
+relationship_properties:
+  OWNED_BY:
+    role: accountable | support | manager   # accountable: answers for it; support: the team that takes its tickets
+                                            # and fixes it; manager: manages it day to day
+  BELONGS_TO:
+    role: member | manager                  # only for a person on a team
+  ON_ROTA:
+    layer: the rotation's name
+    position: the person's place in the rotation (1, 2, ...)
+    from: when a cover starts (a stand-in for a stretch of time)
+    until: when a cover ends
+  NOTIFIES:
+    step: 1, 2, ...
+    after_minutes: minutes after the step before
+  IF:
+    condition: when the signal leads to the action
+  MEASURED_BY:
+    reason: why this KPI measures the agreement (made by the build)
+

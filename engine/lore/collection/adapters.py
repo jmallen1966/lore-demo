@@ -61,7 +61,11 @@ def schema() -> dict:
     kinds = {t: {k: own[t] + [f for f in (fs or []) if f not in own[t]] for k, fs in (d.get("kinds") or {}).items()}
              for t, d in types.items()}
     return {"nodes": {t: list(dict.fromkeys(own[t] + [f for fs in kinds[t].values() for f in fs])) for t in types},
-            "kinds": kinds, "kinds_common": own, "edges": list(s["relationship_types"])}
+            "kinds": kinds, "kinds_common": own, "edges": list(s["relationship_types"]),
+            "edge_props": {t: list(ps or {}) for t, ps in (s.get("relationship_properties") or {}).items()},
+            # a property written "a | b | c" takes only those words
+            "edge_words": {(t, p): [w.strip() for w in str(d).split("|")] for t, ps in (s.get("relationship_properties") or {}).items()
+                           for p, d in (ps or {}).items() if "|" in str(d)}}
 
 
 def expected(t: str, kind: Any = None, s: dict | None = None) -> list[str]:
@@ -387,15 +391,25 @@ class Load:
         if not isinstance(ems, list) or not isinstance(rts, list) or not isinstance(skips, list):
             self.errors.append("entity_mappings, relationship_tables and skip must be lists")
             return
+        def props_check(r: dict) -> None:   # a link takes only the properties the schema names for its type
+            rel = r.get("rel_type")
+            types = [rel] if isinstance(rel, str) else list(((rel or {}).get("map") or {}).values()) if isinstance(rel, dict) else []
+            allowed = {p for t in types for p in self.schema["edge_props"].get(t, [])}
+            for k in (r.get("properties") or {}):
+                if k not in allowed:
+                    self.errors.append(f"{'/'.join(map(str, types)) or rel}: property {k!r} is not in the schema"
+                                       + (f" (it allows {', '.join(sorted(allowed))})" if allowed else " (it allows none)"))
         for m in ems:
             if m.get("entity_type") not in self.schema["nodes"]:
                 self.errors.append(f"entity_type {m.get('entity_type')!r} is not in the schema")
             for r in m.get("relationship_mappings") or []:
                 if r.get("rel_type") not in self.schema["edges"]:
                     self.errors.append(f"rel_type {r.get('rel_type')!r} is not in the schema")
+                props_check(r)
         for r in rts:
             if r.get("rel_type") not in self.schema["edges"]:
                 self.errors.append(f"rel_type {r.get('rel_type')!r} is not in the schema")
+            props_check(r)
 
         rules = [("entity", m) for m in ems] + [("table", r) for r in rts] + [("skip", s) for s in skips]
         by_group: dict[tuple[str, str], list] = defaultdict(list)
@@ -607,6 +621,14 @@ class Load:
                 "by_name_resolved_later": dict(self.by_name),
                 "empty": {f"{t} {rel} {fld}": n for (t, rel, fld), n in self.empty_refs.items()}}
         since = self.since_last(previous)
+        bad_words = Counter()
+        for e in self.edges:
+            for k, v in (e.get("properties") or {}).items():
+                words = self.schema["edge_words"].get((e["type"], k))
+                if words and str(v) not in words:
+                    bad_words[(e["type"], k, str(v), " | ".join(words))] += 1
+        for (t, k, v, ws), n in sorted(bad_words.items()):
+            self.errors.append(f"{t}: {k} {v!r} on {n} links is not one of the schema's words ({ws})")
         why = []
         if self.errors:
             why.append(f"{len(self.errors)} problems in the adapter itself")

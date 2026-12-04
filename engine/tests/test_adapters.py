@@ -88,6 +88,16 @@ def test_all_joins_values_into_one_list_and_a_thing_with_no_kind_is_held_to_its_
     assert A.expected("Service", None, s) == s["kinds_common"]["Service"] and "tier" in A.expected("Service", "business", s)
 
 
+def test_a_link_takes_only_the_schema_s_properties_in_its_words():
+    adapter = ADAPTER.replace("{rel_type: OWNED_BY, target_type: Contact, source_field: lead, target_id_field: value}",
+                              "{rel_type: OWNED_BY, target_type: Contact, source_field: lead, target_id_field: value, "
+                              "properties: {role: {value: lead}, strength: {value: always}}}")
+    _, r = A.run(adapter, FILES, "test", None)
+    assert "OWNED_BY: property 'strength' is not in the schema (it allows role)" in r["adapter_errors"]
+    assert any(e.startswith("OWNED_BY: role 'lead' on ") and "accountable | support | manager" in e for e in r["adapter_errors"])
+    assert r["needs_new_adapter"]
+
+
 def test_every_record_is_mapped_skipped_or_failed_and_the_report_names_what_is_off():
     mapped, r = A.run(ADAPTER, FILES, "test")
     assert r["adapter_errors"] == []

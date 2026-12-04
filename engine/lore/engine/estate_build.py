@@ -598,7 +598,13 @@ def assemble(groups: list[dict], settled: dict[str, dict], recs: dict[str, dict]
         j = joined.setdefault(k, {"type": e["type"], "from": a, "to": b, "sources": [], "properties": {}})
         if e["source"] not in j["sources"]:
             j["sources"].append(e["source"])
-        j["properties"].update(e.get("properties") or {})
+        for k, v in (e.get("properties") or {}).items():   # the same link said twice with different values keeps both
+            had = j["properties"].get(k)
+            if had is None or had == v:
+                j["properties"][k] = v
+            else:
+                vs = had if isinstance(had, list) else [had]
+                j["properties"][k] = vs if v in vs else sorted(vs + [v], key=str)
     # per thing and kind of link, only the most trusted source that gives any such link is shown; a source the table
     # doesn't list for that fact isn't shown at all. The rest are kept on the thing, as what the other sources say.
     lanes: dict[tuple, list[dict]] = {}

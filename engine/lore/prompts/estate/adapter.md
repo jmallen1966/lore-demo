@@ -138,6 +138,8 @@ set `reverse`; never drop a reference because it points the other way.
 - Go through the pull file by file and list of records by list of records. For each: which schema type it is, if
   any; which records it covers (a class field often splits one list into several types); which field is the stable
   id; each field: mapped, a reference (an edge), or ignored.
+- A link takes only the properties the schema names for its type (relationship_properties), in the schema's words:
+  map the source's codes to them. Never copy the source's own relation names or settings onto a link.
 - A field takes only what its meaning needs. Never copy a source's whole object into a field unless the schema asks
   for one: take the parts the schema names (with `each` for a list), and leave the rest unused on purpose.
 - Keep types to the schema. A record that is none of them is skipped with why, or its file ignored with why.

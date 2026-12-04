@@ -47,6 +47,8 @@ const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "dep
 const HIDDEN = new Set(["id", "type", "name", "state", "sources", "records", "names", "by_source", "match", "settled", "asks",
   "estate", "basis", "missing", "waiting", "named_by", "trusted", "other_links", "aliases", "verified", "kind", "description", "monitor_id"]);
 const W = 64, H = 54;
+const repeats = (v: unknown) => { const x = Number(v); return !x ? "no" : x === 1 ? "once" : `${x} times`; };
+const LIVE = new Set(["operational", "active", "live", "in use", "in_use", "installed", "in production"]);
 
 export function parse<T>(v: unknown, fallback: T): T {
   if (typeof v !== "string") return (v as T) ?? fallback;
@@ -283,12 +285,15 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
   const missing = parse<string[]>(n.missing, []);
   const others = parse<{ type: string; to: string; sources: string[] }[]>(n.other_links, []);
   const waiting = Number(n.waiting || 0);
-  const fields = Object.entries(n).filter(([k]) => !HIDDEN.has(k));
+  // lifecycle shows only when a thing isn't live
+  const fields = Object.entries(n).filter(([k, v]) => !HIDDEN.has(k) && !(k === "lifecycle_state" && LIVE.has(String(v).toLowerCase())));
   const links = d.edges.filter((e) => e.from === n.id || e.to === n.id);
   const groups: Record<string, GEdge[]> = {};
   links.forEach((e) => {
     const other = byId[e.from === n.id ? e.to : e.from];
-    const k = `${other ? lookOf(other.type, other.kind)[0] : "?"} · ${e.from === n.id ? REL[e.type] || e.type : `${REL[e.type] || e.type} (from)`}`;
+    const role = parse<unknown>(e.role, e.role);
+    const roles = role ? ` (${Array.isArray(role) ? role.join(", ") : role})` : "";
+    const k = `${other ? lookOf(other.type, other.kind)[0] : "?"} · ${e.from === n.id ? `${REL[e.type] || e.type}${roles}` : `${REL[e.type] || e.type}${roles} (from)`}`;
     (groups[k] = groups[k] || []).push(e);
   });
   const col = colourOf(n);
@@ -342,7 +347,7 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
             <div key={k}>
               <div className="eg-row">
                 <span className="eg-key">{k.replace(/_/g, " ")}</span>
-                <span className="eg-val">{text(v)}{diff && <button className="eg-link" title="the other sources say otherwise" onClick={() => setOpen(open === k ? null : k)}> ▾</button>}</span>
+                <span className="eg-val">{k === "repeats" ? repeats(v) : text(v)}{diff && <button className="eg-link" title="the other sources say otherwise" onClick={() => setOpen(open === k ? null : k)}> ▾</button>}</span>
                 {bs && tag(bs.source, bs.trusted)}
               </div>
               {open === k && diff && <div className="eg-disagree">
