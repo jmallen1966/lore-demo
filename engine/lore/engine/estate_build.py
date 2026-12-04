@@ -143,14 +143,19 @@ def decisions() -> dict[str, dict]:
 
 
 def decide(kind: str, key: str, value: str, about: str | None = None, by: str | None = None) -> str:
-    if kind not in ("match", "ask", "alias", "verify") or (kind == "match" and value not in ("same", "different")) \
-            or (kind == "ask" and not about) or (kind == "alias" and not value.strip()) \
-            or (kind == "verify" and (value not in ("yes", "no") or not (by or "").strip())):
-        raise ValueError("a decision is a match (same | different), an ask (about, the option chosen), an alias (a name) "
-                         "or a verify (yes | no, by whom)")
-    if kind == "alias":
-        value, about = value.strip(), value.strip().casefold()   # one decision per alias
+    if kind not in ("match", "ask", "alias", "alias_off", "verify", "not_this") \
+            or (kind == "match" and value not in ("same", "different")) \
+            or (kind == "ask" and not about) or (kind in ("alias", "alias_off") and not value.strip()) \
+            or (kind == "verify" and (value not in ("yes", "no") or not (by or "").strip())) \
+            or (kind == "not_this" and (value not in ("yes", "no") or not about)):
+        raise ValueError("a decision is a match (same | different), an ask (about, the option chosen), an alias (a name, "
+                         "added or taken off), a verify (yes | no, by whom) or a not_this (yes | no, about the record)")
+    removed = kind == "alias_off"
+    if kind in ("alias", "alias_off"):   # one decision per alias: the latest says whether it stands
+        kind, value, about = "alias", value.strip(), value.strip().casefold()
     d = {"kind": kind, "key": key, "about": about, "value": value, "by": (by or "").strip() or None}
+    if removed:
+        d["removed"] = True
     if kind == "verify":
         b = builds()
         est = json.loads(lake.get(f"estate/{b[-1]}/estate.json") or "null") if b else None
@@ -191,25 +196,32 @@ def _decision(ds: dict, kind: str, key: str, about: str | None = None) -> str | 
 
 # --- aliases ---------------------------------------------------------------------------------------------------------
 
+def not_this(ds: dict, key: str) -> dict[str, dict]:
+    """The records a person said are not this thing (and haven't taken back): record id -> their decision."""
+    return {d["about"]: d for d in ds.values() if d["kind"] == "not_this" and d["key"] == key and d["value"] == "yes"}
+
+
 def alias_names(g: dict, recs: dict[str, dict], ds: dict) -> list[str]:
-    """Every name a group goes by: its aliases kept from earlier builds, its records' names, and those a person added."""
-    return ([a["name"] for a in g.get("aliases", [])] + [recs[i]["name"] for i in g["ids"] if i in recs]
-            + [d["value"] for d in ds.values() if d["kind"] == "alias" and d["key"] == g["key"]])
+    """Every name a group goes by: its aliases, its records' names, and those a person added."""
+    return [a["name"] for a in aliases(g, recs, ds)]
 
 
 def aliases(g: dict, recs: dict[str, dict], ds: dict) -> list[dict]:
     """A group's aliases, each with where it came from: kept from before, from a source's record, or added by a person.
     The first name seen for each spelling (ignoring case) is kept."""
     out: dict[str, dict] = {}
-    for a in g.get("aliases", []):
-        out.setdefault(a["name"].casefold(), a)
-    for i in g["ids"]:
+    off = {d["value"].casefold() for d in ds.values() if d["kind"] == "alias" and d["key"] == g["key"] and d.get("removed")}
+    split = {recs[i]["name"].casefold() for i in not_this(ds, g["key"]) if i in recs}
+    for i in g["ids"]:   # the records' own names first, so each knows its record
         if i in recs:
-            out.setdefault(recs[i]["name"].casefold(), {"name": recs[i]["name"], "source": recs[i]["source"]})
+            out.setdefault(recs[i]["name"].casefold(), {"name": recs[i]["name"], "source": recs[i]["source"], "record": i})
+    for a in g.get("aliases", []):
+        if a.get("source") != "person" and a["name"].casefold() not in split:
+            out.setdefault(a["name"].casefold(), a)
     for d in ds.values():
-        if d["kind"] == "alias" and d["key"] == g["key"]:
+        if d["kind"] == "alias" and d["key"] == g["key"] and not d.get("removed"):
             out.setdefault(d["value"].casefold(), {"name": d["value"], "source": "person", "by": d.get("by")})
-    return sorted(out.values(), key=lambda a: a["name"].casefold())
+    return sorted((a for k, a in out.items() if k not in off), key=lambda a: a["name"].casefold())
 
 
 # --- matching ------------------------------------------------------------------------------------------------------------
@@ -238,8 +250,15 @@ def match(fam: str, recs: dict[str, dict], ls: dict[str, list[str]], previous: l
     """One family's groups: those that stand (a person's decision, or sure last time), and the AI's for the rest."""
     ids = {i for i, r in recs.items() if family(r) == fam}
     fixed, placed = [], set()
+    # a person's "not this": the record leaves that thing; taken back, it returns to it
+    banned = {(i, d["key"]) for d in ds.values() if d["kind"] == "not_this" and d["value"] == "yes" for i in [d["about"]]}
+    back = {d["about"]: d["key"] for d in ds.values() if d["kind"] == "not_this" and d["value"] == "no"}
+    keys = {g["key"] for g in previous}
     for g in previous:
-        members = [i for i in g["ids"] if i in ids and i not in placed]
+        members = [i for i in g["ids"] if i in ids and i not in placed and (i, g["key"]) not in banned
+                   and not (back.get(i) in keys and back.get(i) != g["key"] and len(g["ids"]) == 1)]
+        members += [i for i, k in back.items() if k == g["key"] and i in ids and i not in placed and i not in members
+                    and (i, k) not in banned]
         if not members:
             continue
         d = _decision(ds, "match", g["key"])
@@ -256,9 +275,12 @@ def match(fam: str, recs: dict[str, dict], ls: dict[str, list[str]], previous: l
     if len(ids) < 2:
         return fixed + [{"key": i, "ids": [i], "sure": True, "reason": "nothing else like it", "by": "code"} for i in open_ids]
     standing = {g["key"]: g for g in fixed}
+    told = [f"- {i} is not {k} ({', '.join(recs[x]['name'] for x in standing[k]['ids'])})" for i, k in sorted(banned)
+            if i in open_ids and k in standing]
     task = (f"Family: {fam}.\n\n## Existing groups (they stand; join one by its key)\n"
             + ("\n".join(f"- {g['key']}: " + "; ".join(f"{recs[i]['name']} ({recs[i]['source']} {recs[i]['type']})"
                                                        for i in g["ids"]) for g in fixed) or "(none)")
+            + ("\n\n## A person said these records are not these things (never join them)\n" + "\n".join(told) if told else "")
             + MARK + "## Open records (each goes in exactly one group)\n"
             + "\n".join(line(recs[i], ls.get(i, [])) for i in open_ids))
     out, problems = None, []
@@ -288,14 +310,19 @@ def match(fam: str, recs: dict[str, dict], ls: dict[str, list[str]], previous: l
         taken.update(members)
         if not members:
             continue
+        if g["join"] in standing and any((i, g["join"]) in banned for i in members):
+            g = {**g, "join": ""}   # a person said not this: never joined to it, whatever the answer
         if g["join"] in standing:
             standing[g["join"]]["ids"] = standing[g["join"]]["ids"] + members
             standing[g["join"]]["reason"] += f"; joined: {g['reason']}"
             continue
-        groups.append({"key": _key(members, recs), "ids": members, "sure": bool(g["sure"]), "reason": g["reason"], "by": "ai"})
+        k = _key(members, recs)
+        k = f"{k}:split" if k in standing else k   # a record split off from the thing it named keeps that thing's key apart
+        groups.append({"key": k, "ids": members, "sure": bool(g["sure"]), "reason": g["reason"], "by": "ai"})
     for i in open_ids:
         if i not in taken:
-            groups.append({"key": i, "ids": [i], "sure": False, "reason": "the AI didn't place it", "by": "code"})
+            groups.append({"key": f"{i}:split" if i in standing else i, "ids": [i], "sure": False,
+                           "reason": "the AI didn't place it", "by": "code"})
     return groups
 
 
@@ -556,6 +583,8 @@ def assemble(groups: list[dict], settled: dict[str, dict], recs: dict[str, dict]
             "sources": sorted({recs[i]["source"] for i in members}), "records": members,
             "names": sorted({recs[i]["name"] for i in members}), "named_by": lead_src,
             "aliases": [a for a in g.get("aliases", []) if a["name"] != lead["name"]],
+            "not_this": [{"record": i, "name": recs[i]["name"] if i in recs else i, "source": recs[i]["source"] if i in recs else None,
+                          "by": d.get("by"), "when": d.get("when")} for i, d in not_this(ds, g["key"]).items()],
             "trusted": lead_src == (order.get(fact) or [None])[0],
             "by_source": {f: vs for f, vs in values.items() if len({json.dumps(x, sort_keys=True) for x in vs.values()}) > 1},
             "match": {"sure": g["sure"] or decision == "same", "reason": g["reason"], "by": g.get("by"),

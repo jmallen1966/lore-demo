@@ -40,8 +40,32 @@ def test_a_person_saying_different_splits_a_group_without_the_model(monkeypatch)
 def test_aliases_are_each_source_s_name_and_those_a_person_adds():
     g = {"key": "b:2", "ids": ["b:2"], "aliases": [{"name": "web front", "source": "itsi"}]}
     ds = {'["alias", "b:2", "the shop"]': {"kind": "alias", "key": "b:2", "value": "the shop", "by": "Ann"}}
-    assert E.aliases(g, RECS, ds) == [{"name": "the shop", "source": "person", "by": "Ann"}, {"name": "Web", "source": "pagerduty"},
+    assert E.aliases(g, RECS, ds) == [{"name": "the shop", "source": "person", "by": "Ann"},
+                                      {"name": "Web", "source": "pagerduty", "record": "b:2"},
                                       {"name": "web front", "source": "itsi"}]
+    ds['["alias", "b:2", "the shop"]'] = {"kind": "alias", "key": "b:2", "value": "the shop", "by": "Ann", "removed": True}
+    assert [a["name"] for a in E.aliases(g, RECS, ds)] == ["Web", "web front"]
+
+
+def test_not_this_splits_a_record_off_tells_the_ai_and_undo_puts_it_back(monkeypatch):
+    asked = []
+
+    def fake(kind, prompt, task, schema):
+        asked.append(task)   # the AI tries to put it straight back: it isn't allowed to
+        return {"groups": [{"ids": ["b:1"], "join": "a:1", "sure": True, "reason": "same name"}]}
+    monkeypatch.setattr(E, "_json_job", fake)
+    previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": True, "reason": "same", "by": "ai"},
+                {"key": "a:2", "ids": ["a:2"], "sure": True, "reason": "", "by": "ai"},
+                {"key": "b:2", "ids": ["b:2"], "sure": True, "reason": "", "by": "ai"}]
+    ds = {'["not_this", "a:1", "b:1"]': {"kind": "not_this", "key": "a:1", "about": "b:1", "value": "yes", "by": "Ann"}}
+    groups = E.match("service", RECS, {}, previous, ds)
+    assert sorted(sorted(g["ids"]) for g in groups) == [["a:1"], ["a:2"], ["b:1"], ["b:2"]]
+    assert "b:1 is not a:1" in asked[0]
+    g = {"key": "a:1", "ids": ["a:1"], "aliases": [{"name": "Store DB", "source": "pagerduty"}]}
+    assert [a["name"] for a in E.aliases(g, RECS, ds)] == ["store-db"]          # the split record's name goes too
+    ds['["not_this", "a:1", "b:1"]'] = {"kind": "not_this", "key": "a:1", "about": "b:1", "value": "no", "by": "Ann"}
+    groups = E.match("service", RECS, {}, groups, ds)
+    assert sorted(sorted(g["ids"]) for g in groups) == [["a:1", "b:1"], ["a:2"], ["b:2"]]
 
 
 def test_the_trusted_source_is_shown_and_the_others_kept_beside_it():

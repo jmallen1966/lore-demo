@@ -45,7 +45,7 @@ const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "dep
   HEADED_BY: "headed by", MEASURED_BY: "measured by", FILLED_BY: "filled by", LIMITS: "limits", APPROVED_BY: "approved by",
   ACTS_ON: "acts on", IF: "leads to" };
 const HIDDEN = new Set(["id", "type", "name", "state", "sources", "records", "names", "by_source", "match", "settled", "asks",
-  "estate", "basis", "missing", "waiting", "named_by", "trusted", "other_links", "aliases", "verified", "kind", "description", "monitor_id"]);
+  "estate", "basis", "missing", "waiting", "named_by", "trusted", "other_links", "aliases", "verified", "kind", "description", "monitor_id", "not_this"]);
 const W = 64, H = 54;
 const repeats = (v: unknown) => { const x = Number(v); return !x ? "no" : x === 1 ? "once" : `${x} times`; };
 const LIVE = new Set(["operational", "active", "live", "in use", "in_use", "installed", "in production"]);
@@ -296,7 +296,8 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
   const bySource = parse<Record<string, Record<string, unknown>>>(n.by_source, {});
   const asks = parse<{ about: string; options: string[]; why: string; choice: string | null; single?: boolean }[]>(n.asks, []);
   const match = parse<{ reason: string; sure: boolean; decided: string | null; by: string } | null>(n.match, null);
-  const aliases = parse<{ name: string; source: string; by?: string }[]>(n.aliases, []);
+  const aliases = parse<{ name: string; source: string; by?: string; record?: string }[]>(n.aliases, []);
+  const notThis = parse<{ record: string; name: string; source: string | null; by: string | null; when: string | null }[]>(n.not_this, []);
   const [alias, setAlias] = useState("");
   const missing = parse<string[]>(n.missing, []);
   const others = parse<{ type: string; to: string; sources: string[] }[]>(n.other_links, []);
@@ -329,11 +330,18 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
       <div className="eg-section">
         <div className="eg-section-label">Also called</div>
         <div className="eg-aliases">
-          {aliases.map((a) => <span key={a.name} className="eg-alias">{a.name} <span className="eg-tag">{a.source === "person" ? a.by || "a person" : SOURCE[a.source] || a.source}</span></span>)}
+          {aliases.map((a) => <span key={a.name} className="eg-alias">{a.name} <span className="eg-tag">{a.source === "person" ? a.by || "a person" : SOURCE[a.source] || a.source}</span>
+            {a.source === "person"
+              ? <button className="eg-x" disabled={saving} title="take this alias off" onClick={() => decide({ kind: "alias_off", key: n.id, value: a.name })}>×</button>
+              : a.record && <button className="eg-x" disabled={saving} title="not this: this record isn't this thing; split it off"
+                  onClick={() => decide({ kind: "not_this", key: n.id, about: a.record!, value: "yes" })}>×</button>}</span>)}
           <form onSubmit={(e) => { e.preventDefault(); if (alias.trim()) { decide({ kind: "alias", key: n.id, value: alias.trim() }); setAlias(""); } }}>
             <input className="eg-alias-in" value={alias} disabled={saving} placeholder="+ alias" onChange={(e) => setAlias(e.target.value)} />
           </form>
         </div>
+        {notThis.map((x) => <div key={x.record} className="eg-why">Not this: {x.name}{x.source ? ` (${SOURCE[x.source] || x.source})` : ""}
+          {x.by ? `, said by ${x.by}` : ""}{x.when ? ` · ${day(x.when)}` : ""}{" "}
+          <button className="eg-link" disabled={saving} onClick={() => decide({ kind: "not_this", key: n.id, about: x.record, value: "no" })}>undo</button></div>)}
       </div>
 
       {asks.filter((a) => !a.choice).map((a) => (
