@@ -15,10 +15,30 @@ export class ApiError extends Error {
   }
 }
 
+// Who is signed in: a named sign-in for now (single sign-on later). The name goes with every request, so every
+// decision records who made it.
+const read = (k: string) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
+const write = (k: string, v: string | null) => {
+  try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* kept for this page only */ }
+};
+let user = read("lore-user");
+export const signedIn = () => user;
+export function signIn(name: string, passcode: string) {
+  user = name.trim();
+  write("lore-user", user);
+  if (passcode) write("lore-passcode", passcode);
+}
+export function signOut() {
+  user = "";
+  write("lore-user", null);
+  write("lore-passcode", null);
+}
+
 function headers(): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
-  const p = localStorage.getItem("lore-passcode");
+  const p = read("lore-passcode");
   if (p) h["X-Demo-Passcode"] = p;
+  if (user) h["X-Lore-User"] = user;
   return h;
 }
 

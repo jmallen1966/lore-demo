@@ -150,13 +150,13 @@ def decide(kind: str, key: str, value: str, about: str | None = None, by: str | 
                          "or a verify (yes | no, by whom)")
     if kind == "alias":
         value, about = value.strip(), value.strip().casefold()   # one decision per alias
-    d = {"kind": kind, "key": key, "about": about, "value": value}
+    d = {"kind": kind, "key": key, "about": about, "value": value, "by": (by or "").strip() or None}
     if kind == "verify":
         b = builds()
         est = json.loads(lake.get(f"estate/{b[-1]}/estate.json") or "null") if b else None
         if not est or not any(n["id"] == key for n in est["nodes"]):
             raise ValueError(f"{key} isn't in the estate")
-        d.update(by=by.strip(), facts=facts(est, key))   # what was verified, so a later change lapses it
+        d.update(facts=facts(est, key))   # what was verified, so a later change lapses it
     stamp = adapters.now()
     lake.put(f"estate/decisions/decision-{stamp}.json", json.dumps({**d, "when": stamp}))
     return stamp
@@ -208,7 +208,7 @@ def aliases(g: dict, recs: dict[str, dict], ds: dict) -> list[dict]:
             out.setdefault(recs[i]["name"].casefold(), {"name": recs[i]["name"], "source": recs[i]["source"]})
     for d in ds.values():
         if d["kind"] == "alias" and d["key"] == g["key"]:
-            out.setdefault(d["value"].casefold(), {"name": d["value"], "source": "person"})
+            out.setdefault(d["value"].casefold(), {"name": d["value"], "source": "person", "by": d.get("by")})
     return sorted(out.values(), key=lambda a: a["name"].casefold())
 
 
@@ -250,19 +250,6 @@ def match(fam: str, recs: dict[str, dict], ls: dict[str, list[str]], previous: l
         else:   # an unsure group stands too, waiting for a person, so it isn't asked again (and answered differently)
             fixed.append({**g, "ids": members, "by": "person" if d == "same" else g.get("by", "ai")})
         placed.update(members)
-    # a new record whose name is a known alias of exactly one standing thing joins it, with no AI
-    known: dict[str, set[str]] = {}
-    for g in fixed:
-        for a in alias_names(g, recs, ds):
-            known.setdefault(a.casefold(), set()).add(g["key"])
-    by_key = {g["key"]: g for g in fixed}
-    for i in sorted(ids - placed):
-        hits = known.get(recs[i]["name"].casefold(), set())
-        if len(hits) == 1:
-            g = by_key[next(iter(hits))]
-            g["ids"] = g["ids"] + [i]
-            g["reason"] = f"{g['reason']}; {recs[i]['name']} ({recs[i]['source']}) is a known alias"
-            placed.add(i)
     open_ids = sorted(ids - placed, key=lambda i: _rank(recs[i]))
     if not open_ids:
         return fixed

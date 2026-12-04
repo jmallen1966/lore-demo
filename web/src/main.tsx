@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { useStatus } from "./components";
+import { signIn, signOut, signedIn } from "./api";
 import LakeScreen from "./screens/Lake";
 import IngestScreen from "./screens/Ingest";
 import OverviewScreen from "./screens/Overview";
@@ -46,8 +47,9 @@ function App() {
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  const [pass, setPass] = useState(localStorage.getItem("lore-passcode") || "");
+  const [who, setWho] = useState(signedIn());
   const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "capture" ? <CaptureScreen /> : route.screen === "estate" ? <EstateScreen /> : route.screen === "estate-graph" ? <EstateGraphScreen /> : route.screen === "replay" || route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : route.screen === "experts" ? <RunbookGraphScreen /> : <OverviewScreen />;
+  if (!who) return <SignIn passcode={!!status?.passcode_required} done={() => setWho(signedIn())} />;
   return (
     <div className="app">
       <nav className="tabs">
@@ -59,12 +61,26 @@ function App() {
         ))}
         <a href="#/traces" className={route.screen === "traces" ? "active" : ""}>Traces</a>
         <a href="#/overview" className="tabbrand" title="Overview"><strong>Lore</strong><span>Your experts' know-how, captured, checked and on every shift.</span></a>
-        {status?.passcode_required && (
-          <input className="tabpass" placeholder="Passcode" type="password" value={pass}
-            onChange={(e) => { setPass(e.target.value); localStorage.setItem("lore-passcode", e.target.value); }} />
-        )}
+        <span className="tabwho">Signed in as {who} · <button className="tabout" onClick={() => { signOut(); setWho(""); }}>Sign out</button></span>
       </nav>
       <div className="page">{body}</div>
+    </div>
+  );
+}
+
+/** A named sign-in, for now: your name (and the passcode when the app is exposed), kept in this browser. */
+function SignIn({ passcode, done }: { passcode: boolean; done: () => void }) {
+  const [name, setName] = useState("");
+  const [pass, setPass] = useState("");
+  return (
+    <div className="signin">
+      <form className="signin-card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { signIn(name, pass); done(); } }}>
+        <strong>Lore</strong>
+        <span className="muted small">Your experts' know-how, captured, checked and on every shift.</span>
+        <label>Your name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
+        {passcode && <label>Passcode<input type="password" value={pass} onChange={(e) => setPass(e.target.value)} /></label>}
+        <button disabled={!name.trim() || (passcode && !pass)}>Sign in</button>
+      </form>
     </div>
   );
 }

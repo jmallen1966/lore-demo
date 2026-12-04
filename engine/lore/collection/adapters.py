@@ -118,15 +118,16 @@ def save_adapter(source: str, text: str, stamp: str | None = None) -> str:
     return name
 
 
-def decide(source: str, adapter: str, decision: str) -> str:
-    """A person's decision on an adapter version (approved | rejected), kept beside it as its own file, named by time."""
+def decide(source: str, adapter: str, decision: str, by: str | None = None) -> str:
+    """A person's decision on an adapter version (approved | rejected), and who made it, kept beside it as its own
+    file, named by time."""
     if decision not in ("approved", "rejected"):
         raise ValueError("decision must be approved or rejected")
     if adapter not in adapter_versions(source):
         raise ValueError(f"{source} has no adapter {adapter}")
     stamp = now()
     lake.put(f"adapters/{source}/decision-{stamp}.json", json.dumps({"adapter": adapter, "decision": decision,
-                                                                        "when": stamp}))
+                                                                        "by": by, "when": stamp}))
     return stamp
 
 

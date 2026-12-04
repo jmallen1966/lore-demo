@@ -82,32 +82,47 @@ const DAY = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const day = (stamp: string) => { const m = stamp.match(/(\d{4})(\d{2})(\d{2})T/); return m ? `${+m[3]} ${DAY[+m[2] - 1]}` : stamp; };
 /** The verify on a thing, if it still stands (nothing it showed has changed since). */
 const verifiedNow = (n: GNode): Verified | null => { const v = parse<Verified | null>(n.verified, null); return v && !v.changed.length ? v : null; };
-const NAME_KEY = "lore.verifier";
-const myName = () => { try { return localStorage.getItem(NAME_KEY) || ""; } catch { return ""; } };
-const saveName = (v: string) => { try { localStorage.setItem(NAME_KEY, v); } catch { /* not kept: asked again next time */ } };
-
 function Verify({ n, decide, saving }: { n: GNode; decide: Decide; saving: boolean }) {
   const v = parse<Verified | null>(n.verified, null);
   const on = !!v && !v.changed.length;
-  const [asking, setAsking] = useState(false);
-  const [name, setName] = useState(myName());
-  const send = (who: string) => decide({ kind: "verify", key: n.id, value: on ? "no" : "yes", by: who });
-  const click = () => { const who = myName(); if (who) send(who); else setAsking(true); };
   return (
     <div className="eg-verify">
-      {asking ? (
-        <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) { saveName(name.trim()); setAsking(false); send(name.trim()); } }}>
-          <input className="eg-alias-in" autoFocus value={name} placeholder="Your name" onChange={(e) => setName(e.target.value)} />
-          <button className="eg-use" disabled={saving || !name.trim()}>OK</button>
-        </form>
-      ) : (
-        <button className={`eg-toggle${on ? " on" : ""}`} disabled={saving} onClick={click}
-          title={on ? "take the verify back" : "I've looked at this thing and it's right"}>
-          <span className="eg-knob" />{on ? `Verified · ${v!.by} · ${day(v!.when)}` : "Verify"}
-        </button>
-      )}
+      <button className={`eg-toggle${on ? " on" : ""}`} disabled={saving}
+        onClick={() => decide({ kind: "verify", key: n.id, value: on ? "no" : "yes" })}
+        title={on ? "take the verify back" : "I've looked at this thing and it's right"}>
+        <span className="eg-knob" />{on ? `Verified · ${v!.by} · ${day(v!.when)}` : "Verify"}
+      </button>
       {v && v.changed.length > 0 && (
         <div className="eg-why">was verified by {v.by} · {day(v.when)}; {v.changed.join("; ")}</div>)}
+    </div>
+  );
+}
+
+// --- search by name or alias -----------------------------------------------------------------------------------------
+
+function Search({ nodes, go }: { nodes: GNode[]; go: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const hits = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return [];
+    return nodes.map((n) => {
+      const also = parse<{ name: string }[]>(n.aliases, []).map((a) => a.name);
+      const on = n.name.toLowerCase().includes(s) ? null : also.find((a) => a.toLowerCase().includes(s));
+      return n.name.toLowerCase().includes(s) || on ? { n, on } : null;
+    }).filter((h): h is { n: GNode; on: string | null | undefined } => !!h)
+      .sort((a, b) => Number(!!a.on) - Number(!!b.on) || a.n.name.localeCompare(b.n.name)).slice(0, 8);
+  }, [q, nodes]);
+  return (
+    <div className="eg-search">
+      <input value={q} placeholder="Search name or alias…" onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) { go(hits[0].n.id); setQ(""); } if (e.key === "Escape") setQ(""); }} />
+      {hits.length > 0 && <div className="eg-hits">
+        {hits.map(({ n, on }) => (
+          <button key={n.id} onClick={() => { go(n.id); setQ(""); }}>
+            <i className="eg-dot" style={{ background: colourOf(n) }} /><b>{n.name}</b>
+            <span>{typeLabel(n.type, n.kind)}{on ? ` · also called ${on}` : ""}</span>
+          </button>))}
+      </div>}
     </div>
   );
 }
@@ -231,6 +246,7 @@ export default function EstateGraphScreen() {
           {history.length > 0 && <button className="eg-pill" onClick={back} title="Back">←</button>}
           {focus && byId[focus] && <span className="eg-focus">{byId[focus].name}</span>}
           <button className="eg-pill" onClick={() => { setHistory([]); setFocus(null); setPicked(null); }}>Overview</button>
+          <Search nodes={data?.nodes || []} go={go} />
           <span className="eg-status">{b ? `Built ${when(b.build)} · ${b.things} things · ${b.links} links` : "Not built yet"}
             {data?.running ? " · updating…" : ""}</span>
           <button className="eg-pill" disabled={!!data?.running} onClick={build}>{data?.running ? "Building…" : "Build estate"}</button>
@@ -280,7 +296,7 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
   const bySource = parse<Record<string, Record<string, unknown>>>(n.by_source, {});
   const asks = parse<{ about: string; options: string[]; why: string; choice: string | null; single?: boolean }[]>(n.asks, []);
   const match = parse<{ reason: string; sure: boolean; decided: string | null; by: string } | null>(n.match, null);
-  const aliases = parse<{ name: string; source: string }[]>(n.aliases, []);
+  const aliases = parse<{ name: string; source: string; by?: string }[]>(n.aliases, []);
   const [alias, setAlias] = useState("");
   const missing = parse<string[]>(n.missing, []);
   const others = parse<{ type: string; to: string; sources: string[] }[]>(n.other_links, []);
@@ -313,7 +329,7 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
       <div className="eg-section">
         <div className="eg-section-label">Also called</div>
         <div className="eg-aliases">
-          {aliases.map((a) => <span key={a.name} className="eg-alias">{a.name} <span className="eg-tag">{a.source === "person" ? "a person" : SOURCE[a.source] || a.source}</span></span>)}
+          {aliases.map((a) => <span key={a.name} className="eg-alias">{a.name} <span className="eg-tag">{a.source === "person" ? a.by || "a person" : SOURCE[a.source] || a.source}</span></span>)}
           <form onSubmit={(e) => { e.preventDefault(); if (alias.trim()) { decide({ kind: "alias", key: n.id, value: alias.trim() }); setAlias(""); } }}>
             <input className="eg-alias-in" value={alias} disabled={saving} placeholder="+ alias" onChange={(e) => setAlias(e.target.value)} />
           </form>

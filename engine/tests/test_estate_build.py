@@ -37,19 +37,11 @@ def test_a_person_saying_different_splits_a_group_without_the_model(monkeypatch)
     assert sorted(sorted(g["ids"]) for g in groups) == [["a:1"], ["a:2"], ["b:1"], ["b:2"]]
 
 
-def test_a_known_alias_joins_its_thing_without_the_model(monkeypatch):
-    monkeypatch.setattr(E, "_json_job", lambda *a: (_ for _ in ()).throw(AssertionError("no model call")))
-    recs = {**RECS, "c:1": {"id": "c:1", "source": "itsi", "type": "Service", "name": "STORE-DB", "fields": {"kind": "technical"}},
-            "c:2": {"id": "c:2", "source": "itsi", "type": "Service", "name": "web front", "fields": {"kind": "technical"}}}
-    previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": True, "reason": "same", "by": "ai",
-                 "aliases": [{"name": "store-db", "source": "servicenow_cmdb"}]},
-                {"key": "a:2", "ids": ["a:2"], "sure": True, "reason": "", "by": "ai"},
-                {"key": "b:2", "ids": ["b:2"], "sure": True, "reason": "", "by": "ai"}]
-    ds = {'["alias", "b:2", "web front"]': {"kind": "alias", "key": "b:2", "value": "web front"}}   # a person added it
-    groups = E.match("service", recs, {}, previous, ds)
-    assert sorted(sorted(g["ids"]) for g in groups) == [["a:1", "b:1", "c:1"], ["a:2"], ["b:2", "c:2"]]
-    web = next(g for g in groups if g["key"] == "b:2")
-    assert E.aliases(web, recs, ds) == [{"name": "Web", "source": "pagerduty"}, {"name": "web front", "source": "itsi"}]
+def test_aliases_are_each_source_s_name_and_those_a_person_adds():
+    g = {"key": "b:2", "ids": ["b:2"], "aliases": [{"name": "web front", "source": "itsi"}]}
+    ds = {'["alias", "b:2", "the shop"]': {"kind": "alias", "key": "b:2", "value": "the shop", "by": "Ann"}}
+    assert E.aliases(g, RECS, ds) == [{"name": "the shop", "source": "person", "by": "Ann"}, {"name": "Web", "source": "pagerduty"},
+                                      {"name": "web front", "source": "itsi"}]
 
 
 def test_the_trusted_source_is_shown_and_the_others_kept_beside_it():

@@ -6,7 +6,7 @@ import json
 import threading
 
 import yaml
-from fastapi import Depends, HTTPException
+from fastapi import Depends, Header, HTTPException
 from pydantic import BaseModel
 
 from ..collection import adapters, estate as feeds
@@ -160,15 +160,22 @@ class EstateDecision(BaseModel):
     key: str
     value: str
     about: str | None = None
-    by: str | None = None
+
+
+def signed_in(x_lore_user: str | None = Header(default=None)) -> str:
+    """Who is signed in: the name the sign-in screen sends with every request (a named sign-in, for now)."""
+    name = (x_lore_user or "").strip()
+    if not name:
+        raise HTTPException(401, "Sign in first: your name goes with every decision.")
+    return name
 
 
 @app.post("/api/estate/decide", dependencies=[Depends(require_passcode)])
-def estate_decide_match(body: EstateDecision) -> dict:
+def estate_decide_match(body: EstateDecision, by: str = Depends(signed_in)) -> dict:
     """A person settles an unsure match (same | different) or a disagreement (a choice), adds an alias to a thing, or
     verifies a card (or takes it back); the estate is rebuilt, with no new model calls for what hasn't changed."""
     try:
-        when_ = estate_build.decide(body.kind, body.key, body.value, body.about, body.by)
+        when_ = estate_build.decide(body.kind, body.key, body.value, body.about, by)
     except ValueError as e:
         raise HTTPException(400, str(e))
     start_build()
@@ -208,11 +215,11 @@ class Decision(BaseModel):
 
 
 @app.post("/api/estate/adapter/{source}/{name}/decide", dependencies=[Depends(require_passcode)])
-def estate_decide(source: str, name: str, body: Decision) -> dict:
+def estate_decide(source: str, name: str, body: Decision, by: str = Depends(signed_in)) -> dict:
     if source not in adapters.SOURCES:
         raise HTTPException(404, f"no source {source}")
     try:
-        return {"when": adapters.decide(source, name, body.decision)}
+        return {"when": adapters.decide(source, name, body.decision, by)}
     except ValueError as e:
         raise HTTPException(400, str(e))
 
