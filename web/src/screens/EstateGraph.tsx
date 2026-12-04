@@ -80,8 +80,13 @@ const text = (v: unknown): string => {
 type Verified = { by: string; when: string; changed: string[] };
 const DAY = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const day = (stamp: string) => { const m = stamp.match(/(\d{4})(\d{2})(\d{2})T/); return m ? `${+m[3]} ${DAY[+m[2] - 1]}` : stamp; };
-/** The verify on a thing, if it still stands (nothing it showed has changed since). */
-const verifiedNow = (n: GNode): Verified | null => { const v = parse<Verified | null>(n.verified, null); return v && !v.changed.length ? v : null; };
+/** Whether a person verified a thing: yes, yes but a source has changed it since, or never. */
+const verifyState = (n: GNode) => { const v = parse<Verified | null>(n.verified, null); return !v ? "never" : v.changed.length ? "changed" : "yes"; };
+const verifyTitle = (n: GNode) => {
+  const v = parse<Verified | null>(n.verified, null);
+  return !v ? "not verified" : v.changed.length ? `verified by ${v.by}, changed since` : `verified by ${v.by}`;
+};
+
 function Verify({ n, decide, saving }: { n: GNode; decide: Decide; saving: boolean }) {
   const v = parse<Verified | null>(n.verified, null);
   const on = !!v && !v.changed.length;
@@ -138,7 +143,7 @@ function Dot({ data }: NodeProps) {
       title={`${n.name} · ${typeLabel(n.type, n.kind)} · from ${srcs(n.sources).join(", ")}${waiting ? ` · ${waiting} waiting for you` : ""}`}>
       <Handle type="target" position={Position.Top} className="eg-handle" />
       {waiting > 0 && <span className="eg-badge">{waiting > 9 ? "9+" : waiting}</span>}
-      {verifiedNow(n) && <span className="eg-tick" title={`verified by ${verifiedNow(n)!.by}`}>✓</span>}
+      <span className={`eg-vdot ${verifyState(n)}`} title={verifyTitle(n)} />
       <svg width="16" height="16"><circle cx="8" cy="8" r="6" fill={col + "28"} stroke={col} strokeWidth="1.6" /></svg>
       <div className="eg-label">{n.name}</div>
       <Handle type="source" position={Position.Bottom} className="eg-handle" />
@@ -183,7 +188,7 @@ function layout(d: Data, byId: Record<string, GNode>, focus: string | null, pick
     const [stroke, width, dash] = EDGE[e.type] || ["#64748b", 0.6, ""];
     const [a, b] = down(e);
     return { id: `${e.type}:${e.from}>${e.to}`, source: a, target: b, label: focus ? REL[e.type] || e.type : undefined,
-      labelStyle: { fontSize: 9, fill: "#64748b" }, labelBgStyle: { fill: "#f8f7fb" },
+      labelStyle: { fontSize: 7, fill: "#94a3b8" }, labelBgStyle: { fill: "#f8f7fb", fillOpacity: 0.85 }, labelBgPadding: [2, 1] as [number, number],
       markerEnd: { type: MarkerType.ArrowClosed, width: 10, height: 10, color: stroke },
       style: { stroke, strokeWidth: width * 1.4, strokeDasharray: e.state === "denied" ? "3 3" : dash,
         opacity: e.state === "denied" ? 0.3 : 0.6 } };
@@ -258,7 +263,7 @@ export default function EstateGraphScreen() {
           <Background color="#e2e8f0" gap={24} size={1} />
           <Controls showInteractive={false} />
         </ReactFlow>}
-        <Legend />
+        {drawn && <Legend shown={drawn.nodes.map((x) => x.data.n as GNode)} />}
         {picked && byId[picked] && data && (
           <div className="eg-card">
             <button className="eg-close" onClick={() => setPicked(null)} title="Close">×</button>
@@ -269,18 +274,16 @@ export default function EstateGraphScreen() {
   );
 }
 
-function Legend() {
+/** One line: only the kinds drawn on screen, and what the verified dot means. */
+function Legend({ shown }: { shown: GNode[] }) {
+  const looks = new Map<string, [string, string]>();
+  shown.forEach((n) => { const l = lookOf(n.type, n.kind); looks.set(l[0], l); });
   return (
     <div className="eg-legend">
-      <span className="eg-legend-pill">? Legend</span>
-      <div className="eg-legend-body">
-        {Object.entries(LOOK).filter(([k]) => k.includes(":") || ["LineOfBusiness", "Role", "Agreement", "Signal", "Action"].includes(k))
-          .map(([k, [label, c]]) => <span key={k}><i style={{ borderColor: c, background: c + "28" }} />{label}</span>)}
-        <div className="eg-legend-bars">
-          <span><b style={{ background: "#f59e0b", width: 10, height: 8, borderRadius: 6 }} />waiting for you: an unsure match or a contradiction</span>
-          <span>Each thing shows its trusted source's facts (the trust table on the Estate tab).</span>
-        </div>
-      </div>
+      {[...looks.values()].map(([label, c]) => <span key={label}><i style={{ borderColor: c, background: c + "28" }} />{label}</span>)}
+      <span className="eg-legend-sep">·</span>
+      <span><b className="eg-vdot yes" />verified</span><span><b className="eg-vdot changed" />changed since</span>
+      <span><b className="eg-vdot never" />not verified</span>
     </div>
   );
 }

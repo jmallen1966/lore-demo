@@ -549,14 +549,12 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .eg-bar span { display: block; height: 100%; }
 .eg-badge { position: absolute; top: -4px; left: 14px; background: #f59e0b; color: #fff; font-size: 7px; font-weight: 700; border-radius: 6px; padding: 0 3px; line-height: 10px; }
 .eg-handle { opacity: 0; width: 1px !important; height: 1px !important; min-width: 0 !important; min-height: 0 !important; border: 0 !important; }
-.eg-legend { position: absolute; right: 14px; bottom: 14px; z-index: 5; font-size: 11px; }
-.eg-legend-pill { background: rgba(255,255,255,.9); border: 1px solid rgba(0,0,0,.08); border-radius: 999px; padding: 3px 10px; color: #64748b; cursor: default; }
-.eg-legend-body { display: none; position: absolute; right: 0; bottom: 26px; background: #fff; border-radius: 8px; padding: 8px 12px; width: 340px;
-  box-shadow: 0 6px 20px rgba(0,0,0,.08); font-size: 10px; color: #475569; flex-wrap: wrap; gap: 4px 12px; }
-.eg-legend:hover .eg-legend-body { display: flex; }
-.eg-legend-body i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid; margin-right: 4px; vertical-align: -1px; }
-.eg-legend-bars { display: flex; flex-direction: column; gap: 3px; width: 100%; margin-top: 4px; border-top: 1px solid #ede8f5; padding-top: 6px; }
-.eg-legend-bars b { display: inline-block; width: 30px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+.eg-legend { position: absolute; left: 14px; right: 14px; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px 12px;
+  font-size: 10px; color: #64748b; pointer-events: none; }
+.eg-legend span { white-space: nowrap; }
+.eg-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid; margin-right: 4px; vertical-align: -1px; }
+.eg-legend .eg-vdot { position: static; display: inline-block; margin-right: 4px; vertical-align: 0; }
+.eg-legend-sep { color: #cbd5e1; }
 .eg-card { position: absolute; top: 14px; right: 14px; width: 360px; max-height: calc(100% - 48px); overflow: auto; z-index: 7;
   background: rgba(255,255,255,.97); border: 1px solid rgba(0,0,0,.06); border-radius: 14px; backdrop-filter: blur(12px);
   box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08), 0 20px 48px rgba(161,0,255,.06); animation: eg-in .22s ease; }
@@ -626,7 +624,8 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .eg-aliases { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .eg-alias { font-size: 11px; color: #334155; background: #f1f5f9; border-radius: 4px; padding: 1px 6px; }
 .eg-alias-in { font-size: 11px; width: 110px; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 1px 6px; background: none; }
-.eg-tick { position: absolute; top: -5px; left: 38px; color: #16a34a; font-size: 10px; font-weight: 700; }
+.eg-vdot { position: absolute; top: -2px; left: 40px; width: 6px; height: 6px; border-radius: 50%; }
+.eg-vdot.yes { background: #16a34a; } .eg-vdot.changed { background: #dc2626; } .eg-vdot.never { background: #cbd5e1; }
 .eg-verify { margin-top: 8px; }
 .eg-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #64748b; background: none; border: 0; padding: 0; cursor: pointer; }
 .eg-toggle .eg-knob { width: 22px; height: 12px; border-radius: 6px; background: #cbd5e1; position: relative; flex: none; }
