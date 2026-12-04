@@ -78,6 +78,16 @@ def test_each_builds_a_list_of_only_the_parts_named():
     assert load.value(rec, {"each": "nope[]", "fields": {"a": "a"}}, "x") is None and load.errors == []
 
 
+def test_all_joins_values_into_one_list_and_a_thing_with_no_kind_is_held_to_its_type_only():
+    load = A.Load({}, FILES, "test")
+    rec = A.records(FILES["rota-AB12CD3.json"], "rota", "rota-AB12CD3.json")[0]
+    spec = {"all": [{"each": "id", "fields": {"level": {"value": "bottom"}}}, {"each": "levels[]", "fields": {"level": "#", "from": "after"}},
+                    "nope"]}
+    assert load.value(rec, spec, "x") == [{"level": "bottom"}, {"level": 1, "from": 5}, {"level": 2, "from": 10}]
+    s = A.schema()
+    assert A.expected("Service", None, s) == s["kinds_common"]["Service"] and "tier" in A.expected("Service", "business", s)
+
+
 def test_every_record_is_mapped_skipped_or_failed_and_the_report_names_what_is_off():
     mapped, r = A.run(ADAPTER, FILES, "test")
     assert r["adapter_errors"] == []

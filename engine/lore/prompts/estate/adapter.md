@@ -66,6 +66,8 @@ A value is one of:
 - a fixed value: `{value: database}`
 - a list built from a nested list, taking only the parts named: `{each: levels[], fields: {level: label, value: at}}`.
   Paths in `fields` start from each item (`^.` is the record itself); an entry's empty parts are left out.
+- one list joined from several values, in order: `{all: [<value>, <value>, ...]}`; a value that is a list adds its
+  items, an empty one adds nothing (e.g. a bottom level kept apart from the others, put first)
 - any of these with `default: <value>` for when the field is empty
 
 A condition: `{field: <path>, equals: <value>}`, or `in: [...]`, `not_in: [...]`, `empty: true|false`.

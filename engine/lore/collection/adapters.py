@@ -61,14 +61,16 @@ def schema() -> dict:
     kinds = {t: {k: own[t] + [f for f in (fs or []) if f not in own[t]] for k, fs in (d.get("kinds") or {}).items()}
              for t, d in types.items()}
     return {"nodes": {t: list(dict.fromkeys(own[t] + [f for fs in kinds[t].values() for f in fs])) for t in types},
-            "kinds": kinds, "edges": list(s["relationship_types"])}
+            "kinds": kinds, "kinds_common": own, "edges": list(s["relationship_types"])}
 
 
 def expected(t: str, kind: Any = None, s: dict | None = None) -> list[str]:
     """The fields a thing of this type (and kind, when the type has kinds) is expected to have."""
     s = s or schema()
     ks = s["kinds"].get(t) or {}
-    return ks[kind] if ks and kind in ks else s["nodes"].get(t, [])
+    if not ks:
+        return s["nodes"].get(t, [])
+    return ks.get(kind) or s["kinds_common"][t]   # no kind known: only what every kind has
 
 
 # --- the lake --------------------------------------------------------------------------------------------------------
@@ -252,6 +254,8 @@ def _paths(spec: Any) -> list[str]:
         return [spec["from"]]
     if isinstance(spec, dict) and "each" in spec:
         return [spec["each"]]
+    if isinstance(spec, dict) and isinstance(spec.get("all"), list):
+        return [p for x in spec["all"] for p in _paths(x)]
     return []
 
 
@@ -285,6 +289,7 @@ class Load:
         self.by_name: Counter = Counter()
 
     # value specs: "path" | {from: path, map: {...}, default, pattern} | {value: constant} | {each: path, fields: {...}}
+    #              | {all: [spec, ...]}
     def value(self, rec: Record, spec: Any, where: str) -> Any:
         if isinstance(spec, str):
             return get(rec, spec)
@@ -293,6 +298,15 @@ class Load:
             return None
         if "value" in spec:
             return spec["value"]
+        if "all" in spec:    # one list joined from several values, in order
+            if not isinstance(spec["all"], list):
+                self.errors.append(f"{where}: all needs a list of values")
+                return None
+            out = []
+            for i, x in enumerate(spec["all"]):
+                v = self.value(rec, x, f"{where}[{i}]")
+                out += v if isinstance(v, list) else [] if empty(v) else [v]
+            return out or spec.get("default")
         if "each" in spec:   # a list built from a nested list, each entry only the parts named
             items = get(rec, spec["each"])
             items = items if isinstance(items, list) else [] if items is None else [items]

@@ -634,3 +634,4 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .eg-toggle.on { color: #15803d; }
 .eg-toggle.on .eg-knob { background: #16a34a; }
 .eg-toggle.on .eg-knob::after { left: 12px; }
+.eg-desc { font-size: 12px; color: #475569; margin-top: 4px; line-height: 1.4; }

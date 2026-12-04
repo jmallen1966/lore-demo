@@ -15,7 +15,7 @@ type Need = { kind: string; source: string; label: string; adapter: string; firs
   key: string; name: string; type: string; kindOf?: string; names: string[]; sources: string[]; reason: string;
   about: string; options: string[]; why: string; single?: boolean };
 type BuildState = { state: string | null; stage: string | null; error: string | null;
-  last: { build: string; things: number; links: number; matched: number } | null };
+  last: { build: string; things: number; links: number; matched: number; gaps?: Record<string, string[]> } | null };
 type Change = Summary & { source: string; label: string; load: string; new_adapter: boolean };
 type Data = { sources: Source[]; needs: Need[]; changes: Change[]; build: BuildState };
 
@@ -148,6 +148,13 @@ export default function EstateScreen() {
           : b?.state === "failed" ? <span className="warn">The last estate build failed: {b.error}</span>
           : b?.last ? <>Estate built {when(b.last.build)}: {b.last.things} things, {b.last.links} links, {b.last.matched} matched across sources. <a href="#/estate-graph">See the graph</a></>
           : "The estate hasn't been built yet."}</p>
+      {b?.last?.gaps && Object.keys(b.last.gaps).length > 0 && <>
+        <h3>Gaps in the sources</h3>
+        <p className="muted small">What no source gives, for any thing of its kind.</p>
+        <table className="small"><tbody>
+          {Object.entries(b.last.gaps).map(([k, fs]) => <tr key={k}><td>{k}</td><td>{fs.map((f) => f.replace(/_/g, " ")).join(", ")}</td></tr>)}
+        </tbody></table>
+      </>}
 
       <h3>What changed</h3>
       {d.data && changes.length === 0 && <p className="muted">Nothing loaded yet.</p>}

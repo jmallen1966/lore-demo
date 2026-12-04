@@ -17,7 +17,7 @@ type GNode = { id: string; type: string; name: string; state?: string; [k: strin
 type GEdge = { type: string; from: string; to: string; state?: string; [k: string]: unknown };
 type Build = { build: string; things: number; links: number; matched: number };
 type Data = { nodes: GNode[]; edges: GEdge[]; build: Build | null; running: boolean };
-type Basis = { source: string; trusted: boolean };
+type Basis = { source: string; trusted: boolean; why?: string };
 
 // how each type, and each kind of a type with kinds, reads and is coloured
 const LOOK: Record<string, [string, string]> = {
@@ -28,11 +28,11 @@ const LOOK: Record<string, [string, string]> = {
   "Contact:team": ["Team", "#6366f1"], "Contact:person": ["Person", "#ec4899"], "Contact:rota": ["On-call rota", "#c2410c"],
   Contact: ["Contact", "#6366f1"], Role: ["Role", "#7c3aed"],
   "Rule:notify": ["Notify rule", "#ea580c"], "Rule:limit": ["Limit rule", "#b91c1c"], Rule: ["Rule", "#ea580c"],
-  Agreement: ["Agreement", "#d97706"], Signal: ["KPI", "#0891b2"], Action: ["Action", "#16a34a"],
+  Agreement: ["Agreement", "#d97706"], Signal: ["Signal", "#0891b2"], Action: ["Action", "#16a34a"],
 };
 const lookOf = (type: string, kind?: unknown) => LOOK[`${type}:${kind}`] || LOOK[type] || [type, "#94a3b8"];
 /** What a thing is, as a card says it: "Service · platform", "Contact · person", "Agreement · sla". */
-export const typeLabel = (type: string, kind?: unknown) => (kind && type !== "Signal" ? `${type} · ${kind}` : lookOf(type)[0]);
+export const typeLabel = (type: string, kind?: unknown) => (kind ? `${type} · ${kind}` : lookOf(type)[0]);
 const colourOf = (n?: { type: string; kind?: unknown }) => (n ? lookOf(n.type, n.kind)[1] : "#94a3b8");
 const EDGE: Record<string, [string, number, string]> = { BELONGS_TO: ["#A100FF", 0.9, ""], DEPENDS_ON: ["#3b82f6", 0.8, "4 3"],
   OWNED_BY: ["#6366f1", 0.7, "1 3"], GOVERNED_BY: ["#f59e0b", 0.7, "5 2 1 2"], HAS: ["#0891b2", 0.7, "2 3"],
@@ -40,12 +40,12 @@ const EDGE: Record<string, [string, number, string]> = { BELONGS_TO: ["#A100FF",
 const TREE = new Set(["LineOfBusiness", "Service"]);
 export const SOURCE: Record<string, string> = { servicenow_cmdb: "CMDB", itsi: "ITSI", workday: "Workday", pagerduty: "PagerDuty",
   ai: "AI" };
-const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by", HAS: "KPIs",
+const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by", HAS: "signals",
   NOTIFIES_VIA: "notifies via", NOTIFIES: "notifies", GOVERNED_BY: "governed by", ON_ROTA: "on rota", EXPOSES: "exposes",
   HEADED_BY: "headed by", MEASURED_BY: "measured by", FILLED_BY: "filled by", LIMITS: "limits", APPROVED_BY: "approved by",
   ACTS_ON: "acts on", IF: "leads to" };
 const HIDDEN = new Set(["id", "type", "name", "state", "sources", "records", "names", "by_source", "match", "settled", "asks",
-  "estate", "basis", "missing", "waiting", "named_by", "trusted", "other_links", "aliases", "verified"]);
+  "estate", "basis", "missing", "waiting", "named_by", "trusted", "other_links", "aliases", "verified", "kind", "description", "monitor_id"]);
 const W = 64, H = 54;
 
 export function parse<T>(v: unknown, fallback: T): T {
@@ -56,6 +56,8 @@ const srcs = (v: unknown) => parse<string[]>(v, []).map((s) => SOURCE[s] || s);
 // a list of small entries (e.g. a KPI's levels) reads as "high at 1, critical at 3" (or "above 1" when a direction is given)
 const entry = (e: unknown): string => {
   if (!e || typeof e !== "object" || Array.isArray(e)) return typeof e === "string" ? e : JSON.stringify(e);
+  const { from: _from, ...plain } = e as Record<string, unknown>;
+  if ("from" in (e as object)) return [`${plain.level ?? ""} from ${_from}`, ...Object.entries(plain).filter(([k]) => k !== "level").map(([, v]) => String(v))].join(" ");
   const { level, direction, value, ...rest } = e as Record<string, unknown>;
   const head = level !== undefined && value !== undefined ? `${level} ${direction ?? "at"} ${value}` : "";
   return [head, ...Object.entries(level !== undefined && value !== undefined ? rest : (e as object))
@@ -63,6 +65,13 @@ const entry = (e: unknown): string => {
 };
 const text = (v: unknown): string => {
   const x = typeof v === "string" && /^[[{]/.test(v) ? parse<unknown>(v, v) : v;
+  if (Array.isArray(x) && x.some((e) => e && typeof e === "object" && "from" in e)) {
+    // levels that each hold from a value up to the next: lowest first, the bottom level "below" the lowest value
+    const at = (e: Record<string, unknown>) => Number(e.from);
+    const ls = (x as Record<string, unknown>[]).filter((e) => e && "from" in e).sort((a, b) => at(a) - at(b));
+    const bottom = (x as Record<string, unknown>[]).filter((e) => e && !("from" in e) && e.level);
+    return [...bottom.map((e) => `${e.level} below ${ls[0]?.from}`), ...ls.map(entry)].join(", ");
+  }
   return Array.isArray(x) ? x.map(entry).join(", ") : entry(x);
 };
 
@@ -289,8 +298,9 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
   return (
     <div className="eg-cardbody">
       <div className="eg-identity" style={{ borderLeftColor: col }}>
-        <div className="eg-type" style={{ color: col }}>{typeLabel(n.type, n.kind)}{n.state === "gone" ? " · gone from every source" : ""}</div>
+        <div className="eg-type" style={{ color: col }}>{typeLabel(n.type, n.kind)}{basis.kind?.source === "ai" && <span className="eg-tag" title={`the AI's call: ${basis.kind.why || ""}${bySource.kind ? ` (${Object.entries(bySource.kind).filter(([k]) => k !== "ai").map(([k, v]) => `${SOURCE[k] || k} says ${v}`).join(", ")})` : ""}`}> AI</span>}{n.state === "gone" ? " · gone from every source" : ""}</div>
         <div className="eg-name">{n.name} {waiting > 0 && <span style={{ color: "#f59e0b" }} title="waiting for you">●</span>}</div>
+        {typeof n.description === "string" && n.description && <div className="eg-desc">{n.description}</div>}
         <div className="eg-from">From {srcs(n.sources).join(", ")}</div>
         <Verify n={n} decide={decide} saving={saving} />
       </div>

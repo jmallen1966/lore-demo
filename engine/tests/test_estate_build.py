@@ -61,7 +61,9 @@ def test_the_trusted_source_is_shown_and_the_others_kept_beside_it():
     db = next(n for n in est["nodes"] if n["id"] == "a:1")
     assert (db["type"], db["kind"], db["name"], db["version"]) == ("Service", "platform", "store-db", "15")   # the CMDB is trusted for what exists
     assert db["by_source"]["kind"] == {"servicenow_cmdb": "platform", "pagerduty": "technical"}
-    assert "provider" in db["missing"] and "tier" not in db["missing"]   # held to its own kind's fields
+    # no source gives a platform's provider: a gap in the sources, listed once, not missing on every card
+    assert "provider" in est["gaps"]["Service · platform"] and "tier" not in est["gaps"]["Service · platform"]
+    assert db["missing"] == []
     assert db["by_source"]["version"] == {"servicenow_cmdb": "15", "pagerduty": "15.1"}
     assert db["basis"]["version"] == {"source": "servicenow_cmdb", "trusted": True}
     assert db["asks"][0]["choice"] is None and db["waiting"] == 1
@@ -108,6 +110,19 @@ def test_a_kpi_measures_an_agreement_when_the_ai_is_sure_or_a_person_says_so(mon
     assert [(e["from"], e["to"]) for e in est["edges"] if e["type"] == "MEASURED_BY"] == [("a", "k")]
 
 
+def test_the_ai_says_a_yes_no_signal_is_a_state_and_the_source_is_kept_beside_it(monkeypatch):
+    est = {"nodes": [{"id": "k", "type": "Signal", "kind": "kpi", "name": "Job status", "basis": {"kind": {"source": "itsi", "trusted": True}},
+                      "by_source": {}},
+                     {"id": "e", "type": "Signal", "kind": "kpi", "name": "Error rate", "basis": {}, "by_source": {}}], "edges": []}
+    monkeypatch.setattr(E, "_json_job", lambda *a: {"signals": [{"signal": "k", "kind": "state", "reason": "failed or not"},
+                                                                {"signal": "e", "kind": "kpi", "reason": "a rate"}]})
+    j = E.signal_kinds(est, {})
+    E.apply_signal_kinds(est, j)
+    k, e = est["nodes"]
+    assert (k["kind"], k["basis"]["kind"]["source"], k["by_source"]["kind"]) == ("state", "ai", {"itsi": "kpi", "ai": "state"})
+    assert e["kind"] == "kpi" and "kind" not in e["basis"]
+
+
 def test_the_graph_is_written_by_difference_and_never_deletes():
     g = estate_graph.MemoryEstate()
     est = {"nodes": [{"id": "x", "type": "Platform", "name": "x"}, {"id": "y", "type": "Platform", "name": "y"}],
@@ -121,5 +136,5 @@ def test_the_graph_is_written_by_difference_and_never_deletes():
 def test_the_estate_prompts_carry_no_words_from_the_test_incidents():
     import re
     from tests.test_prompts import DEV_WORDS
-    text = E.MATCH_PROMPT.read_text() + E.SETTLE_PROMPT.read_text() + E.MEASURE_PROMPT.read_text()
+    text = E.MATCH_PROMPT.read_text() + E.SETTLE_PROMPT.read_text() + E.MEASURE_PROMPT.read_text() + E.SIGNAL_KIND_PROMPT.read_text()
     assert [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}" + ("" if w.islower() else r"\b"), text, re.I if w.islower() else 0)] == []

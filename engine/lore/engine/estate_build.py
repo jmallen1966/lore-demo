@@ -34,6 +34,7 @@ from . import gateway
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "estate"
 MATCH_PROMPT, SETTLE_PROMPT, MEASURE_PROMPT = PROMPTS / "match.md", PROMPTS / "settle.md", PROMPTS / "measure.md"
+SIGNAL_KIND_PROMPT = PROMPTS / "signal_kind.md"
 MARK = "\n\n=== THE RECORDS ===\n\n"
 FAMILIES = ["service", "team", "person"]   # what the AI matches across sources: services, teams, people
 ORDER = ["servicenow_cmdb", "workday", "pagerduty", "itsi"]   # which source's record names a group, and its key
@@ -126,7 +127,8 @@ def last_build() -> dict | None:
         return None
     get = lambda f: json.loads(lake.get(f"estate/{b[-1]}/{f}") or "null")   # noqa: E731
     return {"name": b[-1], "groups": get("groups.json") or [], "settled": get("settled.json") or {},
-            "measured": get("measured.json") or {}, "summary": get("summary.json")}
+            "measured": get("measured.json") or {}, "signal_kinds": get("signal_kinds.json") or {},
+            "summary": get("summary.json")}
 
 
 def decisions() -> dict[str, dict]:
@@ -422,6 +424,48 @@ def apply_measure(est: dict, measured: dict, ds: dict) -> None:
         nodes[a]["waiting"] += 1
 
 
+# --- what kind of signal ----------------------------------------------------------------------------------------------
+
+SIGNAL_KIND_SCHEMA = {"type": "object", "properties": {"signals": {"type": "array", "items": {
+    "type": "object", "properties": {"signal": {"type": "string"}, "kind": {"type": "string", "enum": ["kpi", "state", "change"]},
+                                     "reason": {"type": "string"}},
+    "required": ["signal", "kind", "reason"], "additionalProperties": False}}},
+    "required": ["signals"], "additionalProperties": False}
+
+
+def signal_kinds(est: dict, previous: dict) -> dict:
+    """The AI's call on each signal's kind (a measure, a yes/no or status, or a change): a monitoring tool stores them
+    all as numbers and doesn't say. Asked again only when the signals have changed."""
+    nodes = {n["id"]: n for n in est["nodes"]}
+    on = {e["to"]: nodes[e["from"]]["name"] for e in est["edges"] if e["type"] == "HAS"}
+    sigs = [n for n in est["nodes"] if n["type"] == "Signal"]
+    if not sigs:
+        return {}
+    show = lambda n, fs: "; ".join(f"{f}={_short(n[f], 160)}" for f in fs if n.get(f) not in (None, "", []))   # noqa: E731
+    task = "## Signals\n" + "\n".join(f"- {n['id']} | {n['name']} | on {on.get(n['id'], '?')} | "
+                                        + show(n, ["unit", "thresholds", "description"]) for n in sigs)
+    sig = hashlib.sha256(task.encode()).hexdigest()[:16]
+    if previous.get("signature") == sig:
+        return previous
+    reply = _json_job("estate.signal_kind", SIGNAL_KIND_PROMPT, task, SIGNAL_KIND_SCHEMA)
+    return {"signature": sig, "kinds": {r["signal"]: {"kind": r["kind"], "reason": r["reason"]}
+                                        for r in reply["signals"] if r["signal"] in nodes}}
+
+
+def apply_signal_kinds(est: dict, judged: dict) -> None:
+    """Where the AI's kind differs from the source's, the card shows the AI's, tagged as the AI's, with the source's
+    beside it."""
+    nodes = {n["id"]: n for n in est["nodes"]}
+    for i, j in (judged.get("kinds") or {}).items():
+        n = nodes.get(i)
+        if not n or n.get("kind") == j["kind"]:
+            continue
+        said = {b["source"]: n.get("kind") for f, b in n["basis"].items() if f == "kind"}
+        n["by_source"]["kind"] = {**said, "ai": j["kind"]}
+        n["kind"] = j["kind"]
+        n["basis"]["kind"] = {"source": "ai", "trusted": True, "why": j["reason"]}
+
+
 # --- assembly ----------------------------------------------------------------------------------------------------------
 
 TRUST = [   # the default: which source is trusted for each kind of fact, then the fallbacks, in order
@@ -570,12 +614,25 @@ def assemble(groups: list[dict], settled: dict[str, dict], recs: dict[str, dict]
             else:
                 others.setdefault(frm, []).append({"type": typ, "to": nodes[j["to"]]["name"], "sources": j["sources"]})
     sch = adapters.schema()
+    look = lambda n: f"{n['type']} · {n['kind']}" if n.get("kind") else n["type"]   # noqa: E731
+    given: dict[str, set] = {}   # the fields some source gives, per type and kind
+    for n in nodes.values():
+        given.setdefault(look(n), set()).update(n["basis"])
+    gaps = {}                    # fields no source gives for a type and kind at all: a gap in the sources
+    for n in nodes.values():
+        want = [f for f in adapters.expected(n["type"], n.get("kind"), sch) if f not in ("name", "kind")]
+        lacking = [f for f in want if f not in given[look(n)]]
+        if lacking:
+            gaps[look(n)] = lacking
     for n in nodes.values():
         n["other_links"] = others.get(n["id"], [])
-        n["missing"] = [f for f in adapters.expected(n["type"], n.get("kind"), sch) if f != "name" and f not in n["basis"]]
+        # missing on the card only when others of its kind have it; a description is never "missing"
+        n["missing"] = [f for f in adapters.expected(n["type"], n.get("kind"), sch)
+                        if f not in ("name", "description") and f not in n["basis"] and f in given[look(n)]]
         n["waiting"] = sum(1 for a in n["asks"] if not a["choice"]) + (1 if n["match"] and not n["match"]["sure"]
                                                                        and not n["match"]["decided"] else 0)
-    est = {"nodes": list(nodes.values()), "edges": shown_links, "unresolved_links": unresolved}
+    est = {"nodes": list(nodes.values()), "edges": shown_links, "unresolved_links": unresolved,
+           "gaps": dict(sorted(gaps.items()))}
     mark_verified(est, ds)
     return est
 
@@ -621,6 +678,8 @@ def build(progress: Callable[[str], None] = lambda s: None) -> dict:
         settled = {k: v for fut in futs for k, v in fut.result().items()}
     estate = assemble(groups, settled, recs, edges, ds, table)
     progress("measuring")
+    judged = signal_kinds(estate, prev.get("signal_kinds") or {})
+    apply_signal_kinds(estate, judged)
     measured = measure(estate, prev.get("measured") or {})
     apply_measure(estate, measured, ds)
     mark_verified(estate, ds)
@@ -631,13 +690,15 @@ def build(progress: Callable[[str], None] = lambda s: None) -> dict:
     summary = {"build": f"build-{stamp}", "loads": {s: v[0] for s, v in inp.items()}, "records": len(recs),
                "things": len(estate["nodes"]), "links": len(estate["edges"]), "unresolved_links": estate["unresolved_links"],
                "matched": len(multi), "unsure": sum(1 for n in multi if not n["match"]["sure"]),
-               "asks": sum(1 for n in estate["nodes"] for a in n["asks"] if not a["choice"]), "written": written}
+               "asks": sum(1 for n in estate["nodes"] for a in n["asks"] if not a["choice"]), "written": written,
+               "gaps": estate["gaps"]}
     folder = f"estate/build-{stamp}"
     lake.put(f"{folder}/inputs.json", json.dumps(summary["loads"], indent=1))
     lake.put(f"{folder}/trust.json", json.dumps(table, indent=1))
     lake.put(f"{folder}/groups.json", json.dumps(groups, indent=1))
     lake.put(f"{folder}/settled.json", json.dumps(settled, indent=1))
     lake.put(f"{folder}/measured.json", json.dumps(measured, indent=1))
+    lake.put(f"{folder}/signal_kinds.json", json.dumps(judged, indent=1))
     lake.put(f"{folder}/estate.json", json.dumps(estate, indent=1))
     lake.put(f"{folder}/summary.json", json.dumps(summary, indent=1))
     return summary

@@ -2,6 +2,7 @@
 # (~/enterprise-intelligence/pipeline/backend/config/canonical.yaml). Since 2026-12-04 it has one type per kind of
 # thing, with a `kind` to tell them apart (see the process note, "Fewer node types, each with a kind").
 #
+# Every type has a description: the source's own words for what the thing is, when it gives them.
 # A type's expected_fields hold for every kind; a kind's own fields are listed under `kinds`. `kind` is a field
 # like any other: map it from the source (its class or category), with a map from the source's codes to the kinds.
 # Relationships are written "from -[TYPE]-> to"; a kind in brackets narrows an end.
@@ -12,6 +13,7 @@ entity_types:
     # something that runs and can break
     expected_fields:
       - name
+      - description      # the source's own words for what it is
       - kind             # business | technical | platform | infrastructure | api
       - lifecycle_state  # free-form from the source (operational | retired | ...); display-only
     kinds:
@@ -50,6 +52,7 @@ entity_types:
     # who: owns, acts, is paged or told
     expected_fields:
       - name
+      - description      # the source's own words for what it is
       - kind             # team | person | rota
     kinds:
       team:
@@ -73,12 +76,14 @@ entity_types:
     # it, never for every job title.
     expected_fields:
       - name
+      - description      # the source's own words for what it is
     relationships:
       - Role -[FILLED_BY]-> Contact              # a team, a person or a rota
 
   Rule:
     expected_fields:
       - name
+      - description      # the source's own words for what it is
       - kind             # limit | notify
     kinds:
       limit:             # a limit on an action: restarting the orders database needs the change manager's approval
@@ -97,12 +102,11 @@ entity_types:
     # a promise a service must keep
     expected_fields:
       - name
+      - description      # the source's own words for what it is
       - kind             # sla | slo | ola | rto | rpo | regulation
-      - obligation       # in words: "99.9% availability", "encrypt cardholder data at rest"
-      - metric           # what's measured: availability | p99_latency_ms | error_rate_pct | on_time_pct | ...;
-                         # blank for a regulation
-      - threshold        # the target paired with the metric (99.9, 250, 0.1); blank for a regulation
-      - last_verified_at
+      - measures         # what is measured, in the source's words (Availability, On time); blank for a regulation
+      - target           # the number promised (99.95); blank for a regulation
+      - unit             # the target's unit (%, ms, minutes)
       - lifecycle_state  # display-only
     relationships:
       - Service -[GOVERNED_BY]-> Agreement
@@ -113,6 +117,7 @@ entity_types:
     # the part of the company business services sit in
     expected_fields:
       - name
+      - description      # the source's own words for what it is
     relationships:
       - Service(business) -[BELONGS_TO]-> LineOfBusiness
       - LineOfBusiness -[HEADED_BY]-> Contact(person)
@@ -121,10 +126,13 @@ entity_types:
   Signal:
     expected_fields:
       - name
-      - kind             # kpi | change | state
+      - description      # the source's own words for what it is
+      - kind             # kpi: a measure (a rate, a time, a count) | state: a yes/no or a status (job failed, in
+                         # sync, delivered on time) | change: something that happened (a deploy)
       - unit
-      - thresholds       # a list, one entry per level: {level, value}, and direction (above | below) only when the
-                         # source says; nothing else of the source's threshold settings
+      - thresholds       # a list, one entry per level, {level, from}: the level holds from this value up to the next
+                         # level's. The level below the lowest value is in the list too, as {level} with no from.
+                         # Nothing else of the source's threshold settings
       - holds_for        # how long a breach must last before it counts, when the source gives it
       - monitor_id       # the monitoring tool's id, to match the alert that fired
       - checks           # the order of checks when it breaches, as text
@@ -135,6 +143,7 @@ entity_types:
   Action:
     expected_fields:
       - name
+      - description      # the source's own words for what it is
       - caveats          # when it won't help or makes it worse, and why
       - runs_with        # a pointer to the automation (job, script or API id)
       - autonomy         # suggest | approve | tell | auto; a person sets it
