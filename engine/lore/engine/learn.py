@@ -18,6 +18,7 @@ here (that is step 3). Opus by default; LORE_LEARN_MODEL overrides it.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from . import gateway
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "learn"
 PROMPT = PROMPTS / "place.md"
 CHAT_PROMPT = PROMPTS / "chat.md"
+THINGS_PROMPT = PROMPTS / "things.md"
 MARK = "\n\n=== THE INCIDENT ===\n\n"
 KINDS = ["Alert", "Check", "Action", "Caveat", "Rule", "Call", "Result"]
 PLACED = ("Alert", "Check", "Action", "Rule")          # the kinds that go on a node; a Caveat is on its action's step
@@ -156,7 +158,7 @@ def decided(number: str) -> dict[str, dict]:
     """An incident's steps as decided: the newest decision for each step whose evidence is this incident."""
     out: dict[str, dict] = {}
     for d in decisions():
-        if d["incident"] == number:
+        if d["incident"] == number and d.get("step"):
             out[d["step"]] = d
     return out
 
@@ -165,7 +167,8 @@ def decisions_text(est: dict, but: str | None = None) -> list[str]:
     """What people decided, for the AI: the newest per incident and step, its evidence first."""
     newest: dict[tuple, dict] = {}
     for d in decisions():
-        newest[(d["incident"], d["step"])] = d
+        if d.get("step"):
+            newest[(d["incident"], d["step"])] = d
     return [f"{d['incident']} step {d['step']} | {d['kind']} | {d.get('says') or d.get('text', '')} | on: {_on(d, est)}"
             for (inc, _), d in newest.items() if inc != but and (d.get("says") or d.get("pick"))]
 
@@ -210,6 +213,8 @@ def _context(number: str, est: dict, sd: list[dict]) -> str:
             + "\n\n## The alert events, placed by their ids\n\n"
             + "\n".join(f"{s['time']} | {s['what']}" + (" | the alert that opened the incident" if s["alert"] else "")
                         + f" | {s['signal'] + ' ' + s['label'] if s['signal'] else 'not on the estate'}" for s in sd)
+            + "\n\n## The replay's names, as placed on the estate (by their ids or by people)\n\n"
+            + ("\n".join(settled_text(number, est)) or "None placed yet.")
             + "\n\n## The estate (id | what it is | other names)\n\n" + estate_text(est)
             + "\n\n## Decided by people (their evidence: incident and step)\n\n"
             + ("\n".join(decisions_text(est)) or "Nothing yet."))
@@ -344,3 +349,246 @@ def progress(number: str) -> dict:
     ss = steps(replay_text(number) or "")
     dd = decided(number)
     return {"steps": len(ss), "decided": sum(1 for s in ss if s["step"] in dd), "drafted": bool(draft(number))}
+
+
+# ------------------------------------------------------------------ things first: the replay's Referenced names
+
+FITS = {"Service": ("Service",), "Measure": ("Signal",), "Person": ("Contact",), "Team": ("Contact", "Rule"),
+        "Role": ("Role", "Contact", "Rule"), "Rule": ("Rule",), "Action": ("Action",), "Outside": ("Contact", "Service")}
+THING = {"type": "object", "additionalProperties": False, "required": ["n", "choices", "pick", "sure", "why"],
+         "properties": {"n": {"type": "integer"}, "choices": ROW["properties"]["choices"], "pick": {"type": "string"},
+                        "sure": {"type": "boolean"}, "why": {"type": "string"}}}
+THINGS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["rows"],
+                 "properties": {"rows": {"type": "array", "items": THING}}}
+
+
+def things(text: str) -> list[dict]:
+    """The Referenced rows, as the replay writes them: `| type | name | id | steps |`, numbered from 1. A row's key is
+    its type, name and id, so it stays the same when the replay is made again."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line.strip() == "## Referenced"
+            continue
+        if not inside or not line.startswith("|"):
+            continue
+        c = [x.strip() for x in line.strip().strip("|").split("|")]
+        if len(c) < 4 or c[0].lower() == "type" or set(c[0]) <= set("-: "):
+            continue
+        id_text = "" if c[2] in ("—", "-", "") else c[2]
+        ids = [x.split(":", 1)[-1].strip().strip("`") for x in re.split(r"[;,]\s*", id_text) if x.strip()]
+        out.append({"n": len(out) + 1, "key": f"{c[0]}|{c[1]}|{id_text}", "type": c[0], "name": c[1].strip("`"),
+                    "id": id_text, "ids": [i for i in ids if i], "steps": c[3]})
+    return out
+
+
+def _by_id(est: dict) -> dict[str, set[str]]:
+    """Every id a thing on the estate carries (its records' ids, a person's email, a KPI's monitoring id) -> things."""
+    idx: dict[str, set[str]] = {}
+    for n in est["nodes"].values():
+        keys = [n["id"], n.get("email"), n.get("monitor_id")]
+        for r in n.get("records") or []:
+            keys += [r, r.split(":", 1)[-1]]
+        for k in keys:
+            if k:
+                idx.setdefault(str(k).casefold(), set()).add(n["id"])
+    return idx
+
+
+def from_id(row: dict, est: dict, idx: dict) -> str | None:
+    """The thing a row's ids give, by code: the one of its type, else the only one; None when they give none or
+    several. No judgement: an id the estate carries is that thing."""
+    found = {n for i in row["ids"] for n in idx.get(i.casefold(), ())}
+    fit = {n for n in found if est["nodes"][n]["type"] in FITS.get(row["type"], ())}
+    if len(fit) == 1:
+        return fit.pop()
+    return found.pop() if len(found) == 1 else None
+
+
+def thing_decisions() -> list[dict]:
+    return [d for d in decisions() if d.get("thing")]
+
+
+def decided_things(number: str) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for d in thing_decisions():
+        if d["incident"] == number:
+            out[d["thing"]] = d
+    return out
+
+
+def _thing_on(pick: str, rows: dict[int, dict], est: dict) -> str:
+    if pick.startswith("same:"):
+        r = rows.get(int(pick[5:]) if pick[5:].isdigit() else -1)
+        return f"the same as {r['type']} \"{r['name']}\"" if r else pick
+    if pick in SPECIAL:
+        return {"new": "new on the estate", "none": "not on the estate"}[pick]
+    n = est["nodes"].get(pick)
+    return label(n, est) if n else pick
+
+
+def resolve(number: str, est: dict) -> dict[str, dict]:
+    """Each row's place as settled so far, by key: from its ids, or a person's decision; a `same:<n>` follows row n.
+    {node: id | None, how: id | person, pick}."""
+    rows = things(replay_text(number) or "")
+    idx = _by_id(est)
+    dd = decided_things(number)
+    by_n = {r["n"]: r for r in rows}
+    out: dict[str, dict] = {}
+    for r in rows:
+        d = dd.get(r["key"])
+        if d:
+            out[r["key"]] = {"pick": d["pick"], "how": "person"}
+        else:
+            node = from_id(r, est, idx)
+            if node:
+                out[r["key"]] = {"pick": node, "how": "id"}
+    for k, v in out.items():                      # follow same:<n>, a few hops at most
+        p, hops = v["pick"], 0
+        while p.startswith("same:") and hops < 5:
+            t_ = by_n.get(int(p[5:]) if p[5:].isdigit() else -1)
+            p = out.get(t_["key"], {}).get("pick", "") if t_ else ""
+            hops += 1
+        v["node"] = p if p in est["nodes"] else None
+    return out
+
+
+def settled_text(number: str, est: dict) -> list[str]:
+    """For the steps walk: each name the replay uses and where it is settled to be."""
+    rows = {r["n"]: r for r in things(replay_text(number) or "")}
+    res = resolve(number, est)
+    lines = []
+    for r in rows.values():
+        s = res.get(r["key"])
+        if s:
+            lines.append(f"{r['type']} \"{r['name']}\" | " + (f"{s['node']} {label(est['nodes'][s['node']], est)}"
+                                                              if s["node"] else _thing_on(s["pick"], rows, est)))
+    return lines
+
+
+def things_draft(number: str) -> dict | None:
+    names = sorted(k for k in lake.keys(_dir(number)) if k.rsplit("/", 1)[-1].startswith("things-"))
+    return json.loads(lake.get(names[-1])) if names else None
+
+
+def _clean_thing(s: dict, est: dict, rows: dict[int, dict], n: int) -> dict:
+    ok = lambda k: k in est["nodes"] or k in SPECIAL or (k.startswith("same:") and k[5:].isdigit()
+                                                          and int(k[5:]) in rows and int(k[5:]) != n)
+    ch = [{"key": c["key"], "label": _thing_on(c["key"], rows, est)} for c in s["choices"] if ok(c["key"])]
+    pick = s["pick"] if s["pick"] in {c["key"] for c in ch} else ""
+    return {"choices": ch, "pick": pick, "sure": bool(s["sure"] and pick), "why": s["why"]}
+
+
+def make_things(number: str) -> dict:
+    """Code places the rows its ids give; the AI suggests the rest. Kept as `replay/learn/things-<UTC>.json`."""
+    text = replay_text(number)
+    if not text:
+        raise ValueError(f"{number}: no replay yet")
+    est = estate()
+    rows = {r["n"]: r for r in things(text)}
+    idx = _by_id(est)
+    placed = {n: from_id(r, est, idx) for n, r in rows.items()}
+    listing = "\n".join(f"{n} | {r['type']} | {r['name']} | {r['id'] or '—'} | {r['steps']}"
+                        + (f" | placed by its ids: {placed[n]} {label(est['nodes'][placed[n]], est)}" if placed[n] else "")
+                        for n, r in rows.items())
+    before = [f"{d['incident']} | {d['type']} \"{d['name']}\" | {d['on']}" for d in thing_decisions() if d["incident"] != number]
+    task = (THINGS_PROMPT.read_text() + MARK + "## The replay\n\n" + text
+            + "\n\n## The rows (n | type | name | id | steps)\n\n" + listing
+            + "\n\n## The estate (id | what it is | other names)\n\n" + estate_text(est)
+            + "\n\n## Decided by people in other incidents (incident | name | where it went)\n\n"
+            + ("\n".join(before) or "Nothing yet."))
+    todo = [n for n in rows if not placed[n]]
+
+    def make() -> dict:
+        return gateway.json_call(None, gateway.cached(task, MARK), THINGS_SCHEMA, max_tokens=32000, effort="medium",
+                                 model=model(), stream=True)
+    got = {s["n"]: s for s in gateway.job("learn-things", {"v": 1, "model": model(), "task": task}, make)["rows"]} if todo else {}
+    out = []
+    for n, r in rows.items():
+        sug = None
+        if not placed[n]:
+            s = got.get(n) or {"choices": [], "pick": "", "sure": False, "why": ""}
+            sug = _clean_thing(s, est, rows, n)
+        out.append({**r, "from_id": placed[n], "suggestion": sug})
+    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": model(), "rows": out}
+    lake.put(f"{_dir(number)}things-{_stamp()}.json", json.dumps(d, indent=1) + "\n")
+    return d
+
+
+def decide_thing(number: str, key: str, how: str, pick: str, by: str) -> dict:
+    """One name decided: what it is on the estate. Kept in the global store at once. A match to a thing on the estate
+    also adds the name as that thing's alias, as the person's, unless the thing already goes by it."""
+    if how not in ("agree", "change"):
+        raise ValueError("a name is agreed or changed")
+    rows = {r["n"]: r for r in things(replay_text(number) or "")}
+    row = next((r for r in rows.values() if r["key"] == key), None)
+    if not row:
+        raise ValueError(f"{number}'s replay doesn't name {key}")
+    est = estate()
+    if not (pick in est["nodes"] or pick in SPECIAL or (pick.startswith("same:") and pick[5:].isdigit()
+                                                         and int(pick[5:]) in rows and int(pick[5:]) != row["n"])):
+        raise ValueError("choose a thing on the estate, the same as another row, new or none")
+    sug = next((r.get("suggestion") for r in (things_draft(number) or {}).get("rows", []) if r["key"] == key), None)
+    d = {"incident": number, "thing": key, "type": row["type"], "name": row["name"], "decision": how, "pick": pick,
+         "on": _thing_on(pick, rows, est), "suggested": (sug or {}).get("pick"), "by": by,
+         "at": _now().isoformat(timespec="seconds")}
+    lake.put(f"{DECISIONS}decision-{_stamp(fine=True)}.json", json.dumps(d, indent=1) + "\n")
+    node = resolve(number, est).get(key, {}).get("node")
+    alias = None
+    if node:
+        n = est["nodes"][node]
+        known = {x.casefold() for x in [n.get("name") or ""] + _aliases(n) + list(n.get("names") or [])}
+        if row["name"].casefold() not in known:
+            from . import estate_build
+            estate_build.decide("alias", node, row["name"], by=by)
+            alias = {"thing": node, "name": row["name"]}
+    return {**d, "alias": alias}
+
+
+def things_view(number: str, est: dict | None = None) -> dict:
+    """The replay's names: where each is placed (by its ids or by a person), the AI's suggestion for the rest."""
+    est = est or estate()
+    dr = things_draft(number)
+    rows = {r["n"]: r for r in things(replay_text(number) or "")}
+    sug = {r["key"]: r.get("suggestion") for r in (dr or {}).get("rows", [])}
+    dd = decided_things(number)
+    res = resolve(number, est)
+    out = []
+    for r in rows.values():
+        s = res.get(r["key"])
+        out.append({**r, "suggestion": sug.get(r["key"]), "decision": dd.get(r["key"]),
+                    "placed": ({"how": s["how"], "pick": s["pick"], "label": _thing_on(s["pick"], rows, est)}
+                               if s else None)})
+    return {"made_at": dr["made_at"] if dr else None, "rows": out,
+            "placed": sum(1 for r in out if r["placed"]), "total": len(out)}
+
+
+THING_CHAT_PROMPT = PROMPTS / "thing_chat.md"
+THING_CHAT_SCHEMA = {"type": "object", "additionalProperties": False,
+                     "required": ["reply", "changes", "choices", "pick", "sure", "why"],
+                     "properties": {"reply": {"type": "string"}, "changes": {"type": "boolean"},
+                                    **{k: THING["properties"][k] for k in ("choices", "pick", "sure", "why")}}}
+
+
+def chat_thing(number: str, key: str, suggestion: dict | None, messages: list[dict]) -> dict:
+    """The expert and the AI about one name: the AI's reply, and the suggestion again when it changes."""
+    text = replay_text(number) or ""
+    est = estate()
+    rows = {r["n"]: r for r in things(text)}
+    row = next((r for r in rows.values() if r["key"] == key), None)
+    if not row:
+        raise ValueError(f"{number}'s replay doesn't name {key}")
+    listing = "\n".join(f"{n} | {r['type']} | {r['name']} | {r['id'] or '—'} | {r['steps']}" for n, r in rows.items())
+    talk = "\n".join(f"{m['role']}: {m['text']}" for m in messages)
+    task = (THING_CHAT_PROMPT.read_text() + MARK + "## The replay\n\n" + text
+            + "\n\n## The rows (n | type | name | id | steps)\n\n" + listing
+            + "\n\n## Placed so far\n\n" + ("\n".join(settled_text(number, est)) or "None.")
+            + "\n\n## The estate (id | what it is | other names)\n\n" + estate_text(est)
+            + f"\n\n## The row you are on: {row['n']} | {row['type']} | {row['name']}"
+            + f"\n\nThe suggestion now:\n{json.dumps(suggestion, indent=1)}\n\n## The conversation about it\n\n{talk}")
+
+    def make() -> dict:
+        return gateway.json_call(None, gateway.cached(task, MARK), THING_CHAT_SCHEMA, max_tokens=8000,
+                                 effort="medium", model=model(), stream=True)
+    out = gateway.job("learn-thing-chat", {"v": 1, "model": model(), "task": task}, make)
+    return {"reply": out["reply"], "suggestion": _clean_thing(out, est, rows, row["n"]) if out["changes"] else None}

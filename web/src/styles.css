@@ -678,3 +678,5 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .ld-me { color: var(--ink); }
 .ld-chat textarea { width: 100%; font: inherit; }
 @media (max-width: 900px) { .ld-cols { grid-template-columns: 1fr; } .ld-chat { position: static; } }
+.ld-tabs { display: flex; gap: 6px; }
+.ld-id { font-size: 0.8em; margin-left: 8px; }
