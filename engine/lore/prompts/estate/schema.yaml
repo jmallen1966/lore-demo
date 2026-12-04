@@ -1,303 +1,163 @@
-# The estate schema: enterprise intelligence's canonical schema as it is
-# (~/enterprise-intelligence/pipeline/backend/config/canonical.yaml), then Lore's additions at the end.
-# See the process note, "Step 1, the schema".
+# The estate schema. It began as enterprise intelligence's canonical schema
+# (~/enterprise-intelligence/pipeline/backend/config/canonical.yaml). Since 2026-12-04 it has one type per kind of
+# thing, with a `kind` to tell them apart (see the process note, "Fewer node types, each with a kind").
+#
+# A type's expected_fields hold for every kind; a kind's own fields are listed under `kinds`. `kind` is a field
+# like any other: map it from the source (its class or category), with a map from the source's codes to the kinds.
+# Relationships are written "from -[TYPE]-> to"; a kind in brackets narrows an end.
 
 entity_types:
 
-  LineOfBusiness:
-    canvas: true
+  Service:
+    # something that runs and can break
     expected_fields:
       - name
-    expected_relationships:
-      - entity: BusinessService
-        rel: BELONGS_TO
-        direction: in         # BusinessService -[BELONGS_TO]-> LineOfBusiness
-      - entity: Team
-        rel: OWNED_BY
-        direction: out
-      - entity: Person
-        rel: OWNED_BY
-        direction: out
+      - kind             # business | technical | platform | infrastructure | api
+      - lifecycle_state  # free-form from the source (operational | retired | ...); display-only
+    kinds:
+      business:          # what the business offers (Card Acceptance)
+        - tier
+      technical:         # an application or job (orders-api)
+        - tier
+        - last_deployed_at
+        - repo           # where its code is: the repository's URL
+      platform:          # shared software others run on (a database, a cluster, the code host)
+        - category       # database | cache | queue | broker | load_balancer | api_gateway | orchestrator | code_hosting
+                         # a Kubernetes control plane is a platform; its nodes are infrastructure
+        - provider       # aws | azure | gcp | on-prem
+        - version
+      infrastructure:    # the machines and places things run on
+        - category       # server | vm | container | cluster | node | region
+        - provider
+        - region
+        - resource_id    # ARN, Azure resource id, ...; blank on-prem
+      api:               # an interface a service exposes
+        - category       # rest | grpc | graphql | event | soap
+        - endpoint
+        - version
+    relationships:
+      - Service(technical) -[BELONGS_TO]-> Service(business)
+      - Service(business) -[BELONGS_TO]-> LineOfBusiness
+      - Service(infrastructure) -[BELONGS_TO]-> Service(infrastructure)   # node -> cluster -> region
+      - Service -[DEPENDS_ON]-> Service          # at runtime: on another service, a platform, an api, infrastructure
+      - Service -[EXPOSES]-> Service(api)
+      - Service -[OWNED_BY]-> Contact            # a team or a person
+      - Service -[GOVERNED_BY]-> Agreement
+      - Service -[HAS]-> Signal
+      - Service -[NOTIFIES_VIA]-> Rule(notify)   # who is told when it breaks, in what order
 
-  BusinessService:
-    canvas: true
+  Contact:
+    # who: owns, acts, is paged or told
     expected_fields:
       - name
-      - tier
-      - lifecycle_state  # free-form string from source (operational|retired|deprecated|…); display-only, does not drive behavior
-    expected_relationships:
-      - entity: LineOfBusiness
-        rel: BELONGS_TO
-        direction: out
-      - entity: TechnicalService
-        rel: BELONGS_TO
-        direction: in
-      - entity: Team
-        rel: OWNED_BY
-        direction: out
-      - entity: Person
-        rel: OWNED_BY
-        direction: out
-      - entity: Agreement
-        rel: GOVERNED_BY
-        direction: out
+      - kind             # team | person | rota
+    kinds:
+      team:
+        - organisation
+        - slack_channel
+        - email
+        - on_call_url
+      person:
+        - role           # job title, as the source gives it
+        - email
+      rota:              # an on-call schedule: at any moment, one person
+        - time_zone
+    relationships:
+      - Contact(person) -[BELONGS_TO]-> Contact(team)
+      - Contact(team) -[OWNED_BY]-> Contact(person)      # the team's lead
+      - Contact(person) -[ON_ROTA]-> Contact(rota)       # properties: layer, position
+      - Contact(rota) -[OWNED_BY]-> Contact(team)
 
-  TechnicalService:
-    canvas: true
+  Role:
+    # a named job (the change manager, Incident Commander), filled by a Contact. Only when a rule or a rota names
+    # it, never for every job title.
     expected_fields:
       - name
-      - tier
-      - last_deployed_at
-      - lifecycle_state  # display-only
-    expected_relationships:
-      - entity: BusinessService
-        rel: BELONGS_TO
-        direction: out
-      - entity: TechnicalService
-        rel: DEPENDS_ON
-        direction: out
-      - entity: Platform
-        rel: DEPENDS_ON
-        direction: out
-      - entity: API
-        rel: DEPENDS_ON
-        direction: out
-      - entity: Team
-        rel: OWNED_BY
-        direction: out
-      - entity: Person
-        rel: OWNED_BY
-        direction: out
-      - entity: Repository
-        rel: DEPENDS_ON
-        direction: out
-      - entity: Agreement
-        rel: GOVERNED_BY
-        direction: out
-      - entity: API
-        rel: EXPOSES
-        direction: out
-      - entity: TechnicalService
-        rel: DEPENDS_ON
-        direction: in
+    relationships:
+      - Role -[FILLED_BY]-> Contact              # a team, a person or a rota
 
-  Platform:
-    canvas: true
+  Rule:
     expected_fields:
       - name
-      - type        # database | cache | queue | broker | load_balancer | api_gateway | orchestrator
-                    # Kubernetes control plane → Platform; individual K8s nodes → Infrastructure
-      - provider    # aws | azure | gcp | on-prem
-      - version
-      - lifecycle_state  # display-only
-    expected_relationships:
-      - entity: Team
-        rel: OWNED_BY
-        direction: out
-      - entity: Infrastructure
-        rel: DEPENDS_ON
-        direction: out        # platform runs on compute
-      - entity: TechnicalService
-        rel: DEPENDS_ON
-        direction: in         # services that depend on this platform
-
-  Infrastructure:
-    canvas: false
-    expected_fields:
-      - name
-      - type        # server | vm | container | cluster | node | region
-      - provider    # aws | azure | gcp | on-prem
-      - region
-      - resource_id # ARN, Azure resource ID, etc — blank for on-prem
-      - lifecycle_state  # display-only
-    expected_relationships:
-      - entity: Team
-        rel: OWNED_BY
-        direction: out
-      - entity: Infrastructure
-        rel: BELONGS_TO
-        direction: out        # node -[BELONGS_TO]-> cluster -[BELONGS_TO]-> region
-      - entity: Infrastructure
-        rel: BELONGS_TO
-        direction: in         # child infra (VMs, hosts) -[BELONGS_TO]-> this node
-      - entity: TechnicalService
-        rel: DEPENDS_ON
-        direction: in         # services that depend on this infra
-      - entity: Platform
-        rel: DEPENDS_ON
-        direction: in         # platform services that run on this infra
-
-  API:
-    canvas: false
-    expected_fields:
-      - name
-      - type         # rest | grpc | graphql | event | soap
-      - endpoint
-      - version
-    expected_relationships:
-      - entity: TechnicalService
-        rel: EXPOSES
-        direction: in         # TechnicalService -[EXPOSES]-> API
-                              # ownership inherited from exposing TechnicalService
-      - entity: TechnicalService
-        rel: DEPENDS_ON
-        direction: in
-
-  Team:
-    canvas: false
-    expected_fields:
-      - name
-      - organisation
-      - slack_channel
-      - email
-      - on_call_url
-    expected_relationships:
-      - entity: Person
-        rel: BELONGS_TO
-        direction: in         # team members
-      - entity: Person
-        rel: OWNED_BY
-        direction: out        # team lead
-
-  Person:
-    canvas: false
-    expected_fields:
-      - name
-      - role
-      - email
-    expected_relationships:
-      - entity: Team
-        rel: BELONGS_TO
-        direction: out
+      - kind             # limit | notify
+    kinds:
+      limit:             # a limit on an action: restarting the orders database needs the change manager's approval
+        - condition
+        - requirement
+        - reason
+      notify:            # who is told, in what order (an escalation policy)
+        - repeats        # how many times the steps repeat when no one answers
+    relationships:
+      - Rule(limit) -[LIMITS]-> Action
+      - Rule(limit) -[APPROVED_BY]-> Role        # or a Contact
+      - Rule(notify) -[NOTIFIES]-> Contact       # properties: step (1, 2, ...), after_minutes
+      - Rule -[OWNED_BY]-> Contact(team)
 
   Agreement:
-    canvas: false
-    expected_fields:
-      - name              # "Orders API p99 latency SLO", "PCI-DSS v4.0", "Checkout RTO"
-      - type              # sla | slo | ola | rpo | rto | golden_signal |
-                          # underpinning_contract | regulation | compliance_policy
-      - obligation        # prose statement: "encrypt cardholder data at rest", "99.9% availability"
-      - metric            # what's measured: availability | p99_latency_ms | error_rate_pct |
-                          # recovery_time_minutes | recovery_point_minutes | saturation_pct
-                          # blank for regulations / compliance policies
-      - threshold         # numeric target paired with metric (e.g. 99.9, 250, 0.1); blank for regulations
-      - last_verified_at  # when a human last confirmed this entry — drift signal for hand-entered data
-      - lifecycle_state   # display-only
-    expected_relationships:
-      - entity: Team
-        rel: OWNED_BY
-        direction: out        # provider side
-      - entity: BusinessService
-        rel: GOVERNED_BY
-        direction: in         # what this agreement covers
-      - entity: TechnicalService
-        rel: GOVERNED_BY
-        direction: in
-
-  Repository:
-    canvas: false
+    # a promise a service must keep
     expected_fields:
       - name
-      - url
-      - language
-      - default_branch
-    expected_relationships:
-      - entity: TechnicalService
-        rel: DEPENDS_ON
-        direction: in         # TechnicalService -[DEPENDS_ON]-> Repository
-      - entity: Team
-        rel: OWNED_BY
-        direction: out
+      - kind             # sla | slo | ola | rto | rpo | regulation
+      - obligation       # in words: "99.9% availability", "encrypt cardholder data at rest"
+      - metric           # what's measured: availability | p99_latency_ms | error_rate_pct | on_time_pct | ...;
+                         # blank for a regulation
+      - threshold        # the target paired with the metric (99.9, 250, 0.1); blank for a regulation
+      - last_verified_at
+      - lifecycle_state  # display-only
+    relationships:
+      - Service -[GOVERNED_BY]-> Agreement
+      - Agreement -[OWNED_BY]-> Contact(team)    # the provider side
+      - Agreement -[MEASURED_BY]-> Signal        # the KPI that measures it; made by the build, never by an adapter
 
-
-# ── Relationship types ────────────────────────────────────────────────────────
-# BELONGS_TO — child-to-parent containment:
-#              TechnicalService → BusinessService
-#              BusinessService  → LineOfBusiness
-#              Person           → Team
-#              Infrastructure   → Infrastructure (node → cluster → region)
-# OWNED_BY   — accountability (any entity → Team or Person)
-# DEPENDS_ON — runtime or source dependency; target type carries the meaning:
-#              → TechnicalService: service-to-service dependency
-#              → Platform: shared service dependency (DB, cache, queue, broker, LB)
-#              → Infrastructure: direct compute dependency (VM, cluster, node)
-#              → Repository: source code location
-#              → API: external or internal API dependency
-# GOVERNED_BY — contractual or policy obligation (service → Agreement/SLA/OLA)
-# EXPOSES    — publisher side of an API (TechnicalService → API);
-#              disambiguates from DEPENDS_ON → API (consumer side)
-
-relationship_types:
-  - BELONGS_TO
-  - OWNED_BY
-  - DEPENDS_ON
-  - GOVERNED_BY
-  - EXPOSES
-
-
-# ── Lore's additions ──────────────────────────────────────────────────────────
-# Signals on any component, the Actions that can be taken and the Rules on them, and PagerDuty's escalation
-# policies and schedules. "component" below means BusinessService, TechnicalService, Platform, Infrastructure or API.
-
-added_entity_types:
+  LineOfBusiness:
+    # the part of the company business services sit in
+    expected_fields:
+      - name
+    relationships:
+      - Service(business) -[BELONGS_TO]-> LineOfBusiness
+      - LineOfBusiness -[HEADED_BY]-> Contact(person)
+      - LineOfBusiness -[OWNED_BY]-> Contact(team)
 
   Signal:
     expected_fields:
       - name
-      - kind          # kpi | change | state
+      - kind             # kpi | change | state
       - unit
-      - thresholds    # the levels, including "normal" and how long it must hold
-      - monitor_id    # the monitoring tool's id, to match the alert that fired
-      - checks        # the order of checks when it breaches, as text
-    expected_relationships:
-      - {entity: component, rel: HAS, direction: in}        # component -[HAS]-> Signal
-      - {entity: Action, rel: IF, direction: out}           # Signal -[IF {condition}]-> Action
+      - thresholds       # a list, one entry per level: {level, value}, and direction (above | below) only when the
+                         # source says; nothing else of the source's threshold settings
+      - holds_for        # how long a breach must last before it counts, when the source gives it
+      - monitor_id       # the monitoring tool's id, to match the alert that fired
+      - checks           # the order of checks when it breaches, as text
+    relationships:
+      - Service -[HAS]-> Signal
+      - Signal -[IF]-> Action                    # property: condition
 
   Action:
     expected_fields:
       - name
-      - caveats       # when it won't help or makes it worse, and why
-      - runs_with     # a pointer to the automation (job, script or API id)
-      - autonomy      # suggest | approve | tell | auto; a person sets it
-    expected_relationships:
-      - {entity: component, rel: ACTS_ON, direction: out}
-      - {entity: Rule, rel: LIMITS, direction: in}
-      - {entity: Team, rel: OWNED_BY, direction: out}
+      - caveats          # when it won't help or makes it worse, and why
+      - runs_with        # a pointer to the automation (job, script or API id)
+      - autonomy         # suggest | approve | tell | auto; a person sets it
+    relationships:
+      - Action -[ACTS_ON]-> Service
+      - Rule(limit) -[LIMITS]-> Action
+      - Action -[OWNED_BY]-> Contact(team)
 
-  Rule:
-    expected_fields:
-      - condition
-      - requirement
-      - reason
-    expected_relationships:
-      - {entity: Action, rel: LIMITS, direction: out}
-      - {entity: Team, rel: APPROVED_BY, direction: out}
-
-  EscalationPolicy:
-    expected_fields:
-      - name
-      - levels        # who is paged at each level and after how many minutes
-      - repeats
-    expected_relationships:
-      - {entity: component, rel: PAGED_VIA, direction: in}  # component -[PAGED_VIA]-> EscalationPolicy
-      - {entity: Schedule, rel: ESCALATES_TO, direction: out}   # properties: level, delay
-      - {entity: Person, rel: ESCALATES_TO, direction: out}
-
-  Schedule:
-    expected_fields:
-      - name
-      - time_zone
-      - layers        # rotations, handoff times and restrictions
-    expected_relationships:
-      - {entity: Person, rel: ON_ROTA, direction: in}       # Person -[ON_ROTA]-> Schedule
-
-added_relationship_types:
-  - HAS           # component → Signal
-  - IF            # Signal → Action, property: condition
-  - ACTS_ON       # Action → component
-  - LIMITS        # Rule → Action
-  - APPROVED_BY   # Rule → Team
-  - PAGED_VIA     # component → EscalationPolicy
-  - ESCALATES_TO  # EscalationPolicy → Schedule or Person, properties: level, delay
-  - ON_ROTA       # Person → Schedule
-  # OWNED_BY (enterprise intelligence's) also runs Action → Team
+relationship_types:
+  - BELONGS_TO     # child to parent: a service to the business service or line of business it is part of; a
+                   # person to a team; infrastructure to the cluster or region it sits in
+  - OWNED_BY       # accountability, to a Contact
+  - DEPENDS_ON     # needs it to run
+  - EXPOSES        # a service publishes an api
+  - GOVERNED_BY    # a service is bound by an agreement
+  - HAS            # a service's signals
+  - IF             # a signal leads to an action, property: condition
+  - ACTS_ON        # an action works on a service
+  - LIMITS         # a limit rule on an action
+  - APPROVED_BY    # who must approve, for a limit rule
+  - NOTIFIES_VIA   # a service's notify rule
+  - NOTIFIES       # a notify rule's steps, properties: step, after_minutes
+  - ON_ROTA        # a person on a rota, properties: layer, position
+  - FILLED_BY      # who fills a role
+  - HEADED_BY      # the person who heads a line of business
+  - MEASURED_BY    # an agreement's KPI; made by the build

@@ -26,36 +26,36 @@ ignored_files: [{file: notes.json, why: nothing in it}]
 skip:
   - {source_file: groups.json, records: "result[]", when: [{field: kind, equals: archive}], why: archived}
 entity_mappings:
-  - entity_type: Team
+  - entity_type: Contact
     source_file: groups.json
     records: "result[]"
     class_field: kind
     class_values: [team]
     external_id_field: id
-    field_mappings: {name: name}
+    field_mappings: {name: name, kind: {value: team}}
     ignored_fields: [st*]
     relationship_mappings:
-      - {rel_type: OWNED_BY, target_type: Person, source_field: lead, target_id_field: value}
-  - entity_type: Person
+      - {rel_type: OWNED_BY, target_type: Contact, source_field: lead, target_id_field: value}
+  - entity_type: Contact
     source_file: people.json
     records: "[]"
     external_id_field: id
-    field_mappings: {name: name, role: {from: state, map: {"1": active, "2": away}}}
+    field_mappings: {name: name, kind: {value: person}, role: {from: state, map: {"1": active, "2": away}}}
     relationship_mappings:
-      - {rel_type: BELONGS_TO, target_type: Team, source_field: teams, target_id_field: id, is_array: true}
-  - entity_type: Schedule
+      - {rel_type: BELONGS_TO, target_type: Contact, source_field: teams, target_id_field: id, is_array: true}
+  - entity_type: Rule
     source_file: rota-*.json
     records: rota
     external_id_field: id
-    field_mappings: {name: name, layers: levels, time_zone: {from: $file, pattern: "rota-(\\\\w+)\\\\.json"}}
+    field_mappings: {name: name, kind: {value: notify}, repeats: levels, time_zone: {from: $file, pattern: "rota-(\\\\w+)\\\\.json"}}
 relationship_tables:
   - source_file: rota-*.json
     records: "rota.levels[].who[]"
-    rel_type: ESCALATES_TO
+    rel_type: NOTIFIES
     from_field: ^^.rota.id
     to_field: id
-    to_entity_type: [Person]
-    properties: {level: "^.#", delay: ^.after}
+    to_entity_type: [Contact]
+    properties: {step: "^.#", after_minutes: ^.after}
 """
 
 
@@ -69,6 +69,15 @@ def test_paths_reach_parents_positions_and_the_file():
     assert not A.file_matches("rota-*.json", "rota-AB12CD3-extra.json")
 
 
+def test_each_builds_a_list_of_only_the_parts_named():
+    load = A.Load({}, FILES, "test")
+    rec = A.records(FILES["rota-AB12CD3.json"], "rota", "rota-AB12CD3.json")[0]
+    spec = {"each": "levels[]", "fields": {"after": "after", "first": "who[0].id", "rota": "^.id", "gone": "nope"}}
+    assert load.value(rec, spec, "levels") == [{"after": 5, "first": "u1", "rota": "r1"},
+                                                {"after": 10, "first": "u2", "rota": "r1"}]
+    assert load.value(rec, {"each": "nope[]", "fields": {"a": "a"}}, "x") is None and load.errors == []
+
+
 def test_every_record_is_mapped_skipped_or_failed_and_the_report_names_what_is_off():
     mapped, r = A.run(ADAPTER, FILES, "test")
     assert r["adapter_errors"] == []
@@ -79,12 +88,12 @@ def test_every_record_is_mapped_skipped_or_failed_and_the_report_names_what_is_o
     assert r["files"] == {"new": ["extra.json"], "ignored": ["notes.json"]}
     assert [(f["source_file"], f["field"]) for f in r["fields"]["new"]] == [("people.json", "new_field")]
     assert r["values_not_in_map"][0]["values"] == {"3": 1}
-    assert r["references"]["unresolved"]["Team lead"]["count"] == 1          # u9 is not in the pull
+    assert r["references"]["unresolved"]["Contact lead"]["count"] == 1          # u9 is not in the pull
     assert r["references"]["empty"] == {}                                    # g3 was skipped before its rule ran
-    esc = [e for e in mapped["edges"] if e["type"] == "ESCALATES_TO"]
+    esc = [e for e in mapped["edges"] if e["type"] == "NOTIFIES"]
     assert [(e["from"], e["to"], e["properties"]) for e in esc] == [
-        ("t:r1", "t:u1", {"level": 1, "delay": 5}),
-        ("t:r1", "t:u2", {"level": 2, "delay": 10})]
+        ("t:r1", "t:u1", {"step": 1, "after_minutes": 5}),
+        ("t:r1", "t:u2", {"step": 2, "after_minutes": 10})]
     rota = next(n for n in mapped["nodes"] if n["id"] == "t:r2")
     assert rota["fields"]["time_zone"] == "QWERTYU"
     assert not r["ok"] and r["needs_new_adapter"]
@@ -94,7 +103,7 @@ def test_a_second_load_reports_what_went():
     first, _ = A.run(ADAPTER, FILES, "test")
     fewer = {**FILES, "people.json": FILES["people.json"][:1]}
     _, r = A.run(ADAPTER, fewer, "test", ("mapped-1", first))
-    assert r["since_last"]["gone"] == {"count": 1, "records": ["Bo (Person)"]}
+    assert r["since_last"]["gone"] == {"count": 1, "records": ["Bo (Contact)"]}
 
 
 def test_a_bad_adapter_is_a_report_not_a_crash():

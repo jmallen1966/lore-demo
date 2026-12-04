@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { post } from "../api";
 import { ErrorNote, useData } from "../components";
-import { SOURCE, TYPE } from "./EstateGraph";
+import { SOURCE, typeLabel } from "./EstateGraph";
 
 // The Estate tab (#/estate): each source's state, what needs a person, and what changed with each load.
 // Everything else runs by itself.
@@ -12,8 +12,8 @@ type Source = { source: string; label: string; pull: string | null; adapter: str
   adapter_state: string | null; load: string | null; last: Summary | null;
   pulling: { state: string; error: string | null } | null };
 type Need = { kind: string; source: string; label: string; adapter: string; first: boolean; change: string | null;
-  key: string; name: string; type: string; names: string[]; sources: string[]; reason: string;
-  about: string; options: string[]; why: string };
+  key: string; name: string; type: string; kindOf?: string; names: string[]; sources: string[]; reason: string;
+  about: string; options: string[]; why: string; single?: boolean };
 type BuildState = { state: string | null; stage: string | null; error: string | null;
   last: { build: string; things: number; links: number; matched: number } | null };
 type Change = Summary & { source: string; label: string; load: string; new_adapter: boolean };
@@ -109,7 +109,7 @@ export default function EstateScreen() {
             <div key={key} className="nc-card">
               <div className="nc-head" onClick={() => { window.location.hash = `#/estate-graph?focus=${encodeURIComponent(key)}`; }}>
                 <span className="nc-dot" /><span className="nc-name">{items[0].name}</span>
-                <span className="nc-type">{TYPE[items[0].type] || items[0].type}</span>
+                <span className="nc-type">{typeLabel(items[0].type, items[0].kindOf)}</span>
                 <span className="nc-count">{plural(items.length, "thing")} to settle</span><span className="nc-open">open in the graph ›</span>
               </div>
               {items.map((n) => n.kind === "match" ? (
@@ -125,7 +125,7 @@ export default function EstateScreen() {
                   <div className="nc-q">{n.about}</div>
                   {n.options.map((o) => <div key={o} className="nc-row"><span className="nc-val">{o}</span>
                     <button className="nc-btn" onClick={() => decide({ kind: "ask", key, about: n.about, value: o })}>Use</button></div>)}
-                  <div className="nc-row"><span className="nc-val" /><button className="nc-btn alt" onClick={() => decide({ kind: "ask", key, about: n.about, value: "both" })}>Both stand</button></div>
+                  {!n.single && <div className="nc-row"><span className="nc-val" /><button className="nc-btn alt" onClick={() => decide({ kind: "ask", key, about: n.about, value: "both" })}>Both stand</button></div>}
                   {n.why && <div className="nc-why">{n.why}</div>}
                 </div>))}
             </div>))}

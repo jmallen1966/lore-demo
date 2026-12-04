@@ -4,7 +4,8 @@ source, type, name, its other fields, and its links to other records (by their n
 
 The same thing is often written differently in different sources: another spelling or casing, a display title
 instead of a short name, a legal name instead of a known-as name, a team named by its function in one source and by
-its people in another, a database named by its host and port. Sources also disagree on what type a thing is. Judge on
+its people in another, a database named by its host and port. Sources also disagree on what kind of thing it is (a
+technical service in one, a platform in another). Judge on
 everything you see: names, fields such as emails, ids and descriptions, and links (what a thing runs on, depends on,
 belongs to, who owns it).
 

@@ -53,11 +53,22 @@ def now() -> str:
 # --- the schema ------------------------------------------------------------------------------------------------------
 
 def schema() -> dict:
-    """Node types (each with its expected fields) and edge types: enterprise intelligence's and Lore's additions."""
+    """Node types and edge types. nodes: each type's fields, those of every kind included; kinds: each kind's fields,
+    the type's own included."""
     s = yaml.safe_load(SCHEMA.read_text())
-    types = {**s["entity_types"], **s["added_entity_types"]}
-    return {"nodes": {t: list(d.get("expected_fields") or []) for t, d in types.items()},
-            "edges": list(s["relationship_types"]) + list(s["added_relationship_types"])}
+    types = s["entity_types"]
+    own = {t: list(d.get("expected_fields") or []) for t, d in types.items()}
+    kinds = {t: {k: own[t] + [f for f in (fs or []) if f not in own[t]] for k, fs in (d.get("kinds") or {}).items()}
+             for t, d in types.items()}
+    return {"nodes": {t: list(dict.fromkeys(own[t] + [f for fs in kinds[t].values() for f in fs])) for t in types},
+            "kinds": kinds, "edges": list(s["relationship_types"])}
+
+
+def expected(t: str, kind: Any = None, s: dict | None = None) -> list[str]:
+    """The fields a thing of this type (and kind, when the type has kinds) is expected to have."""
+    s = s or schema()
+    ks = s["kinds"].get(t) or {}
+    return ks[kind] if ks and kind in ks else s["nodes"].get(t, [])
 
 
 # --- the lake --------------------------------------------------------------------------------------------------------
@@ -239,6 +250,8 @@ def _paths(spec: Any) -> list[str]:
         return [spec]
     if isinstance(spec, dict) and "from" in spec:
         return [spec["from"]]
+    if isinstance(spec, dict) and "each" in spec:
+        return [spec["each"]]
     return []
 
 
@@ -271,15 +284,30 @@ class Load:
         self.wrong_type: dict[str, list] = defaultdict(list)
         self.by_name: Counter = Counter()
 
-    # value specs: "path" | {from: path, map: {...}, default, pattern} | {value: constant}
+    # value specs: "path" | {from: path, map: {...}, default, pattern} | {value: constant} | {each: path, fields: {...}}
     def value(self, rec: Record, spec: Any, where: str) -> Any:
         if isinstance(spec, str):
             return get(rec, spec)
         if not isinstance(spec, dict):
-            self.errors.append(f"{where}: a value must be a path or {{from, map, pattern, default}} or {{value}}")
+            self.errors.append(f"{where}: a value must be a path or {{from, map, pattern, default}} or {{value}} or {{each, fields}}")
             return None
         if "value" in spec:
             return spec["value"]
+        if "each" in spec:   # a list built from a nested list, each entry only the parts named
+            items = get(rec, spec["each"])
+            items = items if isinstance(items, list) else [] if items is None else [items]
+            if not isinstance(spec.get("fields"), dict):
+                self.errors.append(f"{where}: each needs fields: {{<name>: <value>}}")
+                return None
+            out = []
+            for i, item in enumerate(items):
+                sub = Record(item, rec.file, f"{rec.at}.{spec['each']}[{i}]", rec.chain + [(item, i + 1)])
+                sub.file_pattern = rec.file_pattern
+                e = {k: self.value(sub, s, f"{where}.{k}") for k, s in spec["fields"].items()}
+                e = {k: v for k, v in e.items() if not empty(v)}
+                if e:
+                    out.append(e)
+            return out or spec.get("default")
         v = get(rec, spec.get("from", ""))
         if empty(v):
             return spec.get("default")
@@ -547,12 +575,13 @@ class Load:
         for m in self.a.get("entity_mappings") or []:
             mapped_fields[m.get("entity_type")].update(f for f in (m.get("field_mappings") or {}) if f != "name")
         for t in node_types:
-            expected = [f for f in self.schema["nodes"].get(t, []) if f != "name"]
-            not_mapped[t] = [f for f in expected if f not in mapped_fields[t]]
-            for f in expected:
+            want = [f for f in self.schema["nodes"].get(t, []) if f != "name"]
+            not_mapped[t] = [f for f in want if f not in mapped_fields[t]]
+            for f in want:
                 if f not in mapped_fields[t]:
                     continue
-                lacking = [n["name"] for n in self.nodes.values() if n["type"] == t and empty(n["fields"].get(f))]
+                lacking = [n["name"] for n in self.nodes.values() if n["type"] == t and empty(n["fields"].get(f))
+                           and f in expected(t, n["fields"].get("kind"), self.schema)]
                 if lacking:
                     missing.setdefault(t, {})[f] = {"count": len(lacking), "of": node_types[t], "records": lacking[:SHOWN]}
         groups = list(self.groups.values())

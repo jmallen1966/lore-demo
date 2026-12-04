@@ -19,22 +19,33 @@ type Build = { build: string; things: number; links: number; matched: number };
 type Data = { nodes: GNode[]; edges: GEdge[]; build: Build | null; running: boolean };
 type Basis = { source: string; trusted: boolean };
 
-export const TYPE_COLOUR: Record<string, string> = { LineOfBusiness: "#f59e0b", BusinessService: "#A100FF",
-  TechnicalService: "#3b82f6", Platform: "#0d9488", Infrastructure: "#059669", Team: "#6366f1", Person: "#ec4899",
-  API: "#65a30d", Agreement: "#d97706", Signal: "#0891b2", EscalationPolicy: "#ea580c", Schedule: "#c2410c" };
-const colour = (t: string) => TYPE_COLOUR[t] || "#94a3b8";
+// how each type, and each kind of a type with kinds, reads and is coloured
+const LOOK: Record<string, [string, string]> = {
+  LineOfBusiness: ["Line of business", "#f59e0b"],
+  "Service:business": ["Business service", "#A100FF"], "Service:technical": ["Technical service", "#3b82f6"],
+  "Service:platform": ["Platform", "#0d9488"], "Service:infrastructure": ["Infrastructure", "#059669"],
+  "Service:api": ["API", "#65a30d"], Service: ["Service", "#3b82f6"],
+  "Contact:team": ["Team", "#6366f1"], "Contact:person": ["Person", "#ec4899"], "Contact:rota": ["On-call rota", "#c2410c"],
+  Contact: ["Contact", "#6366f1"], Role: ["Role", "#7c3aed"],
+  "Rule:notify": ["Notify rule", "#ea580c"], "Rule:limit": ["Limit rule", "#b91c1c"], Rule: ["Rule", "#ea580c"],
+  Agreement: ["Agreement", "#d97706"], Signal: ["KPI", "#0891b2"], Action: ["Action", "#16a34a"],
+};
+const lookOf = (type: string, kind?: unknown) => LOOK[`${type}:${kind}`] || LOOK[type] || [type, "#94a3b8"];
+/** What a thing is, as a card says it: "Service · platform", "Contact · person", "Agreement · sla". */
+export const typeLabel = (type: string, kind?: unknown) => (kind && type !== "Signal" ? `${type} · ${kind}` : lookOf(type)[0]);
+const colourOf = (n?: { type: string; kind?: unknown }) => (n ? lookOf(n.type, n.kind)[1] : "#94a3b8");
 const EDGE: Record<string, [string, number, string]> = { BELONGS_TO: ["#A100FF", 0.9, ""], DEPENDS_ON: ["#3b82f6", 0.8, "4 3"],
   OWNED_BY: ["#6366f1", 0.7, "1 3"], GOVERNED_BY: ["#f59e0b", 0.7, "5 2 1 2"], HAS: ["#0891b2", 0.7, "2 3"],
-  PAGED_VIA: ["#ea580c", 0.8, "6 2"], ESCALATES_TO: ["#ea580c", 0.7, "2 2"] };
-const TREE = new Set(["LineOfBusiness", "BusinessService", "TechnicalService", "Platform", "Infrastructure", "API"]);
-export const SOURCE: Record<string, string> = { servicenow_cmdb: "CMDB", itsi: "ITSI", workday: "Workday", pagerduty: "PagerDuty" };
-export const TYPE: Record<string, string> = { LineOfBusiness: "Line of business", BusinessService: "Business service",
-  TechnicalService: "Technical service", Platform: "Platform", Infrastructure: "Infrastructure", API: "API", Team: "Team",
-  Person: "Person", Signal: "Signal", EscalationPolicy: "Escalation policy", Schedule: "Schedule", Agreement: "Agreement" };
-const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by", HAS: "Signals",
-  PAGED_VIA: "paged via", ESCALATES_TO: "escalates to", GOVERNED_BY: "governed by", ON_ROTA: "on rota" };
+  NOTIFIES_VIA: ["#ea580c", 0.8, "6 2"], NOTIFIES: ["#ea580c", 0.7, "2 2"], MEASURED_BY: ["#d97706", 0.8, "3 2"] };
+const TREE = new Set(["LineOfBusiness", "Service"]);
+export const SOURCE: Record<string, string> = { servicenow_cmdb: "CMDB", itsi: "ITSI", workday: "Workday", pagerduty: "PagerDuty",
+  ai: "AI" };
+const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by", HAS: "KPIs",
+  NOTIFIES_VIA: "notifies via", NOTIFIES: "notifies", GOVERNED_BY: "governed by", ON_ROTA: "on rota", EXPOSES: "exposes",
+  HEADED_BY: "headed by", MEASURED_BY: "measured by", FILLED_BY: "filled by", LIMITS: "limits", APPROVED_BY: "approved by",
+  ACTS_ON: "acts on", IF: "leads to" };
 const HIDDEN = new Set(["id", "type", "name", "state", "sources", "records", "names", "by_source", "match", "settled", "asks",
-  "estate", "basis", "missing", "waiting", "named_by", "trusted", "other_links", "aliases"]);
+  "estate", "basis", "missing", "waiting", "named_by", "trusted", "other_links", "aliases", "verified"]);
 const W = 64, H = 54;
 
 export function parse<T>(v: unknown, fallback: T): T {
@@ -42,19 +53,66 @@ export function parse<T>(v: unknown, fallback: T): T {
   try { return JSON.parse(v) as T; } catch { return fallback; }
 }
 const srcs = (v: unknown) => parse<string[]>(v, []).map((s) => SOURCE[s] || s);
-const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+// a list of small entries (e.g. a KPI's levels) reads as "high at 1, critical at 3" (or "above 1" when a direction is given)
+const entry = (e: unknown): string => {
+  if (!e || typeof e !== "object" || Array.isArray(e)) return typeof e === "string" ? e : JSON.stringify(e);
+  const { level, direction, value, ...rest } = e as Record<string, unknown>;
+  const head = level !== undefined && value !== undefined ? `${level} ${direction ?? "at"} ${value}` : "";
+  return [head, ...Object.entries(level !== undefined && value !== undefined ? rest : (e as object))
+    .map(([, v]) => String(v))].filter(Boolean).join(" ");
+};
+const text = (v: unknown): string => {
+  const x = typeof v === "string" && /^[[{]/.test(v) ? parse<unknown>(v, v) : v;
+  return Array.isArray(x) ? x.map(entry).join(", ") : entry(x);
+};
+
+type Verified = { by: string; when: string; changed: string[] };
+const DAY = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (stamp: string) => { const m = stamp.match(/(\d{4})(\d{2})(\d{2})T/); return m ? `${+m[3]} ${DAY[+m[2] - 1]}` : stamp; };
+/** The verify on a thing, if it still stands (nothing it showed has changed since). */
+const verifiedNow = (n: GNode): Verified | null => { const v = parse<Verified | null>(n.verified, null); return v && !v.changed.length ? v : null; };
+const NAME_KEY = "lore.verifier";
+const myName = () => { try { return localStorage.getItem(NAME_KEY) || ""; } catch { return ""; } };
+const saveName = (v: string) => { try { localStorage.setItem(NAME_KEY, v); } catch { /* not kept: asked again next time */ } };
+
+function Verify({ n, decide, saving }: { n: GNode; decide: Decide; saving: boolean }) {
+  const v = parse<Verified | null>(n.verified, null);
+  const on = !!v && !v.changed.length;
+  const [asking, setAsking] = useState(false);
+  const [name, setName] = useState(myName());
+  const send = (who: string) => decide({ kind: "verify", key: n.id, value: on ? "no" : "yes", by: who });
+  const click = () => { const who = myName(); if (who) send(who); else setAsking(true); };
+  return (
+    <div className="eg-verify">
+      {asking ? (
+        <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) { saveName(name.trim()); setAsking(false); send(name.trim()); } }}>
+          <input className="eg-alias-in" autoFocus value={name} placeholder="Your name" onChange={(e) => setName(e.target.value)} />
+          <button className="eg-use" disabled={saving || !name.trim()}>OK</button>
+        </form>
+      ) : (
+        <button className={`eg-toggle${on ? " on" : ""}`} disabled={saving} onClick={click}
+          title={on ? "take the verify back" : "I've looked at this thing and it's right"}>
+          <span className="eg-knob" />{on ? `Verified · ${v!.by} · ${day(v!.when)}` : "Verify"}
+        </button>
+      )}
+      {v && v.changed.length > 0 && (
+        <div className="eg-why">was verified by {v.by} · {day(v.when)}; {v.changed.join("; ")}</div>)}
+    </div>
+  );
+}
 
 // --- the graph ---------------------------------------------------------------------------------------------------------
 
 function Dot({ data }: NodeProps) {
   const n = data.n as GNode;
   const waiting = Number(n.waiting || 0);
-  const col = colour(n.type);
+  const col = colourOf(n);
   return (
     <div className={`eg-node${data.picked ? " picked" : ""}${n.state === "gone" ? " gone" : ""}`}
-      title={`${n.name} · ${TYPE[n.type] || n.type} · from ${srcs(n.sources).join(", ")}${waiting ? ` · ${waiting} waiting for you` : ""}`}>
+      title={`${n.name} · ${typeLabel(n.type, n.kind)} · from ${srcs(n.sources).join(", ")}${waiting ? ` · ${waiting} waiting for you` : ""}`}>
       <Handle type="target" position={Position.Top} className="eg-handle" />
       {waiting > 0 && <span className="eg-badge">{waiting > 9 ? "9+" : waiting}</span>}
+      {verifiedNow(n) && <span className="eg-tick" title={`verified by ${verifiedNow(n)!.by}`}>✓</span>}
       <svg width="16" height="16"><circle cx="8" cy="8" r="6" fill={col + "28"} stroke={col} strokeWidth="1.6" /></svg>
       <div className="eg-label">{n.name}</div>
       <Handle type="source" position={Position.Bottom} className="eg-handle" />
@@ -70,9 +128,9 @@ function shown(d: Data, focus: string | null): { ids: Set<string>; edges: GEdge[
   }
   const edges = d.edges.filter((e) => e.from === focus || e.to === focus);
   const ids = new Set([focus, ...edges.flatMap((e) => [e.from, e.to])]);
-  // a policy's escalation steps come with it
-  const policies = edges.filter((e) => e.type === "PAGED_VIA" && e.from === focus).map((e) => e.to);
-  const steps = d.edges.filter((e) => e.type === "ESCALATES_TO" && policies.includes(e.from));
+  // a notify rule's steps come with it
+  const rules = edges.filter((e) => e.type === "NOTIFIES_VIA" && e.from === focus).map((e) => e.to);
+  const steps = d.edges.filter((e) => e.type === "NOTIFIES" && rules.includes(e.from));
   steps.forEach((e) => ids.add(e.to));
   return { ids, edges: [...edges, ...steps] };
 }
@@ -83,8 +141,9 @@ function layout(d: Data, byId: Record<string, GNode>, focus: string | null, pick
   g.setGraph({ rankdir: "TB", ranksep: focus ? 60 : 34, nodesep: focus ? 26 : 12, marginx: 16, marginy: 16 });
   g.setDefaultEdgeLabel(() => ({}));
   ids.forEach((id) => {
-    const t = byId[id]?.type;
-    g.setNode(id, { width: W, height: H, ...(t === "LineOfBusiness" ? { rank: "min" } : t === "Infrastructure" ? { rank: "max" } : {}) });
+    const n = byId[id];
+    g.setNode(id, { width: W, height: H, ...(n?.type === "LineOfBusiness" ? { rank: "min" }
+      : n?.type === "Service" && n.kind === "infrastructure" ? { rank: "max" } : {}) });
   });
   // top to bottom: a parent above what belongs to it, a thing above what it depends on, owns or is paged by
   const down = (e: GEdge) => (e.type === "BELONGS_TO" || e.type === "ON_ROTA" ? [e.to, e.from] : [e.from, e.to]);
@@ -188,7 +247,8 @@ function Legend() {
     <div className="eg-legend">
       <span className="eg-legend-pill">? Legend</span>
       <div className="eg-legend-body">
-        {Object.entries(TYPE_COLOUR).map(([t, c]) => <span key={t}><i style={{ borderColor: c, background: c + "28" }} />{TYPE[t] || t}</span>)}
+        {Object.entries(LOOK).filter(([k]) => k.includes(":") || ["LineOfBusiness", "Role", "Agreement", "Signal", "Action"].includes(k))
+          .map(([k, [label, c]]) => <span key={k}><i style={{ borderColor: c, background: c + "28" }} />{label}</span>)}
         <div className="eg-legend-bars">
           <span><b style={{ background: "#f59e0b", width: 10, height: 8, borderRadius: 6 }} />waiting for you: an unsure match or a contradiction</span>
           <span>Each thing shows its trusted source's facts (the trust table on the Estate tab).</span>
@@ -207,7 +267,7 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
   const [open, setOpen] = useState<string | null>(null);
   const basis = parse<Record<string, Basis>>(n.basis, {});
   const bySource = parse<Record<string, Record<string, unknown>>>(n.by_source, {});
-  const asks = parse<{ about: string; options: string[]; why: string; choice: string | null }[]>(n.asks, []);
+  const asks = parse<{ about: string; options: string[]; why: string; choice: string | null; single?: boolean }[]>(n.asks, []);
   const match = parse<{ reason: string; sure: boolean; decided: string | null; by: string } | null>(n.match, null);
   const aliases = parse<{ name: string; source: string }[]>(n.aliases, []);
   const [alias, setAlias] = useState("");
@@ -219,19 +279,20 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
   const groups: Record<string, GEdge[]> = {};
   links.forEach((e) => {
     const other = byId[e.from === n.id ? e.to : e.from];
-    const k = `${TYPE[other?.type] || other?.type || "?"} · ${e.from === n.id ? REL[e.type] || e.type : `${REL[e.type] || e.type} (from)`}`;
+    const k = `${other ? lookOf(other.type, other.kind)[0] : "?"} · ${e.from === n.id ? REL[e.type] || e.type : `${REL[e.type] || e.type} (from)`}`;
     (groups[k] = groups[k] || []).push(e);
   });
-  const col = colour(n.type);
+  const col = colourOf(n);
   const tag = (src: string, trusted: boolean) => <span className={`eg-tag${trusted ? "" : " warn"}`}
     title={trusted ? "the trusted source" : "a fallback: the trusted source doesn't give it"}>{SOURCE[src] || src}{trusted ? "" : " (fallback)"}</span>;
 
   return (
     <div className="eg-cardbody">
       <div className="eg-identity" style={{ borderLeftColor: col }}>
-        <div className="eg-type" style={{ color: col }}>{TYPE[n.type] || n.type}{n.state === "gone" ? " · gone from every source" : ""}</div>
+        <div className="eg-type" style={{ color: col }}>{typeLabel(n.type, n.kind)}{n.state === "gone" ? " · gone from every source" : ""}</div>
         <div className="eg-name">{n.name} {waiting > 0 && <span style={{ color: "#f59e0b" }} title="waiting for you">●</span>}</div>
         <div className="eg-from">From {srcs(n.sources).join(", ")}</div>
+        <Verify n={n} decide={decide} saving={saving} />
       </div>
 
       <div className="eg-section">
@@ -250,7 +311,7 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
           {a.why && <div className="eg-why">{a.why}</div>}
           {a.options.map((o) => <div key={o} className="eg-row"><span className="eg-val">{o}</span>
             <button className="eg-use" disabled={saving} onClick={() => decide({ kind: "ask", key: n.id, about: a.about, value: o })}>Use</button></div>)}
-          <button className="eg-link" disabled={saving} onClick={() => decide({ kind: "ask", key: n.id, about: a.about, value: "both" })}>both stand</button>
+          {!a.single && <button className="eg-link" disabled={saving} onClick={() => decide({ kind: "ask", key: n.id, about: a.about, value: "both" })}>both stand</button>}
         </div>))}
 
       {match && !match.sure && !match.decided && (
@@ -293,15 +354,17 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
               const other = byId[e.from === n.id ? e.to : e.from];
               return (
                 <div key={`${e.type}${e.from}${e.to}`} className="eg-row eg-linkrow" onClick={() => other && go(other.id)} style={{ cursor: "pointer" }}>
-                  <i className="eg-dot" style={{ background: colour(other?.type || "") }} />
+                  <i className="eg-dot" style={{ background: colourOf(other) }} />
                   <span className="eg-linkname">{other?.name || "?"}
-                    {e.type === "ESCALATES_TO" && e.level ? ` (level ${e.level}${e.delay ? `, ${e.delay} min` : ""})` : ""}</span>
+                    {e.type === "NOTIFIES" && e.step ? ` (step ${e.step}${e.after_minutes ? `, after ${e.after_minutes} min` : ""})` : ""}</span>
                   <span className="eg-tag">{srcs(e.sources).join(" · ")}</span>
                   <span className="eg-chev">›</span>
                 </div>);
             })}
           </div>))}
         {!links.length && <div className="eg-missing">none yet</div>}
+        {n.type === "Agreement" && !links.some((e) => e.type === "MEASURED_BY") && <div className="eg-row">
+          <span className="eg-why" style={{ margin: 0 }}>Not measured: no KPI measures this agreement</span></div>}
         {others.length > 0 && <>
           <div className="eg-slot" style={{ color: "#94a3b8" }}>Other sources say (not shown)</div>
           {others.map((o, i) => <div key={i} className="eg-row"><span className="eg-why" style={{ margin: 0 }}>

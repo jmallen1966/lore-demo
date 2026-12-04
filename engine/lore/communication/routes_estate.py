@@ -160,14 +160,15 @@ class EstateDecision(BaseModel):
     key: str
     value: str
     about: str | None = None
+    by: str | None = None
 
 
 @app.post("/api/estate/decide", dependencies=[Depends(require_passcode)])
 def estate_decide_match(body: EstateDecision) -> dict:
-    """A person settles an unsure match (same | different) or a disagreement (a choice), or adds an alias to a thing; the
-    estate is rebuilt, with no new model calls for what hasn't changed."""
+    """A person settles an unsure match (same | different) or a disagreement (a choice), adds an alias to a thing, or
+    verifies a card (or takes it back); the estate is rebuilt, with no new model calls for what hasn't changed."""
     try:
-        when_ = estate_build.decide(body.kind, body.key, body.value, body.about)
+        when_ = estate_build.decide(body.kind, body.key, body.value, body.about, body.by)
     except ValueError as e:
         raise HTTPException(400, str(e))
     start_build()

@@ -98,9 +98,10 @@ def write(source: str, files: dict, previous: tuple[str, str] | None = None, rep
     return text, mapped, rep, drafts
 
 
-def load(source: str, pull: str | None = None) -> dict:
+def load(source: str, pull: str | None = None, why: str | None = None) -> dict:
     """Load a source's newest pull (or the one named): run the adapter in use, have a new version written only if the
-    report calls for it, and keep the load. Returns the load report."""
+    report calls for it (or `why` is given: the schema or the adapter rules changed), and keep the load. Returns the
+    load report."""
     pull = pull or adapters.pulls(source)[-1]
     files = adapters.pull_files(source, pull)
     last = adapters.last_mapped(source)
@@ -110,7 +111,9 @@ def load(source: str, pull: str | None = None) -> dict:
     if current:
         mapped, report = adapters.run(current[1], files, source, last)
         name, text = current
-    if not current or report["needs_new_adapter"]:
+        if why:
+            report = {**report, "why": [why] + list(report["why"] or [])}
+    if not current or report["needs_new_adapter"] or why:
         if current:
             revised_because = report["why"]
         text, mapped, report, drafts = write(source, files, current, report if current else None, last)

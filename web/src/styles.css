@@ -626,3 +626,11 @@ tr.trpick:hover .vrgo { color: var(--accent); }
 .eg-aliases { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .eg-alias { font-size: 11px; color: #334155; background: #f1f5f9; border-radius: 4px; padding: 1px 6px; }
 .eg-alias-in { font-size: 11px; width: 110px; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 1px 6px; background: none; }
+.eg-tick { position: absolute; top: -5px; left: 38px; color: #16a34a; font-size: 10px; font-weight: 700; }
+.eg-verify { margin-top: 8px; }
+.eg-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #64748b; background: none; border: 0; padding: 0; cursor: pointer; }
+.eg-toggle .eg-knob { width: 22px; height: 12px; border-radius: 6px; background: #cbd5e1; position: relative; flex: none; }
+.eg-toggle .eg-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: #fff; transition: left .15s; }
+.eg-toggle.on { color: #15803d; }
+.eg-toggle.on .eg-knob { background: #16a34a; }
+.eg-toggle.on .eg-knob::after { left: 12px; }
