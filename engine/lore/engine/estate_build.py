@@ -651,9 +651,9 @@ def assemble(groups: list[dict], settled: dict[str, dict], recs: dict[str, dict]
             gaps[look(n)] = lacking
     for n in nodes.values():
         n["other_links"] = others.get(n["id"], [])
-        # missing on the card only when others of its kind have it; a description is never "missing"
+        # every field its kind expects that has no value: the card shows it as tbd (the graph keeps it empty)
         n["missing"] = [f for f in adapters.expected(n["type"], n.get("kind"), sch)
-                        if f not in ("name", "description") and f not in n["basis"] and f in given[look(n)]]
+                        if f not in ("name", "kind") and f not in n["basis"]]
         n["waiting"] = sum(1 for a in n["asks"] if not a["choice"]) + (1 if n["match"] and not n["match"]["sure"]
                                                                        and not n["match"]["decided"] else 0)
     est = {"nodes": list(nodes.values()), "edges": shown_links, "unresolved_links": unresolved,

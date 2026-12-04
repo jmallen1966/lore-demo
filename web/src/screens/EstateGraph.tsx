@@ -383,8 +383,8 @@ function Card({ d, byId, n, go, decide, saving }: { d: Data; byId: Record<string
               </div>}
             </div>);
         })}
-        {missing.map((f) => <div key={f} className="eg-row"><span className="eg-key">{f.replace(/_/g, " ")}</span>
-          <span className="eg-missing">—</span><span className="eg-tag">no source gives it</span></div>)}
+        {missing.filter((f) => !HIDDEN.has(f) || f === "description").map((f) => <div key={f} className="eg-row">
+          <span className="eg-key">{f.replace(/_/g, " ")}</span><span className="eg-missing">tbd</span></div>)}
       </div>
 
       <div className="eg-section">

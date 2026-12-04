@@ -79,7 +79,7 @@ def test_the_trusted_source_is_shown_and_the_others_kept_beside_it():
     assert db["by_source"]["kind"] == {"servicenow_cmdb": "platform", "pagerduty": "technical"}
     # no source gives a platform's provider: a gap in the sources, listed once, not missing on every card
     assert "provider" in est["gaps"]["Service · platform"] and "tier" not in est["gaps"]["Service · platform"]
-    assert db["missing"] == []
+    assert "provider" in db["missing"] and "tier" not in db["missing"]   # every field its kind expects, shown as tbd
     assert db["by_source"]["version"] == {"servicenow_cmdb": "15", "pagerduty": "15.1"}
     assert db["basis"]["version"] == {"source": "servicenow_cmdb", "trusted": True}
     assert db["asks"][0]["choice"] is None and db["waiting"] == 1
