@@ -430,6 +430,33 @@ def paging_for(team: str, name: str = "payments") -> dict:
             **({"schedule": pagerduty_ref("schedule", first, first)} if first else {})}
 
 
+@functools.lru_cache(maxsize=4)
+def _feeds_of(name: str, mtime: float) -> dict:
+    return feeds(name)
+
+
+def _built(feed: str, name: str = "payments") -> dict:
+    return _feeds_of(name, (ARCHETYPES / f"{name}.yaml").stat().st_mtime)[feed]
+
+
+def cmdb_ci(ci: str, name: str = "payments") -> dict | None:
+    """A CI by name as a reference with display values (sys_id and name): the same sys_id as the estate's CMDB feed."""
+    for table, body in _built("cmdb", name).items():
+        if table.startswith("cmdb_ci_") and table not in ("cmdb_ci_service_business",):
+            for r in body["result"]:
+                if r.get("name") == ci:
+                    return {"display_value": ci, "value": r["sys_id"],
+                            "link": f"https://{load(name)['company']['servicenow_instance']}.service-now.com/api/now/table/{table}/{r['sys_id']}"}
+    return None
+
+
+def pagerduty_user(user_id: str, name: str = "payments") -> dict | None:
+    """A PagerDuty user as GET /users/{id} returns it (its contact methods and notification rules left out): the
+    estate's PagerDuty feed's own record, with the enterprise email single sign-on gave it."""
+    u = next((u for u in _built("pagerduty", name)["users"]["users"] if u["id"] == user_id), None)
+    return {k: v for k, v in u.items() if k not in ("contact_methods", "notification_rules")} if u else None
+
+
 def pagerduty_service(for_: str, name: str = "payments") -> dict | None:
     s = next((s for s in load(name)["pagerduty"]["services"] if s.get("for") == for_), None)
     return pagerduty_ref("service", s["name"], s["name"]) if s else None

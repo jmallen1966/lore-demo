@@ -162,7 +162,7 @@ def link(ticket: dict) -> dict:
 
     fetch("itsi", "ITSI", ticket.get("correlation_id"), "correlation_id", itsi.get_episode)
     page = fetch("pagerduty", "PagerDuty", (ticket.get("pagerduty_incident") or {}).get("id"), "pagerduty_incident",
-                 pagerduty.get_incident)
+                 lambda i: pagerduty.with_users(pagerduty.get_incident(i)))
     channel_id = ((page or {}).get("conference_bridge") or {}).get("slack_channel", {}).get("id")
     fetch("slack", "Slack", channel_id, "the PagerDuty incident's Slack channel", slack.get_channel)
     pulled = {"incident": number, "made_at": now, "ticket": key(number), "links": links}
@@ -285,6 +285,8 @@ def tickets() -> list[dict]:
         man = _pull_record(number)
         rows.append({"number": number, **{k: rec.get(k) for k in ("opened_at", "short_description", "cmdb_ci",
                                                                   "priority", "state")},
+                     "cmdb_ci": (rec.get("cmdb_ci") or {}).get("display_value") if isinstance(rec.get("cmdb_ci"), dict)
+                     else rec.get("cmdb_ci"),
                      "trigger": _trigger(number), "key": key(number), "folder": folder(number),
                      "summarized": _summarized(number),
                      "holds": ["ticket"] + [x["record"] for x in man["links"] if x.get("found")],

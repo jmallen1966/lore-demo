@@ -37,5 +37,5 @@ def test_list_by_opened_date_is_inclusive_and_ordered(local_lake):
 
 
 def test_get_one_ticket(local_lake):
-    assert sn.get_incident("INC0010004")["cmdb_ci"] == "payments-db"
+    assert sn.get_incident("INC0010004")["cmdb_ci"]["display_value"] == "payments-db"
     assert sn.get_incident("INC9999999") is None

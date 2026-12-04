@@ -105,7 +105,7 @@ const Ticket: View = ({ v, k }) => {
     <div className="lv">
       <Head id={v.number} title={v.short_description} tags={[v.state, v.priority, v.category]} />
       <Facts rows={[
-        ["Service", v.cmdb_ci], ["Assignment group", v.assignment_group], ["Assigned to", v.assigned_to],
+        ["Service", v.cmdb_ci?.display_value ?? v.cmdb_ci], ["Assignment group", v.assignment_group], ["Assigned to", v.assigned_to],
         ["Opened", has(v.opened_at) && <>{at(v.opened_at)}{v.opened_by && <span className="muted"> by {v.opened_by}</span>}</>],
         ["Resolved", has(v.resolved_at) && <>{at(v.resolved_at)}{v.resolved_by && <span className="muted"> by {v.resolved_by}</span>}
           <span className="muted"> · {span(v.opened_at, v.resolved_at)} after opening</span></>],

@@ -5,7 +5,7 @@ AI that learns from it what to check, what to do and what rules hold.
 The incident's records, exactly as pulled: the ticket and each linked record (monitoring, paging, chat, and any other).
 
 ## Output
-Markdown only, in five sections:
+Markdown only, in four sections:
 
 1. A title: `# <ticket number>: <what happened, in a few words>`.
    Then a summary of three or four sentences: what broke, who felt it, how it was fixed, how long it took (from the
@@ -40,24 +40,25 @@ Markdown only, in five sections:
 3. `## Still open`: what the records leave unfixed (a provider's ticket, a problem record, a workaround in place of
    a fix), as a short list. "Nothing" if nothing is.
 
-4. `## Referenced`: everything the timeline names, to be checked against the estate. A table,
-   `| Kind | Name in the records | Other names in the records | Ids in the records | Steps |`, one row per thing.
-   - Kind is one of: Service (a service, application, job, database, host or platform), Measure (a monitored
+4. `## Referenced`: every name the timeline's things go by in the records, to be checked against the estate. A
+   table, `| Type | Name | Id | Steps |`.
+   - Name: exactly as written in a record, letter for letter. Never a name of your own, a spelled-out abbreviation
+     or a description. One row per name: different names are different rows even when they seem to be the same
+     thing; matching them is done later, not here.
+   - Id: the ids that one record gives together with that name for the same object, each with its field
+     (`cmdb_ci: …`, `itsi_kpi_id: …`, `itsi_service_id: …`, `email: …`, a paging service, user, escalation policy
+     or schedule id), or "—". The same name with ids from another record is another row. The same name with the same
+     ids is one row.
+   - A person's id is their enterprise id, the email every tool has from single sign-on; a tool's own user id (a chat
+     or paging user id) only when no record gives the person's email. Rows with the same name and the same email are
+     one row, whichever records gave it.
+   - Type is one of: Service (a service, application, job, database, host or platform), Measure (a monitored
      measure, a KPI), Person, Team, Role (a part someone plays in the response, not who played it: the on-call who
      was paged, the incident commander, a responder asked for, someone who must approve), Action, Rule (a rule or
      approval), Outside (a party outside the teams: a provider, a vendor, a customer group).
-   - Name: the name the records use most. Other names: the other ways the records name the same thing, only where the
-     records themselves make clear it is the same thing.
-   - Ids: every id the records give for it, with its field (`cmdb_ci: …`, `itsi_kpi_id: …`, `itsi_service_id: …`,
-     `email: …`, a paging service, user, escalation policy or schedule id), or "—". A Role takes the ids of what
-     filled it in the records (the escalation policy or schedule that paged, the team).
-   - Steps: the timeline steps it appears in.
-   - Order the rows by kind, in the order above. Name things, don't tell what happened; leave out values, times and
-     records themselves (the ticket, the channel).
-
-5. `## Sources`: one line per step, `<step> <record> <time or entry>`, e.g. `3.1 chat 16:21:55`,
-   `7 ticket work note 16:31:45`. A step from more than one record names each. Where records disagree on a step's
-   time by more than a minute, say so here, not in the row.
+   - Steps: the timeline steps the name is behind.
+   - Order the rows by type, in the order above. Leave out values, times and records themselves (the ticket, the
+     channel).
 
 ## Rules
 1. Everything comes from the records. Don't explain causes or motives they don't give.

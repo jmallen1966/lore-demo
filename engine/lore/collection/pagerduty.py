@@ -8,6 +8,7 @@ agree on people and times; the notes and status updates are the same ones synced
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta
 
 from .. import config
@@ -42,6 +43,20 @@ def _targets(label: str) -> list[dict]:
 def get_incident(incident_id: str) -> dict | None:
     body = lake.get(f"{PREFIX}{incident_id}.json")
     return json.loads(body) if body else None
+
+
+def get_user(user_id: str) -> dict | None:
+    """GET /users/{id}: served from the estate's PagerDuty feed, as the same account answers both."""
+    return estate.pagerduty_user(user_id)
+
+
+def with_users(rec: dict | None) -> dict | None:
+    """The incident with every user it refers to fetched in full (GET /users/{id}), as a pull does to get who they
+    are: the log entries carry only PagerDuty's own reference."""
+    if rec is None:
+        return None
+    ids = list(dict.fromkeys(re.findall(r"'id': '(P[A-Z0-9]+)', 'type': 'user_reference'", str(rec))))
+    return {**rec, "users": [u for u in map(get_user, ids) if u]}
 
 
 def _sn_note(sn: dict, starts: str) -> str | None:

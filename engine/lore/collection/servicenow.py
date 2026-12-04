@@ -92,6 +92,10 @@ def record(incident_id: str) -> dict:
             out["priority"] = PRIORITY_OF[sev]
         chat = [json.loads(x) for x in (d / "chat.jsonl").read_text().splitlines() if x.strip()]
         out.update(_journal(json.loads(f.read_text()), out, ep, chat))
+    from . import estate   # estate builds on the archetype only; imported here to keep the faux sources apart
+    ci = estate.cmdb_ci(out.get("cmdb_ci") or "")
+    if ci:   # a reference, as the Table API returns it with display values
+        out["cmdb_ci"] = ci
     # ServiceNow stamps every record with when it last changed.
     times = [out.get(k) for k in ("opened_at", "resolved_at", "closed_at")] + \
             [x["at"] for k in ("work_notes", "comments", "activity") for x in out.get(k, [])]

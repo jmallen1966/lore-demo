@@ -39,8 +39,11 @@ def level(kpi: dict, value: float) -> str | None:
     return "normal"
 
 
-def _ids(k: dict) -> dict:
-    return {"itsi_service_id": k["service_id"], "itsi_kpi_id": k["kpi_id"]}
+def _ids(k: dict, entity: str) -> dict:
+    """The ids an event carries: ITSI's service and KPI, and the entity's CMDB sys_id (an entity info field ITSI
+    fills when entities are imported from the CMDB)."""
+    ci = estate.cmdb_ci(entity)
+    return {"itsi_service_id": k["service_id"], "itsi_kpi_id": k["kpi_id"], **({"cmdb_ci": ci["value"]} if ci else {})}
 
 
 # ------------------------------------------------------------------ the faux API
@@ -73,7 +76,7 @@ def notable_events(readings: list[dict], kp: dict, start: datetime, end: datetim
         out.append({"time": r["at"], "source": "ITSI KPI threshold", "entity": r["entity"], "kpi": r["kpi"],
                     "kpi_title": k["title"], "value": r["value"], "unit": k["unit"], "threshold": threshold,
                     "severity": lv, "title": f"{r['entity']} {k['title']} {r['value']:g}{k['unit']} ({verb})",
-                    **_ids(k)})
+                    **_ids(k, r["entity"])})
     return out
 
 
@@ -92,7 +95,7 @@ def episode(incident_id: str) -> dict:
     k = kp[(alert["entity"], alert["kpi"])]   # the KPI the alert fired on
     events.append({"time": alert["at"], "source": alert["source"], "entity": alert["entity"], "kpi": alert["kpi"],
                    "kpi_title": k["title"], "value": None, "unit": k.get("unit", ""), "threshold": None,
-                   "severity": trigger_sev, "title": f"{alert['title']}: {alert['details']}", **_ids(k)})
+                   "severity": trigger_sev, "title": f"{alert['title']}: {alert['details']}", **_ids(k, alert["entity"])})
     events.sort(key=lambda e: e["time"])
     eid = servicenow.episode_id(incident_id)
     for n, e in enumerate(events, start=1):
