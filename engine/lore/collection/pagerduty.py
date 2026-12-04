@@ -12,11 +12,31 @@ from datetime import datetime, timedelta
 
 from .. import config
 from ..storage import lake
-from . import servicenow, slack
+from . import estate, servicenow, slack
 
 PREFIX = "sources/pagerduty/incidents/"
 FAUX = config.ROOT / "data" / "faux"
 PRIORITY = {"1": "P1", "2": "P2", "3": "P3", "4": "P4"}
+# The incidents name the team they asked for in their own words; the archetype's team each means. A label that names a
+# person is a request to that person. Labels not here page no policy (kept, as real records keep such things).
+TEAM_OF = {"dba": "dba", "dba on call": "dba", "database engineering": "dba", "database": "dba",
+           "database engineer": "dba", "risk-platform": "fraud-eng", "payments-api dev": "payments-platform"}
+
+
+def _user(name: str) -> dict:
+    """A person as PagerDuty refers to them: their user, with the same id as the estate's PagerDuty feed."""
+    p = estate.person(slack._person(name))
+    return p["pagerduty"] if p else {"summary": name}
+
+
+def _targets(label: str) -> list[dict]:
+    """Who a responder request pages: the team's escalation policy, or the person it names."""
+    team = TEAM_OF.get(label.strip().lower())
+    if team:
+        ep = estate.paging_for(team).get("escalation_policy")
+        return [ep] if ep else []
+    p = estate.person(label.split()[0]) if label.strip() else None
+    return [p["pagerduty"]] if p else []
 
 
 def get_incident(incident_id: str) -> dict | None:
@@ -37,35 +57,39 @@ def incident(incident_id: str) -> dict:
     acked = next(a for a in sn["activity"] if a["field"] == "assigned_to")
     oncall = acked["to"]
     group = sn["assignment_group"]
+    paging = estate.paging_for(group)
     channel = slack.channel_ref(incident_id)
     log = [
         {"type": "trigger_log_entry", "created_at": triggered, "agent": "ServiceNow integration",
          "summary": f"Triggered through the ServiceNow integration from {sn['number']}"},
         {"type": "notify_log_entry", "created_at": (datetime.fromisoformat(triggered) + timedelta(seconds=2)).isoformat(),
-         "agent": "PagerDuty", "summary": f"Notified {oncall} ({group} primary on-call) by push and SMS"},
+         "agent": "PagerDuty", "summary": f"Notified {oncall} ({group} primary on-call) by push and SMS",
+         "user": _user(oncall), **paging},
         {"type": "annotate_log_entry", "created_at": (datetime.fromisoformat(triggered) + timedelta(seconds=3)).isoformat(),
          "agent": "Slack integration", "summary": f"Incident channel #{channel['name']} created"},
-        {"type": "acknowledge_log_entry", "created_at": acked["at"], "agent": oncall,
+        {"type": "acknowledge_log_entry", "created_at": acked["at"], "agent": _user(oncall),
          "summary": f"Acknowledged by {oncall}"},
     ]
     for note in sn["work_notes"]:
         t = note["text"]
         if note["by"] == "PagerDuty integration" and t.startswith("Responder request:"):
-            log.append({"type": "responder_request_log_entry", "created_at": note["at"], "agent": oncall,
-                        "summary": t.replace("Responder request: ", "Responders requested: ").rstrip(".")})
+            label = t.replace("Responder request: ", "").split(" on-call added")[0]
+            log.append({"type": "responder_request_log_entry", "created_at": note["at"], "agent": _user(oncall),
+                        "summary": t.replace("Responder request: ", "Responders requested: ").rstrip("."),
+                        "responder_request_targets": _targets(label)})
         elif note["by"] == "PagerDuty integration" and "accepted the responder request" in t:
-            log.append({"type": "responder_accept_log_entry", "created_at": note["at"], "agent": t.split(" (")[0],
+            log.append({"type": "responder_accept_log_entry", "created_at": note["at"], "agent": _user(t.split(" (")[0]),
                         "summary": t.rstrip(".")})
         elif note["by"] not in ("PagerDuty integration", "Splunk ITSI integration") and not t.startswith("Declared SEV"):
-            log.append({"type": "annotate_log_entry", "created_at": note["at"], "agent": note["by"],
+            log.append({"type": "annotate_log_entry", "created_at": note["at"], "agent": _user(note["by"]),
                         "summary": f"Note added: {t}"})
         elif t.startswith("Declared SEV"):
-            log.append({"type": "priority_change_log_entry", "created_at": note["at"], "agent": note["by"],
+            log.append({"type": "priority_change_log_entry", "created_at": note["at"], "agent": _user(note["by"]),
                         "summary": f"Priority changed to {PRIORITY[sn['priority'][:1]]}"})
     for c in sn.get("comments", []):
-        log.append({"type": "status_update_log_entry", "created_at": c["at"], "agent": c["by"],
+        log.append({"type": "status_update_log_entry", "created_at": c["at"], "agent": _user(c["by"]),
                     "summary": f"Status update: {c['text']}"})
-    log.append({"type": "resolve_log_entry", "created_at": sn["resolved_at"], "agent": sn["resolved_by"],
+    log.append({"type": "resolve_log_entry", "created_at": sn["resolved_at"], "agent": _user(sn["resolved_by"]),
                 "summary": f"Resolved by {sn['resolved_by']}"})
     log.sort(key=lambda e: e["created_at"])
     for n, e in enumerate(log, start=1):
@@ -75,15 +99,15 @@ def incident(incident_id: str) -> dict:
         "incident_number": pd["number"],
         "title": alert["title"],
         "description": sn["description"],
-        "service": {"summary": alert["service"]},
-        "escalation_policy": {"summary": f"{group} escalation"},
+        "service": estate.pagerduty_service(alert["service"]) or {"summary": alert["service"]},
+        "escalation_policy": paging.get("escalation_policy") or {"summary": f"{group} escalation"},
         "urgency": "high" if sn["priority"][:1] in "12" else "low",
         "priority": {"summary": PRIORITY[sn["priority"][:1]]},
         "status": "resolved",
         "created_at": triggered,
         "acknowledged_at": acked["at"],
         "resolved_at": sn["resolved_at"],
-        "assignments": [{"assignee": oncall, "at": acked["at"]}],
+        "assignments": [{"assignee": _user(oncall), "at": acked["at"]}],
         "external_references": [{"system": "ServiceNow", "number": sn["number"]}],
         "conference_bridge": {"slack_channel": channel},
         "log_entries": log,

@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import copy
+import functools
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -31,8 +33,13 @@ FOLDERS = {"cmdb": "sources/servicenow/cmdb/cmdb", "itsi": "sources/itsi/service
            "workday": "sources/workday/workers/workers", "pagerduty": "sources/pagerduty/oncall/oncall"}
 
 
-def load(name: str = "payments") -> dict:
+@functools.lru_cache(maxsize=8)
+def _load(name: str, mtime: float) -> dict:
     return yaml.safe_load((ARCHETYPES / f"{name}.yaml").read_text())
+
+
+def load(name: str = "payments") -> dict:
+    return copy.deepcopy(_load(name, (ARCHETYPES / f"{name}.yaml").stat().st_mtime))
 
 
 # --- small helpers -------------------------------------------------------------------------------------------------
@@ -392,6 +399,40 @@ def itsi_kpis(name: str = "payments") -> dict[tuple[str, str], dict]:
             out[(s["for"], k["field"])] = {**k, "service_id": itsi_service_id(s["for"]),
                                            "kpi_id": itsi_kpi_id(s["for"], k["title"])}
     return out
+
+
+# --- the same people and paging ids, for the incidents' own records (Slack, PagerDuty) -------------------------------
+
+def person(first: str, name: str = "payments") -> dict | None:
+    """The archetype's person by the first or preferred name the incidents use, with the enterprise email single
+    sign-on gives every tool, their title and team, and their PagerDuty user."""
+    c = load(name)
+    for p in c["people"]:
+        if first.strip().lower() in {p["first"].lower(), (p.get("preferred") or "").lower()}:
+            return {"key": p["key"], "name": _display(p), "email": _email(c, p), "title": p["title"], "team": p["team"],
+                    "pagerduty": pagerduty_ref("user", p["key"], _display(p))}
+    return None
+
+
+def pagerduty_ref(kind: str, key: str, summary: str) -> dict:
+    """A PagerDuty reference with the id the estate's PagerDuty feed gives the same thing."""
+    return {"id": _pd_id(kind, key), "type": f"{kind}_reference", "summary": summary}
+
+
+def paging_for(team: str, name: str = "payments") -> dict:
+    """A team's escalation policy and the schedule its first rule pages, as references; {} when it has none."""
+    pd = load(name)["pagerduty"]
+    ep = next((e for e in pd["escalation_policies"] if e.get("team") == team), None)
+    if not ep:
+        return {}
+    first = next((t["schedule"] for t in ep["rules"][0]["targets"] if "schedule" in t), None)
+    return {"escalation_policy": pagerduty_ref("escalation_policy", ep["name"], ep["name"]),
+            **({"schedule": pagerduty_ref("schedule", first, first)} if first else {})}
+
+
+def pagerduty_service(for_: str, name: str = "payments") -> dict | None:
+    s = next((s for s in load(name)["pagerduty"]["services"] if s.get("for") == for_), None)
+    return pagerduty_ref("service", s["name"], s["name"]) if s else None
 
 
 def itsi(c: dict) -> list[dict]:

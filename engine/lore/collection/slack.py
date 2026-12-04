@@ -2,7 +2,8 @@
 
 For the demo, Slack is a folder in the lake, `sources/slack/channels/<id>.json`, behind a small API that answers
 what the real one would: get one channel with its messages. Each record is in Slack's export shape: the
-channel (name, created by PagerDuty, topic, members), its users, and its messages with user ids and timestamps,
+channel (name, created by PagerDuty, topic, members), its users (each with the enterprise email and title single
+sign-on gives them, from the estate archetype), and its messages with user ids and timestamps,
 including the PagerDuty bot's posts and members joining. Built by code from the incident's chat, its response
 facts and its ServiceNow record.
 """
@@ -15,6 +16,7 @@ from datetime import datetime, timedelta
 
 from .. import config
 from ..storage import lake
+from . import estate
 
 PREFIX = "sources/slack/channels/"
 FAUX = config.ROOT / "data" / "faux"
@@ -77,8 +79,14 @@ def channel(incident_id: str) -> dict:
     people: dict[str, dict] = {}
     for m in humans:
         name = _person(m["author"])
-        people.setdefault(name, {"id": _id("U", name), "name": name.lower(), "real_name": name,
-                                 "title": m["role"]})
+        if name in people:
+            continue
+        who = estate.person(name)   # single sign-on: the enterprise's email and title, as every other tool has them
+        people[name] = ({"id": _id("U", who["email"]), "name": who["email"].split("@")[0], "real_name": who["name"],
+                         "profile": {"real_name": who["name"], "display_name": name, "title": who["title"],
+                                     "email": who["email"]}}
+                        if who else {"id": _id("U", name), "name": name.lower(), "real_name": name,
+                                     "profile": {"real_name": name, "display_name": name, "title": m["role"]}})
     acked = next(a for a in sn["activity"] if a["field"] == "assigned_to")
     messages = [{"type": "message", "subtype": "bot_message", "bot_id": BOT["id"], "username": BOT["name"],
                  "ts": _ts(created.isoformat()),
