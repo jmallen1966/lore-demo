@@ -50,3 +50,12 @@ def assistant_model() -> str:
 
 def assistant_max_tokens() -> int:
     return int(get("LORE_ASSISTANT_MAX_TOKENS", "4096"))
+
+
+def mcp_url() -> str | None:
+    """Where the assistant finds the MCP server. Unset means no tools."""
+    return os.environ.get("LORE_MCP_URL") or None
+
+
+def mcp_port() -> int:
+    return int(get("LORE_MCP_PORT", "8020"))

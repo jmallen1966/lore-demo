@@ -11,7 +11,8 @@ from ..shared import config
 from .claude import ClaudeProvider
 from .conversation import InMemoryConversationStore
 from .fake import FakeProvider
-from .loop import Assistant
+from .loop import Assistant, NoTools
+from .mcp_tools import MCPTools, http_connect
 
 
 def build_assistant() -> Assistant:
@@ -22,7 +23,10 @@ def build_assistant() -> Assistant:
         provider = ClaudeProvider()
     else:
         raise RuntimeError(f"LORE_ASSISTANT_PROVIDER={name}: no such adapter yet")
-    return Assistant(provider, InMemoryConversationStore(), max_iterations=config.assistant_max_iterations())
+    url = config.mcp_url()
+    tools = MCPTools(http_connect(url)) if url else NoTools()   # the user's token joins the header with identity
+    return Assistant(provider, InMemoryConversationStore(), tools,
+                     max_iterations=config.assistant_max_iterations())
 
 
 class SendMessage(BaseModel):
