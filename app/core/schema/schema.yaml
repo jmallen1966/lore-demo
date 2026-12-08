@@ -1,0 +1,393 @@
+# The standard schema (docs/architecture.md, "Standard schema"). One database-neutral file: the core validates writes
+# against it, adapters build their indexes from it, and the assistant reads it through a tool, so every description
+# is data here, not a comment. Its content is the estate schema the prototype grew (engine/lore/prompts/estate/
+# schema.yaml): one entity type per kind of thing, with a `kind` field to tell its variants apart.
+#
+# Within a major version, changes are additive only. Client extensions live in their own namespace.
+
+version: 1
+
+# On every node and relationship, set by the core. A mapping cannot target them.
+system_fields:
+  id: The core's own identifier. Never a database-internal id.
+  client_id: The client the record belongs to.
+  domain: The domain within the client.
+  status: active or retired. Entities are retired, never deleted.
+  last_seen_run: The sync run that last confirmed the record.
+
+entity_types:
+
+  Service:
+    description: Something that runs and can break.
+    fields:
+      name:
+        description: The name the source gives it.
+        required: true
+      description:
+        description: The source's own words for what it is.
+      kind:
+        description: What sort of service it is.
+        required: true
+        values: [business, technical, platform, infrastructure, api]
+      lifecycle_state:
+        description: Free-form from the source (operational, retired, ...). Display only.
+    kinds:
+      business:
+        description: What the business offers, such as Card Acceptance.
+        fields:
+          tier:
+            description: How important it is to the business, as the source rates it.
+      technical:
+        description: An application or a job, such as orders-api.
+        fields:
+          tier:
+            description: How important it is, as the source rates it.
+          last_deployed_at:
+            description: When it was last deployed.
+          repo:
+            description: Where its code is, as the repository's URL.
+      platform:
+        description: Shared software other things run on, such as a database, a cluster, or the code host. A
+          Kubernetes control plane is a platform; its nodes are infrastructure.
+        fields:
+          category:
+            description: What sort of platform.
+            values: [database, cache, queue, broker, load_balancer, api_gateway, orchestrator, code_hosting]
+          provider:
+            description: Who runs it.
+            values: [aws, azure, gcp, on-prem]
+          version:
+            description: The platform's version.
+      infrastructure:
+        description: The machines and places things run on.
+        fields:
+          category:
+            description: What sort of infrastructure.
+            values: [server, vm, container, cluster, node, region]
+          provider:
+            description: Who runs it.
+            values: [aws, azure, gcp, on-prem]
+          region:
+            description: Where it runs.
+          resource_id:
+            description: The provider's id, such as an ARN or an Azure resource id. Blank on-prem.
+      api:
+        description: An interface a service exposes.
+        fields:
+          category:
+            description: The interface's style.
+            values: [rest, grpc, graphql, event, soap]
+          endpoint:
+            description: Where it is reached.
+          version:
+            description: The interface's version.
+    match:
+      - fields: [resource_id]
+        description: The provider's id names infrastructure exactly.
+      - fields: [endpoint]
+        description: An api is known by where it is reached.
+      - fields: [repo]
+        description: A technical service is known by its repository.
+      - fields: [kind, name]
+        description: Otherwise the name, within the kind.
+
+  Contact:
+    description: Who owns, acts, is paged or is told.
+    fields:
+      name:
+        description: The name the source gives it.
+        required: true
+      description:
+        description: The source's own words for what it is.
+      kind:
+        description: What sort of contact it is.
+        required: true
+        values: [team, person, rota]
+    kinds:
+      team:
+        description: A team.
+        fields:
+          organisation:
+            description: The part of the company the team sits in.
+          slack_channel:
+            description: The team's channel.
+          email:
+            description: The team's address.
+          on_call_url:
+            description: Where its on-call schedule lives.
+      person:
+        description: A person.
+        fields:
+          role:
+            description: Job title, as the source gives it.
+          email:
+            description: The person's address.
+      rota:
+        description: An on-call schedule. At any moment it names one person.
+        fields:
+          time_zone:
+            description: The time zone the schedule is written in.
+    match:
+      - fields: [email]
+        description: An address names a person or a team exactly.
+      - fields: [slack_channel]
+        description: A channel names a team.
+      - fields: [kind, name]
+        description: Otherwise the name, within the kind.
+
+  Role:
+    description: A named job, such as the change manager or the incident commander, filled by a contact. Only when a
+      rule or a rota names it, never for every job title.
+    fields:
+      name:
+        description: The job's name.
+        required: true
+      description:
+        description: The source's own words for what it is.
+    match:
+      - fields: [name]
+        description: A role is known by its name.
+
+  Rule:
+    description: A limit on an action, or who is told when something breaks.
+    fields:
+      name:
+        description: The rule's name.
+        required: true
+      description:
+        description: The source's own words for what it is.
+      kind:
+        description: What sort of rule it is.
+        required: true
+        values: [limit, notify]
+    kinds:
+      limit:
+        description: A limit on an action. Restarting the orders database needs the change manager's approval.
+        fields:
+          condition:
+            description: When the limit applies.
+          requirement:
+            description: What must happen before the action may run.
+          reason:
+            description: Why the limit exists.
+      notify:
+        description: Who is told, in what order. An escalation policy.
+        fields:
+          repeats:
+            description: How many times the steps repeat when no one answers.
+    match:
+      - fields: [kind, name]
+        description: The name, within the kind.
+
+  Agreement:
+    description: A promise a service must keep.
+    fields:
+      name:
+        description: The agreement's name.
+        required: true
+      description:
+        description: The source's own words for what it is.
+      kind:
+        description: What sort of agreement it is.
+        required: true
+        values: [sla, slo, ola, rto, rpo, regulation]
+      measures:
+        description: What is measured, in the source's words (Availability, On time). Blank for a regulation.
+      target:
+        description: The number promised, such as 99.95. Blank for a regulation.
+      unit:
+        description: The target's unit (%, ms, minutes).
+      lifecycle_state:
+        description: Free-form from the source. Display only.
+    match:
+      - fields: [kind, name]
+        description: The name, within the kind.
+
+  LineOfBusiness:
+    description: The part of the company business services sit in.
+    fields:
+      name:
+        description: Its name.
+        required: true
+      description:
+        description: The source's own words for what it is.
+    match:
+      - fields: [name]
+        description: A line of business is known by its name.
+
+  Signal:
+    description: Something measured or observed about a service.
+    fields:
+      name:
+        description: The signal's name.
+        required: true
+      description:
+        description: The source's own words for what it is.
+      kind:
+        description: kpi is a measure (a rate, a time, a count); state is a yes/no or a status (job failed, in sync);
+          change is something that happened (a deploy).
+        required: true
+        values: [kpi, state, change]
+      unit:
+        description: The measure's unit.
+      thresholds:
+        description: A list, one entry per level, {level, from}. The level holds from this value up to the next
+          level's. The level below the lowest value is in the list too, as {level} with no from. Nothing else of the
+          source's threshold settings.
+      holds_for:
+        description: How long a breach must last before it counts, when the source gives it.
+      monitor_id:
+        description: The monitoring tool's id, to match the alert that fired.
+      checks:
+        description: The order of checks when it breaches, as text.
+    match:
+      - fields: [monitor_id]
+        description: The monitoring tool's id names it exactly.
+      - fields: [name]
+        description: Otherwise the name.
+
+  Action:
+    description: Something that can be done to a service.
+    fields:
+      name:
+        description: The action's name.
+        required: true
+      description:
+        description: The source's own words for what it is.
+      caveats:
+        description: When it won't help or makes it worse, and why.
+      runs_with:
+        description: A pointer to the automation, such as a job, script or API id.
+      autonomy:
+        description: How freely it may run. A person sets it.
+        values: [suggest, approve, tell, auto]
+    match:
+      - fields: [runs_with]
+        description: The automation it points at names it exactly.
+      - fields: [name]
+        description: Otherwise the name.
+
+# Each relationship type: what it means, which entity types it connects and in which direction (from -> to, a kind
+# narrows an end), and the properties a link of the type may carry. A link carries only those, never the source's
+# own relation names or codes.
+relationship_types:
+
+  BELONGS_TO:
+    description: Child to parent. A technical service to its business service, a business service to its line of
+      business, a person to a team, infrastructure to the cluster or region it sits in.
+    connects:
+      - {from: Service, from_kind: technical, to: Service, to_kind: business}
+      - {from: Service, from_kind: business, to: LineOfBusiness}
+      - {from: Service, from_kind: infrastructure, to: Service, to_kind: infrastructure,
+         description: "A node to its cluster, a cluster to its region."}
+      - {from: Contact, from_kind: person, to: Contact, to_kind: team}
+    properties:
+      role:
+        description: Only for a person on a team.
+        values: [member, manager]
+
+  OWNED_BY:
+    description: Accountability, to a contact.
+    connects:
+      - {from: Service, to: Contact, description: A team or a person.}
+      - {from: Contact, from_kind: team, to: Contact, to_kind: person, description: The team's lead.}
+      - {from: Contact, from_kind: rota, to: Contact, to_kind: team}
+      - {from: Rule, to: Contact, to_kind: team}
+      - {from: Agreement, to: Contact, to_kind: team, description: The provider side.}
+      - {from: LineOfBusiness, to: Contact, to_kind: team}
+      - {from: Action, to: Contact, to_kind: team}
+    properties:
+      role:
+        description: accountable answers for it; support takes its tickets and fixes it; manager manages it day to day.
+        values: [accountable, support, manager]
+
+  DEPENDS_ON:
+    description: Needs it to run. At runtime, on another service, a platform, an api, or infrastructure.
+    connects:
+      - {from: Service, to: Service}
+
+  EXPOSES:
+    description: A service publishes an api.
+    connects:
+      - {from: Service, to: Service, to_kind: api}
+
+  GOVERNED_BY:
+    description: A service is bound by an agreement.
+    connects:
+      - {from: Service, to: Agreement}
+
+  HAS:
+    description: A service's signals.
+    connects:
+      - {from: Service, to: Signal}
+
+  IF:
+    description: A signal leads to an action.
+    connects:
+      - {from: Signal, to: Action}
+    properties:
+      condition:
+        description: When the signal leads to the action.
+
+  ACTS_ON:
+    description: An action works on a service.
+    connects:
+      - {from: Action, to: Service}
+
+  LIMITS:
+    description: A limit rule on an action.
+    connects:
+      - {from: Rule, from_kind: limit, to: Action}
+
+  APPROVED_BY:
+    description: Who must approve, for a limit rule.
+    connects:
+      - {from: Rule, from_kind: limit, to: Role}
+      - {from: Rule, from_kind: limit, to: Contact}
+
+  NOTIFIES_VIA:
+    description: Who is told when a service breaks, in what order.
+    connects:
+      - {from: Service, to: Rule, to_kind: notify}
+
+  NOTIFIES:
+    description: A notify rule's steps.
+    connects:
+      - {from: Rule, from_kind: notify, to: Contact}
+    properties:
+      step:
+        description: 1, 2, ...
+      after_minutes:
+        description: Minutes after the step before.
+
+  ON_ROTA:
+    description: A person on a rota.
+    connects:
+      - {from: Contact, from_kind: person, to: Contact, to_kind: rota}
+    properties:
+      layer:
+        description: The rotation's name.
+      position:
+        description: The person's place in the rotation (1, 2, ...).
+      from:
+        description: When a cover starts. A stand-in for a stretch of time.
+      until:
+        description: When a cover ends.
+
+  FILLED_BY:
+    description: Who fills a role. A team, a person or a rota.
+    connects:
+      - {from: Role, to: Contact}
+
+  HEADED_BY:
+    description: The person who heads a line of business.
+    connects:
+      - {from: LineOfBusiness, to: Contact, to_kind: person}
+
+  MEASURED_BY:
+    description: The KPI that measures an agreement. Made by the build, never by a mapping.
+    connects:
+      - {from: Agreement, to: Signal, to_kind: kpi}
+    properties:
+      reason:
+        description: Why this KPI measures the agreement.
