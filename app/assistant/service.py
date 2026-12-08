@@ -1,6 +1,7 @@
 """The conversation interface over HTTP (section 14): send a message, get the structured reply.
 
-The caller's bearer token is forwarded to the MCP server as is; the assistant asserts nothing about who the user
+The caller's token arrives in the X-Lore-Token header (not Authorization, which the front door's own sign-in
+uses) and is forwarded to the MCP server as a bearer token as is; the assistant asserts nothing about who the user
 is. One endpoint for now. Streaming and pending actions come later. No business logic lives here.
 """
 from __future__ import annotations
@@ -50,10 +51,6 @@ app = FastAPI(title="Lore assistant")
 assistants = Assistants()
 
 
-def bearer(authorization: str | None) -> str:
-    if authorization and authorization.lower().startswith("bearer "):
-        return authorization[7:].strip()
-    return ""
 
 
 @app.get("/health")
@@ -62,5 +59,5 @@ def health() -> dict:
 
 
 @app.post("/conversations/{conversation_id}/messages")
-def send(conversation_id: str, body: SendMessage, authorization: str | None = Header(default=None)) -> dict:
-    return assistants.for_token(bearer(authorization)).run(conversation_id, body.text).to_dict()
+def send(conversation_id: str, body: SendMessage, x_lore_token: str = Header(default="")) -> dict:
+    return assistants.for_token(x_lore_token.strip()).run(conversation_id, body.text).to_dict()
