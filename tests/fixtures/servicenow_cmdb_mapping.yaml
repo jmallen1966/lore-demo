@@ -1,0 +1,74 @@
+# A hand-written mapping of the nested ServiceNow CMDB pull (sources/servicenow/cmdb/<snapshot>/cmdb.json) onto
+# the standard schema. The test case for app/core/mapping; later the seed of the ServiceNow source template.
+source: servicenow
+dataset: cmdb
+schema_version: 1
+
+entities:
+  - table: cmdb
+    key: sys_id
+    route:
+      column: sys_class_name
+      values:
+        cmdb_ci_service_business: Service/business
+        service_offering: Service/business
+        cmdb_ci_business_app: Service/technical
+        cmdb_ci_appl: Service/technical
+        cmdb_ci_service_technical: Service/technical
+        cmdb_ci_service_discovered: Service/technical
+        cmdb_ci_service_by_tags: Service/technical
+        cmdb_ci_db_postgresql_instance: Service/platform
+        cmdb_ci_kubernetes_cluster: Service/platform
+        cmdb_ci_linux_server: Service/infrastructure
+    where: {column: attributes.install_status, in: ["1"]}          # 1 installed; 7 retired
+    fields:
+      - {target: name, source: name}
+      - {target: description, source: attributes.short_description}
+      - {target: lifecycle_state, source: attributes.operational_status,
+         lookup: {"1": operational, "2": non-operational, "6": retired}}
+      - {target: category, source: sys_class_name, only: Service/platform,
+         lookup: {cmdb_ci_db_postgresql_instance: database, cmdb_ci_kubernetes_cluster: orchestrator}}
+      - {target: version, source: attributes.version, only: Service/platform}
+      - {target: category, source: sys_class_name, only: Service/infrastructure, lookup: {cmdb_ci_linux_server: server}}
+      - {target: provider, value: on-prem, only: Service/infrastructure}
+
+  - table: cmdb                     # the groups the items point at, one team per distinct group
+    key: attributes.assignment_group.sys_id
+    route:
+      column: attributes.assignment_group.table
+      values: {sys_user_group: Contact/team}
+    fields:
+      - {target: name, source: attributes.assignment_group.name}
+
+  - table: cmdb.commitments
+    key: sys_id
+    target: Agreement/sla
+    fields:
+      - {target: name, source: name}
+      - {target: measures, source: type}
+      - {target: target, source: sla_percent, cast: number}
+      - {target: unit, value: "%"}
+
+relationships:
+  - table: cmdb
+    type: OWNED_BY
+    from: sys_id
+    to: attributes.assignment_group.sys_id
+    properties: {role: support}
+
+  - table: cmdb.outbound_relations
+    type_column: type
+    type_lookup: {Runs on: DEPENDS_ON, Depends on: DEPENDS_ON, Consumes: DEPENDS_ON}
+    from: parent.sys_id
+    to: target.sys_id
+
+  - table: cmdb.outbound_relations    # Contains runs parent -> child; BELONGS_TO runs child -> parent
+    type_column: type
+    type_lookup: {Contains: BELONGS_TO}
+    from: target.sys_id
+    to: parent.sys_id
+
+  - table: cmdb.commitments
+    type: GOVERNED_BY
+    from: parent.sys_id
+    to: sys_id
