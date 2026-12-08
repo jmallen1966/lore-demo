@@ -4,27 +4,25 @@ from __future__ import annotations
 
 import threading
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends
 from pydantic import BaseModel
 
-from ..collection import ingest
-from ..engine import learn, references
-from .app import app, require_passcode
-from .routes_estate import signed_in
+from ..engine import learn, learn_common, references
+from ..storage import incidents
+from . import jobs
+from .app import app, require_passcode, signed_in
 
 # Walks running or failed since the server started, by incident: {state: walking | failed, error}.
 _jobs: dict[str, dict] = {}
 _lock = threading.Lock()
 
 
-def _run(job: str, number: str, make) -> None:
-    try:
-        make(number)
-        with _lock:
+def _walked(job: str, error: str | None) -> None:
+    with _lock:
+        if error:
+            _jobs[job] = {"state": "failed", "error": error[:400]}
+        else:
             _jobs.pop(job, None)
-    except Exception as e:  # noqa: BLE001
-        with _lock:
-            _jobs[job] = {"state": "failed", "error": f"{type(e).__name__}: {e}"[:400]}
 
 
 def _start(job: str, number: str, make) -> dict:
@@ -32,7 +30,7 @@ def _start(job: str, number: str, make) -> dict:
         if (_jobs.get(job) or {}).get("state") == "walking":
             return {"job": _jobs[job]}
         _jobs[job] = {"state": "walking", "error": None}
-    threading.Thread(target=_run, args=(job, number, make), daemon=True).start()
+    jobs.start(lambda: make(number), lambda error: _walked(job, error))
     return {"job": _jobs[job]}
 
 
@@ -40,12 +38,12 @@ def _start(job: str, number: str, make) -> dict:
 def learn_queue() -> dict:
     """The replays waiting for an expert, each with how many of its steps are decided."""
     rows = []
-    est = learn.estate()
-    for t in ingest.ingested():
+    est = learn_common.estate()
+    for t in incidents.ingested():
         n = t["number"]
-        if not ingest._summarized(n):
+        if not incidents.replayed(n):
             continue
-        rv = references.view(n, est)
+        rv = references.things_view(n, est)
         rows.append({"number": n, "opened_at": t.get("opened_at"), "short_description": t.get("short_description"),
                      **learn.progress(n), "refs": {k: rv[k] for k in ("stage", "names", "count", "to_confirm", "to_place")},
                      "job": _jobs.get(n) or _jobs.get(f"{n}:refs")})
@@ -54,7 +52,7 @@ def learn_queue() -> dict:
 
 @app.get("/api/learn/{number}")
 def learn_get(number: str) -> dict:
-    return {**learn.view(number), "job": _jobs.get(number), "refs": references.view(number),
+    return {**learn.steps_view(number), "job": _jobs.get(number), "refs": references.things_view(number),
             "refs_job": _jobs.get(f"{number}:refs")}
 
 
@@ -66,7 +64,7 @@ def learn_walk(number: str) -> dict:
 def _next_ai(number: str) -> None:
     """The AI works the references' next step as soon as it opens: the things once the ids are confirmed, where
     they go once every thing is confirmed."""
-    v = references.view(number)
+    v = references.things_view(number)
     if v["stage"] == 2 and not v["grouped"]:
         _start(f"{number}:refs", number, references.make_groups)
     elif v["stage"] == 3 and not v["placing_made"]:
@@ -80,10 +78,8 @@ def learn_refs_walk(number: str) -> dict:
 
 
 def _do(number: str, f, *a):
-    try:
-        out = f(number, *a)
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
+    """A decision, then the AI's next step if it opened one."""
+    out = f(number, *a)
     _next_ai(number)
     return out
 
@@ -140,11 +136,8 @@ class ThingChat(BaseModel):
 
 @app.post("/api/learn/{number}/refs/chat", dependencies=[Depends(require_passcode)])
 def learn_refs_chat(number: str, body: ThingChat, by: str = Depends(signed_in)) -> dict:
-    try:
-        return references.chat(number, body.gkey, body.suggestion,
-                               [{"role": m.get("role", by), "text": m.get("text", "")} for m in body.messages])
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
+    return references.thing_chat(number, body.gkey, body.suggestion,
+                           [{"role": m.get("role", by), "text": m.get("text", "")} for m in body.messages])
 
 
 class Decide(BaseModel):
@@ -155,10 +148,7 @@ class Decide(BaseModel):
 
 @app.post("/api/learn/{number}/decide", dependencies=[Depends(require_passcode)])
 def learn_decide(number: str, body: Decide, by: str = Depends(signed_in)) -> dict:
-    try:
-        return learn.decide(number, body.step, body.how, body.row, by)
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
+    return learn.decide(number, body.step, body.how, body.row, by)
 
 
 class Chat(BaseModel):
@@ -169,5 +159,5 @@ class Chat(BaseModel):
 
 @app.post("/api/learn/{number}/chat", dependencies=[Depends(require_passcode)])
 def learn_chat(number: str, body: Chat, by: str = Depends(signed_in)) -> dict:
-    return learn.chat(number, body.step, body.row, [{"role": m.get("role", by), "text": m.get("text", "")}
+    return learn.step_chat(number, body.step, body.row, [{"role": m.get("role", by), "text": m.get("text", "")}
                                                     for m in body.messages])

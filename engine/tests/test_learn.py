@@ -5,10 +5,8 @@ import re
 import pytest
 
 from lore import config
-from lore.collection import ingest
-from lore.engine import learn
-from lore.storage import lake, set_store
-from lore.storage.local import LocalStore
+from lore.engine import learn, learn_common
+from lore.storage import incidents, lake
 from tests.test_prompts import DEV_WORDS
 
 N = "INC0000001"
@@ -53,15 +51,13 @@ Nothing.
 @pytest.fixture()
 def lake_with_incident(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
-    set_store(LocalStore(tmp_path / "lake"))
-    monkeypatch.setattr(learn, "estate", lambda: EST)
-    lake.put(ingest.key(N, "replay.md"), REPLAY)
-    lake.put(ingest.key(N, "itsi.json"), json.dumps({"notable_events": [
+    monkeypatch.setattr(learn_common, "estate", lambda: EST)
+    lake.put(incidents.key(N, "replay.md"), REPLAY)
+    lake.put(incidents.key(N, "itsi.json"), json.dumps({"notable_events": [
         {"time": "10:00", "title": "b-db Connections 96%", "source": "ITSI KPI threshold", "itsi_kpi_id": "kpi-1"},
         {"time": "10:01", "title": "monitor: b-db connections high", "source": "monitor", "itsi_kpi_id": "kpi-1"},
         {"time": "10:02", "title": "something else", "source": "ITSI KPI threshold", "itsi_kpi_id": "kpi-9"}]}))
     yield
-    set_store(None)
 
 
 def row(step, kind, choices=(), pick="", sure=True, **kw):
@@ -109,7 +105,7 @@ def test_each_decision_is_kept_at_once_in_the_global_store_and_checked(lake_with
         learn.decide(N, "3.1", "change", row("3.1", "Caveat", about="9"), "Ann")     # not one of its steps
     d = learn.decide(N, "1", "agree", row("1", "Alert", pick="sig-1"), "Ann")
     assert d["by"] == "Ann" and d["on"] == 'Signal · kpi "Connections" on b-db' and d["suggested"]["pick"] == "sig-1"
-    assert len(lake.keys(learn.DECISIONS)) == 1 and learn.decided(N)["1"]["by"] == "Ann"
+    assert len(lake.keys(learn_common.DECISIONS)) == 1 and learn.decided(N)["1"]["by"] == "Ann"
     assert learn.progress(N) == {"steps": 5, "decided": 1, "drafted": True}
 
 
@@ -126,15 +122,15 @@ def test_when_every_step_is_decided_the_replay_is_kept_again_confirmed(lake_with
                      ("3.1", "Caveat", {"about": "3", "fix": "it would not help: it reconnects"}), ("3.2", "Result", {})]:
         out = learn.decide(N, s, "change" if kw.get("fix") else "agree", row(s, k, **kw), "Ann")
     assert out["confirmed"]
-    text = learn.replay_text(N)
+    text = learn_common.replay_text(N)
     assert "| 3.1 | 10:10 | Caveat | it would not help: it reconnects |" in text
     assert "Every step confirmed by Ann" in text and '- 3.1: was "Rule · it would not help"' in text
     assert [s["kind"] for s in learn.steps(text)] == ["Alert", "Check", "Action", "Caveat", "Result"]
     assert text.count("## Confirmed") == 1 and learn.progress(N)["decided"] == 5
 
 
-@pytest.mark.parametrize("prompt", [learn.PROMPT, learn.CHAT_PROMPT, learn.PROMPTS / "groups.md", learn.PROMPTS / "things.md",
-                                    learn.PROMPTS / "thing_chat.md"])
+@pytest.mark.parametrize("prompt", [learn.PROMPT, learn.CHAT_PROMPT, learn_common.PROMPTS / "groups.md", learn_common.PROMPTS / "things.md",
+                                    learn_common.PROMPTS / "thing_chat.md"])
 def test_the_learn_prompts_carry_no_words_from_the_test_incidents(prompt):
     text = prompt.read_text()
     assert [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}" + ("" if w.islower() else r"\b"), text,

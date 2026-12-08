@@ -74,10 +74,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
         print(f"Refusing to start on {host}: set DEMO_PASSCODE when HOST is not 127.0.0.1.")
         return 2
     if config.store_kind() in ("s3", "lake"):
-        from .storage import get_store
+        from .storage import lake
         try:
-            st = get_store()
-            st.s3.head_bucket(Bucket=st.bucket)
+            lake.ping()
         except Exception as e:
             print(f"Cannot reach the lake at {config.s3()['endpoint']}: {type(e).__name__}. Start the RustFS "
                   "container (lore-coldstart's lore-objects), or set LORE_STORE=local in .env.")
@@ -90,8 +89,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def cmd_upload_lake(args: argparse.Namespace) -> int:
-    from .storage.s3 import upload_records
-    r = upload_records()
+    from .storage import lake
+    r = lake.upload(config.RECORDS_DIR)
     print(r)
     return 1 if r["mismatched"] else 0
 

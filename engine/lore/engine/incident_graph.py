@@ -1,17 +1,16 @@
-"""Per incident, the last thing a pull does: its replay (data/graph/.../process.md, "Runbooks built on the estate").
-
-The replay: one call writes what happened, step by step, from the incident's records exactly as pulled
-(prompts/replay/write.md). Kept as `incidents/<number>/replay/replay.md`. The incident graph is no longer made
+"""A pull, start to end: the tickets copied with their linked records (collection/ingest.py), then each pulled
+incident's replay. The replay: one call writes what happened, step by step, from the incident's records exactly as
+pulled (prompts/replay/write.md). Kept as `incidents/<number>/replay/replay.md`. The incident graph is no longer made
 (matching is by the Signal the alert fired on); `statement` and `statement_text` read an old graph for the merge engine
-until it goes.
-
-"""
+until it goes."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 
 from .. import config
 from ..collection import ingest
-from ..storage import lake
+from ..observability import telemetry
+from ..storage import incidents, lake
 from . import gateway
 
 REPLAY_PROMPT = config.PROMPTS_DIR / "replay" / "write.md"
@@ -25,7 +24,7 @@ def records(number: str) -> str:
     """The incident's records exactly as pulled, each under its kind; a record not pulled is left out."""
     parts = []
     for kind, fname in RECORDS:
-        body = lake.get(ingest.key(number, fname))
+        body = lake.get(incidents.key(number, fname))
         if body is not None:
             parts.append(f"--- the {kind} record ({fname}) ---\n{body.strip()}")
     if not parts:
@@ -37,7 +36,7 @@ def write_replay(number: str) -> str:
     """The replay, from the incident's records, kept in the lake."""
     task = REPLAY_PROMPT.read_text() + RECORDS_MARK + records(number)
     text = gateway.ask("replay", task, mark=RECORDS_MARK).strip() + "\n"
-    lake.put(ingest.key(number, REPLAY), text)
+    lake.put(incidents.key(number, REPLAY), text)
     return text
 
 
@@ -81,7 +80,27 @@ def statement_text(f: dict) -> str:
     return " · ".join(p for p in parts if p)
 
 
-def run(number: str) -> tuple[bool, str | None]:
-    """The replay for one incident. Returns (True, None) once it is written."""
-    write_replay(number)
-    return True, None
+def pull(source: str, opened_from: str, numbers: list[str] | None = None, progress=None) -> dict:
+    """Pull the chosen tickets with their records, then write each pulled incident's replay, four at a time. A replay
+    that fails is listed under `unsummarized`, never fatal: it is written on the next pull. `unindexed` is kept for
+    the panel; nothing fills it since the incident graph went."""
+    result = ingest.pull(source, opened_from, numbers, progress)
+    pulled = result["new"] + result["updated"]
+    unsummarized: list[str] = []
+    count = {"n": 0}
+
+    def replay(number: str) -> None:
+        try:
+            write_replay(number)
+        except Exception as e:   # never fatal: shown, and made again on the next pull
+            unsummarized.append(f"{number}: {type(e).__name__}: {e}"[:200])
+        count["n"] += 1
+        if progress:
+            progress(count["n"], len(pulled), "replaying")
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(telemetry.carry(replay), pulled))
+    if unsummarized:
+        telemetry.count("lore.collection.problems", len(unsummarized), description="tickets a pull could not finish",
+                        **{"lore.source": source, "lore.problem": "unsummarized"})
+    return {**result, "unsummarized": unsummarized, "unindexed": []}

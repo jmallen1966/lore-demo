@@ -24,9 +24,6 @@ FILES = {"services.json": json.dumps({"items": [{"id": "s1", "name": "orders-api
 @pytest.fixture()
 def lake_here(tmp_index, monkeypatch):
     """A throwaway local lake, whatever LORE_STORE says: these tests write, and must never reach the real one."""
-    from lore import storage
-    from lore.storage.local import LocalStore
-    monkeypatch.setattr(storage, "_store", LocalStore())
     yield
     for s in [s for s in adapters.SOURCES if adapters.SOURCES[s][0].startswith(adapters.ONBOARDED)]:
         adapters.SOURCES.pop(s)

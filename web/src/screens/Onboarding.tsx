@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { post } from "../api";
-import { ErrorNote, useData } from "../components";
-import { Report, ReportView, when } from "./Estate";
+import { ErrorNote, Report, ReportView, useData, when } from "../components";
 
 // The Onboarding tab (#/onboarding): a person and the onboarding agent agree how to read one source, a step at a
 // time (engine/onboarding.py). Each step opens once the one before it is agreed.
@@ -65,14 +64,9 @@ function NewSource({ onAdded }: { onAdded: (s: string) => void }) {
 }
 
 function Onboard({ source, onChange }: { source: string; onChange: () => void }) {
-  const d = useData<One>(`/api/onboarding/${source}`, [source]);
+  const d = useData<One>(`/api/onboarding/${source}`, [source], (x) => !!x?.job?.running && 3000);
   const [err, setErr] = useState<unknown>(null);
   const running = !!d.data?.job?.running;
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(d.reload, 3000);
-    return () => clearInterval(t);
-  }, [running]);
   useEffect(() => { if (!running) onChange(); }, [running]);
   const act = async (path: string, body: unknown = {}) => {
     setErr(null);

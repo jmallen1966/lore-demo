@@ -15,21 +15,16 @@ import math
 import threading
 
 from .. import config
-from . import embed
+from . import embed, falkor
 
 LABEL = "Incident"
 GROUP = "IncidentType"
 
 
-def name() -> str:
-    return config.graph_name("incidents")
-
 
 class FalkorGraph:
     def __init__(self):
-        from falkordb import FalkorDB
-        self.db = FalkorDB(*config.falkordb())
-        self.g = self.db.select_graph(name())
+        self.g = falkor.graph("incidents")
         self._ready = False
         self._lock = threading.Lock()
 
@@ -37,12 +32,7 @@ class FalkorGraph:
         with self._lock:
             if not self._ready:
                 for lab in (LABEL, GROUP):
-                    try:
-                        self.g.query(f"CREATE VECTOR INDEX FOR (n:{lab}) ON (n.vector) "
-                                     f"OPTIONS {{dimension:{embed.DIMENSION}, similarityFunction:'cosine'}}")
-                    except Exception as e:   # already there
-                        if "already" not in str(e).lower():
-                            raise
+                    falkor.vector_index(self.g, lab, embed.DIMENSION)
                 self._ready = True
         return self.g.query(cypher, params or {})
 

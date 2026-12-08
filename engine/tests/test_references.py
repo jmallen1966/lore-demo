@@ -2,8 +2,7 @@
 the graph; each step finished before the next."""
 import pytest
 
-from lore.engine import estate_build, learn, references as refs
-from lore.storage import lake
+from lore.engine import estate_build, learn, learn_common, references as refs
 from tests.test_learn import EST, N, REPLAY, lake_with_incident  # noqa: F401
 
 
@@ -11,7 +10,7 @@ from tests.test_learn import EST, N, REPLAY, lake_with_incident  # noqa: F401
 def aliases(monkeypatch):
     added = []
     monkeypatch.setattr(estate_build, "decide", lambda kind, key, value, about=None, by=None: added.append((key, value, by)))
-    monkeypatch.setattr(refs, "estate", lambda: EST)
+    monkeypatch.setattr(learn_common, "estate", lambda: EST)
     return added
 
 
@@ -27,7 +26,7 @@ def test_step_1_looks_each_name_s_ids_up_on_the_graph(lake_with_incident, aliase
     s = refs.ids_step(N, EST)
     assert [(r["name"], r["status"], r["node"]) for r in s["rows"]] == \
         [("b-db", "found", "svc-b"), ("Connections", "found", "sig-1"), ("Ann", "found", "ann")]   # its type wins
-    assert refs.view(N, EST)["stage"] == 1 and s["confirmed"] is None
+    assert refs.things_view(N, EST)["stage"] == 1 and s["confirmed"] is None
     refs.confirm_ids(N, {}, "Ann")
     assert refs.placed_by_ids(N) == {key("b-db"): "svc-b", key("Connections"): "sig-1", key("Ann"): "ann"}
 
@@ -46,7 +45,7 @@ def test_step_2_the_ai_groups_names_and_code_holds_the_ids_together(lake_with_in
     assert by_first[key("Connections")]["agreed"] is None                     # the AI joined a name: to confirm
     assert by_first[key("b-db")]["agreed"] == {"by": "ids"}                   # ids alone: confirmed by them
     assert by_first[key("Annie")]["sure"] is False and by_first[key("a-api")]["keys"] == [key("a-api")]
-    assert refs.view(N, EST)["stage"] == 2
+    assert refs.things_view(N, EST)["stage"] == 2
 
 
 def test_a_person_moves_names_and_confirms_each_thing(lake_with_incident, aliases, monkeypatch):
@@ -59,8 +58,8 @@ def test_a_person_moves_names_and_confirms_each_thing(lake_with_incident, aliase
     assert gs[key("a-api")]["keys"] == [key("a-api")] and gs[key("a-api")]["agreed"] is None
     for k in (key("Ann"), key("a-api"), key("Connections")):
         refs.agree_group(N, k, "Ann")
-    assert refs.view(N, EST)["stage"] == 3
-    assert len([d for d in learn.decisions() if d.get("stage") == "groups"]) == 4    # each change kept at once
+    assert refs.things_view(N, EST)["stage"] == 3
+    assert len([d for d in learn_common.decisions() if d.get("stage") == "groups"]) == 4    # each change kept at once
 
 
 def test_step_3_places_what_ids_didn_t_and_a_match_adds_the_names_as_aliases(lake_with_incident, aliases, monkeypatch):
@@ -68,7 +67,7 @@ def test_step_3_places_what_ids_didn_t_and_a_match_adds_the_names_as_aliases(lak
     ai(monkeypatch, {"groups": [{"rows": [3, 4], "sure": True, "why": "w"}, {"rows": [5, 6], "sure": True, "why": "w"},
                                 {"rows": [2], "sure": True, "why": "w"}]})
     refs.make_groups(N)
-    for t in refs.view(N, EST)["things"]:
+    for t in refs.things_view(N, EST)["things"]:
         if not t["agreed"]:
             refs.agree_group(N, t["gkey"], "Ann")
     ai(monkeypatch, {"things": [{"g": 4, "choices": [{"key": "svc-a", "label": ""}, {"key": "made-up", "label": ""}],
@@ -79,7 +78,7 @@ def test_step_3_places_what_ids_didn_t_and_a_match_adds_the_names_as_aliases(lak
         refs.decide_place(N, key("a-api"), "agree", "made-up", "Ann")
     out = refs.decide_place(N, key("a-api"), "agree", "svc-a", "Ann")
     assert out["aliases"] == [] and aliases == []                             # it already goes by a-api
-    v = refs.view(N, EST)
+    v = refs.things_view(N, EST)
     assert v["stage"] == 4 and v["to_place"] == 0
     res = refs.resolve(N, EST)
     assert res[key("Annie")] == "ann" and res[key("connections")] == "sig-1" and res[key("a-api")] == "svc-a"

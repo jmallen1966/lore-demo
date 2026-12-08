@@ -25,9 +25,8 @@ import json
 from datetime import datetime, timezone
 
 from .. import config
-from ..collection import ingest
-from ..storage import embed, graph, lake, runbook_graph
-from . import gateway
+from ..storage import embed, graph, incidents, lake, runbook_graph
+from . import gateway, incident_graph, similarity
 
 PROMPTS = config.PROMPTS_DIR / "merge"
 SUGGEST_PROMPT = PROMPTS / "suggest.md"
@@ -134,13 +133,13 @@ def _brief(rb: dict) -> dict:
 # ------------------------------------------------------------------ the incident's side
 
 def _graph(number: str) -> dict | None:
-    body = lake.get(ingest.key(number, "graph.json"))
+    body = lake.get(incidents.key(number, "graph.json"))
     return json.loads(body) if body else None
 
 
 def _latest(number: str, kind: str) -> dict | None:
     """The newest of the incident's records of one kind (suggestion, match, review)."""
-    keys = sorted(k for k in lake.keys(ingest.folder(number)) if k.rsplit("/", 1)[-1].startswith(f"{kind}-"))
+    keys = sorted(k for k in lake.keys(incidents.folder(number)) if k.rsplit("/", 1)[-1].startswith(f"{kind}-"))
     return json.loads(lake.get(keys[-1])) if keys else None
 
 
@@ -170,13 +169,13 @@ def queue() -> list[dict]:
     books = {r["id"]: r for r in runbooks()}
     latest = max((r.get("updated_at") or "" for r in books.values()), default="")
     out = []
-    for row in ingest.ingested():
+    for row in incidents.ingested():
         g = _graph(row["number"])
         if not g or g.get("merged"):
             continue
         s, m = _latest(row["number"], "suggestion"), _latest(row["number"], "match")
         out.append({**row, "trigger": _trigger(g).get("short_description"),
-                    "statement": (ingest.fingerprint(row["number"]).get("statement") or {}).get("text"),
+                    "statement": (similarity.fingerprint(row["number"]).get("statement") or {}).get("text"),
                     "again": bool(g.get("previous_merge")), "suggestion": s, "would": _what(m),
                     "runbook_label": (books.get((s or {}).get("runbook") or "") or {}).get("label"),
                     "runbook_incidents": _trigger(books.get((s or {}).get("runbook") or "") or {}).get("incidents", 0),
@@ -229,7 +228,7 @@ def candidates(number: str) -> dict:
             if rb and rid not in rbs:
                 rbs[rid] = {**_brief(rb), "closest": round(sim, 3)}
         else:
-            queued.append({"number": m, "statement": (ingest.fingerprint(m).get("statement") or {}).get("text"),
+            queued.append({"number": m, "statement": (similarity.fingerprint(m).get("statement") or {}).get("text"),
                            "closest": round(sim, 3)})
     return {"runbooks": list(rbs.values()), "queued": queued}
 
@@ -257,7 +256,7 @@ def suggest(number: str) -> dict:
         out, by = {"runbook": None, "same_as": [], "reason": "Nothing like it has been merged or queued yet."}, "code"
     else:
         task = (SUGGEST_PROMPT.read_text() + "\n\n=== THE INCIDENT ===\n\n"
-                + json.dumps({"number": number, "statement": (ingest.fingerprint(number).get("statement") or {}).get("text"),
+                + json.dumps({"number": number, "statement": (similarity.fingerprint(number).get("statement") or {}).get("text"),
                               "graph": _plain_graph(g)}, indent=1)
                 + "\n\n=== THE CANDIDATES ===\n\n" + json.dumps(c, indent=1))
         m = config.model("merge")
@@ -270,7 +269,7 @@ def suggest(number: str) -> dict:
     rec = {"incident": number, "runbook": out["runbook"], "same_as": out["same_as"], "reason": out.get("reason", ""),
            "candidates": {"runbooks": [r["id"] for r in c["runbooks"]], "queued": [q["number"] for q in c["queued"]]},
            "runbooks_at": _latest_change(), "by": by, "at": _now()}
-    lake.put(ingest.key(number, f"suggestion-{_stamp()}.json"), json.dumps(rec, indent=1) + "\n")
+    lake.put(incidents.key(number, f"suggestion-{_stamp()}.json"), json.dumps(rec, indent=1) + "\n")
     return rec
 
 
@@ -331,7 +330,7 @@ def match(number: str, rid: str | None) -> dict:
         rec = {"incident": number, "runbook": rid, "runbook_at": rb.get("updated_at"), "by": m, "at": _now(), "nodes": rows,
                "conflicts": [c for c in out.get("conflicts") or [] if c.get("incident_node") in ids],
                "not_generic": [c for c in out.get("not_generic") or [] if c.get("incident_node") in ids]}
-    lake.put(ingest.key(number, f"match-{_stamp()}.json"), json.dumps(rec, indent=1) + "\n")
+    lake.put(incidents.key(number, f"match-{_stamp()}.json"), json.dumps(rec, indent=1) + "\n")
     return rec
 
 
@@ -464,9 +463,8 @@ def merge(number: str, rid: str | None, decisions: dict[str, str | None], reason
     # the incident: its merged block, then the index, then the review
     g.pop("previous_merge", None)
     g["merged"] = {"runbook": rid, "at": now, "nodes": mapping, "on": on, "outcomes": outcomes, "resolved": resolved}
-    lake.put(ingest.key(number, "graph.json"), json.dumps(g, indent=1) + "\n")
-    rec = json.loads(lake.get(ingest.key(number)) or "{}")
-    ingest.index(rec)
+    lake.put(incidents.key(number, "graph.json"), json.dumps(g, indent=1) + "\n")
+    similarity.index(incidents.ticket(number) or {})
     s = _latest(number, "suggestion")
     rows = []
     for n in g.get("nodes") or []:
@@ -477,7 +475,7 @@ def merge(number: str, rid: str | None, decisions: dict[str, str | None], reason
               "chosen_runbook": None if plan["runbook"] is None else rid,
               "runbook_decision": "accepted" if s and s.get("runbook") == plan["runbook"] else "changed",
               "nodes": rows, "reason": reason, "merged_into": rid}
-    lake.put(ingest.key(number, f"review-{_stamp()}.json"), json.dumps(review, indent=1) + "\n")
+    lake.put(incidents.key(number, f"review-{_stamp()}.json"), json.dumps(review, indent=1) + "\n")
     return {"runbook": rid, "health": health(rb), "mirror_error": mirror_error}
 
 
@@ -491,7 +489,7 @@ def _decision(said, decisions: dict, nid: str) -> str:
 
 def reviews() -> list[dict]:
     out = []
-    for k in lake.keys(ingest.INCIDENTS):
+    for k in lake.keys(incidents.ZONE):
         if k.rsplit("/", 1)[-1].startswith("review-"):
             out.append(json.loads(lake.get(k) or "{}"))
     return out

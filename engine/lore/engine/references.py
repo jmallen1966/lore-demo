@@ -20,16 +20,14 @@ from collections import Counter
 
 from .. import config
 from ..storage import lake
-from . import gateway
-from .learn import (DECISIONS, MARK, PROMPTS, ROW, SPECIAL, _aliases, _dir, _now, _stamp, decisions, estate,
-                    estate_text, label, replay_text)
+from . import gateway, learn_common
 
-GROUPS_PROMPT = PROMPTS / "groups.md"
-PLACE_PROMPT = PROMPTS / "things.md"
-CHAT_PROMPT = PROMPTS / "thing_chat.md"
+GROUPS_PROMPT = learn_common.PROMPTS / "groups.md"
+PLACE_PROMPT = learn_common.PROMPTS / "things.md"
+CHAT_PROMPT = learn_common.PROMPTS / "thing_chat.md"
 FITS = {"Service": ("Service",), "Measure": ("Signal",), "Person": ("Contact",), "Team": ("Contact", "Rule"),
         "Role": ("Role", "Contact", "Rule"), "Rule": ("Rule",), "Action": ("Action",), "Outside": ("Contact", "Service")}
-CHOICES = ROW["properties"]["choices"]
+CHOICES = learn_common.CHOICES
 GROUPS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["groups"], "properties": {"groups": {
     "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["rows", "sure", "why"],
                                "properties": {"rows": {"type": "array", "items": {"type": "integer"}},
@@ -68,21 +66,15 @@ def rows(text: str) -> list[dict]:
 
 
 def _rows(number: str) -> list[dict]:
-    return rows(replay_text(number) or "")
+    return rows(learn_common.replay_text(number) or "")
 
 
 def _mine(number: str, stage: str) -> list[dict]:
-    return [d for d in decisions() if d.get("incident") == number and d.get("stage") == stage]
-
-
-def _write(d: dict) -> dict:
-    d = {**d, "at": _now().isoformat(timespec="seconds")}
-    lake.put(f"{DECISIONS}decision-{_stamp(fine=True)}.json", json.dumps(d, indent=1) + "\n")
-    return d
+    return [d for d in learn_common.decisions() if d.get("incident") == number and d.get("stage") == stage]
 
 
 def _newest(number: str, prefix: str) -> dict | None:
-    names = sorted(k for k in lake.keys(_dir(number)) if k.rsplit("/", 1)[-1].startswith(prefix + "-"))
+    names = sorted(k for k in lake.keys(learn_common.learn_dir(number)) if k.rsplit("/", 1)[-1].startswith(prefix + "-"))
     return json.loads(lake.get(names[-1])) if names else None
 
 
@@ -126,14 +118,14 @@ def ids_step(number: str, est: dict) -> dict:
             continue
         node = picks.get(r["key"], lk["node"]) if lk["status"] == "several" else lk["node"]
         node = node if node in est["nodes"] else None
-        out.append({**r, **lk, "node": node, "label": label(est["nodes"][node], est) if node else None,
-                    "options": [{"key": c, "label": label(est["nodes"][c], est)} for c in lk["candidates"]]})
+        out.append({**r, **lk, "node": node, "label": learn_common.label(est["nodes"][node], est) if node else None,
+                    "options": [{"key": c, "label": learn_common.label(est["nodes"][c], est)} for c in lk["candidates"]]})
     return {"rows": out, "confirmed": conf}
 
 
 def confirm_ids(number: str, picks: dict[str, str], by: str) -> dict:
     """Step 1 confirmed: each row that hit several things gets the one picked (or none); kept at once."""
-    est = estate()
+    est = learn_common.estate()
     step = ids_step(number, est)
     several = {r["key"]: r for r in step["rows"] if r["status"] == "several"}
     for k, v in picks.items():
@@ -143,7 +135,7 @@ def confirm_ids(number: str, picks: dict[str, str], by: str) -> dict:
         raise ValueError("pick a thing (or none) for every name whose ids hit several")
     nodes = {r["key"]: (picks.get(r["key"]) if r["status"] == "several" else r["node"]) for r in step["rows"]}
     nodes = {k: v for k, v in nodes.items() if v and v != "none"}
-    return _write({"incident": number, "stage": "ids", "picks": picks, "nodes": nodes, "by": by})
+    return learn_common.write_decision({"incident": number, "stage": "ids", "picks": picks, "nodes": nodes, "by": by})
 
 
 def placed_by_ids(number: str) -> dict[str, str] | None:
@@ -188,29 +180,29 @@ def make_groups(number: str) -> dict:
     nodes = placed_by_ids(number)
     if nodes is None:
         raise ValueError(f"{number}: confirm the ids first")
-    text = replay_text(number) or ""
-    est = estate()
+    text = learn_common.replay_text(number) or ""
+    est = learn_common.estate()
     rs = {r["n"]: r for r in rows(text)}
     listing = "\n".join(f"{n} | {r['type']} | {r['name']} | {r['id'] or '—'} | {r['steps']} | "
-                        + (f"{nodes[r['key']]} {label(est['nodes'][nodes[r['key']]], est)}"
+                        + (f"{nodes[r['key']]} {learn_common.label(est['nodes'][nodes[r['key']]], est)}"
                            if nodes.get(r["key"]) in est["nodes"] else "—") for n, r in rs.items())
     before = [f"{d['incident']} | " + " = ".join(k.split("|")[1] for k in g["keys"])
               for d in _latest_groupings() if d["incident"] != number for g in d["groups"] if len(g["keys"]) > 1]
-    task = (GROUPS_PROMPT.read_text() + MARK + "## The replay\n\n" + text
+    task = (GROUPS_PROMPT.read_text() + learn_common.MARK + "## The replay\n\n" + text
             + "\n\n## The rows (n | type | name | id | steps | graph thing)\n\n" + listing
             + "\n\n## Grouped by people in other incidents (incident | names that are one thing)\n\n"
             + ("\n".join(before) or "Nothing yet."))
 
-    got = gateway.ask("things", task, schema=GROUPS_SCHEMA, mark=MARK, kind="learn-groups")["groups"]
-    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": config.model("things"),
+    got = gateway.ask("things", task, schema=GROUPS_SCHEMA, mark=learn_common.MARK, kind="learn-groups")["groups"]
+    d = {"incident": number, "made_at": learn_common.now().isoformat(timespec="seconds"), "model": config.model("things"),
          "groups": _repair(got, rs, nodes)}
-    lake.put(f"{_dir(number)}groups-{_stamp()}.json", json.dumps(d, indent=1) + "\n")
+    lake.put(f"{learn_common.learn_dir(number)}groups-{learn_common.stamp()}.json", json.dumps(d, indent=1) + "\n")
     return d
 
 
 def _latest_groupings() -> list[dict]:
     newest: dict[str, dict] = {}
-    for d in decisions():
+    for d in learn_common.decisions():
         if d.get("stage") == "groups":
             newest[d["incident"]] = d
     return list(newest.values())
@@ -226,7 +218,7 @@ def grouping(number: str) -> list[dict] | None:
 
 
 def _save_grouping(number: str, groups: list[dict], what: str, by: str) -> dict:
-    return _write({"incident": number, "stage": "groups", "what": what,
+    return learn_common.write_decision({"incident": number, "stage": "groups", "what": what,
                    "groups": [g for g in groups if g["keys"]], "by": by})
 
 
@@ -243,7 +235,7 @@ def agree_group(number: str, gkey: str, by: str) -> dict:
     if groups is None:
         raise ValueError(f"{number}: no things yet")
     g = _group(groups, gkey)
-    g["agreed"] = {"by": by, "at": _now().isoformat(timespec="seconds")}
+    g["agreed"] = {"by": by, "at": learn_common.now().isoformat(timespec="seconds")}
     return _save_grouping(number, groups, f"agreed: {' = '.join(k.split('|')[1] for k in g['keys'])}", by)
 
 
@@ -264,7 +256,7 @@ def move_names(number: str, keys: list[str], to: str, by: str) -> dict:
         if set(keys) & set(g["keys"]):
             g["keys"] = [k for k in g["keys"] if k not in keys]
             g["agreed"] = None
-    when = {"by": by, "at": _now().isoformat(timespec="seconds")}
+    when = {"by": by, "at": learn_common.now().isoformat(timespec="seconds")}
     if target:
         target["keys"] += keys
         target["agreed"] = None
@@ -295,14 +287,14 @@ def places(number: str) -> dict[str, dict]:
 
 
 def _on(pick: str, est: dict) -> str:
-    if pick in SPECIAL:
+    if pick in learn_common.SPECIAL:
         return {"new": "new on the estate", "none": "not on the estate"}[pick]
     n = est["nodes"].get(pick)
-    return label(n, est) if n else pick
+    return learn_common.label(n, est) if n else pick
 
 
 def _clean(s: dict, est: dict) -> dict:
-    ch = [{"key": c["key"], "label": _on(c["key"], est)} for c in s["choices"] if c["key"] in est["nodes"] or c["key"] in SPECIAL]
+    ch = [{"key": c["key"], "label": _on(c["key"], est)} for c in s["choices"] if c["key"] in est["nodes"] or c["key"] in learn_common.SPECIAL]
     pick = s["pick"] if s["pick"] in {c["key"] for c in ch} else ""
     return {"choices": ch, "pick": pick, "sure": bool(s["sure"] and pick), "why": s["why"]}
 
@@ -323,28 +315,28 @@ def make_places(number: str) -> dict:
     groups, nodes = grouping(number), placed_by_ids(number)
     if not groups or nodes is None or any(not g.get("agreed") for g in groups):
         raise ValueError(f"{number}: confirm every thing first")
-    text = replay_text(number) or ""
-    est = estate()
+    text = learn_common.replay_text(number) or ""
+    est = learn_common.estate()
     rs = {r["key"]: r for r in rows(text)}
     lines, todo = [], {}
     for i, g in enumerate(groups, start=1):
         node = _node_of(g, nodes)
-        lines.append(_thing_line(i, g, rs) + (f" | placed by its ids: {node} {label(est['nodes'][node], est)}" if node else ""))
+        lines.append(_thing_line(i, g, rs) + (f" | placed by its ids: {node} {learn_common.label(est['nodes'][node], est)}" if node else ""))
         if not node:
             todo[i] = g
-    before = [f"{d['incident']} | {d['names']} | {d['on']}" for d in decisions()
+    before = [f"{d['incident']} | {d['names']} | {d['on']}" for d in learn_common.decisions()
               if d.get("stage") == "place" and d["incident"] != number]
-    task = (PLACE_PROMPT.read_text() + MARK + "## The replay\n\n" + text
+    task = (PLACE_PROMPT.read_text() + learn_common.MARK + "## The replay\n\n" + text
             + "\n\n## The things (g | type | names | ids | steps)\n\n" + "\n".join(lines)
-            + "\n\n## The estate (id | what it is | other names)\n\n" + estate_text(est)
+            + "\n\n## The estate (id | what it is | other names)\n\n" + learn_common.estate_text(est)
             + "\n\n## Decided by people in other incidents (incident | names | where it went)\n\n"
             + ("\n".join(before) or "Nothing yet."))
 
-    got = {s["g"]: s for s in gateway.ask("things", task, schema=PLACE_SCHEMA, mark=MARK, kind="learn-place")["things"]} if todo else {}
+    got = {s["g"]: s for s in gateway.ask("things", task, schema=PLACE_SCHEMA, mark=learn_common.MARK, kind="learn-place")["things"]} if todo else {}
     out = [{"thing": _gid(g), "suggestion": _clean(got.get(i) or {"choices": [], "pick": "", "sure": False, "why": ""}, est)}
            for i, g in todo.items()]
-    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": config.model("things"), "things": out}
-    lake.put(f"{_dir(number)}place-{_stamp()}.json", json.dumps(d, indent=1) + "\n")
+    d = {"incident": number, "made_at": learn_common.now().isoformat(timespec="seconds"), "model": config.model("things"), "things": out}
+    lake.put(f"{learn_common.learn_dir(number)}place-{learn_common.stamp()}.json", json.dumps(d, indent=1) + "\n")
     return d
 
 
@@ -357,18 +349,18 @@ def decide_place(number: str, gkey: str, how: str, pick: str, by: str) -> dict:
     if not groups or nodes is None:
         raise ValueError(f"{number}: confirm the ids and the things first")
     g = _group(groups, gkey)
-    est = estate()
-    if pick not in est["nodes"] and pick not in SPECIAL:
+    est = learn_common.estate()
+    if pick not in est["nodes"] and pick not in learn_common.SPECIAL:
         raise ValueError("choose a thing on the estate, new or none")
     rs = {r["key"]: r for r in _rows(number)}
     sug = next((s["suggestion"] for s in (_newest(number, "place") or {}).get("things", []) if s["thing"] == _gid(g)), None)
-    d = _write({"incident": number, "stage": "place", "thing": _gid(g), "type": _thing_type(g),
+    d = learn_common.write_decision({"incident": number, "stage": "place", "thing": _gid(g), "type": _thing_type(g),
                 "names": "; ".join(rs[k]["name"] for k in g["keys"] if k in rs), "decision": how, "pick": pick,
                 "on": _on(pick, est), "suggested": (sug or {}).get("pick"), "by": by})
     added = []
     if pick in est["nodes"]:
         n = est["nodes"][pick]
-        known = {x.casefold() for x in [n.get("name") or ""] + _aliases(n) + list(n.get("names") or [])}
+        known = {x.casefold() for x in [n.get("name") or ""] + learn_common.aliases(n) + list(n.get("names") or [])}
         from . import estate_build
         for k in g["keys"]:
             name = rs[k]["name"] if k in rs else k.split("|")[1]
@@ -399,14 +391,14 @@ def resolve(number: str, est: dict) -> dict[str, str]:
 def settled_text(number: str, est: dict) -> list[str]:
     """For the steps walk: each name the replay uses and where it is settled to be."""
     res = resolve(number, est)
-    return [f"{r['type']} \"{r['name']}\" | " + (f"{res[r['key']]} {label(est['nodes'][res[r['key']]], est)}"
+    return [f"{r['type']} \"{r['name']}\" | " + (f"{res[r['key']]} {learn_common.label(est['nodes'][res[r['key']]], est)}"
                                                 if res[r["key"]] in est["nodes"] else _on(res[r["key"]], est))
             for r in _rows(number) if r["key"] in res]
 
 
-def view(number: str, est: dict | None = None) -> dict:
+def things_view(number: str, est: dict | None = None) -> dict:
     """The three steps as they stand, and which one is open."""
-    est = est or estate()
+    est = est or learn_common.estate()
     rs = {r["key"]: r for r in _rows(number)}
     s1 = ids_step(number, est)
     nodes = placed_by_ids(number)
@@ -419,7 +411,7 @@ def view(number: str, est: dict | None = None) -> dict:
         p = pl.get(_gid(g))
         things.append({"gkey": g["keys"][0], "type": _thing_type(g), "names": [rs.get(k) or {"key": k, "name": k.split("|")[1], "type": k.split("|")[0], "id": ""} for k in g["keys"]],
                        "joined": g.get("joined", []), "sure": g.get("sure"), "why": g.get("why"), "agreed": g.get("agreed"),
-                       "by_ids": {"node": node, "label": label(est["nodes"][node], est)} if node else None,
+                       "by_ids": {"node": node, "label": learn_common.label(est["nodes"][node], est)} if node else None,
                        "suggestion": sug.get(_gid(g)) if not node else None, "place": p})
     done2 = groups is not None and all(t["agreed"] for t in things)
     left3 = [t for t in things if not t["by_ids"] and not t["place"]]
@@ -430,20 +422,20 @@ def view(number: str, est: dict | None = None) -> dict:
             "to_confirm": sum(1 for t in things if not t["agreed"]), "to_place": len(left3)}
 
 
-def chat(number: str, gkey: str, suggestion: dict | None, messages: list[dict]) -> dict:
+def thing_chat(number: str, gkey: str, suggestion: dict | None, messages: list[dict]) -> dict:
     """The expert and the AI about one thing: the AI's reply, and where it goes again when that changes."""
-    text = replay_text(number) or ""
-    est = estate()
+    text = learn_common.replay_text(number) or ""
+    est = learn_common.estate()
     groups = grouping(number) or []
     g = _group(groups, gkey)
     rs = {r["key"]: r for r in rows(text)}
     lines = [_thing_line(i, x, rs) for i, x in enumerate(groups, start=1)]
     talk = "\n".join(f"{m['role']}: {m['text']}" for m in messages)
-    task = (CHAT_PROMPT.read_text() + MARK + "## The replay\n\n" + text
+    task = (CHAT_PROMPT.read_text() + learn_common.MARK + "## The replay\n\n" + text
             + "\n\n## The things (g | type | names | ids | steps)\n\n" + "\n".join(lines)
-            + "\n\n## The estate (id | what it is | other names)\n\n" + estate_text(est)
+            + "\n\n## The estate (id | what it is | other names)\n\n" + learn_common.estate_text(est)
             + f"\n\n## The thing you are on: {groups.index(g) + 1}\n\nThe suggestion now:\n{json.dumps(suggestion, indent=1)}"
             + f"\n\n## The conversation about it\n\n{talk}")
 
-    out = gateway.ask("things", task, schema=CHAT_SCHEMA, mark=MARK, kind="learn-thing-chat")
+    out = gateway.ask("things", task, schema=CHAT_SCHEMA, mark=learn_common.MARK, kind="learn-thing-chat")
     return {"reply": out["reply"], "suggestion": _clean(out, est) if out["changes"] else None}

@@ -52,8 +52,9 @@ export default function LearnScreen() {
 }
 
 function Doc({ number, onBack }: { number: string; onBack: () => void }) {
-  const v = useData<View>(`/api/learn/${number}`, [number]);
   const [tab, setTab] = useState<"things" | "steps">("things");
+  // while the AI works the open tab's step, look again every few seconds
+  const v = useData<View>(`/api/learn/${number}`, [number], (x) => (tab === "things" ? x?.refs_job : x?.job)?.state === "walking" && 3000);
   if (!v.data) return v.error ? <ErrorNote error={v.error} /> : <p className="muted">Loading…</p>;
   const rf = v.data.refs;
   const done = v.data.steps.filter((s) => s.decision).length;
@@ -83,11 +84,6 @@ function RefsDoc({ number, rf, job, reload }: { number: string; rf: Refs; job: J
   useEffect(() => {                       // the AI works a step as soon as it opens
     if (needsAi && !working && !job?.error) post(`/api/learn/${number}/refs/walk`).then(reload).catch(setErr);
   }, [rf.stage, needsAi]);
-  useEffect(() => {
-    if (!working) return;
-    const t = setInterval(reload, 3000);
-    return () => clearInterval(t);
-  }, [working]);
   const act = async (path: string, body: object) => {
     setErr(null);
     try { await post(`/api/learn/${number}/refs/${path}`, body); reload(); } catch (e) { setErr(e); }
@@ -138,6 +134,28 @@ function IdsStep({ rf, onConfirm }: { rf: Refs; onConfirm: (picks: Record<string
 }
 
 const names = (t: ThingV) => t.names.map((n) => n.name).join(" · ");
+const nextOf = (todo: ThingV[], t: ThingV) => todo[(todo.indexOf(t) + 1) % todo.length]?.gkey || null;
+
+/** A step's things: the ones to do, each a row, then the ones done behind a toggle, with a chat about the current one. */
+function Things({ intro, todo, done, cur, row, doneLabel, summary, chatFor, ask }: { intro: string; todo: ThingV[]; done: ThingV[];
+  cur: string | null; row: (t: ThingV, here: boolean) => React.ReactNode; doneLabel: string; summary: (t: ThingV) => string;
+  chatFor: ThingV | null; ask: (t: ThingV, m: Msg[]) => Promise<string> }) {
+  const [open, setOpen] = useState(false);
+  const [talk, setTalk] = useState<Record<string, Msg[]>>({});
+  return (
+    <div className="ld-cols">
+      <div className="ld-doc">
+        <p className="muted">{intro}</p>
+        {todo.map((t) => row(t, t.gkey === cur))}
+        <p><button className="btn small" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} {doneLabel} ({done.length})</button>
+          {!open && <span className="muted"> {done.slice(0, 6).map(summary).join(" · ")}{done.length > 6 ? " …" : ""}</span>}</p>
+        {open && done.map((t) => row(t, false))}
+      </div>
+      {chatFor && <Chat key={chatFor.gkey} about={`${chatFor.type} "${chatFor.names[0].name}"`} msgs={talk[chatFor.gkey] || []}
+        onMsgs={(m) => setTalk({ ...talk, [chatFor.gkey]: m })} ask={(m) => ask(chatFor, m)} />}
+    </div>
+  );
+}
 
 function GroupsStep({ number, rf, act }: { number: string; rf: Refs; act: (p: string, b: object) => void }) {
   const todo = rf.things.filter((t) => !t.agreed);
@@ -145,8 +163,6 @@ function GroupsStep({ number, rf, act }: { number: string; rf: Refs; act: (p: st
   const [cur, setCur] = useState<string | null>(todo[0]?.gkey || null);
   const [moving, setMoving] = useState<string[]>([]);
   const [to, setTo] = useState("new");
-  const [open, setOpen] = useState(false);
-  const [talk, setTalk] = useState<Record<string, Msg[]>>({});
   useEffect(() => { if (!todo.some((t) => t.gkey === cur)) setCur(todo[0]?.gkey || null); setMoving([]); }, [rf.to_confirm, rf.count]);
   const curT = rf.things.find((t) => t.gkey === cur);
   const row = (t: ThingV, here: boolean) => (
@@ -172,23 +188,14 @@ function GroupsStep({ number, rf, act }: { number: string; rf: Refs; act: (p: st
           <div className="ld-btns">
             <button className="btn primary small" onClick={(e) => { e.stopPropagation(); act("agree", { gkey: t.gkey }); }}>Agree</button>
             <span className="muted"> or tick names to move them </span>
-            <button className="btn small" onClick={(e) => { e.stopPropagation(); const i = todo.indexOf(t); setCur(todo[(i + 1) % todo.length]?.gkey || null); }}>Move on</button>
+            <button className="btn small" onClick={(e) => { e.stopPropagation(); setCur(nextOf(todo, t)); }}>Move on</button>
           </div>))}
       </div>
     </div>);
   return (
-    <div className="ld-cols">
-      <div className="ld-doc">
-        <p className="muted">The {rf.names} names as {rf.count} things. Confirm each, or move a name to another thing or off on its own.</p>
-        {todo.map((t) => row(t, t.gkey === cur))}
-        <p><button className="btn small" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Confirmed ({done.length})</button>
-          {!open && <span className="muted"> {done.slice(0, 6).map(names).join(" · ")}{done.length > 6 ? " …" : ""}</span>}</p>
-        {open && done.map((t) => row(t, false))}
-      </div>
-      {curT && <Chat key={curT.gkey} about={`${curT.type} "${curT.names[0].name}"`} msgs={talk[curT.gkey] || []}
-        onMsgs={(m) => setTalk({ ...talk, [curT.gkey]: m })}
-        ask={async (m) => (await post<{ reply: string }>(`/api/learn/${number}/refs/chat`, { gkey: curT.gkey, suggestion: null, messages: m })).reply} />}
-    </div>
+    <Things intro={`The ${rf.names} names as ${rf.count} things. Confirm each, or move a name to another thing or off on its own.`}
+      todo={todo} done={done} cur={cur} row={row} doneLabel="Confirmed" summary={names} chatFor={curT || null}
+      ask={async (t, m) => (await post<{ reply: string }>(`/api/learn/${number}/refs/chat`, { gkey: t.gkey, suggestion: null, messages: m })).reply} />
   );
 }
 
@@ -198,8 +205,6 @@ function PlaceStep({ number, rf, act }: { number: string; rf: Refs; act: (p: str
   const [cur, setCur] = useState<string | null>(todo[0]?.gkey || null);
   const [over, setOver] = useState<Record<string, TSug>>({});
   const [editing, setEditing] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const [talk, setTalk] = useState<Record<string, Msg[]>>({});
   useEffect(() => { if (!todo.some((t) => t.gkey === cur)) setCur(todo[0]?.gkey || null); setEditing(null); }, [rf.to_place]);
   const sugOf = (t: ThingV) => over[t.gkey] || t.suggestion;
   const place = (t: ThingV, how: string, pick: string) => {
@@ -224,29 +229,21 @@ function PlaceStep({ number, rf, act }: { number: string; rf: Refs; act: (p: str
             : !t.place && <div className="ld-btns">
                 <button className="btn primary small" disabled={!s?.pick} onClick={(e) => { e.stopPropagation(); place(t, over[t.gkey] ? "change" : "agree", s!.pick); }}>Agree</button>
                 <button className="btn small" onClick={(e) => { e.stopPropagation(); setEditing(t.gkey); }}>Change</button>
-                <button className="btn small" onClick={(e) => { e.stopPropagation(); const i = todo.indexOf(t); setCur(todo[(i + 1) % todo.length]?.gkey || null); }}>Move on</button>
+                <button className="btn small" onClick={(e) => { e.stopPropagation(); setCur(nextOf(todo, t)); }}>Move on</button>
               </div>)}
         </div>
       </div>);
   };
   return (
-    <div className="ld-cols">
-      <div className="ld-doc">
-        <p className="muted">{todo.length ? "Where each thing its ids didn't place goes on the graph." : "Every thing is placed. Now the steps."}</p>
-        {todo.map((t) => row(t, t.gkey === cur))}
-        <p><button className="btn small" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Placed ({done.length})</button>
-          {!open && <span className="muted"> {done.slice(0, 6).map((t) => t.names[0].name).join(" · ")}{done.length > 6 ? " …" : ""}</span>}</p>
-        {open && done.map((t) => row(t, false))}
-      </div>
-      {curT && !curT.by_ids && <Chat key={curT.gkey} about={`${curT.type} "${curT.names[0].name}"`} msgs={talk[curT.gkey] || []}
-        onMsgs={(m) => setTalk({ ...talk, [curT.gkey]: m })}
-        ask={async (m) => {
-          const r = await post<{ reply: string; suggestion: TSug | null }>(`/api/learn/${number}/refs/chat`,
-            { gkey: curT.gkey, suggestion: sugOf(curT), messages: m });
-          if (r.suggestion) setOver({ ...over, [curT.gkey]: r.suggestion });
-          return r.reply;
-        }} />}
-    </div>
+    <Things intro={todo.length ? "Where each thing its ids didn't place goes on the graph." : "Every thing is placed. Now the steps."}
+      todo={todo} done={done} cur={cur} row={row} doneLabel="Placed" summary={(t) => t.names[0].name}
+      chatFor={curT && !curT.by_ids ? curT : null}
+      ask={async (t, m) => {
+        const r = await post<{ reply: string; suggestion: TSug | null }>(`/api/learn/${number}/refs/chat`,
+          { gkey: t.gkey, suggestion: sugOf(t), messages: m });
+        if (r.suggestion) setOver({ ...over, [t.gkey]: r.suggestion });
+        return r.reply;
+      }} />
   );
 }
 
@@ -274,11 +271,6 @@ function StepsDoc({ number, v }: { number: string; v: ReturnType<typeof useData<
   const [talk, setTalk] = useState<Record<string, Msg[]>>({});
   const [err, setErr] = useState<unknown>(null);
   const walking = v.data?.job?.state === "walking";
-  useEffect(() => {
-    if (!walking) return;
-    const t = setInterval(v.reload, 3000);
-    return () => clearInterval(t);
-  }, [walking]);
   const steps = v.data?.steps || [];
   useEffect(() => {
     if (cur === null && steps.length) setCur((steps.find((s) => !s.decision) || steps[0]).step);

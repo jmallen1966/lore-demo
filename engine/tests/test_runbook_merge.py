@@ -7,10 +7,9 @@ import pytest
 pytestmark = pytest.mark.skip(reason="the merge engine goes: the pull no longer makes incident graphs (process note, 2026-12-04)")
 
 from lore import config
-from lore.collection import ingest, itsi, pagerduty, servicenow, slack
-from lore.engine import gateway, runbook_merge
-from lore.storage import embed, graph, lake, runbook_graph, set_store
-from lore.storage.local import LocalStore
+from lore.collection import itsi, pagerduty, servicenow, slack
+from lore.engine import gateway, incident_graph, runbook_merge
+from lore.storage import embed, graph, lake, runbook_graph
 from tests.test_ingest import _stub
 
 
@@ -20,7 +19,6 @@ def lore(tmp_path, monkeypatch):
     monkeypatch.setenv("LORE_GRAPH_FAKE", "1")
     graph.set_graph(None)
     runbook_graph.set_store(None)
-    set_store(LocalStore(config.RECORDS_DIR))
     for src in (servicenow, itsi, pagerduty, slack):
         src.seed()
     _stub(monkeypatch)
@@ -34,12 +32,11 @@ def lore(tmp_path, monkeypatch):
     said["match_reply"] = lambda task: {"nodes": [], "conflicts": [], "not_generic": []}
     monkeypatch.setattr(gateway, "ask", ask)
     yield said
-    set_store(None)
 
 
 def _pull(numbers):
     """Pull, then work out each incident's runbook (ingest no longer does)."""
-    ingest.pull("servicenow", "2026-06-01", numbers)
+    incident_graph.pull("servicenow", "2026-06-01", numbers)
     for n in numbers:
         runbook_merge.prepare(n)
 

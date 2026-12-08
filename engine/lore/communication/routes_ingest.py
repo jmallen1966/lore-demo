@@ -8,7 +8,9 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from ..collection import ingest
-from ..engine import gateway
+from ..engine import incident_graph
+from ..storage import incidents
+from . import jobs
 from .app import app, require_passcode
 
 _job: dict = {"running": False, "stage": None, "done": 0, "total": 0, "result": None, "error": None}
@@ -24,10 +26,7 @@ def ingest_get() -> dict:
 
 @app.get("/api/ingest/find")
 def ingest_find(opened_from: str, source: str = "servicenow") -> dict:
-    try:
-        return {"source": source, "from": opened_from, "tickets": ingest.find(source, opened_from)}
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    return {"source": source, "from": opened_from, "tickets": ingest.find(source, opened_from)}
 
 
 class Pull(BaseModel):
@@ -36,14 +35,9 @@ class Pull(BaseModel):
     numbers: list[str] | None = None
 
 
-@app.post("/api/ingest/pull", dependencies=[Depends(require_passcode)])
+@app.post("/api/ingest/pull", dependencies=[Depends(require_passcode), Depends(jobs.require_capacity)])
 def ingest_pull(body: Pull) -> dict:
-    if gateway.cap_status()["reached"]:
-        raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
-    try:
-        ingest.find(body.source, body.opened_from)   # validates the source and date before starting
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    ingest.find(body.source, body.opened_from)   # validates the source and date before starting
     with _lock:
         if _job["running"]:
             return {"started": False, "running": True}
@@ -52,14 +46,10 @@ def ingest_pull(body: Pull) -> dict:
     def progress(done: int, total: int, stage: str = "pulling") -> None:
         _job.update(done=done, total=total, stage=stage)
 
-    def work():
-        try:
-            _job["result"] = ingest.pull(body.source, body.opened_from, body.numbers, progress)
-        except Exception as e:  # shown on screen
-            _job["error"] = f"{type(e).__name__}: {e}"
-        _job["running"] = False
+    def work() -> None:
+        _job["result"] = incident_graph.pull(body.source, body.opened_from, body.numbers, progress)
 
-    threading.Thread(target=work, daemon=True).start()
+    jobs.start(work, lambda error: _job.update(running=False, error=error))
     return {"started": True}
 
 
@@ -74,7 +64,7 @@ def ingest_batch_clear() -> dict:
 
 @app.get("/api/ingest/incidents")
 def ingest_incidents() -> dict:
-    return {"incidents": ingest.ingested()}
+    return {"incidents": incidents.ingested()}
 
 
 class Remove(BaseModel):
@@ -85,7 +75,4 @@ class Remove(BaseModel):
 def ingest_remove(body: Remove) -> dict:
     if _job["running"]:
         raise HTTPException(409, "A pull is running; wait for it to finish.")
-    try:
-        return ingest.remove(body.numbers)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    return ingest.remove(body.numbers)

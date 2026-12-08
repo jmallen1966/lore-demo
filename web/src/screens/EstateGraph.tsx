@@ -4,8 +4,7 @@ import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edg
 import "@xyflow/react/dist/style.css";
 import dagre from "@dagrejs/dagre";
 import { post } from "../api";
-import { ErrorNote, useData } from "../components";
-import { when } from "./Estate";
+import { day, ErrorNote, lookOf, SOURCE, typeLabel, useData, when } from "../components";
 
 // The Estate graph tab (#/estate-graph, #/estate-graph?focus=<id>): the estate as FalkorDB holds it, in the style of
 // enterprise intelligence's canvas. The overview shows the services, platforms and hosts top to bottom; clicking a
@@ -19,27 +18,12 @@ type Build = { build: string; things: number; links: number; matched: number };
 type Data = { nodes: GNode[]; edges: GEdge[]; build: Build | null; running: boolean };
 type Basis = { source: string; trusted: boolean; why?: string };
 
-// how each type, and each kind of a type with kinds, reads and is coloured
-const LOOK: Record<string, [string, string]> = {
-  LineOfBusiness: ["Line of business", "#f59e0b"],
-  "Service:business": ["Business service", "#A100FF"], "Service:technical": ["Technical service", "#3b82f6"],
-  "Service:platform": ["Platform", "#0d9488"], "Service:infrastructure": ["Infrastructure", "#059669"],
-  "Service:api": ["API", "#65a30d"], Service: ["Service", "#3b82f6"],
-  "Contact:team": ["Team", "#6366f1"], "Contact:person": ["Person", "#ec4899"], "Contact:rota": ["On-call rota", "#c2410c"],
-  Contact: ["Contact", "#6366f1"], Role: ["Role", "#7c3aed"],
-  "Rule:notify": ["Notify rule", "#ea580c"], "Rule:limit": ["Limit rule", "#b91c1c"], Rule: ["Rule", "#ea580c"],
-  Agreement: ["Agreement", "#d97706"], Signal: ["Signal", "#0891b2"], Action: ["Action", "#16a34a"],
-};
-const lookOf = (type: string, kind?: unknown) => LOOK[`${type}:${kind}`] || LOOK[type] || [type, "#94a3b8"];
-/** What a thing is, as a card says it: "Service · platform", "Contact · person", "Agreement · sla". */
-export const typeLabel = (type: string, kind?: unknown) => (kind ? `${type} · ${kind}` : lookOf(type)[0]);
+// each type's label and colour (lookOf, typeLabel) live in components.tsx, with the Estate tab
 const colourOf = (n?: { type: string; kind?: unknown }) => (n ? lookOf(n.type, n.kind)[1] : "#94a3b8");
 const EDGE: Record<string, [string, number, string]> = { BELONGS_TO: ["#A100FF", 0.9, ""], DEPENDS_ON: ["#3b82f6", 0.8, "4 3"],
   OWNED_BY: ["#6366f1", 0.7, "1 3"], GOVERNED_BY: ["#f59e0b", 0.7, "5 2 1 2"], HAS: ["#0891b2", 0.7, "2 3"],
   NOTIFIES_VIA: ["#ea580c", 0.8, "6 2"], NOTIFIES: ["#ea580c", 0.7, "2 2"], MEASURED_BY: ["#d97706", 0.8, "3 2"] };
 const TREE = new Set(["LineOfBusiness", "Service"]);
-export const SOURCE: Record<string, string> = { servicenow_cmdb: "CMDB", itsi: "ITSI", workday: "Workday", pagerduty: "PagerDuty",
-  ai: "AI" };
 const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by", HAS: "signals",
   NOTIFIES_VIA: "notifies via", NOTIFIES: "notifies", GOVERNED_BY: "governed by", ON_ROTA: "on rota", EXPOSES: "exposes",
   HEADED_BY: "headed by", MEASURED_BY: "measured by", FILLED_BY: "filled by", LIMITS: "limits", APPROVED_BY: "approved by",
@@ -78,8 +62,6 @@ const text = (v: unknown): string => {
 };
 
 type Verified = { by: string; when: string; changed: string[] };
-const DAY = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const day = (stamp: string) => { const m = stamp.match(/(\d{4})(\d{2})(\d{2})T/); return m ? `${+m[3]} ${DAY[+m[2] - 1]}` : stamp; };
 /** Whether a person verified a thing: yes, yes but a source has changed it since, or never. */
 const verifyState = (n: GNode) => { const v = parse<Verified | null>(n.verified, null); return !v ? "never" : v.changed.length ? "changed" : "yes"; };
 const verifyTitle = (n: GNode) => {
@@ -204,7 +186,7 @@ function focusFromHash(): string | null {
 }
 
 export default function EstateGraphScreen() {
-  const d = useData<Data>("/api/estate/graph");
+  const d = useData<Data>("/api/estate/graph", [], (x) => !!x?.running && 2000);   // while a build runs (after a decision too), look again every few seconds
   const [focus, setFocus] = useState<string | null>(focusFromHash());
   const [picked, setPicked] = useState<string | null>(focusFromHash());
   const [history, setHistory] = useState<[string | null, string | null][]>([]);
@@ -216,11 +198,7 @@ export default function EstateGraphScreen() {
   const drawn = useMemo(() => (data && data.nodes.length ? layout(data, byId, focus, picked) : null), [data, byId, focus, picked]);
   useEffect(() => { if (flow && drawn) setTimeout(() => flow.fitView({ padding: 0.15, duration: 400, maxZoom: 1.6 }), 0); },
     [flow, focus, !!drawn]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {                       // while a build runs (after a decision too), look again every few seconds
-    if (!data?.running) { setSaving(false); return; }
-    const t = setInterval(d.reload, 2000);
-    return () => clearInterval(t);
-  }, [data?.running]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!data?.running) setSaving(false); }, [data?.running]);   // a decision is saved once the build it started ends
 
   const go = (id: string | null) => {
     setHistory((h) => [...h, [focus, picked]]);

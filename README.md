@@ -141,12 +141,13 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 
 ```
 engine/lore/            laid out like the Architecture diagram's layers:
-  collection/           ingest (pull, piece together, store as recorded) and the faux tool sources
-  storage/              the lake (local and S3 stores), the index database, the graph and vector index, the embedder
-  engine/               the AI: framework (LangGraph runs), gateway (the one door to the models), model_route (a
-                        setting), incident_types (groups), summarize (summaries, briefs), virtual_runbook (gates,
-                        procedure, audit)
-  communication/        the FastAPI app and its routes
+  collection/           ingest (pull and link, stored as recorded), the faux tool sources, the estate's adapters
+  storage/              the lake (local folder or S3) and the incident folders in it, the index database, the three
+                        FalkorDB graphs on one connection, the embedder
+  engine/               the AI: gateway (the one door to the models), model_route (a setting), incident_graph (the
+                        replay), similarity (the statement), estate_build, adapter_builder, onboarding, learn and
+                        references (the Learn tab, with what they share in learn_common), runbook_merge
+  communication/        the FastAPI app, its routes, and jobs (work that runs on)
   observability/        telemetry: OpenTelemetry traces, metrics and logs from every layer
   prompts/              the prompts, as Markdown
   cli.py                the `lore` command

@@ -11,10 +11,7 @@ MAX_BYTES = 2_000_000
 
 @app.get("/api/lake/list")
 def lake_list(prefix: str = "") -> dict:
-    try:
-        return {**lake.list_dir(prefix), "where": lake.where(), "info": lake.info()}
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    return {**lake.list_dir(prefix), "where": lake.where(), "info": lake.info()}
 
 
 @app.get("/api/lake/object")

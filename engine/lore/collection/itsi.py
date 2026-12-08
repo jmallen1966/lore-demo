@@ -12,10 +12,8 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 
-
 from .. import config
-from ..storage import lake
-from . import estate, servicenow
+from . import estate, servicenow, source
 
 PREFIX = "sources/itsi/episodes/"
 FAUX = config.FAUX_DIR
@@ -49,8 +47,7 @@ def _ids(k: dict, entity: str) -> dict:
 # ------------------------------------------------------------------ the faux API
 
 def get_episode(episode_id: str) -> dict | None:
-    body = lake.get(f"{PREFIX}{episode_id}.json")
-    return json.loads(body) if body else None
+    return source.read(PREFIX, episode_id)
 
 
 # ------------------------------------------------------------------ making the faux environment
@@ -132,9 +129,5 @@ def episode(incident_id: str) -> dict:
 
 def seed() -> dict:
     """Write every demo incident's ITSI episode into the faux ITSI in the lake."""
-    done = []
-    for d in sorted(p for p in (config.RECORDS_DIR / "incidents").iterdir() if (FAUX / f"{p.name}.itsi.json").exists()):
-        ep = episode(d.name)
-        where = lake.put(f"{PREFIX}{ep['episode_id']}.json", json.dumps(ep, indent=1) + "\n", data_date=ep["first_event_time"])
-        done.append(d.name)
-    return {"episodes": len(done), "at": where.rsplit("/", 1)[0] if done else None}
+    return source.seed(PREFIX, "episodes", source.incidents(".itsi.json"), episode,
+                       lambda ep: ep["episode_id"], lambda ep: ep["first_event_time"])

@@ -3,16 +3,56 @@
 from __future__ import annotations
 
 import json
+import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import config
 from ..observability import telemetry
-from . import get_store
 
 
-def _s3():
-    st = get_store()
-    return st if st.name == "s3" else None
+class _Bucket:
+    """The lake's bucket when LORE_STORE=s3: the client, the bucket and the key prefix, made once per process."""
+    def __init__(self):
+        import boto3
+        from botocore.config import Config
+        c = config.s3()
+        missing = [n for n, k in (("LORE_S3_ENDPOINT", "endpoint"), ("LORE_S3_ACCESS_KEY", "access_key"),
+                                  ("LORE_S3_SECRET_KEY", "secret_key")) if not c[k]]
+        if missing:
+            raise RuntimeError(f"LORE_STORE=s3 needs {', '.join(missing)}")
+        self.bucket = c["bucket"]
+        self.prefix = (c["prefix"].strip("/") + "/") if c["prefix"].strip("/") else ""
+        self.s3 = boto3.client("s3", endpoint_url=c["endpoint"], region_name=c["region"], aws_access_key_id=c["access_key"],
+                               aws_secret_access_key=c["secret_key"],
+                               config=Config(s3={"addressing_style": "path"}, retries={"max_attempts": 5}))
+
+    def ensure_bucket(self) -> None:
+        names = {b["Name"] for b in self.s3.list_buckets()["Buckets"]}
+        if self.bucket not in names:
+            self.s3.create_bucket(Bucket=self.bucket)
+
+
+_bucket: _Bucket | None = None
+_lock = threading.Lock()
+
+
+def _s3() -> _Bucket | None:
+    """The bucket, or None when the lake is the local folder."""
+    global _bucket
+    if config.store_kind() not in ("s3", "lake"):
+        return None
+    with _lock:
+        if _bucket is None:
+            _bucket = _Bucket()
+        return _bucket
+
+
+def ping() -> None:
+    """Raises when the lake's bucket cannot be reached."""
+    st = _s3()
+    if st:
+        st.s3.head_bucket(Bucket=st.bucket)
 
 
 def _local(key: str) -> Path:
@@ -129,7 +169,6 @@ def list_dir(prefix: str = "") -> dict:
                 break
             token = r["NextContinuationToken"]
     else:
-        from datetime import datetime, timezone
         base = config.lake_dir() / prefix
         if base.is_dir():
             for p in sorted(base.iterdir()):
@@ -158,3 +197,12 @@ def delete(key: str) -> None:
     for q in (p, p.with_name(p.name + META)):
         if q.exists():
             q.unlink()
+
+
+def upload(folder: Path) -> dict:
+    """Copy every file under `folder` into the lake, keyed by its path under it, and check each reads back the same."""
+    files = sorted(p for p in folder.rglob("*") if p.is_file())
+    for p in files:
+        put(str(p.relative_to(folder)), p.read_text())
+    bad = [str(p.relative_to(folder)) for p in files if get(str(p.relative_to(folder))) != p.read_text()]
+    return {"lake": where(), "files": len(files), "mismatched": bad}

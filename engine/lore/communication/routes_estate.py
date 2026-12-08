@@ -6,13 +6,14 @@ import json
 import threading
 
 import yaml
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from ..collection import adapters, estate as feeds
-from ..engine import adapter_builder, estate_build, gateway
+from ..engine import adapter_builder, estate_build
 from ..storage import lake
-from .app import app, require_passcode
+from . import jobs
+from .app import app, require_passcode, signed_in
 
 
 def _report(source: str, stamp: str) -> dict | None:
@@ -73,26 +74,26 @@ def start_build() -> bool:
 def _pull(source: str) -> None:
     """Pull the source's feed into the lake, then load it through its adapter (the AI writes a new version only when
     the load calls for it)."""
-    try:
-        feeds.seed(only=[adapters.FEEDS[source]])
-        _pulls[source]["state"] = "loading"
-        report = adapter_builder.load(source)
-        _pulls[source]["state"] = "done"
-        if report["ok"]:          # a clean load goes on into the estate
-            start_build()
-    except Exception as e:  # noqa: BLE001
-        _pulls[source].update(state="failed", error=f"{type(e).__name__}: {e}")
+    feeds.seed(only=[adapters.FEEDS[source]])
+    _pulls[source]["state"] = "loading"
+    report = adapter_builder.load(source)
+    _pulls[source]["state"] = "done"
+    if report["ok"]:          # a clean load goes on into the estate
+        start_build()
+
+
+def _pulled(source: str, error: str | None) -> None:
+    if error:
+        _pulls[source].update(state="failed", error=error)
 
 
 class Pull(BaseModel):
     sources: list[str] | None = None
 
 
-@app.post("/api/estate/pull", dependencies=[Depends(require_passcode)])
+@app.post("/api/estate/pull", dependencies=[Depends(require_passcode), Depends(jobs.require_capacity)])
 def estate_pull(body: Pull) -> dict:
     """Pull and load the sources named (default: all), each in the background; one at a time per source."""
-    if gateway.cap_status()["reached"]:
-        raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
     names = body.sources or list(adapters.SOURCES)
     bad = [s for s in names if s not in adapters.SOURCES]
     if bad:
@@ -103,7 +104,7 @@ def estate_pull(body: Pull) -> dict:
             if _pulls.get(s, {}).get("state") in ("pulling", "loading"):
                 continue
             _pulls[s] = {"state": "pulling", "error": None}
-            threading.Thread(target=_pull, args=(s,), daemon=True).start()
+            jobs.start(lambda s=s: _pull(s), lambda error, s=s: _pulled(s, error))
             started.append(s)
     return {"started": started}
 
@@ -140,10 +141,8 @@ def estate() -> dict:
                       "last": (last or {}).get("summary")}}
 
 
-@app.post("/api/estate/build", dependencies=[Depends(require_passcode)])
+@app.post("/api/estate/build", dependencies=[Depends(require_passcode), Depends(jobs.require_capacity)])
 def estate_build_now() -> dict:
-    if gateway.cap_status()["reached"]:
-        raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
     return {"started": start_build()}
 
 
@@ -162,22 +161,11 @@ class EstateDecision(BaseModel):
     about: str | None = None
 
 
-def signed_in(x_lore_user: str | None = Header(default=None)) -> str:
-    """Who is signed in: the name the sign-in screen sends with every request (a named sign-in, for now)."""
-    name = (x_lore_user or "").strip()
-    if not name:
-        raise HTTPException(401, "Sign in first: your name goes with every decision.")
-    return name
-
-
 @app.post("/api/estate/decide", dependencies=[Depends(require_passcode)])
 def estate_decide_match(body: EstateDecision, by: str = Depends(signed_in)) -> dict:
     """A person settles an unsure match (same | different) or a disagreement (a choice), adds an alias to a thing, or
     verifies a card (or takes it back); the estate is rebuilt, with no new model calls for what hasn't changed."""
-    try:
-        when_ = estate_build.decide(body.kind, body.key, body.value, body.about, by)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    when_ = estate_build.decide(body.kind, body.key, body.value, body.about, by)
     start_build()
     return {"when": when_}
 
@@ -218,10 +206,7 @@ class Decision(BaseModel):
 def estate_decide(source: str, name: str, body: Decision, by: str = Depends(signed_in)) -> dict:
     if source not in adapters.SOURCES:
         raise HTTPException(404, f"no source {source}")
-    try:
-        return {"when": adapters.decide(source, name, body.decision, by)}
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    return {"when": adapters.decide(source, name, body.decision, by)}
 
 
 @app.get("/api/estate/trust")
@@ -238,9 +223,6 @@ class Trust(BaseModel):
 def estate_trust_save(body: Trust) -> dict:
     """Save a new trust table (kept as its own file, named by time) and rebuild the estate with it; no model calls
     unless the sources changed."""
-    try:
-        when_ = estate_build.save_trust(body.table)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    when_ = estate_build.save_trust(body.table)
     start_build()
     return {"when": when_}

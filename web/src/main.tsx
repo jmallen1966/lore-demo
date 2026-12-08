@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { useStatus } from "./components";
@@ -43,6 +43,29 @@ const MENU: [string, string][] = [
   ["runbook-graph", "Runbook graph"],
 ];
 
+// each screen by its id in the hash (#/<id>); anything else is the overview
+const SCREENS: Record<string, (route: Route) => ReactElement> = {
+  lake: (route) => <LakeScreen route={route} />,
+  capture: () => <CaptureScreen />,
+  onboarding: () => <OnboardingScreen />,
+  estate: () => <EstateScreen />,
+  "estate-graph": () => <EstateGraphScreen />,
+  learn: () => <LearnScreen />,
+  replay: () => <IngestScreen />,
+  ingest: () => <IngestScreen />,
+  how: () => <HowItWorksScreen />,
+  architecture: () => <ArchitectureScreen />,
+  ai: () => <AiAgentsScreen />,
+  agents: () => <AgentsScreen />,
+  watching: () => <WatchingScreen />,
+  get: () => <DeliverablesScreen />,
+  who: () => <WhoUsesScreen />,
+  better: () => <MeasuresScreen />,
+  trust: () => <TrustScreen />,
+  traces: () => <TracesScreen />,
+  "runbook-graph": () => <RunbookGraphScreen />,
+};
+
 function App() {
   const [route, setRoute] = useState<Route>(parse());
   const status = useStatus(4000);
@@ -52,7 +75,7 @@ function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [who, setWho] = useState(signedIn());
-  const body = route.screen === "lake" ? <LakeScreen route={route} /> : route.screen === "capture" ? <CaptureScreen /> : route.screen === "onboarding" ? <OnboardingScreen /> : route.screen === "estate" ? <EstateScreen /> : route.screen === "estate-graph" ? <EstateGraphScreen /> : route.screen === "learn" ? <LearnScreen /> : route.screen === "replay" || route.screen === "ingest" ? <IngestScreen /> : route.screen === "how" ? <HowItWorksScreen /> : route.screen === "architecture" ? <ArchitectureScreen /> : route.screen === "ai" ? <AiAgentsScreen /> : route.screen === "agents" ? <AgentsScreen /> : route.screen === "watching" ? <WatchingScreen /> : route.screen === "get" ? <DeliverablesScreen /> : route.screen === "who" ? <WhoUsesScreen /> : route.screen === "better" ? <MeasuresScreen /> : route.screen === "trust" ? <TrustScreen /> : route.screen === "traces" ? <TracesScreen /> : route.screen === "runbook-graph" ? <RunbookGraphScreen /> : <OverviewScreen />;
+  const body = (SCREENS[route.screen] || (() => <OverviewScreen />))(route);
   if (!who) return <SignIn passcode={!!status?.passcode_required} done={() => setWho(signedIn())} />;
   return (
     <div className="app">

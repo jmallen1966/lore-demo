@@ -8,15 +8,12 @@ agree on people and times; the notes and status updates are the same ones synced
 from __future__ import annotations
 
 import json
-import re
 from datetime import datetime, timedelta
 
 from .. import config
-from ..storage import lake
-from . import estate, servicenow, slack
+from . import estate, servicenow, slack, source
 
 PREFIX = "sources/pagerduty/incidents/"
-FAUX = config.FAUX_DIR
 PRIORITY = {"1": "P1", "2": "P2", "3": "P3", "4": "P4"}
 # The incidents name the team they asked for in their own words; the archetype's team each means. A label that names a
 # person is a request to that person. Labels not here page no policy (kept, as real records keep such things).
@@ -26,7 +23,7 @@ TEAM_OF = {"dba": "dba", "dba on call": "dba", "database engineering": "dba", "d
 
 def _user(name: str) -> dict:
     """A person as PagerDuty refers to them: their user, with the same id as the estate's PagerDuty feed."""
-    p = estate.person(slack._person(name))
+    p = estate.person(source.person(name))
     return p["pagerduty"] if p else {"summary": name}
 
 
@@ -41,8 +38,7 @@ def _targets(label: str) -> list[dict]:
 
 
 def get_incident(incident_id: str) -> dict | None:
-    body = lake.get(f"{PREFIX}{incident_id}.json")
-    return json.loads(body) if body else None
+    return source.read(PREFIX, incident_id)
 
 
 def get_user(user_id: str) -> dict | None:
@@ -55,8 +51,18 @@ def with_users(rec: dict | None) -> dict | None:
     are: the log entries carry only PagerDuty's own reference."""
     if rec is None:
         return None
-    ids = list(dict.fromkeys(re.findall(r"'id': '(P[A-Z0-9]+)', 'type': 'user_reference'", str(rec))))
+    ids = list(dict.fromkeys(_user_ids(rec)))
     return {**rec, "users": [u for u in map(get_user, ids) if u]}
+
+
+def _user_ids(x) -> list[str]:
+    """The ids of every user reference in a record, in order of first mention, wherever they sit."""
+    if isinstance(x, dict):
+        own = [x["id"]] if x.get("type") == "user_reference" and x.get("id") else []
+        return own + [i for v in x.values() for i in _user_ids(v)]
+    if isinstance(x, list):
+        return [i for v in x for i in _user_ids(v)]
+    return []
 
 
 def _sn_note(sn: dict, starts: str) -> str | None:
@@ -64,7 +70,7 @@ def _sn_note(sn: dict, starts: str) -> str | None:
 
 
 def incident(incident_id: str) -> dict:
-    fx = json.loads((FAUX / f"{incident_id}.json").read_text())
+    fx = source.facts(incident_id)
     sn = servicenow.record(incident_id)
     alert = json.loads((config.RECORDS_DIR / "incidents" / incident_id / "alert.json").read_text())
     pd = fx["pagerduty"]
@@ -130,9 +136,6 @@ def incident(incident_id: str) -> dict:
 
 
 def seed() -> dict:
-    done = []
-    for d in sorted(p for p in (config.RECORDS_DIR / "incidents").iterdir() if (FAUX / f"{p.name}.json").exists()):
-        inc = incident(d.name)
-        where = lake.put(f"{PREFIX}{inc['id']}.json", json.dumps(inc, indent=1) + "\n", data_date=inc["created_at"])
-        done.append(inc["id"])
-    return {"incidents": len(done), "at": where.rsplit("/", 1)[0] if done else None}
+    """Write every demo incident's PagerDuty incident into the faux PagerDuty in the lake."""
+    return source.seed(PREFIX, "incidents", source.incidents(".json"), incident,
+                       lambda inc: inc["id"], lambda inc: inc["created_at"])

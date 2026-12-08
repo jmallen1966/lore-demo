@@ -9,17 +9,14 @@ import json
 import threading
 
 from .. import config
-from .runbook_graph import _flat
+from . import falkor
 
 ORIGIN = "sources"   # the links the sources give; rewritten on every write
 
 
-def name() -> str:
-    return config.graph_name("estate")
-
 
 def _props(n: dict) -> dict:
-    p = _flat({k: v for k, v in n.items() if k != "type"})
+    p = falkor.flat({k: v for k, v in n.items() if k != "type"})
     p["state"] = "live"
     return p
 
@@ -30,9 +27,7 @@ def _same(a: dict, b: dict) -> bool:
 
 class FalkorEstate:
     def __init__(self):
-        from falkordb import FalkorDB
-        db = FalkorDB(*config.falkordb())
-        self.g = db.select_graph(name())
+        self.g = falkor.graph("estate")
 
     def _nodes(self) -> dict[str, tuple[str, dict]]:
         try:
@@ -67,7 +62,7 @@ class FalkorEstate:
         by_type: dict[str, list] = {}
         for e in estate["edges"]:
             by_type.setdefault(e["type"], []).append({"f": e["from"], "t": e["to"],
-                                                      "p": {**_flat(e.get("properties") or {}), "sources": e["sources"],
+                                                      "p": {**falkor.flat(e.get("properties") or {}), "sources": e["sources"],
                                                             "state": e.get("state", "check"), "origin": ORIGIN}})
         for t, rows in by_type.items():
             self.g.query(f"UNWIND $rows AS r MATCH (a {{id:r.f}}), (b {{id:r.t}}) WHERE a.estate = true AND b.estate = true "
@@ -107,7 +102,7 @@ class MemoryEstate:
                 p["state"] = "gone"
                 gone += 1
         self.edges = [e for e in self.edges if e.get("origin") != ORIGIN] + [
-            {**_flat(e.get("properties") or {}), "type": e["type"], "from": e["from"], "to": e["to"],
+            {**falkor.flat(e.get("properties") or {}), "type": e["type"], "from": e["from"], "to": e["to"],
              "sources": e["sources"], "state": e.get("state", "check"), "origin": ORIGIN} for e in estate["edges"]]
         return {"added": added, "changed": changed, "gone": gone, "links": len(estate["edges"])}
 

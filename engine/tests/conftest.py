@@ -2,7 +2,8 @@ import os
 
 import pytest
 
-os.environ["LORE_OTEL"] = "off"   # tests record no telemetry (the app sets it up when imported)
+os.environ["LORE_OTEL"] = "off"     # tests record no telemetry (the app sets it up when imported)
+os.environ["LORE_STORE"] = "local"  # and never touch the real lake, whatever .env says
 
 from lore import config
 from lore.storage import db

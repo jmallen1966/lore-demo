@@ -20,17 +20,11 @@ def test_a_large_file_is_cut_for_viewing_and_whole_for_copying(tmp_path, monkeyp
     from lore import config
     from lore.communication import routes_lake
     from lore.storage import lake
-    from lore.storage import set_store
-    from lore.storage.local import LocalStore
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
     monkeypatch.setattr(routes_lake, "MAX_BYTES", 10)
-    set_store(LocalStore(tmp_path / "records"))
-    try:
-        lake.put("x/big.txt", "0123456789abcdef")
-        c = TestClient(app)
-        cut = c.get("/api/lake/object", params={"key": "x/big.txt"}).json()
-        assert cut["truncated"] and cut["text"] == "0123456789"
-        whole = c.get("/api/lake/object", params={"key": "x/big.txt", "full": "true"}).json()
-        assert not whole["truncated"] and whole["text"] == "0123456789abcdef"
-    finally:
-        set_store(None)
+    lake.put("x/big.txt", "0123456789abcdef")
+    c = TestClient(app)
+    cut = c.get("/api/lake/object", params={"key": "x/big.txt"}).json()
+    assert cut["truncated"] and cut["text"] == "0123456789"
+    whole = c.get("/api/lake/object", params={"key": "x/big.txt", "full": "true"}).json()
+    assert not whole["truncated"] and whole["text"] == "0123456789abcdef"

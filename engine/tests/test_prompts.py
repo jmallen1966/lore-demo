@@ -16,8 +16,8 @@ def _hits(text: str, words: list[str]) -> list[str]:
 
 
 def test_the_ingest_prompt_carries_no_words_from_the_test_incidents():
-    from lore.collection import ingest
-    assert _hits(ingest.STATEMENT_PROMPT.read_text(), DEV_WORDS) == []
+    from lore.engine import similarity
+    assert _hits(similarity.STATEMENT_PROMPT.read_text(), DEV_WORDS) == []
 
 
 @pytest.mark.parametrize("name", ["PROMPT", "GROUP_PROMPT", "RENDER_PROMPT", "GUARD_PROMPT", "FORK_PROMPT"])

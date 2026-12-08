@@ -96,12 +96,7 @@ export default function TracesScreen() {
   const [hours, setHours] = useState(24);
   const [api, setApi] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const { data, error, reload } = useData<List>(`/api/traces?hours=${hours}&api=${api}&limit=100`, []);
-  useEffect(() => {
-    const t = setInterval(reload, 15000);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hours, api]);
+  const { data, error, reload } = useData<List>(`/api/traces?hours=${hours}&api=${api}&limit=100`, [], 15000);
   return (
     <div>
       <p className="lede compact">What each of Lore's runs did, step by step: how long it took, its model calls and its tokens.</p>

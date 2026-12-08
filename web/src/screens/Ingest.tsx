@@ -20,7 +20,7 @@ const LABEL: Record<string, string> = { ticket: "ticket", itsi: "episode", pager
 type Found = { number: string; opened_at: string; short_description: string; status: "new" | "updated" | "unchanged" };
 
 export default function IngestScreen() {
-  const d = useData<Data>("/api/ingest");
+  const d = useData<Data>("/api/ingest", [], (x) => !!x?.job?.running && 1500);
   const [source, setSource] = useState("servicenow");
   const [from, setFrom] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,12 +41,6 @@ export default function IngestScreen() {
   const src = d.data?.sources.find((s) => s.id === source);
   const job = d.data?.job;
   useEffect(() => { if (src && !from) setFrom(src.from); }, [src, from]);
-  useEffect(() => {
-    if (!job?.running) return;
-    const t = setInterval(() => d.reload(), 1500);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [job?.running]);
 
   const findTickets = async () => {
     setErr(null); setBusy(true);

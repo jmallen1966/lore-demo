@@ -5,21 +5,9 @@ from __future__ import annotations
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from ..engine import gateway, runbook_merge
+from ..engine import runbook_merge
+from . import jobs
 from .app import app, require_passcode
-
-
-def _checked(fn, *a):
-    try:
-        return fn(*a)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-def _cap() -> None:
-    if gateway.cap_status()["reached"]:
-        raise HTTPException(429, "Model-call cap reached. No further model calls will be made.")
-
 
 @app.get("/api/merge")
 def merge_get() -> dict:
@@ -48,27 +36,25 @@ def merge_incident(number: str) -> dict:
             "match": runbook_merge._latest(number, "match")}
 
 
-@app.post("/api/merge/incident/{number}/prepare", dependencies=[Depends(require_passcode)])
+@app.post("/api/merge/incident/{number}/prepare", dependencies=[Depends(require_passcode), Depends(jobs.require_capacity)])
 def merge_prepare(number: str) -> dict:
     """The suggestion and the match made again (out of date, or asked for)."""
-    _cap()
-    return _checked(runbook_merge.prepare, number)
+    return runbook_merge.prepare(number)
 
 
 @app.post("/api/merge/incident/{number}/approve", dependencies=[Depends(require_passcode)])
 def merge_approve(number: str) -> dict:
     """Merge as suggested and matched, in one click."""
-    return _checked(runbook_merge.approve, number)
+    return runbook_merge.approve(number)
 
 
 class Match(BaseModel):
     runbook: str | None = None
 
 
-@app.post("/api/merge/incident/{number}/match", dependencies=[Depends(require_passcode)])
+@app.post("/api/merge/incident/{number}/match", dependencies=[Depends(require_passcode), Depends(jobs.require_capacity)])
 def merge_match(number: str, body: Match) -> dict:
-    _cap()
-    m = _checked(runbook_merge.match, number, body.runbook)
+    m = runbook_merge.match(number, body.runbook)
     rb = runbook_merge.load(body.runbook) if body.runbook else None
     return {"match": m, "runbook": rb}
 
@@ -77,11 +63,10 @@ class Into(BaseModel):
     runbook: str | None = None
 
 
-@app.post("/api/merge/incident/{number}/into", dependencies=[Depends(require_passcode)])
+@app.post("/api/merge/incident/{number}/into", dependencies=[Depends(require_passcode), Depends(jobs.require_capacity)])
 def merge_into(number: str, body: Into) -> dict:
     """Merge into the runbook chosen instead of the one suggested (or a new one)."""
-    _cap()
-    return _checked(runbook_merge.merge_into, number, body.runbook)
+    return runbook_merge.merge_into(number, body.runbook)
 
 
 class Merge(BaseModel):
@@ -92,7 +77,7 @@ class Merge(BaseModel):
 
 @app.post("/api/merge/incident/{number}/merge", dependencies=[Depends(require_passcode)])
 def merge_apply(number: str, body: Merge) -> dict:
-    return _checked(runbook_merge.merge, number, body.runbook, body.nodes, body.reason)
+    return runbook_merge.merge(number, body.runbook, body.nodes, body.reason)
 
 
 # ------------------------------------------------------------------ the graph view: runbooks as FalkorDB holds them

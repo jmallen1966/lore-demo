@@ -3,17 +3,13 @@ import pytest
 
 from lore import config
 from lore.collection import servicenow as sn
-from lore.storage import set_store
-from lore.storage.local import LocalStore
 
 
 @pytest.fixture()
 def local_lake(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
-    set_store(LocalStore(config.RECORDS_DIR))
     sn.seed()
     yield
-    set_store(None)
 
 
 def test_a_record_carries_the_episode_the_way_the_integration_writes_it():

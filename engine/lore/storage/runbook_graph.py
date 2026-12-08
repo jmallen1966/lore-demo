@@ -8,40 +8,17 @@ import json
 import threading
 
 from .. import config
-from . import embed
+from . import embed, falkor
 
 NODE_TYPES = {"Trigger", "Service", "Signal", "Team", "Action", "Rule"}
 EDGE_TYPES = {"ON", "IMPACTS", "CHECK", "DEPENDS_ON", "HAS", "OWNS", "DOES", "IF", "LIMITS", "APPROVED_BY"}
 
 
-def name() -> str:
-    return config.graph_name("runbooks")
-
-
-def _flat(props: dict) -> dict:
-    """Properties as FalkorDB holds them: text, numbers, booleans and lists of them; anything else as JSON text."""
-    out = {}
-    for k, v in props.items():
-        if v is None:
-            continue
-        if isinstance(v, (str, int, float, bool)) or (isinstance(v, list) and all(isinstance(x, (str, int, float, bool)) for x in v)):
-            out[k] = v
-        else:
-            out[k] = json.dumps(v)
-    return out
-
 
 class FalkorRunbooks:
     def __init__(self):
-        from falkordb import FalkorDB
-        db = FalkorDB(*config.falkordb())
-        self.g = db.select_graph(name())
-        try:   # each runbook's vector, on its Trigger, for matching incidents to runbooks
-            self.g.query(f"CREATE VECTOR INDEX FOR (n:Trigger) ON (n.vector) "
-                         f"OPTIONS {{dimension:{embed.DIMENSION}, similarityFunction:'cosine'}}")
-        except Exception as e:
-            if "already" not in str(e).lower():
-                raise
+        self.g = falkor.graph("runbooks")
+        falkor.vector_index(self.g, "Trigger", embed.DIMENSION)   # each runbook's vector, for matching incidents to runbooks
 
     def write(self, rb: dict) -> None:
         rid = rb["id"]
@@ -49,12 +26,12 @@ class FalkorRunbooks:
         for n in rb["nodes"]:
             if n["type"] not in NODE_TYPES:
                 continue
-            props = _flat({k: v for k, v in n.items() if k not in ("type", "counts")} | dict(n.get("counts") or {}))
+            props = falkor.flat({k: v for k, v in n.items() if k not in ("type", "counts")} | dict(n.get("counts") or {}))
             self.g.query(f"CREATE (n:{n['type']}) SET n = $p, n.runbook = $rb", {"p": props, "rb": rid})
         for e in rb["edges"]:
             if e["type"] not in EDGE_TYPES:
                 continue
-            props = _flat({k: v for k, v in e.items() if k not in ("type", "from", "to")})
+            props = falkor.flat({k: v for k, v in e.items() if k not in ("type", "from", "to")})
             self.g.query(f"MATCH (a {{runbook:$rb, id:$f}}), (b {{runbook:$rb, id:$t}}) CREATE (a)-[r:{e['type']}]->(b) SET r = $p",
                          {"rb": rid, "f": e["from"], "t": e["to"], "p": props})
         if rb.get("vector"):

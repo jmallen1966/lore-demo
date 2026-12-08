@@ -5,8 +5,7 @@ import pytest
 
 from lore import config
 from lore.engine import source_extract
-from lore.storage import lake, set_store
-from lore.storage.local import LocalStore
+from lore.storage import lake
 
 GOOD = {"manifest": {"kind": "chat", "label": "chat", "covers": [], "entries": 2}, "identifiers": [],
         "envelope_fields_found": ["channel.name", "users[].title"],
@@ -20,7 +19,6 @@ GOOD = {"manifest": {"kind": "chat", "label": "chat", "covers": [], "entries": 2
 @pytest.fixture()
 def incident(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
-    set_store(LocalStore(tmp_path / "records"))
     lake.put("incidents/INC1/inputs/slack.json", json.dumps({"channel": {"name": "c"}, "messages": []}))
     lake.put("incidents/INC1/inputs/ticket.json", json.dumps({"number": "INC1", "trigger": {"x": 1}, "vector": [1, 2]}))
     tasks = []
@@ -30,7 +28,6 @@ def incident(tmp_path, monkeypatch):
         return json.dumps(GOOD) if "kind chat" in task else "not json"
     monkeypatch.setattr(source_extract.gateway, "ask", fake)
     yield tasks
-    set_store(None)
 
 
 def test_each_source_is_extracted_alone_and_checked(incident):
@@ -154,8 +151,7 @@ def test_the_forks_rest_on_acts_in_order_and_are_checked(incident, monkeypatch):
 def test_the_run_keeps_only_the_replay_with_every_step_s_checks(tmp_path, monkeypatch):
     from tests.conftest import stub_replay
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
-    monkeypatch.setattr("lore.collection.ingest.restate", lambda n: None)
-    set_store(LocalStore(tmp_path / "records"))
+    monkeypatch.setattr("lore.engine.similarity.restate", lambda n: None)
     lake.put("incidents/INC1/inputs/ticket.json", json.dumps({"number": "INC1", "opened_at": "2026-06-01T10:00:00+00:00"}))
     lake.put("incidents/INC1/inputs/slack.json", json.dumps({"channel": {"name": "c"}, "messages": []}))
     calls = stub_replay(monkeypatch)
@@ -168,4 +164,3 @@ def test_the_run_keeps_only_the_replay_with_every_step_s_checks(tmp_path, monkey
     assert not lake.keys("incidents/INC1/extracts/")
     n = len(calls)
     assert source_extract.run("INC1")["reused"] and len(calls) == n          # up to date: nothing is called
-    set_store(None)

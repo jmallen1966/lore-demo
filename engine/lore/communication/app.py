@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from .. import config
 from ..engine import gateway, model_route
 from ..observability import telemetry
-from ..storage import get_store
+from ..storage import lake
 
 app = FastAPI(title="Lore demo (synthetic data)")
 telemetry.setup()
@@ -23,10 +23,24 @@ def require_passcode(x_demo_passcode: str | None = Header(default=None)) -> None
         raise HTTPException(401, "Passcode required.")
 
 
+def signed_in(x_lore_user: str | None = Header(default=None)) -> str:
+    """Who is signed in: the name the sign-in screen sends with every request (a named sign-in, for now)."""
+    name = (x_lore_user or "").strip()
+    if not name:
+        raise HTTPException(401, "Sign in first: your name goes with every decision.")
+    return name
+
+
 @app.exception_handler(gateway.CapReached)
 def _cap(request: Request, exc: gateway.CapReached):
     return JSONResponse({"error": "cap_reached", "detail": str(exc) + " No further model calls will be made."},
                         status_code=429)
+
+
+@app.exception_handler(ValueError)
+def _bad_request(request: Request, exc: ValueError):
+    """The engine refuses a request with a ValueError that says why; the screen shows it."""
+    return JSONResponse({"detail": str(exc)}, status_code=400)
 
 
 # ------------------------------------------------------------------ status
@@ -38,7 +52,7 @@ def status() -> dict:
         "model": config.model(),
         "model_route": model_route.name(),
         "telemetry": telemetry.where(),
-        "store": get_store().name,
+        "store": lake.info()["store"],
         "usage": gateway.cap_status(),
         "passcode_required": not config.is_local(),
     }

@@ -1,23 +1,18 @@
 """The faux PagerDuty and Slack (DESIGN.md, "Ingest", "The faux sources"): linked to ServiceNow and to each
 other by id, and agreeing on times."""
-from datetime import datetime
 
 import pytest
 
 from lore import config
 from lore.collection import pagerduty, servicenow, slack
-from lore.storage import set_store
-from lore.storage.local import LocalStore
 
 
 @pytest.fixture()
 def local_lake(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
-    set_store(LocalStore(config.RECORDS_DIR))
     pagerduty.seed()
     slack.seed()
     yield
-    set_store(None)
 
 
 def test_the_page_follows_the_ticket_and_names_the_channel(local_lake):

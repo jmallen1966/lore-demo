@@ -3,8 +3,6 @@ import pytest
 
 from lore import config
 from lore.collection import itsi, servicenow
-from lore.storage import set_store
-from lore.storage.local import LocalStore
 
 IDS = {"service_id": "svc", "kpi_id": "kpi"}
 KP = {("db", "conn"): {"title": "Connections", "unit": "%", "medium": 80, "high": 90, "critical": 95, **IDS},
@@ -33,10 +31,8 @@ def test_an_event_only_when_the_severity_changes():
 @pytest.fixture()
 def local_lake(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
-    set_store(LocalStore(config.RECORDS_DIR))
     itsi.seed()
     yield
-    set_store(None)
 
 
 def test_the_episode_matches_its_ticket(local_lake):

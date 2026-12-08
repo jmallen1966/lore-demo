@@ -16,8 +16,7 @@ import re
 from datetime import datetime, timezone
 
 from .. import config
-from ..collection import ingest
-from ..storage import lake
+from ..storage import incidents, lake
 from . import gateway
 
 PROMPT = config.PROMPTS_DIR / "summarize" / "source.md"
@@ -42,7 +41,7 @@ NOT_FOR_MODELS = ("made_at", "stamp", "checks", "summary")
 
 def source(number: str, fname: str) -> str | None:
     """One record of the incident, exactly as ingested (the ticket without what Lore added to it)."""
-    body = lake.get(ingest.key(number, fname))
+    body = lake.get(incidents.key(number, fname))
     if body is None:
         return None
     if fname == "ticket.json":
@@ -98,7 +97,7 @@ def load(number: str, kind: str = "replay") -> dict | None:
     """The incident's replay (replay/replay.json); None until it has one."""
     if kind != REPLAY:
         raise ValueError(f"only the replay is kept, not {kind!r}")
-    body = lake.get(ingest.key(number, "replay.json"))
+    body = lake.get(incidents.key(number, "replay.json"))
     return json.loads(body) if body else None
 
 
@@ -155,7 +154,7 @@ def merge(number: str, extracts: dict[str, dict]) -> dict:
     two sources recording one thing stay two entries. `extracts` is each source's extract, by kind (extract_all)."""
     got, missing = {}, []
     for kind, label, fname in SOURCES:
-        if lake.get(ingest.key(number, fname)) is None:
+        if lake.get(incidents.key(number, fname)) is None:
             continue
         rec = extracts.get(kind)
         if not rec or not rec.get("extract"):
@@ -243,7 +242,7 @@ REPLAY = "replay"
 
 def _offset(number: str):
     """The incident's own clock: the ticket's offset, from when it was opened; None when the ticket gives none."""
-    body = lake.get(ingest.key(number))
+    body = lake.get(incidents.key(number))
     opened = json.loads(body).get("opened_at") if body else None
     t = _instant(opened)
     return t.tzinfo if t else None
@@ -469,7 +468,8 @@ def run(number: str, progress=None) -> dict:
     stamp = stamp_of(number)
     have = load(number)
     if have and have.get("stamp") == stamp and have.get("summary"):
-        ingest.restate(number)                        # the similarity statement, if out of date
+        from . import similarity
+        similarity.restate(number)                    # the similarity statement, if out of date
         return {**have, "reused": True}
     extracts = extract_all(number)
     merged = merge(number, extracts)
@@ -492,8 +492,9 @@ def run(number: str, progress=None) -> dict:
     rep["checks"] = {"sources": {k: x["checks"] for k, x in extracts.items()}, "acts": g["checks"],
                      "guardrails": rails["checks"], "forks": paths["checks"], "summary": shown["checks"]}
     rep["stamp"] = stamp
-    lake.put(ingest.key(number, "replay.json"), json.dumps(rep, indent=1) + "\n")
-    ingest.restate(number)                            # last: the similarity statement, from the replay
+    lake.put(incidents.key(number, "replay.json"), json.dumps(rep, indent=1) + "\n")
+    from . import similarity
+    similarity.restate(number)                        # last: the similarity statement, from the replay
     return rep
 
 

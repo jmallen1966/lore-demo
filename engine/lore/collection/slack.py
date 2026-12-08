@@ -12,23 +12,17 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from .. import config
-from ..storage import lake
-from . import estate
+from . import estate, servicenow, source
 
 PREFIX = "sources/slack/channels/"
-FAUX = config.FAUX_DIR
 BOT = {"id": "B0PAGERDTY", "name": "PagerDuty"}
 
 
 def _id(prefix: str, seed: str) -> str:
     return prefix + hashlib.sha256(seed.encode()).hexdigest()[:9].upper()
-
-
-def _person(name: str) -> str:
-    return re.sub(r"\s*\(.*\)$", "", name or "").strip()
 
 
 def _ts(iso: str) -> str:
@@ -37,7 +31,7 @@ def _ts(iso: str) -> str:
 
 def channel_ref(incident_id: str) -> dict:
     """The incident channel's id and name, as PagerDuty creates it: inc-<PagerDuty number>-<title>."""
-    fx = json.loads((FAUX / f"{incident_id}.json").read_text())
+    fx = source.facts(incident_id)
     alert = json.loads((config.RECORDS_DIR / "incidents" / incident_id / "alert.json").read_text())
     slug = re.sub(r"[^a-z0-9]+", "-", alert["title"].lower()).strip("-")[:40].strip("-")
     return {"id": _id("C", incident_id), "name": f"inc-{fx['pagerduty']['number']}-{slug}"}
@@ -45,7 +39,6 @@ def channel_ref(incident_id: str) -> dict:
 
 def channel_created(ch: dict) -> str:
     """When a channel was created, as an ISO time (Slack keeps epoch seconds)."""
-    from datetime import timezone
     return datetime.fromtimestamp(ch["channel"]["created"], timezone.utc).isoformat()
 
 
@@ -57,15 +50,13 @@ def opened_priority(sn: dict) -> str:
 
 
 def get_channel(channel_id: str) -> dict | None:
-    body = lake.get(f"{PREFIX}{channel_id}.json")
-    return json.loads(body) if body else None
+    return source.read(PREFIX, channel_id)
 
 
 def channel(incident_id: str) -> dict:
-    from . import servicenow
     d = config.RECORDS_DIR / "incidents" / incident_id
     chat = [json.loads(x) for x in (d / "chat.jsonl").read_text().splitlines() if x.strip()]
-    fx = json.loads((FAUX / f"{incident_id}.json").read_text())
+    fx = source.facts(incident_id)
     sn = servicenow.record(incident_id)
     ref = channel_ref(incident_id)
     pd = fx["pagerduty"]
@@ -78,7 +69,7 @@ def channel(incident_id: str) -> dict:
 
     people: dict[str, dict] = {}
     for m in humans:
-        name = _person(m["author"])
+        name = source.person(m["author"])
         if name in people:
             continue
         who = estate.person(name)   # single sign-on: the enterprise's email and title, as every other tool has them
@@ -95,7 +86,7 @@ def channel(incident_id: str) -> dict:
                          f"Priority: P{opened_priority(sn)} | ServiceNow: {sn['number']}"}]
     joined: set[str] = set()
     for m in humans:
-        name = _person(m["author"])
+        name = source.person(m["author"])
         u = people[name]
         if name not in joined:
             joined.add(name)
@@ -123,10 +114,6 @@ def channel(incident_id: str) -> dict:
 
 
 def seed() -> dict:
-    done = []
-    for d in sorted(p for p in (config.RECORDS_DIR / "incidents").iterdir() if (FAUX / f"{p.name}.json").exists()):
-        ch = channel(d.name)
-        where = lake.put(f"{PREFIX}{ch['channel']['id']}.json", json.dumps(ch, indent=1) + "\n",
-                         data_date=channel_created(ch))
-        done.append(ch["channel"]["name"])
-    return {"channels": len(done), "at": where.rsplit("/", 1)[0] if done else None}
+    """Write every demo incident's Slack channel into the faux Slack in the lake."""
+    return source.seed(PREFIX, "channels", source.incidents(".json"), channel,
+                       lambda ch: ch["channel"]["id"], channel_created)

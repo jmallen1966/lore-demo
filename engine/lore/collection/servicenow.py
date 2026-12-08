@@ -7,12 +7,12 @@ Swapping in the real ServiceNow later replaces only this module's two read funct
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from datetime import date, datetime, timedelta
 
 from .. import config
 from ..storage import lake
+from . import source
 
 PREFIX = "sources/servicenow/incidents/"
 EPISODE_NAMESPACE = uuid.UUID("6f1c2a3e-1d2b-4c5d-9e8f-7a6b5c4d3e2f")   # fixed, so episode ids are stable
@@ -32,8 +32,7 @@ def list_incidents(opened_from: date | str, opened_to: date | str) -> list[dict]
 
 
 def get_incident(number: str) -> dict | None:
-    body = lake.get(f"{PREFIX}{number}.json")
-    return json.loads(body) if body else None
+    return source.read(PREFIX, number)
 
 
 # ------------------------------------------------------------------ making the faux environment
@@ -43,7 +42,6 @@ def episode_id(incident_id: str) -> str:
     return str(uuid.uuid5(EPISODE_NAMESPACE, incident_id))
 
 
-FACTS = config.FAUX_DIR
 PRIORITY_OF = {"SEV1": "1 - Critical", "SEV2": "2 - High", "SEV3": "3 - Moderate", "SEV4": "4 - Low"}
 ITSI_DEFAULT_PRIORITY = "3 - Moderate"   # what the integration opens with, before the team sets severity
 
@@ -55,10 +53,6 @@ def _when(base: datetime, hms: str) -> str:
     if (base - t) > timedelta(hours=12):
         t += timedelta(days=1)
     return t.isoformat()
-
-
-def _person(name: str) -> str:
-    return re.sub(r"\s*\(.*\)$", "", name or "").strip()
 
 
 def record(incident_id: str) -> dict:
@@ -82,16 +76,15 @@ def record(incident_id: str) -> dict:
             out["description"] = description
     out["correlation_id"] = episode_id(incident_id)
     out["correlation_display"] = "Splunk ITSI"
-    f = FACTS / f"{incident_id}.json"
-    if f.exists():   # what the PagerDuty integration writes on the ticket it is linked to
-        pd = json.loads(f.read_text())["pagerduty"]
+    fx = source.facts(incident_id)
+    if fx:
+        pd = fx["pagerduty"]   # what the PagerDuty integration writes on the ticket it is linked to
         out["pagerduty_incident"] = {"id": pd["id"], "number": pd["number"]}
-    if f.exists():
-        sev = json.loads(f.read_text())["declared"]["severity"]
+        sev = fx["declared"]["severity"]
         if sev in PRIORITY_OF:   # the team's declared severity sets the priority
             out["priority"] = PRIORITY_OF[sev]
         chat = [json.loads(x) for x in (d / "chat.jsonl").read_text().splitlines() if x.strip()]
-        out.update(_journal(json.loads(f.read_text()), out, ep, chat))
+        out.update(_journal(fx, out, ep, chat))
     from . import estate   # estate builds on the archetype only; imported here to keep the faux sources apart
     ci = estate.cmdb_ci(out.get("cmdb_ci") or "")
     if ci:   # a reference, as the Table API returns it with display values
@@ -114,10 +107,10 @@ def _journal(fx: dict, t: dict, ep: dict, chat: list[dict]) -> dict:
     group = t["assignment_group"]
     # A ServiceNow or PagerDuty entry is always by a user. Where the records name only a team, it is the
     # on-call who first responded in the chat (the first person to speak after the alert).
-    people = {_person(m["author"]) for m in chat if m.get("role") and m.get("role") != "bot"}
-    first = next((_person(m["author"]) for m in chat
-                  if m.get("role") and m.get("role") != "bot" and m["at"] >= ep["at"]), _person(t["assigned_to"]))
-    who = lambda name: _person(name) if _person(name) in people else first   # noqa: E731
+    people = {source.person(m["author"]) for m in chat if m.get("role") and m.get("role") != "bot"}
+    first = next((source.person(m["author"]) for m in chat
+                  if m.get("role") and m.get("role") != "bot" and m["at"] >= ep["at"]), source.person(t["assigned_to"]))
+    who = lambda name: source.person(name) if source.person(name) in people else first   # noqa: E731
     ack, decl = fx["acknowledged"], fx["declared"]
     ack_at, ack_by = at(ack["at"]), who(ack["by"])
     decl = dict(decl, by=who(decl["by"]))
@@ -140,23 +133,23 @@ def _journal(fx: dict, t: dict, ep: dict, chat: list[dict]) -> dict:
         {"at": ack_at, "by": "PagerDuty integration", "text": f"Acknowledged in PagerDuty by {ack_by}."},
     ]
     if decl["severity"] != "none":
-        notes.append({"at": at(decl["at"]), "by": _person(decl["by"]),
+        notes.append({"at": at(decl["at"]), "by": source.person(decl["by"]),
                       "text": f"Declared {decl['severity']}. Priority set to {PRIORITY_OF[decl['severity']]}."})
     for r in fx["responders_added"]:
         if not r["at"]:   # joined the channel without a page: not a PagerDuty event
             continue
         notes.append({"at": at(r["at"]), "by": "PagerDuty integration",
                       "text": f"Responder request: {r['team']} on-call added"
-                              f"{' by ' + _person(r['by']) if r['by'] else ''}."})
+                              f"{' by ' + source.person(r['by']) if r['by'] else ''}."})
         if r["joined"] and r["joined_at"]:
             notes.append({"at": at(r["joined_at"]), "by": "PagerDuty integration",
-                          "text": f"{_person(r['joined'])} ({r['team']}) accepted the responder request."})
-    notes += [{"at": at(n["at"]), "by": _person(n["by"]), "text": n["text"]} for n in fx["engineer_notes"]]
+                          "text": f"{source.person(r['joined'])} ({r['team']}) accepted the responder request."})
+    notes += [{"at": at(n["at"]), "by": source.person(n["by"]), "text": n["text"]} for n in fx["engineer_notes"]]
     notes.append({"at": t["resolved_at"], "by": "PagerDuty integration",
-                  "text": f"PagerDuty incident #{pd['number']} resolved by {_person(t['resolved_by'])}."})
+                  "text": f"PagerDuty incident #{pd['number']} resolved by {source.person(t['resolved_by'])}."})
     notes.sort(key=lambda n: n["at"])
 
-    comments = ([{"at": at(u["at"]), "by": _person(u["by"]), "text": u["text"]} for u in fx["status_updates"]]
+    comments = ([{"at": at(u["at"]), "by": source.person(u["by"]), "text": u["text"]} for u in fx["status_updates"]]
                 if t["priority"][:1] in "12" else [])
 
     final_priority = t["priority"]
@@ -167,20 +160,20 @@ def _journal(fx: dict, t: dict, ep: dict, chat: list[dict]) -> dict:
            {"at": ack_at, "by": "PagerDuty integration", "field": "assigned_to", "from": "", "to": ack_by},
            {"at": ack_at, "by": "PagerDuty integration", "field": "state", "from": "New", "to": "In Progress"}]
     if first_priority != final_priority:
-        act.append({"at": at(decl["at"]), "by": _person(decl["by"]), "field": "priority",
+        act.append({"at": at(decl["at"]), "by": source.person(decl["by"]), "field": "priority",
                     "from": first_priority, "to": final_priority})
     if t.get("assigned_to") and t["assigned_to"] != ack_by:
         act.append({"at": plus(t["resolved_at"], -60), "by": t["assigned_to"], "field": "assigned_to",
                     "from": ack_by, "to": t["assigned_to"]})
     if t.get("caused_by"):
-        act.append({"at": plus(t["resolved_at"], -30), "by": _person(t["resolved_by"]), "field": "caused_by",
+        act.append({"at": plus(t["resolved_at"], -30), "by": source.person(t["resolved_by"]), "field": "caused_by",
                     "from": "", "to": t["caused_by"]})
     if t.get("problem_id"):
-        act.append({"at": plus(t["resolved_at"], 30), "by": _person(t["resolved_by"]), "field": "problem_id",
+        act.append({"at": plus(t["resolved_at"], 30), "by": source.person(t["resolved_by"]), "field": "problem_id",
                     "from": "", "to": t["problem_id"]})
-    act += [{"at": t["resolved_at"], "by": _person(t["resolved_by"]), "field": "state", "from": "In Progress",
+    act += [{"at": t["resolved_at"], "by": source.person(t["resolved_by"]), "field": "state", "from": "In Progress",
              "to": "Resolved"},
-            {"at": t["resolved_at"], "by": _person(t["resolved_by"]), "field": "close_code", "from": "",
+            {"at": t["resolved_at"], "by": source.person(t["resolved_by"]), "field": "close_code", "from": "",
              "to": t["close_code"]},
             {"at": t["closed_at"], "by": "system", "field": "state", "from": "Resolved", "to": "Closed"}]
     act.sort(key=lambda a: a["at"])
@@ -189,11 +182,4 @@ def _journal(fx: dict, t: dict, ep: dict, chat: list[dict]) -> dict:
 
 def seed() -> dict:
     """Write every demo incident's ServiceNow record into the faux ServiceNow in the lake."""
-    root = config.RECORDS_DIR / "incidents"
-    written = []
-    for d in sorted(p for p in root.iterdir() if (p / "ticket.json").exists()):
-        rec = record(d.name)
-        where = lake.put(f"{PREFIX}{rec['number']}.json", json.dumps(rec, indent=1) + "\n", data_date=rec["opened_at"])
-        written.append(rec["number"])
-    return {"tickets": len(written), "first": written[:1], "at": where.rsplit("/", 1)[0] if written else None,
-            "made_at": datetime.now().isoformat(timespec="seconds")}
+    return source.seed(PREFIX, "tickets", source.incidents(), record, lambda r: r["number"], lambda r: r["opened_at"])
