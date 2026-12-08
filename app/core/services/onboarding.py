@@ -3,16 +3,21 @@
 onboarding_list_sources: what is in the lake to onboard. The lake's source area is laid out as
 sources/<source>/<dataset>/<snapshot>/<file>, or sources/<source>/<dataset>/<file> for a dataset pulled without
 snapshots; the tool mirrors that and reads nothing inside the files.
+
+onboarding_get_source_profile: what one snapshot's files contain, as counts and kinds, computed by code and kept
+in the workspace under profiles/<source>/<dataset>/<snapshot>.json so it is computed once.
 """
 from __future__ import annotations
 
 from collections import defaultdict
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
+from ...shared.errors import OperationError
+from ..ingest.profile import Profile, profile_files
 from ..ports.objectstore import ObjectStore
-from ..registry import Operation
+from ..registry import NamedError, Operation
 
 
 class ListSourcesIn(BaseModel):
@@ -75,7 +80,69 @@ def list_sources(store: ObjectStore):
     return run
 
 
-def operations(sources: ObjectStore) -> list[Operation]:
+class GetProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(description="The source name, as onboarding_list_sources reports it.")
+    dataset: str = Field(description="The dataset name within the source.")
+    snapshot: str = Field(default="", description="A snapshot name; empty means the newest, or the dataset's "
+                                                  "own files when it is flat.")
+    table: str = Field(default="", description="A table name (the file name without its extension) to see its "
+                                               "columns. Empty gives the summary of every table.")
+    refresh: bool = Field(default=False, description="Recompute even if a profile is already saved.")
+
+
+def _snapshot_files(store: ObjectStore, inp: GetProfileIn) -> tuple[str, list[str]]:
+    """The snapshot to profile and its keys. Raises the operation's named errors."""
+    keys = [o.key for o in store.list(f"{inp.source}/{inp.dataset}/")]
+    if not keys:
+        raise OperationError("no_such_dataset", f"No dataset {inp.dataset} in source {inp.source}. Use "
+                                                "onboarding_list_sources to see what exists.")
+    depth = {len(k.split("/")) for k in keys}
+    snapshots = sorted({k.split("/")[2] for k in keys if len(k.split("/")) == 4}, reverse=True)
+    if inp.snapshot:
+        if inp.snapshot not in snapshots:
+            raise OperationError("no_such_snapshot", f"No snapshot {inp.snapshot} in {inp.source}/{inp.dataset}. "
+                                                     f"Snapshots: {', '.join(snapshots) or 'none, it is flat'}.")
+        chosen = inp.snapshot
+    elif snapshots:
+        chosen = snapshots[0]
+    elif 3 in depth:
+        chosen = ""                                    # flat: the dataset's own files
+    else:
+        raise OperationError("no_such_dataset", f"No files in {inp.source}/{inp.dataset}.")
+    prefix = f"{inp.source}/{inp.dataset}/" + (f"{chosen}/" if chosen else "")
+    return chosen, [k for k in keys if k.startswith(prefix) and len(k.split("/")) == (4 if chosen else 3)]
+
+
+def get_source_profile(sources: ObjectStore, workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: GetProfileIn) -> Profile:
+        snapshot, keys = _snapshot_files(sources, inp)
+        cache = f"profiles/{inp.source}/{inp.dataset}/{snapshot or 'flat'}.json"
+        profile = None
+        if not inp.refresh:
+            saved = workspace.get(cache)
+            if saved:
+                try:
+                    profile = Profile.model_validate_json(saved)
+                except ValueError:
+                    profile = None          # written by an older profiler; recompute
+        if profile is None:
+            files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
+            profile = profile_files(inp.source, inp.dataset, snapshot, files)
+            workspace.put(cache, profile.model_dump_json().encode())
+        if inp.table:
+            tables = [t for t in profile.tables if t.name == inp.table]
+            if not tables:
+                raise OperationError("no_such_table", f"No table {inp.table} in this snapshot. Tables: "
+                                                      f"{', '.join(t.name for t in profile.tables)}.")
+            return profile.model_copy(update={"tables": tables})
+        # the summary: every table, counts only, so the result stays small (output budget, section 11)
+        return profile.model_copy(update={"tables": [t.model_copy(update={"columns": [], "empty_columns": []})
+                                                     for t in profile.tables]})
+    return run
+
+
+def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
     return [
         Operation(
             name="onboarding_list_sources",
@@ -93,5 +160,27 @@ def operations(sources: ObjectStore) -> list[Operation]:
             audit_event="sources_listed",
             display_hint="sources",
             handler=list_sources(sources),
+        ),
+        Operation(
+            name="onboarding_get_source_profile",
+            version=1,
+            group="Data onboarding",
+            description=("Profiles one snapshot of a dataset, by code. Without a table name: a summary, each "
+                         "file read as a table with its row count and how many columns have values. With a "
+                         "table name: that table's columns, each with the kind of value (text, number, boolean, "
+                         "date, object, list), how many rows are filled, how many distinct values, the keys of "
+                         "object cells, and the columns empty in every row. Counts and kinds only, never cell "
+                         "values. Use before proposing a mapping, and to answer what a source's files contain. "
+                         "Takes the newest snapshot unless one is named; a flat dataset profiles its own files."),
+            input_model=GetProfileIn,
+            output_model=Profile,
+            kind="read",
+            risk_tier="direct",
+            audit_event="source_profiled",
+            display_hint="profile",
+            errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
+                    NamedError("no_such_snapshot", "The snapshot does not exist; the message lists those that do."),
+                    NamedError("no_such_table", "The table does not exist; the message lists those that do.")),
+            handler=get_source_profile(sources, workspace),
         ),
     ]

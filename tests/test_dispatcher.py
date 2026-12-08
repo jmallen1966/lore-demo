@@ -33,15 +33,18 @@ def op(name, group="Explore", kind="read", tier="direct", handler=None, input_mo
 
 def test_role_matrix_every_role_against_every_operation():
     """Nothing runs without a grant, and every attempt is audited either way."""
-    registry = build_registry(InMemoryObjectStore(read_only=True))
+    registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     assert len(registry) >= 2
     for role in ROLES:
         for operation in registry.all():
             audit = InMemoryAuditSink()
             d = Dispatcher(registry, audit)
             if role in operation.allowed_roles:
-                d.run(ctx(role), operation.name, {})
-                assert audit.records[-1].outcome == "ok"
+                try:
+                    d.run(ctx(role), operation.name, {})
+                except InvalidInput:
+                    pass                      # past authorization; this operation needs input
+                assert audit.records[-1].outcome in ("ok", "invalid")
             else:
                 with pytest.raises(NotAuthorized):
                     d.run(ctx(role), operation.name, {})
@@ -50,7 +53,7 @@ def test_role_matrix_every_role_against_every_operation():
 
 
 def test_the_dev_user_is_a_viewer_and_can_read_status():
-    registry = build_registry(InMemoryObjectStore(read_only=True))
+    registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("viewer"), "explore_get_status", {})
     assert out == {"connected": True, "graph": "no graph attached yet"}
 

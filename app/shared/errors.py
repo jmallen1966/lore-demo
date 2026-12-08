@@ -32,3 +32,11 @@ class AuditFailed(LoreError):
 
 class OperationFailed(LoreError):
     code = "operation_failed"
+
+
+class OperationError(LoreError):
+    """A named failure of one operation (registry "errors"), with a message the model can act on."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code

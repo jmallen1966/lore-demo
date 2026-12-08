@@ -22,16 +22,16 @@ def build_object_stores() -> tuple[ObjectStore, ObjectStore]:
     return InMemoryObjectStore(read_only=True), InMemoryObjectStore()
 
 
-def build_registry(sources: ObjectStore) -> Registry:
+def build_registry(sources: ObjectStore, workspace: ObjectStore) -> Registry:
     r = Registry()
     r.register(explore_get_status)
-    for op in onboarding.operations(sources):
+    for op in onboarding.operations(sources, workspace):
         r.register(op)
     return r
 
 
 sources, workspace = build_object_stores()
-registry = build_registry(sources)
+registry = build_registry(sources, workspace)
 audit = InMemoryAuditSink()
 identity = DevIdentity()
 dispatcher = Dispatcher(registry, audit)

@@ -124,3 +124,9 @@ body { background: var(--navy); }
 .grid th { color: var(--muted); font-weight: 600; }
 .grid tbody th { color: var(--text); white-space: nowrap; width: 1%; }
 .hint.error { color: var(--error-text); }
+
+.profile details { margin: 10px 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.profile summary { cursor: pointer; padding: 4px 0; }
+.profile .grid { margin-top: 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { runOperation, ViewRef } from "./api";
 import { Sources } from "./views/Sources";
+import { Profile, ProfileData } from "./views/Profile";
 import { Generic } from "./views/Generic";
 
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
@@ -35,6 +36,7 @@ export function Canvas({ view, token }: { view: ViewRef | null; token: string })
 function render(kind: string, data: unknown) {
   switch (kind) {
     case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
+    case "profile": return <Profile data={data as ProfileData} />;
     default: return <Generic data={data} />;
   }
 }
