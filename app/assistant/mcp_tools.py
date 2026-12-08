@@ -14,7 +14,6 @@ from typing import Any, Protocol
 
 import httpx2
 from mcp import ClientSession
-from mcp.client.client import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from .provider import ToolCall, ToolDef, ToolResult
@@ -42,16 +41,6 @@ def http_connect(url: str, token: str | None = None) -> Connect:
 
     return connect
 
-
-def in_process_connect(server: Any) -> Connect:
-    """A connection to an MCPServer object in this process, for tests."""
-
-    @asynccontextmanager
-    async def connect() -> AsyncIterator[Session]:
-        async with Client(server) as client:
-            yield client
-
-    return connect
 
 
 class MCPTools:

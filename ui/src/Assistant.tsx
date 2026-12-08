@@ -3,7 +3,7 @@ import { sendMessage } from "./api";
 
 type Turn = { role: "user" | "assistant"; text: string; error?: boolean };
 
-export function Assistant() {
+export function Assistant({ token }: { token: string }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export function Assistant() {
     setDraft("");
     setBusy(true);
     try {
-      const reply = await sendMessage(conversationId.current, text);
+      const reply = await sendMessage(conversationId.current, text, token);
       setTurns((t) => [...t, { role: "assistant", text: reply.text }]);
     } catch (err) {
       setTurns((t) => [...t, { role: "assistant", text: String(err), error: true }]);

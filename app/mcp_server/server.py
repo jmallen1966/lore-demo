@@ -10,18 +10,18 @@ from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 
 from ..shared.errors import LoreError
 from ..wiring import dispatcher, registry
-from .identity import current_context
+from .identity import context_from
 
 
 async def on_list_tools(ctx, params) -> ListToolsResult:
-    who = current_context()
+    who = context_from(ctx)
     tools = [Tool(name=op.name, description=op.description, input_schema=op.input_schema())
              for op in registry.for_roles(who.roles)]
     return ListToolsResult(tools=tools)
 
 
 async def on_call_tool(ctx, params) -> CallToolResult:
-    who = current_context()
+    who = context_from(ctx)
     try:
         out = await asyncio.to_thread(dispatcher.run, who, params.name, dict(params.arguments or {}))
     except LoreError as e:

@@ -3,6 +3,7 @@ nothing else imports adapters. Configuration will pick the adapters per deployme
 from __future__ import annotations
 
 from app.adapters.fakes.audit import InMemoryAuditSink
+from app.adapters.identity.stub import DevIdentity
 from app.core.dispatcher import Dispatcher
 from app.core.registry import Registry
 from app.core.services.status import explore_get_status
@@ -16,4 +17,5 @@ def build_registry() -> Registry:
 
 registry = build_registry()
 audit = InMemoryAuditSink()
+identity = DevIdentity()
 dispatcher = Dispatcher(registry, audit)

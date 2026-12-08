@@ -15,3 +15,11 @@ def test_send_message_returns_a_structured_reply():
     body = r.json()
     assert body["text"] == "Fake model. You said: who owns billing?"
     assert body["views"] == [] and body["actions"] == [] and body["trace"] == []
+
+
+def test_the_token_is_forwarded_not_interpreted():
+    """The service runs one assistant per token; two tokens never share an MCP connection."""
+    from app.assistant.service import assistants
+    a = assistants.for_token("dev-viewer")
+    b = assistants.for_token("dev-editor")
+    assert a is not b and assistants.for_token("dev-viewer") is a

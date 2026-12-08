@@ -1,3 +1,27 @@
 import os
+import socket
+import threading
+import time
+
+import pytest
+import uvicorn
 
 os.environ["LORE_ASSISTANT_PROVIDER"] = "fake"   # the service under test never calls a real model
+
+
+@pytest.fixture(scope="session")
+def mcp_url():
+    """The MCP server, generated from the registry, on a free port for the test session."""
+    from app.mcp_server.server import server
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    http = uvicorn.Server(uvicorn.Config(server.streamable_http_app(), host="127.0.0.1", port=port,
+                                         log_level="warning"))
+    threading.Thread(target=http.run, daemon=True).start()
+    for _ in range(50):
+        if http.started:
+            break
+        time.sleep(0.1)
+    yield f"http://127.0.0.1:{port}/mcp"
+    http.should_exit = True

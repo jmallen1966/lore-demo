@@ -59,3 +59,13 @@ def mcp_url() -> str | None:
 
 def mcp_port() -> int:
     return int(get("LORE_MCP_PORT", "8020"))
+
+
+def environment() -> str:
+    """development or production. The development identity stub loads only in development."""
+    return get("LORE_ENV", "development")
+
+
+def client_id() -> str:
+    """This deployment's client. One deployment per client, so it is a setting."""
+    return get("LORE_CLIENT_ID", "demo")
