@@ -1,7 +1,6 @@
 """The prompts carry no domain knowledge from the test incidents."""
 import re
 
-import pytest
 
 # Words from the test incidents, runbook and catalog. Domain knowledge must come from the incidents' own records,
 # never from a prompt.

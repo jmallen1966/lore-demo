@@ -124,6 +124,7 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 | Command | What it does |
 | --- | --- |
 | `make upload-lake` | Copies `data/records/` into the lake bucket and checks every file reads back the same. |
+| `make lint` | Ruff, for mistakes only: unused imports and names, undefined names, redefinitions. `make test` runs it first. |
 | `.venv/bin/lore usage` | Model calls and tokens so far. |
 
 ## Layout

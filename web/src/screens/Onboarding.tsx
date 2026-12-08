@@ -18,8 +18,7 @@ type State = { source: string; label: string; about: string; stamp: string; by: 
   mapping: { drafts: Draft[]; agreed: boolean };
   test: { at: string; draft: number; pull: string; report: Report } | null;
   approved: { adapter: string; by: string; at: string; ok: boolean } | null };
-type One = { source: string; label: string; state: State | null; pulls: { pull: string }[]; can_pull: boolean; job: Job;
-  models: Record<string, string> };
+type One = { source: string; label: string; state: State | null; pulls: { pull: string }[]; can_pull: boolean; job: Job };
 
 export default function OnboardingScreen() {
   const list = useData<{ sources: SourceRow[] }>("/api/onboarding");

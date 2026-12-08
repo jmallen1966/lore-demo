@@ -89,6 +89,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def cmd_upload_lake(args: argparse.Namespace) -> int:
+    from . import config
     from .storage import lake
     r = lake.upload(config.RECORDS_DIR)
     print(r)

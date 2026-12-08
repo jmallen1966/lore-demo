@@ -22,7 +22,8 @@ def key(name):
     return next(r["key"] for r in refs.rows(REPLAY) if r["name"] == name)
 
 
-def test_step_1_looks_each_name_s_ids_up_on_the_graph(lake_with_incident, aliases):
+@pytest.mark.usefixtures("lake_with_incident")
+def test_step_1_looks_each_name_s_ids_up_on_the_graph(aliases):
     s = refs.ids_step(N, EST)
     assert [(r["name"], r["status"], r["node"]) for r in s["rows"]] == \
         [("b-db", "found", "svc-b"), ("Connections", "found", "sig-1"), ("Ann", "found", "ann")]   # its type wins
@@ -31,7 +32,8 @@ def test_step_1_looks_each_name_s_ids_up_on_the_graph(lake_with_incident, aliase
     assert refs.placed_by_ids(N) == {key("b-db"): "svc-b", key("Connections"): "sig-1", key("Ann"): "ann"}
 
 
-def test_step_2_the_ai_groups_names_and_code_holds_the_ids_together(lake_with_incident, aliases, monkeypatch):
+@pytest.mark.usefixtures("lake_with_incident")
+def test_step_2_the_ai_groups_names_and_code_holds_the_ids_together(aliases, monkeypatch):
     with pytest.raises(ValueError):
         refs.make_groups(N)                                                    # step 1 first
     refs.confirm_ids(N, {}, "Ann")
@@ -48,7 +50,8 @@ def test_step_2_the_ai_groups_names_and_code_holds_the_ids_together(lake_with_in
     assert refs.things_view(N, EST)["stage"] == 2
 
 
-def test_what_is_still_wrong_after_the_re_ask_is_flagged_not_fixed(lake_with_incident, aliases, monkeypatch):
+@pytest.mark.usefixtures("lake_with_incident")
+def test_what_is_still_wrong_after_the_re_ask_is_flagged_not_fixed(aliases, monkeypatch):
     refs.confirm_ids(N, {}, "Ann")
     rs = {r["n"]: r for r in refs.rows(REPLAY)}
     nodes = refs.placed_by_ids(N)
@@ -71,7 +74,8 @@ def test_what_is_still_wrong_after_the_re_ask_is_flagged_not_fixed(lake_with_inc
     assert g[key("Connections")]["agreed"] == {"by": "ids"} and g[key("Ann")]["agreed"] == {"by": "ids"}
 
 
-def test_a_person_moves_names_and_confirms_each_thing(lake_with_incident, aliases, monkeypatch):
+@pytest.mark.usefixtures("lake_with_incident")
+def test_a_person_moves_names_and_confirms_each_thing(aliases, monkeypatch):
     refs.confirm_ids(N, {}, "Ann")
     ai(monkeypatch, {"groups": [{"rows": [3, 4], "sure": True, "why": "w"}, {"rows": [2, 6], "sure": False, "why": "w"}]})
     refs.make_groups(N)
@@ -85,7 +89,8 @@ def test_a_person_moves_names_and_confirms_each_thing(lake_with_incident, aliase
     assert len([d for d in learn_common.decisions() if d.get("stage") == "groups"]) == 4    # each change kept at once
 
 
-def test_step_3_places_what_ids_didn_t_and_a_match_adds_the_names_as_aliases(lake_with_incident, aliases, monkeypatch):
+@pytest.mark.usefixtures("lake_with_incident")
+def test_step_3_places_what_ids_didn_t_and_a_match_adds_the_names_as_aliases(aliases, monkeypatch):
     refs.confirm_ids(N, {}, "Ann")
     ai(monkeypatch, {"groups": [{"rows": [3, 4], "sure": True, "why": "w"}, {"rows": [5, 6], "sure": True, "why": "w"},
                                 {"rows": [2], "sure": True, "why": "w"}]})

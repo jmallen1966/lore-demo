@@ -27,6 +27,14 @@ def test_exposed_host_requires_passcode(tmp_index, monkeypatch):
     assert client.get("/api/status").status_code == 200  # reading needs no passcode
 
 
+@pytest.mark.parametrize("path", ["/api/status", "/api/ingest", "/api/ingest/incidents", "/api/estate", "/api/estate/trust",
+                                  "/api/lake/list", "/api/learn", "/api/onboarding"])
+def test_every_screen_opens_on_an_empty_lake(tmp_index, monkeypatch, path):
+    """What each tab asks for first answers, so a route that outlives what it calls fails here, not on the screen."""
+    monkeypatch.setenv("HOST", "127.0.0.1")
+    assert TestClient(app).get(path).status_code == 200, path
+
+
 def test_serve_refuses_exposed_host_without_passcode(monkeypatch, capsys):
     monkeypatch.setenv("HOST", "0.0.0.0")
     monkeypatch.delenv("DEMO_PASSCODE", raising=False)

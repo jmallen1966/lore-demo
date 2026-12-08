@@ -71,7 +71,7 @@ def test_pull_copies_as_is_and_ends_with_the_replay(local_lake, monkeypatch):
 
 
 def test_pull_again_brings_only_new_and_updated_and_keeps_fingerprints(local_lake, monkeypatch):
-    calls = _stub(monkeypatch)
+    _stub(monkeypatch)
     incident_graph.pull("servicenow", "2026-09-01")
     src = servicenow.get_incident("INC0010014")
     src["sys_updated_on"] = "2026-10-20T09:00:00-04:00"

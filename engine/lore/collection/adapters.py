@@ -23,7 +23,6 @@ import json
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 import yaml

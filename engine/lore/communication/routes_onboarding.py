@@ -40,16 +40,14 @@ def _known(source: str) -> None:
 
 @app.get("/api/onboarding")
 def onboarding_list() -> dict:
-    return {"sources": [{**s, "job": _jobs.get(s["source"])} for s in onboarding.sources()],
-            "models": onboarding.models()}
+    return {"sources": [{**s, "job": _jobs.get(s["source"])} for s in onboarding.sources()]}
 
 
 @app.get("/api/onboarding/{source}")
 def onboarding_get(source: str) -> dict:
     _known(source)
     return {"source": source, "label": adapters.LABELS[source], "state": onboarding.current(source),
-            "pulls": onboarding.pulls(source), "can_pull": source in adapters.FEEDS, "job": _jobs.get(source),
-            "models": onboarding.models()}
+            "pulls": onboarding.pulls(source), "can_pull": source in adapters.FEEDS, "job": _jobs.get(source)}
 
 
 class NewSource(BaseModel):

@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx"]
+dev = ["pytest>=8", "httpx", "ruff>=0.17,<1"]
 lake = ["boto3"]
 bedrock = ["langchain-aws>=1.9"]   # the bedrock model route (LORE_MODEL_ROUTE=bedrock)
 
@@ -32,3 +32,13 @@ include = ["lore*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+# Mistakes only (`make lint`): unused imports and names, undefined names, redefinitions, and the statement-level
+# errors. Style and line length are not checked: a lambda assigned to a name and the variable name `l` are
+# the code's habits, not mistakes.
+select = ["F", "E4", "E7", "E9"]
+ignore = ["E731", "E741"]
