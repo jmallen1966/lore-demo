@@ -33,24 +33,10 @@ def records(number: str) -> str:
     return "\n\n".join(parts)
 
 
-def _call(kind: str, model: str, task: str) -> str:
-    """One model call: the reply as written."""
-    def make() -> dict:
-        # the instructions come first and are the same for every incident: cached
-        text, stop = gateway.call(None, gateway.cached(task, RECORDS_MARK), model, config.max_tokens("replay"), {"effort": config.effort("replay")},
-                                  stream=True)
-        if stop == "refusal":
-            raise RuntimeError("model refused the request")
-        if stop == "max_tokens":
-            raise RuntimeError(f"reply cut off at max_tokens={config.max_tokens("replay")}")
-        return {"text": text}
-    return gateway.job(kind, {"v": 1, "model": model, "task": task}, make)["text"]
-
-
 def write_replay(number: str) -> str:
     """The replay, from the incident's records, kept in the lake."""
     task = REPLAY_PROMPT.read_text() + RECORDS_MARK + records(number)
-    text = _call("incident-replay", config.model("replay"), task).strip() + "\n"
+    text = gateway.ask("replay", task, mark=RECORDS_MARK).strip() + "\n"
     lake.put(ingest.key(number, REPLAY), text)
     return text
 

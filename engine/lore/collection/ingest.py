@@ -371,13 +371,6 @@ STATEMENT_SCHEMA = {"type": "object", "additionalProperties": False,
                                    "action": {"type": "string"}}}
 
 
-def _restate_call(task: str) -> dict:
-    from ..engine import gateway
-    m = config.model("statement")
-    return gateway.job("statement", {"v": 2, "model": m, "task": task}, lambda: gateway.json_call(
-        None, task, STATEMENT_SCHEMA, max_tokens=config.max_tokens("statement"), effort=config.effort("statement"), model=m))
-
-
 def statement_text(f: dict) -> str:
     """The statement's fields as one line, the text the vector is built from and the tables show:
     symptom · entities · signals · cause · action, empty ones left out."""
@@ -403,7 +396,7 @@ def restate(number: str) -> dict | None:
     have = fp.get("statement") or {}
     if have.get("stamp") == st and (fp.get("vector") or {}).get("from") == "similarity statement":
         return have
-    fields = _restate_call(STATEMENT_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + replay)
+    fields = gateway.ask("statement", STATEMENT_PROMPT.read_text() + "\n\nTHE REPLAY:\n" + replay, schema=STATEMENT_SCHEMA)
     text = statement_text(fields)
     values = embed.embed([text])[0]
     fp = {"statement": {"text": text, "fields": fields, "from": "the replay", "model": statement_model(),

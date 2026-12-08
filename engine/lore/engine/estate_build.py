@@ -24,7 +24,6 @@ from __future__ import annotations
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import Any, Callable
 
 from .. import config
@@ -229,15 +228,6 @@ MATCH_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["g
                                               "reason": {"type": "string"}}}}}}
 
 
-def _json_job(kind: str, prompt: Path, task: str, schema: dict) -> dict:
-    text = prompt.read_text().replace("{task}", task)
-
-    def make():
-        return gateway.json_call(None, gateway.cached(text, MARK), schema, max_tokens=config.max_tokens("estate"), effort=config.effort("estate"),
-                                 model=config.model("estate"), stream=True)
-    return gateway.job(kind, {"v": 1, "model": config.model("estate"), "task": task}, make)
-
-
 def _key(ids: list[str], recs: dict[str, dict]) -> str:
     return min(ids, key=lambda i: _rank(recs[i]))
 
@@ -281,8 +271,9 @@ def match(fam: str, recs: dict[str, dict], ls: dict[str, list[str]], previous: l
             + "\n".join(line(recs[i], ls.get(i, [])) for i in open_ids))
     out, problems = None, []
     for attempt in range(2):
-        reply = _json_job("estate.match", MATCH_PROMPT, task + ("\n\n## Your last answer was wrong\n" + "\n".join(problems)
-                                                                if problems else ""), MATCH_SCHEMA)
+        reply = gateway.ask("estate", gateway.prompt(MATCH_PROMPT, task=task + ("\n\n## Your last answer was wrong\n" + "\n".join(problems)
+                                                                                if problems else "")),
+                            schema=MATCH_SCHEMA, mark=MARK, kind="estate.match")
         seen, problems = {}, []
         for g in reply["groups"]:
             for i in g["ids"]:
@@ -358,7 +349,7 @@ def settle(groups: list[dict], recs: dict[str, dict], ls: dict[str, list[str]], 
     task = (f"## Which source is trusted, per kind of fact\n{lanes}" + MARK
             + "\n\n".join(f"### {g['key']}\n" + "\n".join(line(recs[i], ls.get(i, [])) for i in sorted(g["ids"], key=lambda i: _rank(recs[i])))
                           for g, _ in todo))
-    reply = _json_job("estate.settle", SETTLE_PROMPT, task, SETTLE_SCHEMA)
+    reply = gateway.ask("estate", gateway.prompt(SETTLE_PROMPT, task=task), schema=SETTLE_SCHEMA, mark=MARK, kind="estate.settle")
     sigs = {g["key"]: sig for g, sig in todo}
     for t in reply["things"]:
         if t["key"] in sigs:
@@ -406,7 +397,7 @@ def measure(est: dict, previous: dict) -> dict:
     sig = hashlib.sha256(task.encode()).hexdigest()[:16]
     if previous.get("signature") == sig:
         return previous
-    reply = _json_job("estate.measure", MEASURE_PROMPT, task, MEASURE_SCHEMA)
+    reply = gateway.ask("estate", gateway.prompt(MEASURE_PROMPT, task=task), schema=MEASURE_SCHEMA, mark=MARK, kind="estate.measure")
     ids = {a["id"] for a in agreements}
     picks = {r["agreement"]: r for r in reply["agreements"] if r["agreement"] in ids
              and (not r["signal"] or nodes.get(r["signal"], {}).get("type") == "Signal")}
@@ -457,7 +448,7 @@ def signal_kinds(est: dict, previous: dict) -> dict:
     sig = hashlib.sha256(task.encode()).hexdigest()[:16]
     if previous.get("signature") == sig:
         return previous
-    reply = _json_job("estate.signal_kind", SIGNAL_KIND_PROMPT, task, SIGNAL_KIND_SCHEMA)
+    reply = gateway.ask("estate", gateway.prompt(SIGNAL_KIND_PROMPT, task=task), schema=SIGNAL_KIND_SCHEMA, mark=MARK, kind="estate.signal_kind")
     return {"signature": sig, "kinds": {r["signal"]: {"kind": r["kind"], "reason": r["reason"]}
                                         for r in reply["signals"] if r["signal"] in nodes}}
 

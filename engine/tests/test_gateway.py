@@ -17,27 +17,30 @@ trace.set_tracer_provider(_tp)
 
 class FakeChat:
     """Stands in for the route's chat model: records what it was asked, answers with fixed JSON and token counts."""
-    def __init__(self, seen):
-        self.seen = seen
+    def __init__(self, seen, stop="end_turn"):
+        self.seen, self.stop = seen, stop
 
     def invoke(self, messages):
         self.seen.append(messages)
         return AIMessage(content='{"text": "the reply"}', usage_metadata={"input_tokens": 11, "output_tokens": 7,
                                                                           "total_tokens": 18},
-                         response_metadata={"stop_reason": "end_turn", "model": "claude-test"})
+                         response_metadata={"stop_reason": self.stop, "model": "claude-test"})
 
 
 @pytest.fixture()
 def fake_route(tmp_index, monkeypatch):
     seen = []
     made = []
+    route = {"seen": seen, "made": made, "stop": "end_turn"}
 
     def chat_model(model, max_tokens, output_config=None, stream=False):
         made.append({"model": model, "max_tokens": max_tokens, "output_config": output_config, "stream": stream})
-        return FakeChat(seen)
+        return FakeChat(seen, route["stop"])
     monkeypatch.setattr(model_route, "chat_model", chat_model)
+    for name in ("LORE_STATEMENT_MODEL", "LORE_STATEMENT_MAX_TOKENS", "LORE_STATEMENT_EFFORT"):
+        monkeypatch.delenv(name, raising=False)
     SPANS.clear()
-    return {"seen": seen, "made": made}
+    return route
 
 
 def test_route_is_a_setting(monkeypatch):
@@ -57,33 +60,60 @@ def test_bedrock_never_guesses_a_model_id(monkeypatch):
         model_route.bedrock_model("claude-sonnet-5-5")
 
 
-def test_json_call_sends_effort_and_format_as_given(fake_route):
-    out = gateway.json_call("the system", "the task", {"type": "object"}, max_tokens=99, effort="low", model="m-1",
-                            stream=True)
+def test_ask_takes_a_job_s_model_cap_and_effort_from_config(fake_route):
+    out = gateway.ask("statement", "the task", schema={"type": "object"})
     assert out == {"text": "the reply"}
-    assert fake_route["made"] == [{"model": "m-1", "max_tokens": 99, "stream": True, "output_config": {
+    assert fake_route["made"] == [{"model": "claude-haiku-5-5", "max_tokens": 2000, "stream": True, "output_config": {
         "effort": "low", "format": {"type": "json_schema", "schema": {"type": "object"}}}}]
     assert gateway.usage()["calls"] == 1 and gateway.usage()["input_tokens"] == 11
 
 
-def test_every_job_is_a_real_call_and_nothing_is_saved(fake_route, tmp_path):
-    parts = {"v": 1, "model": "m-1", "system": "s", "task": "t"}
-    make = lambda: gateway.json_call("s", "t", {}, model="m-1")   # noqa: E731
-    first = gateway.job("gates", parts, make)
-    again = gateway.job("gates", parts, make)
+def test_ask_sends_what_is_given_over_the_job_s_own(fake_route):
+    out = gateway.ask("statement", "the task", system="the system", max_tokens=99, effort="high", model="m-1")
+    assert out == '{"text": "the reply"}'                                    # no schema: the text as written
+    assert fake_route["made"] == [{"model": "m-1", "max_tokens": 99, "stream": True, "output_config": {"effort": "high"}}]
+    assert [type(m).__name__ for m in fake_route["seen"][0]] == ["SystemMessage", "HumanMessage"]
+
+
+def test_the_part_before_the_mark_is_sent_for_the_prompt_cache(fake_route):
+    gateway.ask("statement", "the instructions\n\n=== THE RECORDS ===\n\nthe records", mark="\n\n=== THE RECORDS ===")
+    blocks = fake_route["seen"][0][0].content
+    assert [b["text"] for b in blocks] == ["the instructions", "\n\n=== THE RECORDS ===\n\nthe records"]
+    assert blocks[0]["cache_control"] == {"type": "ephemeral"} and "cache_control" not in blocks[1]
+
+
+@pytest.mark.parametrize("stop, said", [("refusal", "refused"), ("max_tokens", "cut off")])
+def test_a_refusal_or_a_cut_off_reply_is_an_error_not_a_half_answer(fake_route, stop, said):
+    fake_route["stop"] = stop
+    with pytest.raises(RuntimeError, match=said):
+        gateway.ask("statement", "the task")
+
+
+def test_every_ask_is_a_real_call_and_nothing_is_saved(fake_route):
+    first = gateway.ask("statement", "t", schema={})
+    again = gateway.ask("statement", "t", schema={})
     assert first == again == {"text": "the reply"} and len(fake_route["seen"]) == 2
     assert not (config.STATE_DIR / "cache").exists()
 
 
 def test_one_trace_per_job_and_no_text_in_it(fake_route):
     secret = "THE TASK TEXT THAT MUST NOT LEAVE"
-    gateway.job("gates", {"v": 1, "model": "m-1", "task": secret},
-                lambda: gateway.json_call("sys", secret, {}, model="m-1"))
+    gateway.ask("learn", secret, schema={}, model="m-1", kind="learn-draft")
     spans = {s.name: s for s in SPANS.get_finished_spans()}
-    assert {"lore.ai.job gates", "chat m-1"} <= set(spans)
+    assert {"lore.ai.job learn-draft", "chat m-1"} <= set(spans)
     assert len({s.context.trace_id for s in spans.values()}) == 1
     chat = spans["chat m-1"].attributes
     assert chat["gen_ai.operation.name"] == "chat" and chat["gen_ai.provider.name"] == "anthropic"
     assert chat["gen_ai.usage.input_tokens"] == 11 and chat["gen_ai.usage.output_tokens"] == 7
     for s in spans.values():
         assert not any(secret in str(v) or "the reply" in str(v) for v in s.attributes.values())
+
+
+def test_a_prompt_s_fields_must_be_exactly_the_ones_given(tmp_path):
+    f = tmp_path / "p.md"
+    f.write_text("Do {task} for {who}.\n{\"json\": \"stays\"}")
+    assert gateway.prompt(f, task="this", who="Ann") == 'Do this for Ann.\n{"json": "stays"}'
+    with pytest.raises(KeyError, match="who"):
+        gateway.prompt(f, task="this")
+    with pytest.raises(KeyError, match="extra"):
+        gateway.prompt(f, task="this", who="Ann", extra="no")

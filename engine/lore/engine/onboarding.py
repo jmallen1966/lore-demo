@@ -183,35 +183,29 @@ def research(source: str, correction: str | None = None) -> dict:
                 "again where you need to.")
     else:
         task = "Research the source."
-    text = ((PROMPTS / "research.md").read_text().replace("{schema}", adapters.SCHEMA.read_text().strip())
-            .replace("{source}", about).replace("{task}", task))
-    model = config.model("onboard_research")
-
-    def make():
-        msgs: list[Any] = [HumanMessage(text)]
-        replies = []
-        for _ in range(4):        # a long search can pause the turn; send it back to carry on
-            msg = gateway.converse(msgs, model, [SEARCH], max_tokens=config.max_tokens("onboard_research"),
-                                   effort=config.effort("onboard_research"))
-            replies.append(msg)
-            stop = (msg.response_metadata or {}).get("stop_reason")
-            if stop == "refusal":
-                raise RuntimeError("the model refused the research")
-            if stop != "pause_turn":
-                break
-            msgs.append(msg)
-        return {"text": replies[-1].text, "found": _found(replies)}
-    out = gateway.job("onboarding.research", {"v": 1, "model": model, "task": text}, make)
-    body = _json_block(out["text"]) or {"summary": out["text"].strip(), "points": [], "open": []}
-    urls = {f["url"] for f in out["found"]}
+    text = gateway.prompt(PROMPTS / "research.md", schema=adapters.SCHEMA.read_text().strip(), source=about, task=task)
+    msgs: list[Any] = [HumanMessage(text)]
+    replies = []
+    for _ in range(4):        # a long search can pause the turn; send it back to carry on
+        msg = gateway.converse(msgs, "onboard_research", [SEARCH])
+        replies.append(msg)
+        stop = (msg.response_metadata or {}).get("stop_reason")
+        if stop == "refusal":
+            raise RuntimeError("the model refused the research")
+        if stop != "pause_turn":
+            break
+        msgs.append(msg)
+    found = _found(replies)
+    body = _json_block(replies[-1].text) or {"summary": replies[-1].text.strip(), "points": [], "open": []}
+    urls = {f["url"] for f in found}
     points = []
     for p in body.get("points") or []:
         cites = [u for u in p.get("sources") or [] if isinstance(u, str)]
         points.append({"topic": p.get("topic") or "", "point": p.get("point") or "", "sources": cites,
                        "not_from_search": [u for u in cites if u not in urls]})   # flagged, never dropped
-    versions.append({"at": adapters.now(), "model": model, "correction": correction, "summary": body.get("summary", ""),
-                     "points": points, "open": [o for o in body.get("open") or [] if isinstance(o, str)],
-                     "found": out["found"]})
+    versions.append({"at": adapters.now(), "model": config.model("onboard_research"), "correction": correction,
+                     "summary": body.get("summary", ""), "points": points,
+                     "open": [o for o in body.get("open") or [] if isinstance(o, str)], "found": found})
     st["research"]["agreed"] = False
     return save(st)
 
@@ -332,15 +326,10 @@ def draft(source: str, answers: dict[str, str] | None = None, note: str | None =
 
 def ask(st: dict, files: dict, adapter: str, report: dict) -> list[dict]:
     """The agent's questions on a draft: what only the person can settle."""
-    text = ((PROMPTS / "questions.md").read_text().replace("{schema}", adapters.SCHEMA.read_text().strip())
-            .replace("{research}", _research_text(st)).replace("{answers}", _answers_text(st))
-            .replace("{shape}", adapters.shape(files)).replace("{adapter}", adapter.strip())
-            .replace("{report}", json.dumps(adapter_builder.problems(report), indent=1)))
-    model = config.model("onboard_questions")
-    out = gateway.job("onboarding.questions", {"v": 1, "model": model, "task": text},
-                      lambda: gateway.json_call("You help a person connect a data source.", text, QUESTIONS_SCHEMA,
-                                                max_tokens=config.max_tokens("onboard_questions"),
-                                                effort=config.effort("onboard_questions"), model=model))
+    text = gateway.prompt(PROMPTS / "questions.md", schema=adapters.SCHEMA.read_text().strip(), research=_research_text(st),
+                          answers=_answers_text(st), shape=adapters.shape(files), adapter=adapter.strip(),
+                          report=json.dumps(adapter_builder.problems(report), indent=1))
+    out = gateway.ask("onboard_questions", text, schema=QUESTIONS_SCHEMA, system="You help a person connect a data source.")
     return [{**q, "answer": None} for q in out.get("questions") or []]
 
 

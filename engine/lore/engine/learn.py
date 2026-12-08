@@ -227,10 +227,7 @@ def make_draft(number: str) -> dict:
     sd = seeds(number, est)
     task = PROMPT.read_text() + MARK + _context(number, est, sd)
 
-    def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), SCHEMA, max_tokens=config.max_tokens("learn"), effort=config.effort("learn"),
-                                 model=config.model("learn"), stream=True)
-    reply = gateway.job("learn-draft", {"v": 2, "model": config.model("learn"), "task": task}, make)
+    reply = gateway.ask("learn", task, schema=SCHEMA, mark=MARK, kind="learn-draft")
     seeded = {s["signal"] for s in sd if s["signal"]}
     got = {r["step"]: r for r in reply["rows"]}
     rows = []
@@ -254,10 +251,7 @@ def chat(number: str, step: str, row: dict, messages: list[dict]) -> dict:
             + f"\n\n## The step you are on: {step}\n\nThe suggestion now:\n{json.dumps(row, indent=1)}"
             + f"\n\n## The conversation about it\n\n{talk}")
 
-    def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), CHAT_SCHEMA, max_tokens=config.max_tokens("learn"), effort=config.effort("learn"),
-                                 model=config.model("learn"), stream=True)
-    out = gateway.job("learn-chat", {"v": 1, "model": config.model("learn"), "task": task}, make)
+    out = gateway.ask("learn", task, schema=CHAT_SCHEMA, mark=MARK, kind="learn-chat")
     new = _clean({**out["row"], "step": step}, est, {s["signal"] for s in sd if s["signal"]}) if out["changes"] else None
     return {"reply": out["reply"], "row": new}
 

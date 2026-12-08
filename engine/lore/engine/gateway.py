@@ -1,13 +1,15 @@
-"""The AI gateway (DESIGN.md, "The AI framework"): Lore's own, and the one door every model call goes through,
-whatever runs the job (the AI framework, or a single call) and whichever route reaches the model.
+"""The AI gateway: the one door every model call goes through, whichever route reaches the model (model_route).
 
-- The usage limit: every call is counted against LORE_MAX_MODEL_CALLS before it is made.
-- Saved replies: each job is keyed on its inputs, its instructions and its model (the job builds the key); while the
-  key is unchanged, the saved reply is used and no call is made. The route is not part of the key, so a reply saved on
-  one route is reused on another. Each saved reply keeps a run record beside it: the route, and the trace it was made
-  in.
-- Token counts, and one span per job and per model call (metadata only: the model, the route, tokens, time, whether
-  a saved reply was used; never the prompt or the reply).
+- `prompt(path, **fields)` reads a prompt file and fills its {fields}; a field named but not given, or given but not
+  named, is an error, so a prompt can't quietly go out half-filled.
+- `ask(job, task, ...)` is one model call for a job in config.JOBS: the job's model, reply cap and effort come from
+  there; the reply is text, or the JSON the schema asks for (structured output). A refusal or a reply cut off at the
+  cap is an error, never a half answer. `mark` splits the task where the part every call shares ends, so that part
+  is read from the prompt cache at a fraction of the price.
+- `converse(messages, job, tools)` is one turn of a conversation that can use tools (the Onboarding research).
+- Every call is counted against LORE_MAX_MODEL_CALLS before it is made; nothing is saved beside the lake.
+- One span per job and per model call (metadata only: the model, the route, tokens, time; never the prompt or the
+  reply), and token counts.
 - Retries: the route's client retries with backoff; on a rate limit, an overload or a dropped connection the gateway
   waits longer and tries again, twice.
 """
@@ -15,8 +17,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
-from typing import Any, Callable
+from pathlib import Path
+from typing import Any
 
 import anthropic
 
@@ -28,10 +32,6 @@ from . import model_route
 
 class CapReached(RuntimeError):
     """LORE_MAX_MODEL_CALLS has been reached; no further model calls are made."""
-
-
-class NoApiKey(RuntimeError):
-    pass
 
 
 # ---------------------------------------------------------------- usage and cap
@@ -62,33 +62,42 @@ def _record_tokens(inp: int, out: int) -> None:
         "UPDATE usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE id=1", (inp, out))
 
 
+# ---------------------------------------------------------------- prompts
+
+def prompt(path: Path, **fields: str) -> str:
+    """A prompt file, its {field}s filled. The fields the file names must be exactly the ones given."""
+    text = path.read_text()
+    named = set(re.findall(r"\{([a-z_]+)\}", text))
+    if named != set(fields):
+        raise KeyError(f"{path.name}: names {sorted(named)}, given {sorted(fields)}")
+    return re.sub(r"\{([a-z_]+)\}", lambda m: fields[m.group(1)], text) if fields else text
+
+
 # ---------------------------------------------------------------- calls
 
 RETRY = (anthropic.RateLimitError, anthropic.InternalServerError, anthropic.APIConnectionError)
-
-
-def _text(msg: Any) -> str:
-    return str(msg.text)   # the reply's text blocks, joined (any thinking left out)
+ATTEMPTS = 3        # the gateway's own tries, over the client's (LORE_MODEL_RETRIES)
+WAIT_S = 20         # the first wait between them; the second is twice that
 
 
 def _invoke(chat: Any, messages: list, model: str, max_tokens: int, output_config: dict | None) -> Any:
     """One model call, counted against the limit, traced and retried; the reply as the chat model gives it."""
     route = model_route.name()
     attrs = {"gen_ai.operation.name": "chat", "gen_ai.provider.name": model_route.provider(),
-             "gen_ai.request.model": model, "gen_ai.request.max_tokens": max_tokens, "lore.route": route,
-             "lore.effort": (output_config or {}).get("effort")}
-    for attempt in range(3):
+             "gen_ai.request.model": model, "lore.route": route}
+    for attempt in range(ATTEMPTS):
         _reserve_call()
         started = time.monotonic()
-        with telemetry.span(f"chat {model}", **attrs) as s:
+        with telemetry.span(f"chat {model}", **attrs, **{"gen_ai.request.max_tokens": max_tokens,
+                                                        "lore.effort": (output_config or {}).get("effort")}) as s:
             try:
                 msg = chat.invoke(messages)
             except RETRY as e:
                 s.set_attribute("error.type", type(e).__name__)
                 telemetry.count("lore.ai.retries", description="model calls retried by the gateway", **{"lore.route": route})
-                if attempt == 2:
+                if attempt == ATTEMPTS - 1:
                     raise
-                time.sleep(20 * (attempt + 1))
+                time.sleep(WAIT_S * (attempt + 1))
                 continue
             seconds = time.monotonic() - started
             u = msg.usage_metadata or {}
@@ -105,69 +114,67 @@ def _invoke(chat: Any, messages: list, model: str, max_tokens: int, output_confi
             if resp_model:
                 s.set_attribute("gen_ai.response.model", resp_model)
         _record_tokens(inp, out)
-        base = {"gen_ai.operation.name": "chat", "gen_ai.provider.name": model_route.provider(),
-                "gen_ai.request.model": model, "lore.route": route}
         telemetry.record("gen_ai.client.token.usage", inp, "{token}", "tokens per model call",
-                         **{**base, "gen_ai.token.type": "input"})
+                         **{**attrs, "gen_ai.token.type": "input"})
         telemetry.record("gen_ai.client.token.usage", out, "{token}", "tokens per model call",
-                         **{**base, "gen_ai.token.type": "output"})
-        telemetry.record("gen_ai.client.operation.duration", seconds, "s", "time per model call", **base)
-        telemetry.count("lore.ai.calls", description="model calls made", **base)
+                         **{**attrs, "gen_ai.token.type": "output"})
+        telemetry.record("gen_ai.client.operation.duration", seconds, "s", "time per model call", **attrs)
+        telemetry.count("lore.ai.calls", description="model calls made", **attrs)
         return msg
     raise RuntimeError("model call failed")
 
 
-def call(system: str | None, user: str | list, model: str, max_tokens: int,
-         output_config: dict | None = None, stream: bool = False) -> tuple[str, str | None]:
-    """One model call on the current route: the reply's text and why it stopped. `user` is the text, or content
-    blocks (see `cached`)."""
+def _call(system: str | None, user: str | list, model: str, max_tokens: int,
+          output_config: dict | None = None, stream: bool = False) -> tuple[str, str | None]:
+    """One model call on the current route: the reply's text and why it stopped."""
     from langchain_core.messages import HumanMessage, SystemMessage
     chat = model_route.chat_model(model, max_tokens, output_config, stream)
     messages = ([SystemMessage(system)] if system else []) + [HumanMessage(user)]
     msg = _invoke(chat, messages, model, max_tokens, output_config)
-    return _text(msg), (msg.response_metadata or {}).get("stop_reason")
+    return str(msg.text), (msg.response_metadata or {}).get("stop_reason")
 
 
-def converse(messages: list, model: str, tools: list[dict], max_tokens: int = 8000, effort: str = "medium") -> Any:
-    """One turn of a conversation that can use tools (the expert interview): the model's reply, its tool calls
-    included, on the current route. `messages` are LangChain messages, the system message first; `tools` are tool
-    definitions (name, description, input schema). Counted, traced and retried like every other call."""
-    output_config = {"effort": effort}
-    chat = model_route.chat_model(model, max_tokens, output_config).bind_tools(tools)
-    return _invoke(chat, messages, model, max_tokens, output_config)
-
-
-def cached(text: str, marker: str) -> str | list[dict]:
-    """The user text as two content blocks, split where `marker` begins, the part before it marked for the prompt
-    cache: calls that start with the same text read it from the cache at a fraction of the price. The text sent is
-    unchanged. Without the marker, the text as it is."""
-    i = text.find(marker)
+def _cached(text: str, mark: str | None) -> str | list[dict]:
+    """The task as two content blocks, split where `mark` begins, the part before it marked for the prompt cache.
+    The text sent is unchanged. Without a mark, or a mark not found, the text as it is."""
+    i = text.find(mark) if mark else -1
     if i <= 0:
         return text
     return [{"type": "text", "text": text[:i], "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": text[i:]}]
 
 
-def json_call(system: str, user: str | list, schema: dict, max_tokens: int = 16000,
-              effort: str | None = None, model: str | None = None, stream: bool = False) -> dict:
-    """One call whose reply is JSON matching the schema (structured outputs)."""
-    text, stop = call(system, user, model or config.model(), max_tokens,
-                      {"effort": effort or config.effort(), "format": {"type": "json_schema", "schema": schema}},
-                      stream)
+def ask(job: str, task: str, *, schema: dict | None = None, system: str | None = None, mark: str | None = None,
+        kind: str | None = None, model: str | None = None, max_tokens: int | None = None, effort: str | None = None,
+        stream: bool = True) -> Any:
+    """One model call for `job` (config.JOBS): the reply's text, or the JSON object the `schema` asks for. `kind`
+    names the call in traces when a job makes more than one kind of call. `model`, `max_tokens` and `effort` stand
+    in for the job's own only when given."""
+    model = model or config.model(job)
+    max_tokens = max_tokens or config.max_tokens(job)
+    output_config: dict = {"effort": effort or config.effort(job)}
+    if schema is not None:
+        output_config["format"] = {"type": "json_schema", "schema": schema}
+    name = kind or job
+    with telemetry.span(f"lore.ai.job {name}", **{"lore.job": name, "gen_ai.request.model": model}):
+        telemetry.count("lore.ai.jobs", description="AI jobs run", **{"lore.job": name})
+        text, stop = _call(system, _cached(task, mark), model, max_tokens, output_config, stream)
     if stop == "refusal":
-        raise RuntimeError("model refused the request")
+        raise RuntimeError(f"{name}: the model refused the request")
     if stop == "max_tokens":
-        raise RuntimeError(f"reply cut off at max_tokens={max_tokens}")
-    return json.loads(text)
+        raise RuntimeError(f"{name}: the reply was cut off at max_tokens={max_tokens}")
+    return json.loads(text) if schema is not None else text
 
 
-def job(kind: str, key_parts: dict, make: Callable[[], dict]) -> dict:
-    """One AI job: `make()`, the call, in a span and counted. Every call is real; nothing is saved beside the lake.
-    What a job made is kept, with its stamp, in the artefact it belongs to, and that stamp is what spares a rerun.
-    `key_parts` names what the job depends on (its version, model, instructions and inputs); only its model is
-    recorded."""
-    with telemetry.span(f"lore.ai.job {kind}", **{"lore.job": kind, "gen_ai.request.model": key_parts.get("model")}):
-        telemetry.count("lore.ai.jobs", description="AI jobs run", **{"lore.job": kind})
-        return make()
+def converse(messages: list, job: str, tools: list[dict]) -> Any:
+    """One turn of a conversation that can use tools, for `job`: the model's reply, its tool calls included.
+    `messages` are LangChain messages, the system message first; `tools` are tool definitions (name, description,
+    input schema). Counted, traced and retried like every other call."""
+    model, max_tokens = config.model(job), config.max_tokens(job)
+    output_config = {"effort": config.effort(job)}
+    chat = model_route.chat_model(model, max_tokens, output_config).bind_tools(tools)
+    with telemetry.span(f"lore.ai.job {job}", **{"lore.job": job, "gen_ai.request.model": model}):
+        telemetry.count("lore.ai.jobs", description="AI jobs run", **{"lore.job": job})
+        return _invoke(chat, messages, model, max_tokens, output_config)
 
 
 def stable_hash(obj: Any) -> str:
@@ -176,5 +183,5 @@ def stable_hash(obj: Any) -> str:
 
 
 def ping() -> str:
-    text, _ = call(None, "Reply with the word ok.", config.model(), 32, {"effort": "low"})
+    text, _ = _call(None, "Reply with the word ok.", config.model(), 32, {"effort": "low"})
     return text.strip()

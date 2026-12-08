@@ -16,11 +16,11 @@ EDGES = [{"type": "DEPENDS_ON", "from": "a:1", "to": "a:2", "source": "serviceno
 def test_standing_groups_are_not_asked_again_and_every_record_lands_once(monkeypatch):
     asked = []
 
-    def fake(kind, prompt, task, schema):
+    def fake(job, task, **k):
         asked.append(task)
         return {"groups": [{"ids": ["b:2"], "join": "", "sure": True, "reason": "nothing like it"},
                            {"ids": ["a:2"], "join": "", "sure": True, "reason": "a host"}]}
-    monkeypatch.setattr(E, "_json_job", fake)
+    monkeypatch.setattr(E.gateway, "ask", fake)
     previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": True, "reason": "same name", "by": "ai"}]
     groups = E.match("service", RECS, E.links(RECS, EDGES), previous, {})
     assert sorted(sorted(g["ids"]) for g in groups) == [["a:1", "b:1"], ["a:2"], ["b:2"]]
@@ -28,7 +28,7 @@ def test_standing_groups_are_not_asked_again_and_every_record_lands_once(monkeyp
 
 
 def test_a_person_saying_different_splits_a_group_without_the_model(monkeypatch):
-    monkeypatch.setattr(E, "_json_job", lambda *a: (_ for _ in ()).throw(AssertionError("no model call")))
+    monkeypatch.setattr(E.gateway, "ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no model call")))
     previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": False, "reason": "maybe", "by": "ai"},
                 {"key": "a:2", "ids": ["a:2"], "sure": True, "reason": "", "by": "ai"},
                 {"key": "b:2", "ids": ["b:2"], "sure": True, "reason": "", "by": "ai"}]
@@ -50,10 +50,10 @@ def test_aliases_are_each_source_s_name_and_those_a_person_adds():
 def test_not_this_splits_a_record_off_tells_the_ai_and_undo_puts_it_back(monkeypatch):
     asked = []
 
-    def fake(kind, prompt, task, schema):
+    def fake(job, task, **k):
         asked.append(task)   # the AI tries to put it straight back: it isn't allowed to
         return {"groups": [{"ids": ["b:1"], "join": "a:1", "sure": True, "reason": "same name"}]}
-    monkeypatch.setattr(E, "_json_job", fake)
+    monkeypatch.setattr(E.gateway, "ask", fake)
     previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": True, "reason": "same", "by": "ai"},
                 {"key": "a:2", "ids": ["a:2"], "sure": True, "reason": "", "by": "ai"},
                 {"key": "b:2", "ids": ["b:2"], "sure": True, "reason": "", "by": "ai"}]
@@ -112,7 +112,7 @@ def test_a_kpi_measures_an_agreement_when_the_ai_is_sure_or_a_person_says_so(mon
                      {"id": "a", "type": "Agreement", "name": "Shop up", "metric": "availability", "asks": [], "waiting": 0}],
            "edges": [{"type": "HAS", "from": "s", "to": "k"}, {"type": "GOVERNED_BY", "from": "s", "to": "a"}]}
     asked = []
-    monkeypatch.setattr(E, "_json_job", lambda kind, p, task, schema: asked.append(task) or
+    monkeypatch.setattr(E.gateway, "ask", lambda job, task, **k: asked.append(task) or
                         {"agreements": [{"agreement": "a", "signal": "k", "sure": False, "reason": "uptime is availability"}]})
     m = E.measure(est, {})
     assert "Uptime" in asked[0] and E.measure(est, m) is m and len(asked) == 1     # unchanged: not asked again
@@ -130,7 +130,7 @@ def test_the_ai_says_a_yes_no_signal_is_a_state_and_the_source_is_kept_beside_it
     est = {"nodes": [{"id": "k", "type": "Signal", "kind": "kpi", "name": "Job status", "basis": {"kind": {"source": "itsi", "trusted": True}},
                       "by_source": {}},
                      {"id": "e", "type": "Signal", "kind": "kpi", "name": "Error rate", "basis": {}, "by_source": {}}], "edges": []}
-    monkeypatch.setattr(E, "_json_job", lambda *a: {"signals": [{"signal": "k", "kind": "state", "reason": "failed or not"},
+    monkeypatch.setattr(E.gateway, "ask", lambda *a, **k: {"signals": [{"signal": "k", "kind": "state", "reason": "failed or not"},
                                                                 {"signal": "e", "kind": "kpi", "reason": "a rate"}]})
     j = E.signal_kinds(est, {})
     E.apply_signal_kinds(est, j)

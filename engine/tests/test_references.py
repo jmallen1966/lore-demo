@@ -16,7 +16,7 @@ def aliases(monkeypatch):
 
 
 def ai(monkeypatch, out):
-    monkeypatch.setattr(refs.gateway, "job", lambda kind, key, make: out)
+    monkeypatch.setattr(refs.gateway, "ask", lambda job, task, **k: out)
 
 
 def key(name):

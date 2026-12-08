@@ -32,20 +32,20 @@ def no_real_model_calls(monkeypatch):
 
 @pytest.fixture()
 def fake_replay(monkeypatch):
-    """The replay's three model steps stubbed (stub_replay). Returns the steps called, in order."""
+    """The replay's model steps stubbed (stub_replay). Returns the steps called, in order."""
     return stub_replay(monkeypatch)
 
 
 def stub_replay(monkeypatch, fail=()):
-    """The replay's three model steps stubbed: each source extracts to one event, every record is its own act, and
+    """The replay's model steps stubbed on gateway.ask: each source extracts to one event, every record is its own act, and
     the render is a table of the acts. An incident in `fail` fails its extract, as a model that is down would.
     Returns the steps called, in order, so a test can count them."""
     import json
     import re
-    from lore.engine import source_extract as se
+    from lore.engine import gateway
     calls: list[str] = []
 
-    def extract(task):
+    def source(task):
         kind, label = re.search(r"THE SOURCE: kind (\w+), label (\w+)", task).groups()
         if any(f'"{n}"' in task for n in fail):
             raise RuntimeError("model down")
@@ -59,32 +59,28 @@ def stub_replay(monkeypatch, fail=()):
     def group(task):
         calls.append("group")
         records = json.loads(task.split("THE RECORDS (group them by their id):\n", 1)[1])
-        return json.dumps({"groups": [[r["id"]] for r in records]})
+        return {"groups": [[r["id"]] for r in records]}
 
     def render(task):
         calls.append("render")
         rep = json.loads(task.split("THE REPLAY:\n", 1)[1].split("\n\n=== END OF THE REPLAY ===", 1)[0])
         rows = "\n".join(f"| {a['act']} | t | x | y | | | {', '.join(a['cite'])} |" for a in rep["timeline"])
         return "| # | time | who | what | why | result | cite |\n|---|---|---|---|---|---|---|\n" + rows + "\n\nIt happened."
-    monkeypatch.setattr(se, "_call", extract)
-    monkeypatch.setattr(se, "_group_call", group)
-    monkeypatch.setattr(se, "_render_call", render)
 
     def guardrails(task):
         calls.append("guardrails")
-        return json.dumps({"guardrails": []})
-    monkeypatch.setattr(se, "_guard_call", guardrails)
+        return {"guardrails": []}
 
     def forks(task):
         calls.append("forks")
-        return json.dumps({"forks": []})
-    monkeypatch.setattr(se, "_fork_call", forks)
+        return {"forks": []}
 
     def statement(task):
         calls.append("statement")
         rep = json.loads(task.split("THE REPLAY:\n", 1)[1])
         return {"symptom": f"a short statement of {rep['incident']}", "entities": ["a database"], "signals": [],
                 "cause": "", "action": "ended it"}
-    from lore.collection import ingest
-    monkeypatch.setattr(ingest, "_restate_call", statement)
+    steps = {"source": source, "group": group, "render": render, "guardrails": guardrails, "forks": forks,
+             "statement": statement}
+    monkeypatch.setattr(gateway, "ask", lambda job, task, **k: steps[job](task))
     return calls

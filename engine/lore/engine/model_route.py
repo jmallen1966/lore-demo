@@ -26,6 +26,10 @@ class RouteError(RuntimeError):
     pass
 
 
+class NoApiKey(RuntimeError):
+    pass
+
+
 def name() -> str:
     r = config.model_route()
     if r not in ROUTES:
@@ -59,7 +63,6 @@ def chat_model(model: str, max_tokens: int, output_config: dict[str, Any] | None
         from langchain_anthropic import ChatAnthropic
         key = config.api_key()
         if not key:
-            from .gateway import NoApiKey
             raise NoApiKey("Set LORE_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY).")
         return ChatAnthropic(model=model, api_key=key, **common)
     try:

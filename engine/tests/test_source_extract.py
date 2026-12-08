@@ -25,10 +25,10 @@ def incident(tmp_path, monkeypatch):
     lake.put("incidents/INC1/inputs/ticket.json", json.dumps({"number": "INC1", "trigger": {"x": 1}, "vector": [1, 2]}))
     tasks = []
 
-    def fake(task):
+    def fake(job, task, **k):
         tasks.append(task)
         return json.dumps(GOOD) if "kind chat" in task else "not json"
-    monkeypatch.setattr(source_extract, "_call", fake)
+    monkeypatch.setattr(source_extract.gateway, "ask", fake)
     yield tasks
     set_store(None)
 
@@ -62,8 +62,8 @@ def test_the_merge_puts_every_source_in_one_time_order_and_removes_nothing(incid
                                      {"at": "2026-06-03T10:40:00-04:00", "says": "t0"}],
                 [{"name": "Ravi", "role": "on-call", "mentions": ["ticket:x"]}, {"name": "Ravi Kumar", "mentions": []}])
     replies = {"kind chat": chat, "kind ticket": ticket}
-    monkeypatch.setattr(source_extract, "_call",
-                        lambda task: json.dumps(next(v for k, v in replies.items() if k in task)))
+    monkeypatch.setattr(source_extract.gateway, "ask",
+                        lambda job, task, **k: json.dumps(next(v for k, v in replies.items() if k in task)))
     m = source_extract.merge("INC1", source_extract.extract_all("INC1"))
     assert [e["says"] for e in m["events"]] == ["t0", "t1", "c1", "no usable time"]   # a tie: ticket before chat
     assert [e["source"] for e in m["events"]] == ["ticket", "ticket", "chat", "chat"] and m["events"][-1]["untimed"]
@@ -80,8 +80,8 @@ def test_records_are_grouped_by_id_and_checked(incident, monkeypatch):
                          {"source": "chat", "at": "t", "says": "hi", "cite": ["chat:2"]},
                          {"source": "ticket", "at": "t", "says": "note", "cite": ["ticket:1"]}]}
     tasks = []
-    monkeypatch.setattr(source_extract, "_group_call",
-                        lambda task: tasks.append(task) or json.dumps({"groups": [["r1", "r2", "r3"], ["r9"]]}))
+    monkeypatch.setattr(source_extract.gateway, "ask",
+                        lambda job, task, **k: tasks.append(task) or {"groups": [["r1", "r2", "r3"], ["r9"]]})
     g = source_extract.group("INC1", merged)
     assert '"id": "r4"' in tasks[0] and '"cite"' not in tasks[0]                 # ids, not citations, go to the model
     assert g["records"][0]["cite"] == ["page:1"]                                   # each id maps back to its record
@@ -104,7 +104,7 @@ def test_the_replay_numbers_the_acts_on_one_clock_and_the_render_is_checked(inci
     table = ("| # | time | who | what | why | result | cite |\n|---|---|---|---|---|---|---|\n"
              "| 1 | 10:41 | Ravi | wrote a note | | | ticket:1 |\n"
              "| 2 | 10:42 | Ravi | acknowledged | not recorded | | page:1, chat:1, ticket:1 |\n\nRavi acknowledged.")
-    monkeypatch.setattr(source_extract, "_render_call", lambda task: table)
+    monkeypatch.setattr(source_extract.gateway, "ask", lambda job, task, **k: table)
     out = source_extract.render("INC1", r)
     c = out["checks"]
     assert c["rows"] == 2 and c["in_order"] and c["missing"] == [] and c["narrative_words"] == 2
@@ -126,7 +126,7 @@ def test_the_guardrails_rest_on_acts_join_the_replay_and_show_between_narrative_
              {"id": "Roll_back", "kind": "approval", "action": "roll back", "approver": {"value": None, "why": "not_recorded"},
               "condition": "inside the window", "reason": {"value": None, "why": "not_recorded"}, "stated_by": "Mei",
               "acts": [2, 9], "cite": ["page:2", "chat:1"]}]
-    monkeypatch.setattr(source_extract, "_guard_call", lambda task: json.dumps({"guardrails": rails}))
+    monkeypatch.setattr(source_extract.gateway, "ask", lambda job, task, **k: {"guardrails": rails})
     g = source_extract.guardrails("INC1", rep)
     c = g["checks"]
     assert c["guardrails"] == 2 and c["unknown_acts"] == [{"id": "Roll_back", "acts": [9]}]
@@ -142,7 +142,7 @@ def test_the_forks_rest_on_acts_in_order_and_are_checked(incident, monkeypatch):
               "showed": gap, "reason": "inside the window", "released_by": gap, "decided_by": "Mei", "acts": [2], "cite": ["chat:2"]},
              {"id": "clear-cache", "kind": "declined", "decision": "clear the cache?", "taken": "left it", "set_aside": [],
               "showed": gap, "reason": gap, "released_by": "x", "decided_by": "Ravi", "acts": [1], "cite": ["chat:1"]}]
-    monkeypatch.setattr(source_extract, "_fork_call", lambda task: json.dumps({"forks": forks}))
+    monkeypatch.setattr(source_extract.gateway, "ask", lambda job, task, **k: {"forks": forks})
     out = source_extract.forks("INC1", rep)
     c, f = out["checks"], out["forks"]
     assert c["forks"] == 2 and [x["id"] for x in f] == ["clear-cache", "hold-rollback"]    # sorted by first act

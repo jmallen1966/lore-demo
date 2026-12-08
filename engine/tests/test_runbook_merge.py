@@ -26,13 +26,13 @@ def lore(tmp_path, monkeypatch):
     _stub(monkeypatch)
     said = {"suggest": [], "match": []}
 
-    def json_call(system, task, schema, **k):
+    def ask(job, task, **k):
         kind = "suggest" if "THE CANDIDATES" in task else "match"
         said[kind].append(task)
         return said[f"{kind}_reply"](task)
     said["suggest_reply"] = lambda task: {"runbook": None, "same_as": [], "reason": "none fits"}
     said["match_reply"] = lambda task: {"nodes": [], "conflicts": [], "not_generic": []}
-    monkeypatch.setattr(gateway, "json_call", json_call)
+    monkeypatch.setattr(gateway, "ask", ask)
     yield said
     set_store(None)
 

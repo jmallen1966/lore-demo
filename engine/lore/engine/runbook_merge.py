@@ -261,8 +261,7 @@ def suggest(number: str) -> dict:
                               "graph": _plain_graph(g)}, indent=1)
                 + "\n\n=== THE CANDIDATES ===\n\n" + json.dumps(c, indent=1))
         m = config.model("merge")
-        out = gateway.job("merge-suggest", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-            None, task, SUGGEST_SCHEMA, max_tokens=config.max_tokens("merge"), effort=config.effort("merge"), model=m))
+        out = gateway.ask("merge", task, schema=SUGGEST_SCHEMA, kind="merge-suggest")
         if out.get("runbook") not in {r["id"] for r in c["runbooks"]}:
             out["runbook"] = None
         queued = {q["number"] for q in c["queued"]}
@@ -311,8 +310,7 @@ def match(number: str, rid: str | None) -> dict:
         task = (MATCH_PROMPT.read_text() + "\n\n=== THE RUNBOOK ===\n\n" + json.dumps(plain_rb, indent=1)
                 + "\n\n=== THE INCIDENT'S GRAPH ===\n\n" + json.dumps(_plain_graph(g), indent=1))
         m = config.model("merge")
-        out = gateway.job("merge-match", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-            None, task, MATCH_SCHEMA, max_tokens=config.max_tokens("merge"), effort=config.effort("merge"), model=m))
+        out = gateway.ask("merge", task, schema=MATCH_SCHEMA, kind="merge-match")
         # Kept to what can be applied: every incident node once; a runbook node of the same type, used once; the
         # Trigger on the Trigger.
         types = {n["id"]: n["type"] for n in rb["nodes"]}

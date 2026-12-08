@@ -72,7 +72,7 @@ def row(step, kind, choices=(), pick="", sure=True, **kw):
 
 
 def walk(monkeypatch, rows):
-    monkeypatch.setattr(learn.gateway, "job", lambda kind, key, make: {"rows": rows})
+    monkeypatch.setattr(learn.gateway, "ask", lambda job, task, **k: {"rows": rows})
     return learn.make_draft(N)
 
 

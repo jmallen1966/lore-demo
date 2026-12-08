@@ -6,7 +6,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from lore.collection import adapters
-from lore.engine import adapter_builder, gateway, onboarding
+from lore.engine import gateway, onboarding
 
 ADAPTER = """
 source: things
@@ -43,7 +43,7 @@ def test_research_keeps_each_point_and_flags_a_url_the_searches_never_returned(l
                               "content": [{"type": "web_search_result", "url": "https://a.example/doc", "title": "Doc"}]},
                              {"type": "text", "text": reply}], response_metadata={"stop_reason": "end_turn"})
     seen = {}
-    monkeypatch.setattr(gateway, "converse", lambda msgs, model, tools, **k: seen.update(tools=tools) or msg)
+    monkeypatch.setattr(gateway, "converse", lambda msgs, job, tools: seen.update(tools=tools) or msg)
     st = onboarding.research(src)
     v = st["research"]["versions"][-1]
     assert seen["tools"][0]["name"] == "web_search"
@@ -63,9 +63,8 @@ def test_a_new_source_goes_from_its_files_to_an_approved_adapter_with_the_answer
     onboarding.agree(src, "sample")
 
     tasks = []
-    monkeypatch.setattr(adapter_builder, "_call", lambda kind, task, model_name=None: tasks.append(task) or ADAPTER)
-    monkeypatch.setattr(gateway, "json_call", lambda *a, **k: {"questions": [
-        {"question": "Is every item a technical service?", "why": "kind", "assumed": "yes", "about": "services.json"}]})
+    questions = {"questions": [{"question": "Is every item a technical service?", "why": "kind", "assumed": "yes", "about": "services.json"}]}
+    monkeypatch.setattr(gateway, "ask", lambda job, task, **k: questions if job == "onboard_questions" else tasks.append(task) or ADAPTER)
     st = onboarding.draft(src)
     assert st["mapping"]["drafts"][0]["questions"][0]["answer"] is None
     st = onboarding.draft(src, {"0": "Yes, all of them."}, "Ids never change.")

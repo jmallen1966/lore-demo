@@ -7,7 +7,7 @@ import pytest
 
 from lore import config
 from lore.collection import ingest, itsi, pagerduty, servicenow, slack
-from lore.engine import incident_graph
+from lore.engine import gateway
 from lore.storage import graph, lake
 from lore.storage import set_store
 from lore.storage.local import LocalStore
@@ -48,13 +48,13 @@ def _stub(monkeypatch, summary_fail=()):
     monkeypatch.setenv("LORE_EMBED_FAKE", "1")
     calls: list[str] = []
 
-    def call(kind, model, task):
+    def ask(job, task, **k):
         n = re.search(r'"number": "(INC\d+)"', task).group(1)
         if n in summary_fail:
             raise RuntimeError("model down")
-        calls.append(kind)
-        return json.dumps(fake_graph(n)) if kind == "incident-graph" else f"# {n}\n\nIt happened."
-    monkeypatch.setattr(incident_graph, "_call", call)
+        calls.append(job)
+        return f"# {n}\n\nIt happened."
+    monkeypatch.setattr(gateway, "ask", ask)
     return calls
 
 
@@ -163,7 +163,7 @@ def test_the_pull_makes_each_incident_s_replay_from_its_records_only(local_lake,
     calls = _stub(monkeypatch)
     r = ingest.pull("servicenow", "2026-09-01")
     assert r["unsummarized"] == [] and r["unindexed"] == []
-    assert calls == ["incident-replay"] * len(r["new"])                              # one call each, no graph
+    assert calls == ["replay"] * len(r["new"])                              # one call each, no graph
     for n in r["new"]:
         assert lake.get(ingest.key(n, "replay.md")) == f"# {n}\n\nIt happened.\n"
         assert lake.get(ingest.key(n, "graph.json")) is None and ingest.fingerprint(n) == {}

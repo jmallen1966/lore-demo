@@ -201,10 +201,7 @@ def make_groups(number: str) -> dict:
             + "\n\n## Grouped by people in other incidents (incident | names that are one thing)\n\n"
             + ("\n".join(before) or "Nothing yet."))
 
-    def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), GROUPS_SCHEMA, max_tokens=config.max_tokens("things"), effort=config.effort("things"),
-                                 model=config.model("things"), stream=True)
-    got = gateway.job("learn-groups", {"v": 1, "model": config.model("things"), "task": task}, make)["groups"]
+    got = gateway.ask("things", task, schema=GROUPS_SCHEMA, mark=MARK, kind="learn-groups")["groups"]
     d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": config.model("things"),
          "groups": _repair(got, rs, nodes)}
     lake.put(f"{_dir(number)}groups-{_stamp()}.json", json.dumps(d, indent=1) + "\n")
@@ -343,10 +340,7 @@ def make_places(number: str) -> dict:
             + "\n\n## Decided by people in other incidents (incident | names | where it went)\n\n"
             + ("\n".join(before) or "Nothing yet."))
 
-    def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), PLACE_SCHEMA, max_tokens=config.max_tokens("things"), effort=config.effort("things"),
-                                 model=config.model("things"), stream=True)
-    got = {s["g"]: s for s in gateway.job("learn-place", {"v": 1, "model": config.model("things"), "task": task}, make)["things"]} if todo else {}
+    got = {s["g"]: s for s in gateway.ask("things", task, schema=PLACE_SCHEMA, mark=MARK, kind="learn-place")["things"]} if todo else {}
     out = [{"thing": _gid(g), "suggestion": _clean(got.get(i) or {"choices": [], "pick": "", "sure": False, "why": ""}, est)}
            for i, g in todo.items()]
     d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": config.model("things"), "things": out}
@@ -451,8 +445,5 @@ def chat(number: str, gkey: str, suggestion: dict | None, messages: list[dict]) 
             + f"\n\n## The thing you are on: {groups.index(g) + 1}\n\nThe suggestion now:\n{json.dumps(suggestion, indent=1)}"
             + f"\n\n## The conversation about it\n\n{talk}")
 
-    def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), CHAT_SCHEMA, max_tokens=config.max_tokens("things"), effort=config.effort("things"),
-                                 model=config.model("things"), stream=True)
-    out = gateway.job("learn-thing-chat", {"v": 2, "model": config.model("things"), "task": task}, make)
+    out = gateway.ask("things", task, schema=CHAT_SCHEMA, mark=MARK, kind="learn-thing-chat")
     return {"reply": out["reply"], "suggestion": _clean(out, est) if out["changes"] else None}

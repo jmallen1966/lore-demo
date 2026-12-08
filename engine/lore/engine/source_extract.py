@@ -58,21 +58,6 @@ def _task(kind: str, label: str, text: str) -> str:
     return f"{prompt()}{SOURCE_MARK}kind {kind}, label {label}\n\n{text}"
 
 
-def _call(task: str) -> str:
-    """One model call: the reply as written."""
-    m = config.model("source")
-
-    def make() -> dict:
-        # the prompt is the same for every source: cached, so the next source reads it at a fraction of the price
-        text, stop = gateway.call(None, gateway.cached(task, SOURCE_MARK), m, config.max_tokens("source"), {"effort": config.effort("source")}, stream=True)
-        if stop == "refusal":
-            raise RuntimeError("model refused the request")
-        if stop == "max_tokens":
-            raise RuntimeError(f"reply cut off at max_tokens={config.max_tokens("source")}")
-        return {"text": text}
-    return gateway.job("extract-source", {"v": 1, "model": m, "task": task}, make)["text"]
-
-
 def _parse(text: str) -> tuple[dict | None, str | None]:
     try:
         v = json.loads(text)
@@ -122,7 +107,7 @@ def extract(number: str, kind: str, label: str, fname: str) -> dict | None:
     text = source(number, fname)
     if text is None:
         return None
-    reply = _call(_task(kind, label, text))
+    reply = gateway.ask("source", _task(kind, label, text), mark=SOURCE_MARK)
     parsed, error = _parse(reply)
     return {"incident": number, "kind": kind, "label": label, "extract": parsed, "error": error,
             **({"text": reply} if parsed is None else {}), "checks": check(parsed, label) if parsed else None,
@@ -224,12 +209,6 @@ GROUPS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["
                  "properties": {"groups": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}}}
 
 
-def _group_call(task: str) -> str:
-    m = config.model("group")
-    return json.dumps(gateway.job("group-acts", {"v": 2, "model": m, "task": task}, lambda: gateway.json_call(
-        None, task, GROUPS_SCHEMA, max_tokens=config.max_tokens("group"), effort=config.effort("group"), model=m, stream=True)))
-
-
 def check_groups(groups, records: list[dict]) -> dict:
     """The code checks: every record in exactly one group, no id that is not a record; and, as a warning, any group
     holding two records from the same source (by the prompt's rules, almost always a mistake)."""
@@ -248,14 +227,11 @@ def group(number: str, merged: dict) -> dict:
     ids (and each one's citations), the groups as ids, and the checks."""
     records = _records(merged)
     body = json.dumps(records, indent=1)
-    reply = _group_call(GROUP_PROMPT.read_text() + "\n\nTHE RECORDS (group them by their id):\n" + body)
-    parsed, error = _parse(reply)
-    groups = (parsed or {}).get("groups") if parsed else None
+    groups = gateway.ask("group", GROUP_PROMPT.read_text() + "\n\nTHE RECORDS (group them by their id):\n" + body,
+                         schema=GROUPS_SCHEMA)["groups"]
     rec = {"incident": number,
            "records": [{**r, "cite": e.get("cite")} for r, e in zip(records, merged.get("events") or [])],
-           "groups": groups, "error": error if parsed is None else (None if isinstance(groups, list) else "no groups list"),
-           **({"text": reply} if parsed is None else {}),
-           "checks": check_groups(groups, records) if isinstance(groups, list) else None,
+           "groups": groups, "error": None, "checks": check_groups(groups, records),
            "model": config.model("group"), "prompt": _hash(GROUP_PROMPT.read_text())}
     return rec
 
@@ -323,19 +299,6 @@ def _replay_core(rep: dict) -> str:
 ABSENCE = re.compile(r"\b(not recorded|not stated|not given|unknown|none recorded|no reason|n/?a)\b", re.I)
 
 
-def _render_call(task: str) -> str:
-    m = config.model("render")
-
-    def make() -> dict:
-        text, stop = gateway.call(None, gateway.cached(task, REPLAY_END), m, config.max_tokens("render"), {"effort": config.effort("render")}, stream=True)
-        if stop == "refusal":
-            raise RuntimeError("model refused the request")
-        if stop == "max_tokens":
-            raise RuntimeError(f"reply cut off at max_tokens={config.max_tokens("render")}")
-        return {"text": text}
-    return gateway.job("render-incident", {"v": 1, "model": m, "task": task}, make)["text"]
-
-
 def _cells(line: str) -> list[str]:
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
@@ -386,8 +349,8 @@ def render(number: str, rep: dict) -> dict:
     reading and, in the expert interview, correcting; each row's number and citations point at one act and its
     records in the replay. The reply is kept in the replay as its `summary` (summary_of)."""
     rails = json.dumps({"guardrails": rep.get("guardrails") or [], "forks": rep.get("forks") or []}, indent=1)
-    text = _render_call("THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS AND FORKS IT CARRIES:\n" + rails
-                        + "\n\n" + RENDER_PROMPT.read_text())
+    text = gateway.ask("render", "THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS AND FORKS IT CARRIES:\n" + rails
+                       + "\n\n" + RENDER_PROMPT.read_text(), mark=REPLAY_END)
     return {"incident": number, "summary": summary_of(text), "error": None, "checks": check_render(text, rep["timeline"]),
             "model": config.model("render"), "prompt": _hash(RENDER_PROMPT.read_text())}
 
@@ -406,13 +369,6 @@ GUARDRAILS_SCHEMA = {"type": "object", "additionalProperties": False, "required"
                        "reason": _TEXT_OR_GAP, "stated_by": {"type": "string"},
                        "acts": {"type": "array", "items": {"type": "integer"}},
                        "cite": {"type": "array", "items": {"type": "string"}}}}}}}
-
-
-def _guard_call(task: str) -> str:
-    m = config.model("guardrails")
-    return json.dumps(gateway.job("incident-guardrails", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-        None, gateway.cached(task, REPLAY_END), GUARDRAILS_SCHEMA, max_tokens=config.max_tokens("guardrails"), effort=config.effort("guardrails"), model=m,
-        stream=True)))
 
 
 def check_guardrails(items: list[dict], timeline: list[dict]) -> dict:
@@ -437,12 +393,9 @@ def guardrails(number: str, rep: dict) -> dict:
     not do, and what they did only once a role approved it, each resting on acts and citing their records; with the
     checks. The replay carries them."""
     body = _replay_core(rep)
-    parsed, error = _parse(_guard_call("THE REPLAY:\n" + body + REPLAY_END + GUARD_PROMPT.read_text()))
-    items = (parsed or {}).get("guardrails")
-    if not isinstance(items, list):
-        error, items = error or "no guardrails list", None
-    rec = {"incident": number, "guardrails": items, "error": error,
-           "checks": check_guardrails(items, rep["timeline"]) if items is not None else None,
+    items = gateway.ask("guardrails", "THE REPLAY:\n" + body + REPLAY_END + GUARD_PROMPT.read_text(),
+                        schema=GUARDRAILS_SCHEMA, mark=REPLAY_END)["guardrails"]
+    rec = {"incident": number, "guardrails": items, "error": None, "checks": check_guardrails(items, rep["timeline"]),
            "model": config.model("guardrails"), "prompt": _hash(GUARD_PROMPT.read_text())}
     return rec
 
@@ -464,13 +417,6 @@ FORKS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["f
                        "cite": {"type": "array", "items": {"type": "string"}}}}}}}
 
 
-def _fork_call(task: str) -> str:
-    m = config.model("forks")
-    return json.dumps(gateway.job("incident-forks", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-        None, gateway.cached(task, REPLAY_END), FORKS_SCHEMA, max_tokens=config.max_tokens("forks"), effort=config.effort("forks"), model=m,
-        stream=True)))
-
-
 def check_forks(items: list[dict], timeline: list[dict]) -> dict:
     """The code checks: each fork rests on acts that exist and cites only what those acts carry; identifiers are
     lowercase, hyphenated and used once; and, as warnings, a
@@ -488,14 +434,10 @@ def forks(number: str, rep: dict) -> dict:
     paths, which they took and what they set aside, each resting on acts and citing their records; with the checks.
     Reads the replay as the guardrails and the render do, so the replay is read from the prompt cache."""
     body = _replay_core(rep)
-    parsed, error = _parse(_fork_call("THE REPLAY:\n" + body + REPLAY_END + FORK_PROMPT.read_text()))
-    items = (parsed or {}).get("forks")
-    if not isinstance(items, list):
-        error, items = error or "no forks list", None
-    else:                                                    # in the order the incident reached them, by code
-        items = sorted(items, key=lambda f: min(f.get("acts") or [10 ** 9]))
-    rec = {"incident": number, "forks": items, "error": error,
-           "checks": check_forks(items, rep["timeline"]) if items is not None else None,
+    items = gateway.ask("forks", "THE REPLAY:\n" + body + REPLAY_END + FORK_PROMPT.read_text(),
+                        schema=FORKS_SCHEMA, mark=REPLAY_END)["forks"]
+    items = sorted(items, key=lambda f: min(f.get("acts") or [10 ** 9]))    # in the order the incident reached them, by code
+    rec = {"incident": number, "forks": items, "error": None, "checks": check_forks(items, rep["timeline"]),
            "model": config.model("forks"), "prompt": _hash(FORK_PROMPT.read_text())}
     return rec
 

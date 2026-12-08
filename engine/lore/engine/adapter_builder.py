@@ -28,22 +28,7 @@ FIXES = 2
 
 
 def prompt(task: str) -> str:
-    return PROMPT.read_text().replace("{schema}", adapters.SCHEMA.read_text().strip()).replace("{task}", task)
-
-
-def _call(kind: str, task: str, job: str = "adapter") -> str:
-    text = prompt(task)
-    use = config.model(job)
-
-    def make():
-        out, stop = gateway.call(None, gateway.cached(text, PULL_MARK), use, config.max_tokens(job), {"effort": config.effort(job)},
-                                 stream=True)
-        if stop == "refusal":
-            raise RuntimeError("the model refused to write the adapter")
-        if stop == "max_tokens":
-            raise RuntimeError(f"the adapter was cut off at max_tokens={config.max_tokens(job)}")
-        return {"text": out}
-    return gateway.job(kind, {"v": 1, "model": use, "task": task}, make)["text"]
+    return gateway.prompt(PROMPT, schema=adapters.SCHEMA.read_text().strip(), task=task)
 
 
 def _yaml(text: str) -> str:
@@ -84,14 +69,14 @@ def write(source: str, files: dict, previous: tuple[str, str] | None = None, rep
         task = ("This source has no adapter yet. Write its first version." + PULL_MARK + _source(source, files)
                 + context)
         kind = "adapter.write"
-    text = _yaml(_call(kind, task, job))
+    text = _yaml(gateway.ask(job, prompt(task), mark=PULL_MARK, kind=kind))
     mapped, rep = adapters.run(text, files, source, last)
     drafts = 1
     while rep["needs_new_adapter"] and drafts <= FIXES:
         fix = (task + f"\n\n## Your draft\n\n```yaml\n{text.strip()}\n```\n\n"
                "## What code found when it ran your draft on the pull\n\n```json\n" + json.dumps(problems(rep), indent=1)
                + "\n```\n\nFix what it found and give the whole adapter again.")
-        text = _yaml(_call("adapter.fix", fix, job))
+        text = _yaml(gateway.ask(job, prompt(fix), mark=PULL_MARK, kind="adapter.fix"))
         mapped, rep = adapters.run(text, files, source, last)
         drafts += 1
     return text, mapped, rep, drafts
