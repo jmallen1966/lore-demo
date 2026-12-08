@@ -9,7 +9,7 @@ export function Assistant({ token, onViews }: { token: string; onViews: (views: 
   const [busy, setBusy] = useState(false);
   const conversationId = useRef(crypto.randomUUID());
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [turns, busy]);   // keep the newest turn in view
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy]);   // keep the newest turn in view
 
   async function send(e: FormEvent) {
     e.preventDefault();
