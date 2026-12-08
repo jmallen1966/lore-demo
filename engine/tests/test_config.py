@@ -38,25 +38,24 @@ def test_only_config_reads_the_environment():
 
 
 def test_a_job_s_settings_come_from_the_table_then_the_environment(monkeypatch):
-    for name in ("LORE_LEARN_MODEL", "LORE_LEARN_MAX_TOKENS", "LORE_EFFORT", "LORE_LEARN_EFFORT", "LORE_STATEMENT_EFFORT"):
+    for name in ("LORE_LEARN_MODEL", "LORE_LEARN_MAX_TOKENS", "LORE_EFFORT", "LORE_LEARN_EFFORT", "LORE_QUICK_EFFORT"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setitem(config.JOBS, "quick", ("m-q", 10, "low", "a job with its own effort"))
     assert (config.model("learn"), config.max_tokens("learn"), config.effort("learn")) == ("claude-opus-5-5", 48000, "medium")
-    assert config.effort("statement") == "low"                       # the job's own
+    assert config.effort("quick") == "low"                           # the job's own
     monkeypatch.setenv("LORE_EFFORT", "high")
-    assert config.effort("learn") == "high" and config.effort("statement") == "low"   # a job's own effort stands
-    monkeypatch.setenv("LORE_STATEMENT_EFFORT", "medium")
+    assert config.effort("learn") == "high" and config.effort("quick") == "low"   # a job's own effort stands
+    monkeypatch.setenv("LORE_QUICK_EFFORT", "medium")
     monkeypatch.setenv("LORE_LEARN_MODEL", "m-x")
     monkeypatch.setenv("LORE_LEARN_MAX_TOKENS", "12")
-    assert (config.model("learn"), config.max_tokens("learn"), config.effort("statement")) == ("m-x", 12, "medium")
+    assert (config.model("learn"), config.max_tokens("learn"), config.effort("quick")) == ("m-x", 12, "medium")
 
 
-def test_graph_names_derive_from_the_base_name(monkeypatch):
-    for name in ("LORE_GRAPH_NAME", "LORE_ESTATE_GRAPH_NAME", "LORE_RUNBOOK_GRAPH_NAME"):
-        monkeypatch.delenv(name, raising=False)
-    assert (config.graph_name(), config.graph_name("estate"), config.graph_name("runbooks")) == ("lore_demo", "lore_demo_estate", "lore_demo_runbooks")
-    monkeypatch.setenv("LORE_GRAPH_NAME", "g")
+def test_the_estate_graph_is_named_by_one_setting(monkeypatch):
+    monkeypatch.delenv("LORE_ESTATE_GRAPH_NAME", raising=False)
+    assert config.estate_graph_name() == "lore_demo_estate"
     monkeypatch.setenv("LORE_ESTATE_GRAPH_NAME", "e")
-    assert (config.graph_name("estate"), config.graph_name("runbooks")) == ("e", "g_runbooks")
+    assert config.estate_graph_name() == "e"
 
 
 def test_secrets_are_never_printed():

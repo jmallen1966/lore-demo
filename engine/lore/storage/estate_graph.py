@@ -27,7 +27,7 @@ def _same(a: dict, b: dict) -> bool:
 
 class FalkorEstate:
     def __init__(self):
-        self.g = falkor.graph("estate")
+        self.g = falkor.graph(config.estate_graph_name())
 
     def _nodes(self) -> dict[str, tuple[str, dict]]:
         try:

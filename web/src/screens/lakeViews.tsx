@@ -266,25 +266,6 @@ const Pull: View = ({ v, k }) => {
   );
 };
 
-// --- similarity.json: the incident's statement, and what it was made with ---
-
-const Similarity: View = ({ v }) => {
-  const s = v.statement || {};
-  const f = s.fields || {};
-  const vec = v.vector || {};
-  return (
-    <div className="lv">
-      <Head title="The incident in one statement" />
-      <Facts rows={[["Symptom", f.symptom], ["Systems", list(f.entities).join(", ")],
-        ["Signals", list(f.signals).length > 0 && <ul className="lvlist">{list(f.signals).map((x, i) => <li key={i}>{x}</li>)}</ul>],
-        ["Cause", f.cause], ["Fix", f.action]]} />
-      {s.text && <Section title="As compared" note="the fields joined into the one line that is turned into a vector"><Text t={s.text} /></Section>}
-      <div className="muted lvfoot">Written from {s.from || "the replay"}{s.model && <> by {s.model}</>}{s.made_at && <>, {at(s.made_at)}</>}
-        {vec.model && <> · vector: {vec.model}, {vec.dimension ?? list(vec.values).length} numbers</>}</div>
-    </div>
-  );
-};
-
 // --- group.json: the group, its members and its base ---
 
 const Group: View = ({ v }) => {
@@ -396,7 +377,6 @@ const VIEWS: [RegExp, View][] = [
   [/^incidents\/[^/]+\/inputs\/pagerduty\.json$/, PagerDuty],
   [/^incidents\/[^/]+\/inputs\/itsi\.json$/, Itsi],
   [/^incidents\/[^/]+\/inputs\/pull\.json$/, Pull],
-  [/^incidents\/[^/]+\/replay\/similarity\.json$/, Similarity],
   [/^groups\/[^/]+\/group\.json$/, Group],
   [/^groups\/[^/]+\/runbook\.json$/, Runbook],
 ];

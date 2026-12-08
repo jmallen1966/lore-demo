@@ -9,7 +9,7 @@ import logging
 from datetime import datetime, timezone
 
 from ..observability import telemetry
-from ..storage import graph, incidents, lake
+from ..storage import incidents, lake
 from . import itsi, pagerduty, servicenow, slack
 
 log = logging.getLogger("lore.collection")
@@ -23,19 +23,6 @@ def source_range(source: str = "servicenow") -> dict:
     recs = SOURCES[source]["list"]("0000-01-01", "9999-12-31")
     dates = [r["opened_at"][:10] for r in recs]
     return {"from": min(dates) if dates else "", "to": max(dates) if dates else "", "tickets": len(recs)}
-
-
-def _trigger(number: str) -> str | None:
-    """The short description of the incident's Trigger, from its graph; None until the graph is made."""
-    body = lake.get(incidents.key(number, "graph.json"))
-    if body is None:
-        return None
-    try:
-        nodes = json.loads(body).get("nodes") or []
-    except ValueError:
-        return None
-    t = next((n for n in nodes if n.get("type") == "Trigger"), None)
-    return (t or {}).get("short_description")
 
 
 def _pull_record(number: str) -> dict:
@@ -164,7 +151,7 @@ def batch() -> dict:
 
 
 def tickets() -> list[dict]:
-    """The batch's tickets, each with its Trigger from its graph."""
+    """The batch's tickets, each with the records it holds and whether it is replayed."""
     rows = []
     for number in batch()["numbers"]:
         body = lake.get(incidents.key(number))
@@ -176,7 +163,7 @@ def tickets() -> list[dict]:
                                                                   "priority", "state")},
                      "cmdb_ci": (rec.get("cmdb_ci") or {}).get("display_value") if isinstance(rec.get("cmdb_ci"), dict)
                      else rec.get("cmdb_ci"),
-                     "trigger": _trigger(number), "key": incidents.key(number), "folder": incidents.folder(number),
+                     "key": incidents.key(number), "folder": incidents.folder(number),
                      "summarized": incidents.replayed(number),
                      "holds": ["ticket"] + [x["record"] for x in man["links"] if x.get("found")],
                      "missing": [x["record"] for x in man["links"] if not x.get("found")]})
@@ -196,17 +183,13 @@ def forget_batch() -> dict:
 def remove(numbers: list[str]) -> dict:
     """Delete the chosen incidents whole (every record in their folder) and drop them from the batch. The source is
     never touched, so a removed incident can be pulled again."""
-    removed, unindexed = [], []
+    removed = []
     for n in numbers:
         if "/" in n or ".." in n or not n:
             raise ValueError(f"bad incident number {n!r}")
         ks = lake.keys(incidents.folder(n))
         for k in ks:
             lake.delete(k)
-        try:
-            graph.get().delete(n)
-        except Exception as e:   # the lake wins; Rebuild index removes it later
-            unindexed.append(f"{n}: {type(e).__name__}")
         if ks:
             removed.append(n)
     b = batch()
@@ -216,4 +199,4 @@ def remove(numbers: list[str]) -> dict:
             lake.put(BATCH, json.dumps(b, indent=1))
         else:   # nothing left of the last pull: forget it
             lake.delete(BATCH)
-    return {"removed": removed, "graph_errors": unindexed}
+    return {"removed": removed}

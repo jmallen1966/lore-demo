@@ -1,5 +1,5 @@
 """Ingest's pull: a date range from the source into the landing zone, as-is, never duplicated; then each incident's
-graph, replay, and statement with its vector, indexed for the similarity search."""
+replay. The ingest never calls a model; the replay is one call per incident, stubbed here."""
 import json
 import re
 
@@ -7,15 +7,14 @@ import pytest
 
 from lore import config
 from lore.collection import ingest, itsi, pagerduty, servicenow, slack
-from lore.engine import gateway, incident_graph, similarity
-from lore.storage import graph, incidents, lake
+from lore.engine import gateway, incident_graph
+from lore.storage import incidents, lake
 
 
 @pytest.fixture()
 def local_lake(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
     monkeypatch.setenv("LORE_GRAPH_FAKE", "1")
-    graph.set_graph(None)
     for src in (servicenow, itsi, pagerduty, slack):
         src.seed()
     yield
@@ -138,7 +137,7 @@ def test_remove_deletes_chosen_incidents_whole_and_updates_the_batch(local_lake,
     _stub(monkeypatch)
     incident_graph.pull("servicenow", "2026-09-20")                      # INC0010016, 17, 18
     assert [r["number"] for r in incidents.ingested()] == ["INC0010016", "INC0010017", "INC0010018"]
-    assert ingest.remove(["INC0010017"]) == {"removed": ["INC0010017"], "graph_errors": []}
+    assert ingest.remove(["INC0010017"]) == {"removed": ["INC0010017"]}
     assert lake.keys("incidents/INC0010017/") == []
     assert [r["number"] for r in incidents.ingested()] == ["INC0010016", "INC0010018"]
     assert ingest.batch()["numbers"] == ["INC0010016", "INC0010018"]
@@ -158,11 +157,10 @@ def test_removing_every_incident_of_the_batch_forgets_it(local_lake, monkeypatch
 def test_the_pull_makes_each_incident_s_replay_from_its_records_only(local_lake, monkeypatch):
     calls = _stub(monkeypatch)
     r = incident_graph.pull("servicenow", "2026-09-01")
-    assert r["unsummarized"] == [] and r["unindexed"] == []
+    assert r["unsummarized"] == []
     assert calls == ["replay"] * len(r["new"])                              # one call each, no graph
     for n in r["new"]:
         assert lake.get(incidents.key(n, "replay.md")) == f"# {n}\n\nIt happened.\n"
-        assert lake.get(incidents.key(n, "graph.json")) is None and similarity.fingerprint(n) == {}
     assert all(t["summarized"] for t in ingest.tickets())
 
 
@@ -170,7 +168,6 @@ def test_a_failed_graph_never_stops_the_pull_and_is_retried(local_lake, monkeypa
     _stub(monkeypatch, summary_fail=("INC0010014",))
     r = incident_graph.pull("servicenow", "2026-09-01")
     assert "INC0010014" in r["new"] and r["unsummarized"][0].startswith("INC0010014")
-    assert lake.get(incidents.key("INC0010014", "graph.json")) is None and similarity.fingerprint("INC0010014") == {}
     assert {t["number"]: t["status"] for t in ingest.find("servicenow", "2026-09-01")}["INC0010014"] == "updated"
     _stub(monkeypatch)
     r = incident_graph.pull("servicenow", "2026-09-01")

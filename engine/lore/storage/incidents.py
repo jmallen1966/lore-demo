@@ -8,8 +8,7 @@ import json
 from . import lake
 
 ZONE = "incidents/"
-MADE = ("replay.json", "similarity.json", "graph.json", "replay.md")   # what Lore makes, kept in replay/
-MADE_KINDS = ("suggestion-", "match-", "review-")   # the merge's records, one per time made (runbook_merge.py), also in replay/
+MADE = ("replay.md",)   # what Lore makes, kept in replay/
 
 
 def folder(number: str) -> str:
@@ -18,8 +17,7 @@ def folder(number: str) -> str:
 
 def key(number: str, name: str = "ticket.json") -> str:
     """Where one of the incident's files is kept: what Lore made in replay/, everything else in inputs/."""
-    made = name in MADE or name.startswith(MADE_KINDS)
-    return f"{folder(number)}{'replay' if made else 'inputs'}/{name}"
+    return f"{folder(number)}{'replay' if name in MADE else 'inputs'}/{name}"
 
 
 def ticket(number: str) -> dict | None:

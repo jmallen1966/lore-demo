@@ -9,10 +9,10 @@ import { Readable } from "./Md";
 
 type Source = { id: string; label: string; from: string; to: string; tickets: number };
 type Ticket = { number: string; opened_at?: string; short_description?: string; cmdb_ci?: string; priority?: string;
-  state?: string; trigger?: string | null; key: string; folder: string; holds: string[]; missing: string[]; summarized?: boolean };
+  state?: string; key: string; folder: string; holds: string[]; missing: string[]; summarized?: boolean };
 type Stage = { id: string; label: string; built: boolean };
 type PullResult = { from: string; new: string[]; updated: string[]; unchanged: string[]; not_selected: string[];
-  unlinked: string[]; unindexed: string[]; unsummarized?: string[] };
+  unlinked: string[]; unsummarized?: string[] };
 type Job = { running: boolean; stage?: string | null; done: number; total: number; error: string | null; result: PullResult | null };
 type Data = { sources: Source[]; batch: { pulled_at: string | null; from: string | null; numbers: string[] };
   tickets: Ticket[]; stages: Stage[]; job: Job };
@@ -135,8 +135,7 @@ export default function IngestScreen() {
           {res && !job?.running && <div className="notice">Pulled {res.new.length + res.updated.length}: {res.new.length} new,
             {" "}{res.updated.length} updated. Not selected {res.not_selected.length}; unchanged {res.unchanged.length}.
             {res.unlinked.length > 0 && <> Links not followed: {res.unlinked.join("; ")}</>}
-            {res.unindexed.length > 0 && <> Not in the search index yet (retried on the next pull): {res.unindexed.join("; ")}</>}
-            {(res.unsummarized?.length ?? 0) > 0 && <> No graph or replay (retried on the next pull): {res.unsummarized!.join("; ")}</>}</div>}
+            {(res.unsummarized?.length ?? 0) > 0 && <> No replay (retried on the next pull): {res.unsummarized!.join("; ")}</>}</div>}
           {job?.error && <div className="notice error">{job.error}</div>}
         </div>
       </div>
@@ -151,7 +150,7 @@ export default function IngestScreen() {
           {" "}(opened since {d.data.batch.from}) · everything ingested is in the{" "}
           <a href="#/lake?prefix=incidents%2F">Machine Data Lake</a></div>}
         <table className="small">
-          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Trigger</th><th>Replay</th></tr></thead>
+          <thead><tr><th>Ticket</th><th>Opened</th><th>Short description</th><th>CI</th><th>Priority</th><th>State</th><th>Holds</th><th>Replay</th></tr></thead>
           <tbody>{tickets.map((t) => (
             <Fragment key={t.number}><tr>
               <td><a href={`#/lake?prefix=${encodeURIComponent(t.folder)}&key=${encodeURIComponent(t.key)}`}
@@ -160,12 +159,11 @@ export default function IngestScreen() {
               <td>{t.short_description}</td><td><code>{t.cmdb_ci}</code></td><td>{t.priority}</td><td>{t.state}</td>
               <td className="holds">{t.holds.map((h) => <span key={h} className="zone in">{LABEL[h] || h}</span>)}
                 {t.missing.map((h) => <span key={h} className="zone miss" title="link could not be followed">{LABEL[h] || h}</span>)}</td>
-              <td className="stmt">{t.trigger || <span className="muted">no graph yet</span>}</td>
               <td>{t.summarized
                 ? <button className="btn small" onClick={() => read(t.number)}>{open?.number === t.number ? "Hide" : "Read"}</button>
                 : <span className="warn">no replay</span>}</td>
             </tr>
-            {open?.number === t.number && <tr><td colSpan={9}>
+            {open?.number === t.number && <tr><td colSpan={8}>
               {open.text === null ? <span className="muted">Loading…</span> : <Readable text={open.text} />}</td></tr>}
             </Fragment>
           ))}</tbody>

@@ -50,11 +50,11 @@ export function useData<T>(path: string | null, deps: unknown[] = [], poll?: Pol
   return { data, error, reload: () => setTick((t) => t + 1) };
 }
 
-// An incident, for people: its similarity statement (written from its narrative), or its ticket's short description
+// An incident, for people: its ticket's short description
 // until it is replayed.
-export function Started({ inc }: { inc?: { statement?: string | null; short_description?: string | null } }) {
+export function Started({ inc }: { inc?: { short_description?: string | null } }) {
   if (!inc) return null;
-  return <>{inc.statement || inc.short_description}</>;
+  return <>{inc.short_description}</>;
 }
 
 // --- stamps ------------------------------------------------------------------------------------------------------------

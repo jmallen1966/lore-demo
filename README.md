@@ -39,14 +39,10 @@ chmod 600 .env
 | `LORE_S3_PREFIX` |  | A prefix under the bucket, when the bucket is shared. |
 | `LORE_S3_ACCESS_KEY` |  | The lake's access key. |
 | `LORE_S3_SECRET_KEY` |  | The lake's secret key. |
-| `LORE_FALKORDB_HOST` | `127.0.0.1` | FalkorDB, which holds the graphs. |
+| `LORE_FALKORDB_HOST` | `127.0.0.1` | FalkorDB, which holds the estate graph. |
 | `LORE_FALKORDB_PORT` | `6380` | FalkorDB's port. |
-| `LORE_GRAPH_NAME` | `lore_demo` | The incidents graph in FalkorDB. |
-| `LORE_ESTATE_GRAPH_NAME` | `<LORE_GRAPH_NAME>_estate` | The estate graph in FalkorDB. |
-| `LORE_RUNBOOK_GRAPH_NAME` | `<LORE_GRAPH_NAME>_runbooks` | The runbooks graph in FalkorDB. |
-| `LORE_GRAPH_FAKE` |  | Set to anything: in-memory graphs instead of FalkorDB (tests). |
-| `LORE_EMBED_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | The local embedding model (fastembed). Its vectors must be 384 wide. |
-| `LORE_EMBED_FAKE` |  | Set to anything: deterministic fake vectors instead of the embedding model (tests). |
+| `LORE_ESTATE_GRAPH_NAME` | `lore_demo_estate` | The estate graph in FalkorDB. |
+| `LORE_GRAPH_FAKE` |  | Set to anything: an in-memory graph instead of FalkorDB (tests). |
 | `HOST` | `127.0.0.1` | Address the server binds to. Anything other than localhost requires DEMO_PASSCODE. |
 | `PORT` | `8000` | Port for the interface and the API (one process, one port). |
 | `DEMO_PASSCODE` |  | Required when HOST is not localhost. Every request that starts model calls or deletes output must then carry it (the interface asks for it in the top bar). |
@@ -60,14 +56,7 @@ Every model call belongs to one of these jobs. Override a job's model, reply cap
 
 | Job | Model | Max tokens | Effort | What it does |
 | --- | --- | --- | --- | --- |
-| `statement` | `claude-haiku-5-5` | 2000 | low | At ingest: the ticket's statement for the similarity search. |
-| `source` | `claude-sonnet-5-5` | 64000 | medium | The replay: one source's record read into events. |
-| `group` | `claude-sonnet-5-5` | 64000 | medium | The replay: records of the same act grouped. |
-| `render` | `claude-sonnet-5-5` | 64000 | medium | The replay rendered for people. |
-| `guardrails` | `claude-sonnet-5-5` | 64000 | medium | The guardrails an incident shows. |
-| `forks` | `claude-sonnet-5-5` | 64000 | medium | The forks of an incident. |
 | `replay` | `claude-opus-5-5` | 64000 | medium | The replay written step by step from the incident's records. |
-| `merge` | `claude-opus-5-5` | 16000 | medium | The merge queue: which runbook an incident joins, and the match. |
 | `estate` | `claude-opus-5-5` | 32000 | medium | The estate: records matched across sources, facts settled, measures. |
 | `adapter` | `claude-opus-5-5` | 64000 | medium | A source's adapter, written from a pull. |
 | `learn` | `claude-opus-5-5` | 48000 | medium | Learn: each step of a replay placed on the estate, and the chat about it. |
@@ -142,11 +131,11 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 ```
 engine/lore/            laid out like the Architecture diagram's layers:
   collection/           ingest (pull and link, stored as recorded), the faux tool sources, the estate's adapters
-  storage/              the lake (local folder or S3) and the incident folders in it, the index database, the three
-                        FalkorDB graphs on one connection, the embedder
+  storage/              the lake (local folder or S3) and the incident folders in it, the index database, the estate
+                        graph in FalkorDB
   engine/               the AI: gateway (the one door to the models), model_route (a setting), incident_graph (the
-                        replay), similarity (the statement), estate_build, adapter_builder, onboarding, learn and
-                        references (the Learn tab, with what they share in learn_common), runbook_merge
+                        replay), estate_build, adapter_builder, onboarding, learn and references (the Learn tab, with
+                        what they share in learn_common)
   communication/        the FastAPI app, its routes, and jobs (work that runs on)
   observability/        telemetry: OpenTelemetry traces, metrics and logs from every layer
   prompts/              the prompts, as Markdown

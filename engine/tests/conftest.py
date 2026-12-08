@@ -33,7 +33,7 @@ def no_real_model_calls(monkeypatch):
 
 @pytest.fixture()
 def fake_replay(monkeypatch):
-    """The replay's model steps stubbed (stub_replay). Returns the steps called, in order."""
+    """The replay stubbed (stub_replay). Returns the steps called, in order."""
     return stub_replay(monkeypatch)
 
 

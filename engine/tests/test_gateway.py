@@ -37,7 +37,7 @@ def fake_route(tmp_index, monkeypatch):
         made.append({"model": model, "max_tokens": max_tokens, "output_config": output_config, "stream": stream})
         return FakeChat(seen, route["stop"])
     monkeypatch.setattr(model_route, "chat_model", chat_model)
-    for name in ("LORE_STATEMENT_MODEL", "LORE_STATEMENT_MAX_TOKENS", "LORE_STATEMENT_EFFORT"):
+    for name in ("LORE_REPLAY_MODEL", "LORE_REPLAY_MAX_TOKENS", "LORE_REPLAY_EFFORT", "LORE_EFFORT"):
         monkeypatch.delenv(name, raising=False)
     SPANS.clear()
     return route
@@ -61,22 +61,22 @@ def test_bedrock_never_guesses_a_model_id(monkeypatch):
 
 
 def test_ask_takes_a_job_s_model_cap_and_effort_from_config(fake_route):
-    out = gateway.ask("statement", "the task", schema={"type": "object"})
+    out = gateway.ask("replay", "the task", schema={"type": "object"})
     assert out == {"text": "the reply"}
-    assert fake_route["made"] == [{"model": "claude-haiku-5-5", "max_tokens": 2000, "stream": True, "output_config": {
-        "effort": "low", "format": {"type": "json_schema", "schema": {"type": "object"}}}}]
+    assert fake_route["made"] == [{"model": "claude-opus-5-5", "max_tokens": 64000, "stream": True, "output_config": {
+        "effort": "medium", "format": {"type": "json_schema", "schema": {"type": "object"}}}}]
     assert gateway.usage()["calls"] == 1 and gateway.usage()["input_tokens"] == 11
 
 
 def test_ask_sends_what_is_given_over_the_job_s_own(fake_route):
-    out = gateway.ask("statement", "the task", system="the system", max_tokens=99, effort="high", model="m-1")
+    out = gateway.ask("replay", "the task", system="the system", max_tokens=99, effort="high", model="m-1")
     assert out == '{"text": "the reply"}'                                    # no schema: the text as written
     assert fake_route["made"] == [{"model": "m-1", "max_tokens": 99, "stream": True, "output_config": {"effort": "high"}}]
     assert [type(m).__name__ for m in fake_route["seen"][0]] == ["SystemMessage", "HumanMessage"]
 
 
 def test_the_part_before_the_mark_is_sent_for_the_prompt_cache(fake_route):
-    gateway.ask("statement", "the instructions\n\n=== THE RECORDS ===\n\nthe records", mark="\n\n=== THE RECORDS ===")
+    gateway.ask("replay", "the instructions\n\n=== THE RECORDS ===\n\nthe records", mark="\n\n=== THE RECORDS ===")
     blocks = fake_route["seen"][0][0].content
     assert [b["text"] for b in blocks] == ["the instructions", "\n\n=== THE RECORDS ===\n\nthe records"]
     assert blocks[0]["cache_control"] == {"type": "ephemeral"} and "cache_control" not in blocks[1]
@@ -86,12 +86,12 @@ def test_the_part_before_the_mark_is_sent_for_the_prompt_cache(fake_route):
 def test_a_refusal_or_a_cut_off_reply_is_an_error_not_a_half_answer(fake_route, stop, said):
     fake_route["stop"] = stop
     with pytest.raises(RuntimeError, match=said):
-        gateway.ask("statement", "the task")
+        gateway.ask("replay", "the task")
 
 
 def test_every_ask_is_a_real_call_and_nothing_is_saved(fake_route):
-    first = gateway.ask("statement", "t", schema={})
-    again = gateway.ask("statement", "t", schema={})
+    first = gateway.ask("replay", "t", schema={})
+    again = gateway.ask("replay", "t", schema={})
     assert first == again == {"text": "the reply"} and len(fake_route["seen"]) == 2
     assert not (config.STATE_DIR / "cache").exists()
 

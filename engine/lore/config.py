@@ -43,14 +43,7 @@ os.environ["ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE"] = "metadata_only"
 # Each model call belongs to one job. A job's model, reply cap (max tokens) and reasoning effort are set here and
 # overridden with LORE_<JOB>_MODEL, LORE_<JOB>_MAX_TOKENS and LORE_<JOB>_EFFORT (the job's name in upper case).
 JOBS: dict[str, tuple[str, int, str, str]] = {   # job: (model, max tokens, effort, what it does)
-    "statement": ("claude-haiku-5-5", 2000, "low", "At ingest: the ticket's statement for the similarity search."),
-    "source": ("claude-sonnet-5-5", 64000, "medium", "The replay: one source's record read into events."),
-    "group": ("claude-sonnet-5-5", 64000, "medium", "The replay: records of the same act grouped."),
-    "render": ("claude-sonnet-5-5", 64000, "medium", "The replay rendered for people."),
-    "guardrails": ("claude-sonnet-5-5", 64000, "medium", "The guardrails an incident shows."),
-    "forks": ("claude-sonnet-5-5", 64000, "medium", "The forks of an incident."),
     "replay": ("claude-opus-5-5", 64000, "medium", "The replay written step by step from the incident's records."),
-    "merge": ("claude-opus-5-5", 16000, "medium", "The merge queue: which runbook an incident joins, and the match."),
     "estate": ("claude-opus-5-5", 32000, "medium", "The estate: records matched across sources, facts settled, measures."),
     "adapter": ("claude-opus-5-5", 64000, "medium", "A source's adapter, written from a pull."),
     "learn": ("claude-opus-5-5", 48000, "medium", "Learn: each step of a replay placed on the estate, and the chat about it."),
@@ -108,14 +101,10 @@ SETTINGS: dict[str, tuple[str | None, str]] = {
     "LORE_S3_PREFIX": ("", "A prefix under the bucket, when the bucket is shared."),
     "LORE_S3_ACCESS_KEY": (None, "The lake's access key."),
     "LORE_S3_SECRET_KEY": (None, "The lake's secret key."),
-    "LORE_FALKORDB_HOST": ("127.0.0.1", "FalkorDB, which holds the graphs."),
+    "LORE_FALKORDB_HOST": ("127.0.0.1", "FalkorDB, which holds the estate graph."),
     "LORE_FALKORDB_PORT": ("6380", "FalkorDB's port."),
-    "LORE_GRAPH_NAME": ("lore_demo", "The incidents graph in FalkorDB."),
-    "LORE_ESTATE_GRAPH_NAME": ("<LORE_GRAPH_NAME>_estate", "The estate graph in FalkorDB."),
-    "LORE_RUNBOOK_GRAPH_NAME": ("<LORE_GRAPH_NAME>_runbooks", "The runbooks graph in FalkorDB."),
-    "LORE_GRAPH_FAKE": ("", "Set to anything: in-memory graphs instead of FalkorDB (tests)."),
-    "LORE_EMBED_MODEL": ("sentence-transformers/all-MiniLM-L6-v2", "The local embedding model (fastembed). Its vectors must be 384 wide."),
-    "LORE_EMBED_FAKE": ("", "Set to anything: deterministic fake vectors instead of the embedding model (tests)."),
+    "LORE_ESTATE_GRAPH_NAME": ("lore_demo_estate", "The estate graph in FalkorDB."),
+    "LORE_GRAPH_FAKE": ("", "Set to anything: an in-memory graph instead of FalkorDB (tests)."),
     # the server
     "HOST": ("127.0.0.1", "Address the server binds to. Anything other than localhost requires DEMO_PASSCODE."),
     "PORT": ("8000", "Port for the interface and the API (one process, one port)."),
@@ -186,26 +175,12 @@ def falkordb() -> tuple[str, int]:
     return setting("LORE_FALKORDB_HOST"), int(setting("LORE_FALKORDB_PORT"))
 
 
-def graph_name(kind: str = "incidents") -> str:
-    """The FalkorDB graph for `incidents`, `estate` or `runbooks`."""
-    base = setting("LORE_GRAPH_NAME")
-    if kind == "incidents":
-        return base
-    if kind not in ("estate", "runbooks"):
-        raise KeyError(f"no graph named {kind!r}")
-    return env(f"LORE_{kind.upper().rstrip('S')}_GRAPH_NAME", f"{base}_{kind}")
+def estate_graph_name() -> str:
+    return setting("LORE_ESTATE_GRAPH_NAME")
 
 
 def fake_graph() -> bool:
     return bool(setting("LORE_GRAPH_FAKE"))
-
-
-def embed_model() -> str:
-    return setting("LORE_EMBED_MODEL")
-
-
-def fake_embed() -> bool:
-    return bool(setting("LORE_EMBED_FAKE"))
 
 
 def db_path() -> Path:

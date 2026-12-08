@@ -16,8 +16,6 @@ import WhoUsesScreen from "./screens/WhoUses";
 import MeasuresScreen from "./screens/Measures";
 import TrustScreen from "./screens/Trust";
 import TracesScreen from "./screens/Traces";
-import RunbookGraphScreen from "./screens/RunbookGraph";
-import CaptureScreen from "./screens/Capture";
 import EstateScreen from "./screens/Estate";
 import LearnScreen from "./screens/Learn";
 import EstateGraphScreen from "./screens/EstateGraph";
@@ -39,14 +37,11 @@ const MENU: [string, string][] = [
   ["estate-graph", "Estate graph"],
   ["replay", "Replay"],
   ["learn", "Learn"],
-  ["capture", "Capture"],
-  ["runbook-graph", "Runbook graph"],
 ];
 
 // each screen by its id in the hash (#/<id>); anything else is the overview
 const SCREENS: Record<string, (route: Route) => ReactElement> = {
   lake: (route) => <LakeScreen route={route} />,
-  capture: () => <CaptureScreen />,
   onboarding: () => <OnboardingScreen />,
   estate: () => <EstateScreen />,
   "estate-graph": () => <EstateGraphScreen />,
@@ -63,7 +58,6 @@ const SCREENS: Record<string, (route: Route) => ReactElement> = {
   better: () => <MeasuresScreen />,
   trust: () => <TrustScreen />,
   traces: () => <TracesScreen />,
-  "runbook-graph": () => <RunbookGraphScreen />,
 };
 
 function App() {
