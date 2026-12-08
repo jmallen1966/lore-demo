@@ -1,7 +1,7 @@
 type Column = { name: string; kind: string; filled: number; distinct: number; max_length: number | null;
   keys: string[] | null; item_kind: string | null };
 type Table = { name: string; file: string; rows: number; columns_with_values: number; columns: Column[];
-  empty_columns: string[] };
+  empty_columns: string[]; parent: string | null };
 export type ProfileData = { source: string; dataset: string; snapshot: string; tables: Table[];
   skipped: { file: string; reason: string }[] };
 
@@ -13,10 +13,9 @@ export function Profile({ data }: { data: ProfileData }) {
         {data.skipped.length ? `, ${data.skipped.length} files skipped` : ""}
       </p>
       {data.tables.map((t) => (
-        <details key={t.file} open={t.columns.length > 0}>
+        <details key={t.name} open={!t.parent} className={t.parent ? "nested" : ""}>
           <summary>
             <b>{t.name}</b> · {t.rows} rows · {t.columns_with_values} columns with values
-            {t.columns.length === 0 && <span className="muted"> · ask for this table to see its columns</span>}
           </summary>
           <table className="grid">
             <thead><tr><th>Column</th><th>Kind</th><th>Filled</th><th>Distinct</th><th>Detail</th></tr></thead>

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?")
 MAX_DISTINCT_TRACKED = 10_000
+MAX_DEPTH = 4            # how far nested objects are flattened into dotted columns
 
 
 class ColumnProfile(BaseModel):
@@ -29,12 +30,13 @@ class ColumnProfile(BaseModel):
 
 
 class TableProfile(BaseModel):
-    name: str
+    name: str                       # the file's name, or <parent>.<column> for a list of records inside it
     file: str
     rows: int
     columns_with_values: int
     columns: list[ColumnProfile]    # columns with at least one value; empty in a summary
     empty_columns: list[str]        # columns with no value in any row
+    parent: str | None = None       # the table this one was nested in, for a list of records
 
 
 class Skipped(BaseModel):
@@ -63,9 +65,10 @@ def read_rows(name: str, body: bytes) -> list[dict[str, Any]]:
         if isinstance(data, list):
             return [_row(x) for x in data]
         if isinstance(data, dict):
-            lists = [v for v in data.values() if isinstance(v, list) and all(isinstance(x, dict) for x in v)]
-            if len(lists) == 1 and len(data) == 1:
-                return [_row(x) for x in lists[0]]       # one wrapped list, such as {"result": [...]}
+            lists = [v for v in data.values() if isinstance(v, list) and v and all(isinstance(x, dict) for x in v)]
+            others = [v for v in data.values() if not (isinstance(v, list) and v and all(isinstance(x, dict) for x in v))]
+            if len(lists) == 1 and all(not isinstance(v, (dict, list)) for v in others):
+                return [_row(x) for x in lists[0]]       # an envelope: one list of records plus scalar metadata
             return [data]                               # one document is one row
         raise ValueError("JSON is not a list of records or a document")
     raise ValueError("unsupported file type")
@@ -100,7 +103,30 @@ def _kind(v: Any) -> str | None:
         return "text"
 
 
+def flatten(row: dict[str, Any], depth: int = MAX_DEPTH, prefix: str = "") -> dict[str, Any]:
+    """Nested objects become dotted columns: {"a": {"b": 1}} -> {"a.b": 1}. Lists are left as they are."""
+    out: dict[str, Any] = {}
+    for k, v in row.items():
+        name = f"{prefix}{k}"
+        if isinstance(v, dict) and v and depth > 0:
+            out.update(flatten(v, depth - 1, name + "."))
+        else:
+            out[name] = v
+    return out
+
+
+def record_lists(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """The columns whose values are lists of records, with all their items pooled: each is a nested table."""
+    pooled: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        for k, v in r.items():
+            if isinstance(v, list) and v and all(isinstance(x, dict) for x in v):
+                pooled.setdefault(k, []).extend(v)
+    return pooled
+
+
 def profile_rows(rows: list[dict[str, Any]]) -> tuple[list[ColumnProfile], list[str]]:
+    rows = [flatten(r) for r in rows]
     names: list[str] = []
     for r in rows:
         for k in r:
@@ -133,7 +159,8 @@ def profile_rows(rows: list[dict[str, Any]]) -> tuple[list[ColumnProfile], list[
             if len(distinct) < MAX_DISTINCT_TRACKED:
                 distinct.add(key)
         if not filled:
-            empty.append(name)
+            if not any(n.startswith(name + ".") for n in names):   # blank where other rows hold an object: not a column
+                empty.append(name)
             continue
         kind = kinds.most_common(1)[0][0] if len(kinds) == 1 else "mixed"
         columns.append(ColumnProfile(
@@ -144,6 +171,18 @@ def profile_rows(rows: list[dict[str, Any]]) -> tuple[list[ColumnProfile], list[
     return columns, empty
 
 
+def profile_table(name: str, file: str, rows: list[dict[str, Any]], parent: str | None = None,
+                  depth: int = MAX_DEPTH) -> list[TableProfile]:
+    """The table, followed by one nested table per column that holds lists of records."""
+    columns, empty = profile_rows(rows)
+    out = [TableProfile(name=name, file=file, rows=len(rows), columns_with_values=len(columns), columns=columns,
+                        empty_columns=empty, parent=parent)]
+    if depth > 0:
+        for col, items in record_lists([flatten(r) for r in rows]).items():
+            out += profile_table(f"{name}.{col}", file, items, parent=name, depth=depth - 1)
+    return out
+
+
 def profile_files(source: str, dataset: str, snapshot: str, files: list[tuple[str, bytes]]) -> Profile:
     tables, skipped = [], []
     for name, body in files:
@@ -152,7 +191,5 @@ def profile_files(source: str, dataset: str, snapshot: str, files: list[tuple[st
         except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as e:
             skipped.append(Skipped(file=name, reason=str(e) or type(e).__name__))
             continue
-        columns, empty = profile_rows(rows)
-        tables.append(TableProfile(name=name.rsplit(".", 1)[0], file=name, rows=len(rows),
-                                   columns_with_values=len(columns), columns=columns, empty_columns=empty))
+        tables += profile_table(name.rsplit(".", 1)[0], name, rows)
     return Profile(source=source, dataset=dataset, snapshot=snapshot, tables=tables, skipped=skipped)

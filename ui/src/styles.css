@@ -130,3 +130,4 @@ body { background: var(--navy); }
 .profile .grid { margin-top: 8px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
+.profile details.nested { margin-left: 24px; }

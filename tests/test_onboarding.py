@@ -69,14 +69,9 @@ def test_profile_reads_the_newest_snapshot_and_caches_it():
     out = d.run(admin(), "onboarding_get_source_profile", {"source": "servicenow", "dataset": "cmdb"})
     assert out["snapshot"] == "cmdb-20261203T174531Z" and [t["name"] for t in out["tables"]] == ["cmdb_ci_appl",
                                                                                                  "sys_user_group"]
-    assert out["tables"][0]["columns"] == [] and out["tables"][0]["columns_with_values"] == 4   # a summary
-    detail = d.run(admin(), "onboarding_get_source_profile", {"source": "servicenow", "dataset": "cmdb",
-                                                              "table": "cmdb_ci_appl"})
-    assert [t["name"] for t in detail["tables"]] == ["cmdb_ci_appl"]
-    appl = detail["tables"][0]
-    assert appl["rows"] == 1 and appl["empty_columns"] == ["asset"] and len(appl["columns"]) == 4
-    group = next(c for c in appl["columns"] if c["name"] == "assignment_group")
-    assert group["kind"] == "object" and group["keys"] == ["link", "value"]
+    appl = out["tables"][0]                                     # every table's columns come in the one call
+    assert appl["rows"] == 1 and appl["empty_columns"] == ["asset"] and len(appl["columns"]) == 5
+    assert [c["name"] for c in appl["columns"]][-2:] == ["assignment_group.link", "assignment_group.value"]   # flattened
     assert "Billing" not in str(out)
     assert [i.key for i in work.list("profiles/")] == ["profiles/servicenow/cmdb/cmdb-20261203T174531Z.json"]
     again = d.run(admin(), "onboarding_get_source_profile", {"source": "servicenow", "dataset": "cmdb"})
@@ -86,8 +81,7 @@ def test_profile_reads_the_newest_snapshot_and_caches_it():
 def test_profile_of_a_flat_dataset_and_a_named_snapshot():
     lake, work = lake_with_servicenow(), InMemoryObjectStore()
     d = Dispatcher(build_registry(lake, work), InMemoryAuditSink())
-    slack = d.run(admin(), "onboarding_get_source_profile", {"source": "slack", "dataset": "channels",
-                                                             "table": "C1"})
+    slack = d.run(admin(), "onboarding_get_source_profile", {"source": "slack", "dataset": "channels"})
     assert slack["snapshot"] == "" and slack["tables"][0]["rows"] == 1
     members = next(c for c in slack["tables"][0]["columns"] if c["name"] == "members")
     assert members["kind"] == "list" and members["item_kind"] == "text"
@@ -107,9 +101,6 @@ def test_profile_errors_name_what_exists():
     with pytest.raises(OperationError) as e:
         d.run(admin(), "onboarding_get_source_profile", {"source": "servicenow", "dataset": "cmdb", "snapshot": "x"})
     assert e.value.code == "no_such_snapshot" and "cmdb-20261203T174531Z" in str(e.value)
-    with pytest.raises(OperationError) as e:
-        d.run(admin(), "onboarding_get_source_profile", {"source": "servicenow", "dataset": "cmdb", "table": "zz"})
-    assert e.value.code == "no_such_table" and "cmdb_ci_appl" in str(e.value)
 
 
 def test_a_stale_cached_profile_is_recomputed():

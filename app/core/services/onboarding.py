@@ -86,8 +86,6 @@ class GetProfileIn(BaseModel):
     dataset: str = Field(description="The dataset name within the source.")
     snapshot: str = Field(default="", description="A snapshot name; empty means the newest, or the dataset's "
                                                   "own files when it is flat.")
-    table: str = Field(default="", description="A table name (the file name without its extension) to see its "
-                                               "columns. Empty gives the summary of every table.")
     refresh: bool = Field(default=False, description="Recompute even if a profile is already saved.")
 
 
@@ -130,15 +128,8 @@ def get_source_profile(sources: ObjectStore, workspace: ObjectStore):
             files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
             profile = profile_files(inp.source, inp.dataset, snapshot, files)
             workspace.put(cache, profile.model_dump_json().encode())
-        if inp.table:
-            tables = [t for t in profile.tables if t.name == inp.table]
-            if not tables:
-                raise OperationError("no_such_table", f"No table {inp.table} in this snapshot. Tables: "
-                                                      f"{', '.join(t.name for t in profile.tables)}.")
-            return profile.model_copy(update={"tables": tables})
-        # the summary: every table, counts only, so the result stays small (output budget, section 11)
-        return profile.model_copy(update={"tables": [t.model_copy(update={"columns": [], "empty_columns": []})
-                                                     for t in profile.tables]})
+        # the whole profile in one call: onboarding runs rarely, so completeness beats a small result here
+        return profile
     return run
 
 
@@ -165,11 +156,11 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             name="onboarding_get_source_profile",
             version=1,
             group="Data onboarding",
-            description=("Profiles one snapshot of a dataset, by code. Without a table name: a summary, each "
-                         "file read as a table with its row count and how many columns have values. With a "
-                         "table name: that table's columns, each with the kind of value (text, number, boolean, "
-                         "date, object, list), how many rows are filled, how many distinct values, the keys of "
-                         "object cells, and the columns empty in every row. Counts and kinds only, never cell "
+            description=("Profiles one snapshot of a dataset, by code. Each file is read as a table; a list of "
+                         "records inside a row becomes a nested table named <parent>.<column>, and nested objects "
+                         "become dotted columns. For every table: its row count and its columns, each with the kind "
+                         "of value (text, number, boolean, date, object, list), how many rows are filled, how many "
+                         "distinct values, and the columns empty in every row. Counts and kinds only, never cell "
                          "values. Use before proposing a mapping, and to answer what a source's files contain. "
                          "Takes the newest snapshot unless one is named; a flat dataset profiles its own files."),
             input_model=GetProfileIn,
@@ -179,8 +170,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             audit_event="source_profiled",
             display_hint="profile",
             errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
-                    NamedError("no_such_snapshot", "The snapshot does not exist; the message lists those that do."),
-                    NamedError("no_such_table", "The table does not exist; the message lists those that do.")),
+                    NamedError("no_such_snapshot", "The snapshot does not exist; the message lists those that do.")),
             handler=get_source_profile(sources, workspace),
         ),
     ]
