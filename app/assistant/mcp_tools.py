@@ -1,7 +1,8 @@
 """The ToolRunner over MCP: the assistant lists and calls tools on the MCP server the way any outside agent would.
 
-The MCP client is async; the loop is not. One thread owns the connection for the runner's whole life and services
-calls from a queue, so the transport's context is entered and left by the same task.
+The MCP client is async; the loop is not. One thread owns the connection and services calls from a queue, so the
+transport's context is entered and left by the same task. If the server forgets the session (it restarted), the
+thread reconnects and the call is retried once.
 """
 from __future__ import annotations
 
@@ -25,6 +26,10 @@ class Session(Protocol):
 
 
 Connect = Callable[[], AbstractAsyncContextManager[Session]]
+
+
+def _session_lost(e: Exception) -> bool:
+    return "session" in str(e).lower() and "not found" in str(e).lower()
 
 
 def http_connect(url: str, token: str | None = None) -> Connect:
@@ -57,20 +62,32 @@ class MCPTools:
     async def _main(self, ready: Future) -> None:
         self._loop = asyncio.get_running_loop()
         self._queue = asyncio.Queue()
-        try:
-            async with self._connect() as session:
-                ready.set_result(None)
-                while True:
-                    job, fut = await self._queue.get()
-                    if job is None:
-                        return
-                    try:
-                        fut.set_result(await job(session))
-                    except Exception as e:
-                        fut.set_exception(e)
-        except Exception as e:
-            if not ready.done():
-                ready.set_exception(e)
+        pending: tuple | None = None
+        while True:
+            try:
+                async with self._connect() as session:
+                    if not ready.done():
+                        ready.set_result(None)
+                    while True:
+                        job, fut = pending or await self._queue.get()
+                        pending = None
+                        if job is None:
+                            return
+                        try:
+                            fut.set_result(await job(session))
+                        except Exception as e:
+                            if _session_lost(e) and not getattr(fut, "retried", False):
+                                fut.retried = True
+                                pending = (job, fut)
+                                break          # leave the dead session; reconnect and retry this job
+                            fut.set_exception(e)
+            except Exception as e:
+                if not ready.done():
+                    ready.set_exception(e)
+                    return
+                if pending:
+                    pending[1].set_exception(e)
+                    pending = None
 
     def _call(self, job: Callable[[Session], Any]) -> Any:
         assert self._loop and self._queue

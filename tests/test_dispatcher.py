@@ -7,6 +7,7 @@ from app.core.registry import ROLES, Operation, Registry
 from app.shared.context import RequestContext
 from app.shared.errors import (AuditFailed, InvalidContext, InvalidInput, NotAuthorized, OperationFailed,
                                TierNotSupported, UnknownOperation)
+from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.wiring import build_registry
 
 
@@ -32,8 +33,8 @@ def op(name, group="Explore", kind="read", tier="direct", handler=None, input_mo
 
 def test_role_matrix_every_role_against_every_operation():
     """Nothing runs without a grant, and every attempt is audited either way."""
-    registry = build_registry()
-    assert len(registry) >= 1
+    registry = build_registry(InMemoryObjectStore(read_only=True))
+    assert len(registry) >= 2
     for role in ROLES:
         for operation in registry.all():
             audit = InMemoryAuditSink()
@@ -49,7 +50,7 @@ def test_role_matrix_every_role_against_every_operation():
 
 
 def test_the_dev_user_is_a_viewer_and_can_read_status():
-    registry = build_registry()
+    registry = build_registry(InMemoryObjectStore(read_only=True))
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("viewer"), "explore_get_status", {})
     assert out == {"connected": True, "graph": "no graph attached yet"}
 

@@ -49,3 +49,41 @@ def test_an_unknown_token_is_the_same_as_none(mcp_url):
         assert runner.tools() == []
     finally:
         runner.close()
+
+
+def test_runner_reconnects_when_the_server_restarts():
+    """A restarted MCP server knows no old sessions; the runner opens a new one and the call still succeeds."""
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+
+    from app.mcp_server.server import server
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+
+    def start():
+        http = uvicorn.Server(uvicorn.Config(server.streamable_http_app(), host="127.0.0.1", port=port,
+                                             log_level="warning"))
+        t = threading.Thread(target=http.run, daemon=True)
+        t.start()
+        for _ in range(50):
+            if http.started:
+                break
+            time.sleep(0.1)
+        return http, t
+
+    http, t = start()
+    runner = MCPTools(http_connect(f"http://127.0.0.1:{port}/mcp", token="dev-viewer"))
+    try:
+        assert runner.tools()
+        http.should_exit = True
+        t.join(timeout=10)
+        http, t = start()
+        assert [x.name for x in runner.tools()] == ["explore_get_status"]
+    finally:
+        runner.close()
+        http.should_exit = True

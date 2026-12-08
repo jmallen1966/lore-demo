@@ -7,6 +7,7 @@ import pytest
 import uvicorn
 
 os.environ["LORE_ASSISTANT_PROVIDER"] = "fake"   # the service under test never calls a real model
+os.environ["LORE_OBJECT_STORE"] = "fake"        # never the real lake
 
 
 @pytest.fixture(scope="session")

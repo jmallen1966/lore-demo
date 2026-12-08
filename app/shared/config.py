@@ -69,3 +69,15 @@ def environment() -> str:
 def client_id() -> str:
     """This deployment's client. One deployment per client, so it is a setting."""
     return get("LORE_CLIENT_ID", "demo")
+
+
+def object_store() -> str:
+    """Which ObjectStore adapter: s3 or fake. Tests pin fake; the demo's .env says s3."""
+    return get("LORE_OBJECT_STORE", "fake")
+
+
+def s3() -> dict[str, str | None]:
+    """The S3-compatible lake. The sources area is read under sources/; the app's workspace under workspace/."""
+    return {"endpoint": get("LORE_S3_ENDPOINT"), "region": os.environ.get("LORE_S3_REGION"),
+            "bucket": get("LORE_S3_BUCKET"), "access_key": get("LORE_S3_ACCESS_KEY"),
+            "secret_key": get("LORE_S3_SECRET_KEY")}
