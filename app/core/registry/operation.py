@@ -1,0 +1,60 @@
+"""One operation definition (architecture.md, section 5.1). Defined once; the API, the MCP server and the
+assistant's tool list are all generated from it."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable, Literal
+
+from pydantic import BaseModel
+
+from ...shared.context import RequestContext
+from .roles import GROUP_PREFIX, READ_VERBS, WRITE_VERBS, roles_for
+
+Handler = Callable[[RequestContext, Any], BaseModel]
+
+
+@dataclass(frozen=True)
+class NamedError:
+    name: str
+    message: str      # written so the model can act on it
+
+
+@dataclass(frozen=True)
+class OutputBudget:
+    limit: int | None = None   # None: a single result, no paging
+
+
+@dataclass(frozen=True)
+class Operation:
+    name: str
+    version: int
+    group: str
+    description: str
+    input_model: type[BaseModel]
+    output_model: type[BaseModel]
+    kind: Literal["read", "write"]
+    risk_tier: Literal["direct", "confirm", "review"]
+    audit_event: str
+    display_hint: str
+    handler: Handler
+    output_budget: OutputBudget = OutputBudget()
+    errors: tuple[NamedError, ...] = ()
+    excluded_roles: frozenset[str] = field(default_factory=frozenset)
+
+    def __post_init__(self) -> None:
+        prefix = GROUP_PREFIX.get(self.group)
+        if prefix is None:
+            raise ValueError(f"{self.name}: unknown group {self.group!r}")
+        parts = self.name.split("_")
+        if len(parts) < 3 or parts[0] != prefix:
+            raise ValueError(f"{self.name}: tool names are <group>_<verb>_<thing>; group prefix is {prefix!r}")
+        verbs = READ_VERBS if self.kind == "read" else WRITE_VERBS
+        if parts[1] not in verbs:
+            raise ValueError(f"{self.name}: a {self.kind} verb must be one of {', '.join(verbs)}")
+
+    @property
+    def allowed_roles(self) -> frozenset[str]:
+        return roles_for(self.group) - self.excluded_roles
+
+    def input_schema(self) -> dict[str, Any]:
+        return self.input_model.model_json_schema()

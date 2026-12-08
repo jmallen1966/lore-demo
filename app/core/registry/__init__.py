@@ -1,0 +1,31 @@
+"""The operation registry: one definition per operation, looked up by name."""
+from __future__ import annotations
+
+from .operation import NamedError, Operation, OutputBudget
+from .roles import ROLES, ROLE_GROUPS, roles_for
+
+__all__ = ["NamedError", "Operation", "OutputBudget", "ROLES", "ROLE_GROUPS", "Registry", "roles_for"]
+
+
+class Registry:
+    def __init__(self) -> None:
+        self._ops: dict[str, Operation] = {}
+
+    def register(self, op: Operation) -> Operation:
+        if op.name in self._ops:
+            raise ValueError(f"{op.name} is already registered")
+        self._ops[op.name] = op
+        return op
+
+    def get(self, name: str) -> Operation | None:
+        return self._ops.get(name)
+
+    def all(self) -> list[Operation]:
+        return list(self._ops.values())
+
+    def for_roles(self, roles: tuple[str, ...] | frozenset[str]) -> list[Operation]:
+        """The static tool list for a caller with these roles."""
+        return [op for op in self._ops.values() if op.allowed_roles & set(roles)]
+
+    def __len__(self) -> int:
+        return len(self._ops)

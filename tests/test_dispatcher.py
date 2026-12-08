@@ -1,0 +1,117 @@
+import pytest
+from pydantic import BaseModel, ConfigDict
+
+from app.adapters.fakes.audit import FailingAuditSink, InMemoryAuditSink
+from app.core.dispatcher import Dispatcher
+from app.core.registry import ROLES, Operation, Registry
+from app.shared.context import RequestContext
+from app.shared.errors import (AuditFailed, InvalidContext, InvalidInput, NotAuthorized, OperationFailed,
+                               TierNotSupported, UnknownOperation)
+from app.wiring import build_registry
+
+
+def ctx(*roles, user="u1"):
+    return RequestContext(user_id=user, roles=roles, client_id="c1", channel="test", calling_agent="t",
+                          trace_id="tr")
+
+
+class EntityIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    entity_id: str
+
+
+class Out(BaseModel):
+    ok: bool = True
+
+
+def op(name, group="Explore", kind="read", tier="direct", handler=None, input_model=EntityIn):
+    return Operation(name=name, version=1, group=group, description="d", input_model=input_model,
+                     output_model=Out, kind=kind, risk_tier=tier, audit_event="e", display_hint="h",
+                     handler=handler or (lambda c, i: Out()))
+
+
+def test_role_matrix_every_role_against_every_operation():
+    """Nothing runs without a grant, and every attempt is audited either way."""
+    registry = build_registry()
+    assert len(registry) >= 1
+    for role in ROLES:
+        for operation in registry.all():
+            audit = InMemoryAuditSink()
+            d = Dispatcher(registry, audit)
+            if role in operation.allowed_roles:
+                d.run(ctx(role), operation.name, {})
+                assert audit.records[-1].outcome == "ok"
+            else:
+                with pytest.raises(NotAuthorized):
+                    d.run(ctx(role), operation.name, {})
+                assert audit.records[-1].outcome == "denied"
+            assert audit.records[-1].user_id == "u1" and audit.records[-1].operation == operation.name
+
+
+def test_the_dev_user_is_a_viewer_and_can_read_status():
+    registry = build_registry()
+    out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("viewer"), "explore_get_status", {})
+    assert out == {"connected": True, "graph": "no graph attached yet"}
+
+
+def test_incomplete_context_is_refused_before_authorization():
+    r = Registry()
+    r.register(op("explore_get_entity"))
+    audit = InMemoryAuditSink()
+    with pytest.raises(InvalidContext):
+        Dispatcher(r, audit).run(RequestContext(user_id="", roles=("viewer",), client_id="c1"), "explore_get_entity",
+                                 {"entity_id": "e1"})
+    assert audit.records[-1].outcome == "invalid_context"
+
+
+def test_unknown_operation_is_audited():
+    audit = InMemoryAuditSink()
+    with pytest.raises(UnknownOperation):
+        Dispatcher(Registry(), audit).run(ctx("viewer"), "explore_get_nothing", {})
+    assert audit.records[-1].outcome == "unknown"
+
+
+def test_invalid_input_names_the_field_and_records_no_values():
+    r = Registry()
+    r.register(op("explore_get_entity"))
+    audit = InMemoryAuditSink()
+    with pytest.raises(InvalidInput) as e:
+        Dispatcher(r, audit).run(ctx("viewer"), "explore_get_entity", {"entity_id": "e1", "secret": "hunter2"})
+    assert "secret" in str(e.value) and "hunter2" not in str(e.value)
+    rec = audit.records[-1]
+    assert rec.outcome == "invalid" and rec.target_ids == ("e1",) and "hunter2" not in str(rec)
+
+
+def test_confirm_tier_is_refused_until_pending_actions_exist():
+    r = Registry()
+    r.register(op("maintain_update_entity", group="Maintain", kind="write", tier="confirm"))
+    audit = InMemoryAuditSink()
+    with pytest.raises(TierNotSupported):
+        Dispatcher(r, audit).run(ctx("editor"), "maintain_update_entity", {"entity_id": "e1"})
+    assert audit.records[-1].outcome == "tier_not_supported"
+
+
+def test_handler_crash_becomes_operation_failed_and_is_audited():
+    def boom(c, i):
+        raise ZeroDivisionError
+    r = Registry()
+    r.register(op("explore_get_entity", handler=boom))
+    audit = InMemoryAuditSink()
+    with pytest.raises(OperationFailed):
+        Dispatcher(r, audit).run(ctx("viewer"), "explore_get_entity", {"entity_id": "e1"})
+    assert audit.records[-1].outcome == "failed" and audit.records[-1].detail == {"error": "ZeroDivisionError"}
+
+
+def test_operation_fails_when_the_audit_record_cannot_be_written():
+    r = Registry()
+    r.register(op("explore_get_entity"))
+    with pytest.raises(AuditFailed):
+        Dispatcher(r, FailingAuditSink()).run(ctx("viewer"), "explore_get_entity", {"entity_id": "e1"})
+
+
+def test_static_tool_list_per_role():
+    r = Registry()
+    r.register(op("explore_get_entity"))
+    r.register(op("maintain_update_entity", group="Maintain", kind="write", tier="confirm"))
+    assert [o.name for o in r.for_roles(("viewer",))] == ["explore_get_entity"]
+    assert [o.name for o in r.for_roles(("editor",))] == ["explore_get_entity", "maintain_update_entity"]
