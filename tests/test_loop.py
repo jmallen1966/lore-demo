@@ -1,7 +1,7 @@
 from app.assistant.conversation import InMemoryConversationStore
 from app.assistant.fake import FakeProvider
 from app.assistant.loop import Assistant, NoTools
-from app.assistant.provider import ModelReply, ToolCall
+from app.assistant.provider import ModelReply, ToolCall, ToolDef, ToolResult
 
 
 def text_reply(text):
@@ -47,3 +47,22 @@ def test_iteration_cap_stops_a_loop_that_keeps_calling_tools():
     reply = a.run("conv1", "go")
     assert len(provider.calls) == 3
     assert reply.trace[-1] == {"event": "iteration_cap", "cap": 3}
+
+
+class OneReadTool:
+    def tools(self):
+        return [ToolDef("explore_get_entity", "d", {"type": "object"}, kind="read", display_hint="entity"),
+                ToolDef("maintain_update_entity", "d", {"type": "object"}, kind="write", display_hint="entity")]
+
+    def run(self, call, *, idempotency_key):
+        return ToolResult(call.id, "{}", is_error=call.name == "explore_get_missing")
+
+
+def test_each_successful_read_becomes_a_view_reference_not_data():
+    script = [ModelReply(text="", stop_reason="tool_use", blocks=[],
+                         tool_calls=[ToolCall("c1", "explore_get_entity", {"entity_id": "e1"}),
+                                     ToolCall("c2", "maintain_update_entity", {"entity_id": "e1"}),
+                                     ToolCall("c3", "explore_get_missing", {})]),
+              text_reply("done")]
+    reply = Assistant(FakeProvider(script), InMemoryConversationStore(), OneReadTool()).run("c", "go")
+    assert reply.views == [{"kind": "entity", "operation": "explore_get_entity", "arguments": {"entity_id": "e1"}}]

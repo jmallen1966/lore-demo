@@ -1,10 +1,40 @@
-export function Canvas({ title }: { title: string | null }) {
+import { useEffect, useState } from "react";
+import { runOperation, ViewRef } from "./api";
+import { Sources } from "./views/Sources";
+import { Generic } from "./views/Generic";
+
+type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
+  | { status: "ready"; data: unknown };
+
+export function Canvas({ view, token }: { view: ViewRef | null; token: string }) {
+  const [state, setState] = useState<State>({ status: "empty" });
+
+  useEffect(() => {
+    if (!view) return;
+    let cancelled = false;
+    setState({ status: "loading" });
+    runOperation(view, token)
+      .then((data) => !cancelled && setState({ status: "ready", data }))
+      .catch((e) => !cancelled && setState({ status: "error", message: String(e.message ?? e) }));
+    return () => { cancelled = true; };
+  }, [view, token]);
+
   return (
     <main className="canvas">
-      <header className="panel-head">{title ?? "Canvas"}</header>
-      <div className="canvas-body">
-        {title === null && <p className="hint">Views the assistant brings back appear here.</p>}
+      <header className="panel-head">{view ? view.kind : "Canvas"}</header>
+      <div className={`canvas-body ${state.status === "ready" ? "filled" : ""}`}>
+        {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
+        {state.status === "loading" && <p className="hint">…</p>}
+        {state.status === "error" && <p className="hint error">{state.message}</p>}
+        {state.status === "ready" && view && render(view.kind, state.data)}
       </div>
     </main>
   );
+}
+
+function render(kind: string, data: unknown) {
+  switch (kind) {
+    case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
+    default: return <Generic data={data} />;
+  }
 }

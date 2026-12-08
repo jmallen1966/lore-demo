@@ -1,0 +1,38 @@
+from fastapi.testclient import TestClient
+
+from app.api.app import app
+
+client = TestClient(app)
+
+
+def run(name, token=None, arguments=None, header="X-Lore-Token"):
+    h = {header: token} if token else {}
+    if header == "Authorization" and token:
+        h = {"Authorization": f"Bearer {token}"}
+    return client.post(f"/operations/{name}", json={"arguments": arguments or {}}, headers=h)
+
+
+def test_health_counts_the_registry():
+    assert client.get("/health").json()["operations"] >= 2
+
+
+def test_a_viewer_runs_a_read_through_the_dispatcher():
+    r = run("explore_get_status", "dev-viewer")
+    assert r.status_code == 200 and r.json() == {"connected": True, "graph": "no graph attached yet"}
+
+
+def test_the_bearer_header_works_for_api_clients():
+    assert run("explore_get_status", "dev-viewer", header="Authorization").status_code == 200
+
+
+def test_no_token_is_401_and_the_role_matters():
+    assert run("explore_get_status").status_code == 401
+    r = run("onboarding_list_sources", "dev-viewer")
+    assert r.status_code == 403 and r.json()["error"] == "not_authorized"
+    assert run("onboarding_list_sources", "dev-admin").status_code == 200
+
+
+def test_unknown_operation_and_invalid_input():
+    assert run("explore_get_nothing", "dev-viewer").status_code == 404
+    r = run("explore_get_status", "dev-viewer", {"bogus": 1})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_input" and "bogus" in r.json()["message"]

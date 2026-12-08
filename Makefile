@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app ui ui-dev assistant-serve mcp-serve
+.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app ui ui-dev assistant-serve mcp-serve api-serve
 
 setup:
 	test -d .venv || python3 -m venv .venv
@@ -26,6 +26,9 @@ assistant-serve:     # the conversation service, on 127.0.0.1:8010; the panel re
 
 mcp-serve:           # the MCP server, on 127.0.0.1:8020/mcp; the assistant reaches it when LORE_MCP_URL is set
 	$(PY) -m app.mcp_server
+
+api-serve:           # the HTTP API for the UI, on 127.0.0.1:8030; the panel reaches it through Vite's proxy
+	$(PY) -m app.api
 
 ui:
 	cd ui && npm install --no-audit --no-fund && npm run build

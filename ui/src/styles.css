@@ -117,3 +117,10 @@ body { background: var(--navy); }
 }
 
 .hint { color: var(--muted); margin: 0; }
+
+.canvas-body.filled { display: block; place-items: unset; padding: 16px; overflow: auto; }
+.grid { border-collapse: collapse; width: 100%; font-size: 14px; }
+.grid th, .grid td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.grid th { color: var(--muted); font-weight: 600; }
+.grid tbody th { color: var(--text); white-space: nowrap; width: 1%; }
+.hint.error { color: var(--error-text); }

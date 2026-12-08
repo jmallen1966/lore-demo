@@ -16,10 +16,14 @@ StopReason = Literal["end_turn", "tool_use", "max_tokens"]
 
 @dataclass(frozen=True)
 class ToolDef:
-    """One tool as the model sees it. `input_schema` is a flat JSON schema (tool contract, section 11)."""
+    """One tool as the model sees it. `input_schema` is a flat JSON schema (tool contract, section 11).
+    `kind` and `display_hint` come from the registry through the tool's metadata; the loop uses them to hand the
+    UI a view reference for each read."""
     name: str
     description: str
     input_schema: dict[str, Any]
+    kind: str = "read"
+    display_hint: str = ""
 
 
 @dataclass(frozen=True)

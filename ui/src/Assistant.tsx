@@ -1,9 +1,9 @@
 import { FormEvent, useRef, useState } from "react";
-import { sendMessage } from "./api";
+import { sendMessage, ViewRef } from "./api";
 
 type Turn = { role: "user" | "assistant"; text: string; error?: boolean };
 
-export function Assistant({ token }: { token: string }) {
+export function Assistant({ token, onViews }: { token: string; onViews: (views: ViewRef[]) => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,6 +19,7 @@ export function Assistant({ token }: { token: string }) {
     try {
       const reply = await sendMessage(conversationId.current, text, token);
       setTurns((t) => [...t, { role: "assistant", text: reply.text }]);
+      onViews(reply.views);
     } catch (err) {
       setTurns((t) => [...t, { role: "assistant", text: String(err), error: true }]);
     } finally {

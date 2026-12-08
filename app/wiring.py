@@ -35,3 +35,16 @@ registry = build_registry(sources)
 audit = InMemoryAuditSink()
 identity = DevIdentity()
 dispatcher = Dispatcher(registry, audit)
+
+
+def context_for(token: str, *, channel: str, calling_agent: str = ""):
+    """The request context for a bearer token, built from nothing else (section 5.2). An unknown or missing token
+    gives a context with no user, which the dispatcher refuses and audits."""
+    import uuid
+
+    from app.shared.context import RequestContext
+
+    who = identity.verify(token) if token else None
+    return RequestContext(user_id=who.user_id if who else "", roles=who.roles if who else (),
+                          client_id=config.client_id(), scope="all", channel=channel, calling_agent=calling_agent,
+                          trace_id=uuid.uuid4().hex)

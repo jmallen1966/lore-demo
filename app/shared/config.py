@@ -81,3 +81,7 @@ def s3() -> dict[str, str | None]:
     return {"endpoint": get("LORE_S3_ENDPOINT"), "region": os.environ.get("LORE_S3_REGION"),
             "bucket": get("LORE_S3_BUCKET"), "access_key": get("LORE_S3_ACCESS_KEY"),
             "secret_key": get("LORE_S3_SECRET_KEY")}
+
+
+def api_port() -> int:
+    return int(get("LORE_API_PORT", "8030"))
