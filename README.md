@@ -2,9 +2,10 @@
 
 **Synthetic data.** Lore learns how an on-call team actually handles a kind of incident, from the
 records its past incidents left behind (the monitoring episode, the ServiceNow ticket, the paging
-timeline and the Slack channel), and turns that into a virtual runbook: the team's procedure as
-practised, with branches, guardrail candidates and the evidence behind every line. The incident history
-is invented; the model calls and the code are real.
+timeline and the Slack channel), replayed step by step and walked through with an expert against the
+estate: the company's services, signals, teams and rules, built from the tools that already hold them.
+What each incident teaches lands on the estate, and the runbook per problem is read off it. The incident
+history and the company are invented; the model calls and the code are real.
 
 The design is in [DESIGN.md](DESIGN.md); the evidence behind the main decisions is in
 [docs/review/](docs/review/).

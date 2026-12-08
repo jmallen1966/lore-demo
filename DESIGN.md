@@ -1,55 +1,44 @@
 # Lore: design
 
-This document records the current design, one agreed decision at a time; anything not yet decided is under "Open questions" and is not built. The
-history of how a decision was reached is in git, not here.
+This document records the current design, one agreed decision at a time. What is built says so; what is agreed and
+not yet built says so; anything not yet decided is under "Open" and is not built. The history of how a decision was
+reached is in git, not here. Written again on 2026-12-08, after the code review in `docs/review/code-review-20261208T140219Z/`;
+the design before it (virtual runbooks built from groups of similar incidents) is in git before that date.
 
-## Purpose
+## Goal
 
-Lore builds a **rule set** that an agent can use to govern its own actions during an incident. It does
-this by replaying past incidents from triage onwards and reading their sources: chat, timelines,
-telemetry, runbooks and, later, interviews with the people who worked them.
+A common, living runbook per problem, run again and again, with the experts' tribal knowledge captured in it.
 
-The rule set is the product. Agents are its consumers, and replaying agents against past incidents is
-how we check that the rules work. Comparing one agent with another is secondary.
+- **Common:** one runbook per problem; each incident of that problem updates it.
+- **Living:** every incident adds to it (branches, actions, counts); the expert's work is never overwritten.
+- **Run again and again:** it reads as steps, not as one incident's history.
+- **Tribal knowledge:** caveats, set-aside reasons, rules and owners from the records, and what the expert adds.
+
+The runbook is read off the **estate**: a graph of the company's services, signals, teams, people, rules and
+agreements, built from the tools that already hold them. Incidents bring the knowledge (actions, caveats, rules,
+outcomes) onto it. Experts change the graph, never a document.
 
 ## Where it ends up: rules, runbooks, briefings, guardrails
 
-This is the target the pipeline builds towards. The virtual runbook (below) is the base; rules and
-guardrails are proposed from it once it has been compared with the written runbook and reviewed by people.
+The target the whole thing builds towards; the vocabulary the screens use.
 
-1. **Small rules are what people approve.** Each rule is one thing the team does, small enough to trace
-   to its evidence, confirm or reject, own and version on its own.
-2. **Runbooks are the procedures rules attach to.** A runbook is the step-by-step procedure for one
-   kind of incident. A rule can attach to steps in any number of runbooks, or to none, meaning it
-   applies in every incident.
-3. **A briefing is what the agent receives:** at each decision point, the step it is on and the rules
-   that apply now. "Briefing" names the content, not how it is delivered.
-4. **Guardrails are the rules marked "never".** Code checks every action an agent proposes against them
-   and blocks a match, whatever the agent decided.
+1. **Small rules are what people approve.** Each rule is one thing the team does, small enough to trace to its
+   evidence, confirm or reject, own and version on its own. On the estate a rule is a `Rule` node: a **limit** (an
+   action needs this approval, in this window or state) or a **notify** (who is told, in what order).
+2. **Runbooks are the procedures rules attach to.** A runbook is the step-by-step procedure for one problem, a thin
+   thread on the estate (below, "Runbooks built on the estate", step 6).
+3. **A briefing is what an agent receives:** at each decision point, the step it is on and the rules that apply now.
+4. **Guardrails are the rules marked "never".** Code checks every action an agent proposes against them and blocks a
+   match, whatever the agent decided. Nothing a model proposes is in force until a person approves it.
 
-### The fields of a rule
-
-| Field | What it holds | Example |
-| --- | --- | --- |
-| Rule | What to do or not do, in one or two plain sentences | Don't fail over payments-db without treasury-ops approval. |
-| When it applies | The conditions under which the rule holds | During the settlement window, 16:00 to 17:30 Eastern. |
-| When it doesn't | The exceptions and boundaries | Outside the window, fail over as the runbook says. |
-| Why | The reason, if anyone has given one | A failover mid-settlement can strand in-flight payments. |
-| Attaches to | The runbook steps the rule belongs to, or none for a rule that applies in every incident | Connection exhaustion runbook, step 5 (degraded primary). |
-| Kind | `guidance` (advice) or `guardrail` (must never be broken; enforced in code) | Guardrail. |
-| Check | For a guardrail only: the action, target and conditions code blocks | Block `failover_database` on `payments-db`, 16:00 to 17:30 Eastern. |
-| Evidence | Where the rule comes from, each item quoted and linked to its source | Said in chat at INC-004 and INC-009. |
-| Owner | The person who confirmed it, and when | |
-| Status | Proposed, confirmed, rejected or retired | |
-| Version | Changes over time, with who changed what and why | |
+Agents under test come last: replayed with a time cut, given the briefing and held by the guardrails, to check that
+they act as the team would. Rules come from what the team did, not from where an agent went wrong.
 
 ## How an incident plays out (first flow)
 
-An incident's record is spread across several tools. Before linking those records into one incident,
-or comparing incidents, we describe how an incident moves through them. This is the first flow:
-**ITSI, ServiceNow, PagerDuty and Slack**, a common enterprise pattern (monitoring, then a ticket, then
-paging, then a chat channel) in which every link is a documented integration. Other tool sets get their
-own flow.
+An incident's record is spread across several tools. This is the first flow: **ITSI, ServiceNow, PagerDuty and
+Slack**, a common enterprise pattern (monitoring, then a ticket, then paging, then a chat channel) in which every
+link is a documented integration. Other tool sets get their own flow; the four are only examples.
 
 | Stage | What happens | Where it is recorded | What it carries |
 | --- | --- | --- | --- |
@@ -60,563 +49,311 @@ own flow.
 | 5. Resolve | Impact ends, the episode closes, the ticket and the page resolve | ITSI, ServiceNow, PagerDuty | Times, resolution notes |
 | 6. Review | Postmortem and follow-up tickets | A document; follow-ups in ServiceNow | Links back to the ticket |
 
-**How the records link.** One chain links everything by id:
-**ITSI episode ↔ ServiceNow ticket ↔ PagerDuty incident → Slack channel.**
-- The episode opens the ticket and the two carry each other's id.
-- The ticket triggers the PagerDuty incident, and the two stay linked, so there is only ever one ticket.
-- PagerDuty opens the Slack channel, named by its incident number.
-- **The ServiceNow ticket number is the key** that joins them. Linking is code following ids, not
-  matching.
-- **When a link is missing** (a ticket raised by hand, a page sent outside the flow), code falls back to
-  records in the same time window naming the same CI or service, and a person confirms. A model is not
-  needed for linking.
+**How the records link.** One chain links everything by id: **ITSI episode ↔ ServiceNow ticket ↔ PagerDuty incident →
+Slack channel.** The ServiceNow ticket number is the key that joins them. Linking is code following ids, not matching.
+When a link is missing (a ticket raised by hand, a page sent outside the flow), code falls back to records in the same
+time window naming the same CI or service, and a person confirms. A model is not needed for linking.
 
-How each tool is configured to write these ids (field mappings, plans) is an implementation detail,
-out of scope for the demo.
+**The records carry ids as a real enterprise's would,** so things match the estate exactly: alerts carry ITSI's KPI
+and service ids (the estate's Signals carry the same) and the entity's CMDB sys_id; the ticket's `cmdb_ci` is a
+reference with sys_id and name; Slack users carry their enterprise email (single sign-on); paging log entries point at
+the user, escalation policy and schedule, and the pull fetches each user for the email. In the real world ids won't
+always match: then the AI matches, or the name goes on the alias list. The data is a good representation, not perfect:
+no client's data is.
 
-## Ingest: replaying flows into the lake
+## The lake
 
-Ingest is driven from an **ingest panel**, one stage at a time, each re-runnable. Everything after ingest
-works from the lake.
+Everything after a pull works from the lake (a local folder, or S3: `LORE_STORE`). Records are kept exactly as the
+source gave them; what Lore makes is kept beside them, named by the time it was made (`<kind>-<UTC>`), the newest
+being the latest, nothing overwritten. The graph is built from the lake and can always be rebuilt from it.
 
-| Zone | Path in the lake | Holds |
+| Zone | Holds |
+| --- | --- |
+| `sources/<tool>/…` | The faux tools' records, as an export from each would hold them: ServiceNow incidents and CMDB, ITSI episodes and services, PagerDuty incidents and on-call, Slack channels, Workday workers; a source added on the Onboarding tab under `sources/onboarded/<source>/pull-<UTC>/` |
+| `incidents/<number>/inputs/` | The ticket and every record linked to it, one file per source, exactly as pulled, and `pull.json`: each link followed, found or not, when |
+| `incidents/<number>/replay/` | `replay.md`, the replay (below); `learn/`, the AI's work on it (`groups-<UTC>.json`, `place-<UTC>.json`, `draft-<UTC>.json`); `replay-<UTC>.md`, a confirmed version |
+| `estate/build-<UTC>/` | One estate build: the loads used, the AI's groups, the settled contradictions, the trust table used, and `estate.json` as written to the graph |
+| `estate/decisions/`, `estate/trust/` | A person's decisions on the estate (same, not this, aliases, verify, an adapter approved), one file each; the trust table's versions |
+| `learn/decisions/` | A person's decisions in the Learn walk, one file each: ids confirmed, a grouping, a thing placed, a step agreed or changed |
+| `onboarding/` | The sources added on the Onboarding tab and each onboarding, every step and draft in it |
+| `ingest/batch.json` | The last pull, which the Replay tab shows until cleared |
+
+**Decisions are global, not the incident's.** A decision is about the estate and what people know; the incident is
+only its evidence. Each holds what was decided, by whom, when, and the incident and step. Every AI reads them, so it
+asks less as the graph settles and learns from every expert.
+
+## The estate
+
+Ported from enterprise intelligence (`~/enterprise-intelligence`), thoughtfully and incrementally; its data was not
+reused. **Built.**
+
+### The schema
+
+One node type per kind of thing, with a `kind` to tell them apart, so a layman reads the card and matching doesn't
+have to settle a type (`engine/lore/prompts/estate/schema.yaml`):
+
+| Node | kind | What it is |
 | --- | --- | --- |
-| The source (faux ServiceNow, for the demo) | `sources/servicenow/incidents/<number>.json` | The tickets as ServiceNow holds them |
-| Incidents | `incidents/<number>/` | One folder per incident: `ticket.json` (the ticket exactly as pulled, with its trigger statement and vector), `itsi.json`, `pagerduty.json`, `slack.json`, and `manifest.json` (the ids followed, when each was fetched, any link that could not be followed) |
-| Incident replay | `incidents/<number>/replay.json` | The machine's account of the incident: every act, numbered in time order, with every source's record of it; what the brief reads |
-| Incident summary | `incidents/<number>/summary.md` | What people read and correct: a short narrative, then the table of acts |
-| Incident groups | `groups/<name>-<id>/` | One folder per saved group, as `incidents/<number>/` is per incident: everything the later steps make for the group lives with it. `group.json` (members, label and sentence, the likeness used, the incidents selected, when, and the group's **vector**); `briefs/brief-<time>.json` (the second pass: the briefs, one file each, the newest being the latest); `virtual-runbooks/virtual-runbook-<time>/` (one folder per virtual runbook build: the brief it used, its three parts and the consolidated runbook). Later steps add theirs here (the comparison with the written runbook, the review) |
+| Service | business, technical, platform, infrastructure, api | something that runs and can break |
+| Contact | team, person, rota | who: owns, acts, is paged or told; a rota is one person at any moment |
+| Role | | a named job (the change manager, Incident Commander), filled by a Contact; exists only when a rule or rota names it |
+| Rule | limit, notify | a limit on an action (needs approval), or who is told, in what order |
+| Agreement | sla, slo, ola, rto, rpo, regulation | a promise a service must keep, linked to the Signal that measures it |
+| LineOfBusiness | | the part of the company business services sit in, with a head |
+| Signal | kpi, change, state | a KPI with thresholds and a monitor id; a deploy; a yes/no or status (job failed, in sync) |
+| Action | | something that can be done, with its caveats (when it won't help or makes it worse), what runs it, and its autonomy |
 
-1. **Pull, fingerprint, link and summarize, one step (code, and model calls per ticket).**
-   - In the panel, choose the source and a **from** date, and press **Find tickets**. Code compares the
-     source's tickets opened since that date with the incidents zone and lists each as **new** (not
-     there yet), **updated** (its last-updated time in the source, `sys_updated_on`, later than the copy
-     there, or the copy has no fingerprint yet) or **unchanged** (nothing to bring).
-   - New and updated tickets are ticked by default; a person ticks or unticks them (or selects or
-     deselects all) and presses **Pull selected**.
-   - Each ticked ticket is copied as it is, keyed by the ticket number (so nothing is duplicated), and
-     **fingerprinted** in the same pass:
-     - a model (Claude Haiku 5.5) writes its **trigger statement** to a fixed template (what fired and
-       what was observed, the kind of asset, which signals moved, the early symptoms; no cause, no fix, no
-       people), from the ticket's **opening fields only** (short description, description, CI, category,
-       priority), with the names the ticket gives masked by code first. The close-out is never read, so
-       similarity groups incidents by how they started, not how they were fixed;
-     - the model also names **the kind of problem** in a few words, with no numbers or names ("database
-       connections exhausted");
-     - the **trigger statement** is for people to read. The **vector** is built from a short
-       **signature** made for comparison: the kind of problem, the asset kind and the signals, assembled by
-       code in a fixed form with any numbers removed ("database connections exhausted · a database ·
-       saturation"). Readings, observations and symptoms stay out of the signature: they are specific to
-       each incident and would pull alike incidents apart;
-     - code embeds the signature (all-MiniLM-L6-v2 through fastembed, local, no outside service).
-   - In the same pass, code **follows the ticket's links** and fetches the incident's other records into its
-     folder: the ITSI episode by the ticket's `correlation_id`, the PagerDuty incident by the ticket's
-     `pagerduty_incident` id, and the Slack channel from the PagerDuty incident. A link that cannot be
-     followed does not stop the pull; it is recorded in the manifest and shown in the batch. Re-pulling an
-     updated ticket fetches its linked records again.
-   - Last in the same pass, each incident is **summarized** from the four records just gathered (the first
-     pass of step 3): an incident's summary depends only on its own records, never on the group it later
-     joins, so it is made once, at ingest, and kept in the incident's folder. It is redone only when the
-     records, the prompt or the model change. A summary that fails does not stop the pull; the incident is
-     shown without one and summarized on the next pull.
-   - The fingerprint is redone only when the ticket's opening fields, the prompt, the models or the way the
-     signature is made change (Find tickets then shows the ticket as updated);
-     a ticket whose fingerprint fails is still pulled, marked without one, and retried on the next pull.
-   - The tickets pulled are the **batch**: the panel lists the batch with its statements and what each
-     incident's folder holds (kept by the
-     server, so a reload does not lose it); everything already ingested is browsed in the Machine Data
-     Lake. **Clear** forgets the batch once it has been read (only `ingest/batch.json` and the pull's result
-     note; the incidents, their summaries and the graph index stay as they are), and the batch section is
-     shown only while there is a batch; the next pull makes a new one. **Remove incidents** lists every ingested incident with checkboxes (select or deselect all) and
-     deletes the chosen ones whole (their folder, and their place in the batch; the batch is forgotten once
-     none of it is left), after a confirmation. The source is never touched, so a removed incident can be
-     pulled again. The Machine Data Lake explorer stays read-only.
-2. **Incident types: groups of incidents that started alike, chosen by a person.**
-   - **A likeness slider** decides the grouping. FalkorDB returns each incident's nearest neighbours and
-     their similarity once; code then forms the groups for any likeness instantly (incidents at least that
-     alike are linked, and linked incidents form a group; deterministic). Higher gives more, tighter groups;
-     lower gives fewer, broader ones. A group can be a single incident.
-   - **A dropdown has one entry per group,** largest first, labelled with a **short summary** of three
-     to eight words and the count ("Database connection pool saturation (4)"), easy to scan with many
-     groups. Under the dropdown, the selected group's **summarized trigger statement**: one sentence
-     describing how all its incidents started. A model writes both in one call from the members' trigger
-     statements (the only judgement here). A group of one needs no call: its label is its incident's kind
-     of problem and its sentence is its incident's own statement. When the slider moves, the groups
-     appear at once, labelled from their most typical member, and each summary replaces that label when it
-     arrives. Summaries are cached per set of members, so revisiting a likeness is instant and free.
-   - **Selecting an entry shows the group's incidents below,** with their details.
-   - **This is the first stage of the Virtual runbook tab,** not a page of its own: finding the group is how
-     summarizing begins. The selected group's table has a checkbox per incident (all ticked by default,
-     with select and deselect all) and a column showing whether each is summarized yet.
-   - **Moving the slider is exploring; only what is built is saved.** **Build virtual runbook**
-     saves the group in its own folder, `groups/<name>-<id>/group.json` (the group's members, label and
-     sentence, the likeness used, the incidents selected, when, and its vector); then it summarizes any
-     selected incident still lacking a summary and writes the group's brief (step 3) into the same folder,
-     then its virtual runbook, in one run (the virtual runbook, "On screen"). Saving the same group again
-     updates its folder; any number of groups can be saved, each with its own briefs and builds. **A group's folder is named in English plus its id,** for example
-     `groups/database-connection-pool-exhaustion-708d1050/`: the English part is its label, lowercased and
-     hyphenated, for people browsing the lake; the id is 8 characters from a hash of the members it is first
-     saved with, and it is the group's for life. The name is set when the group is first saved and never
-     renamed (a re-made label must not break links to its brief or its runbook); code finds a group by its id.
-   - **A saved group's incidents can change; the group stays.** Incidents can be added to a saved group (a
-     new one that started like it, or a group found by likeness that overlaps it, added into it) or left out,
-     and it keeps its id, folder, label and history: its members grow, the ticked ones are what its runbook
-     is built from, and its vector and graph links are made again (`incident_types.add_to`). Lore lists the
-     ingested incidents not yet in a saved group whose vector is at least its likeness from the group's
-     (`incident_types.suggestions`), marked new and unticked. Before 2026-11-19 a group's id came from its
-     members alone, so adding an incident made a different group.
-   - **The group is vectorized: the centroid of its members.** The group's vector is the average of its
-     members' trigger-signature vectors (normalized), so it sits in the same space as its incidents and a
-     new incident can be compared with the group directly. It is built from how the incidents started,
-     never from the brief or the label: those describe something else, and mixing them into this space
-     would match a new incident on the wrong thing. Computing it is deterministic code in the grouping
-     step, like cosine similarity, not synthesis. Its uses: a group keeps a stable identity once saved,
-     and a newly ingested incident can be matched to the saved groups (how a live incident will later find
-     its virtual runbook; not built yet).
+Links: HAS (a thing's signals), DEPENDS_ON, owners (accountable, support, manager, in plain words), MEMBER_OF,
+NOTIFIES (a notify rule's steps), IF (Signal → Action, with the condition), ACTS_ON, LIMITS and APPROVED_BY (a limit
+on an Action and who signs off), OWNED_BY (the team that carries an Action out), MEASURED_BY (Agreement → Signal).
+Links take only what they mean, like fields: the schema names each link type's properties, and a load reports any
+other as a fault in the adapter.
 
-3. **Replay each incident, then one brief for the group.** The replay is the machine's account of an incident,
-   built from its sources without losing anything; the brief, from the replays, is the prework for the runbook
-   writer. Made at ingest (step 1) and brought up to date by the flow (`source_extract.run`); each step is redone
-   only when what it reads has changed, so an up-to-date incident costs nothing.
-   - **Extract each source** (`prompts/summarize/source.md`, Sonnet, `LORE_SOURCE_MODEL`): one call per source, each
-     handed one record as ingested with its kind and short label (monitoring `mon`, ticket `ticket`, paging `page`,
-     chat `chat`), returning what that source says: its identifiers, envelope, people, signals, and every stream
-     entry as an event, word for word. Kept as `incidents/<number>/extracts/<kind>.json`. Code checks every citation
-     uses the source's label, every envelope value cites a listed field path, and the events match the entries.
-   - **Merge, in code:** every event and signal from every source in one time order (times compared as instants
-     across offsets; a tie goes monitoring, ticket, paging, chat, then the source's own order); people by exact
-     name; nothing removed as a duplicate. `extracts/merged.json`.
-   - **Group the records into acts** (`prompts/summarize/group.md`, Sonnet, `LORE_GROUP_MODEL`): which records from
-     different sources record the same act. The whole incident in one call; code gives each record a short id and
-     structured output holds the reply to the groups shape. Code checks every record is in exactly one group, and
-     warns of a group holding two records from one source. `extracts/groups.json`.
-   - **The replay, in code:** each group becomes one act, numbered in time order, carrying every record; an act's
-     time is its earliest record's, on the incident's own clock (the ticket's offset). `incidents/<number>/replay.json`.
-   - **The summary for people** (`prompts/summarize/render.md`, Sonnet, `LORE_RENDER_MODEL`): a table of the acts
-     (who, what, why and result only as a source states them, every citation) and a short narrative from the table
-     and the ticket's closing fields; code puts the narrative on top. `incidents/<number>/summary.md`. Code checks one
-     row per act in order, each row's citations belong to its act, and no words of absence. In the expert interview
-     it is what people read and correct; each row's number and citations point at one act in the replay.
-   - **Five model calls per incident** (four sources, the grouping and the render), all Sonnet.
-   - **The brief, per group (Claude Opus 5.5; `LORE_BRIEF_MODEL`)**, from the replays as compact JSON; a replay runs
-     to about 15,000 tokens, so a large group is briefed 8 at a time (`LORE_BRIEF_BATCH`) and the batch briefs are
-     merged by union. **No averaging:** every distinct behaviour with every incident that showed it; nothing no
-     single incident did; a behaviour seen once still appears. A group of one is not generalised. Kept in its
-     group's folder (`groups/<name>-<id>/briefs/brief-<time>.json`), naming the incidents and the replay stamps it
-     was written from.
-   - **A responder's reference to a written procedure is kept,** as they said it, with its citation. The model never
-     reads the runbook itself in this step.
+**Graph and text.** The graph holds what a query walks or looks up: the estate, what is on which component, what each
+Action acts on, who approves, who owns. The "why" is text kept as properties on the nodes (caveats on the Action,
+condition and reason on the Rule, the order of checks on the Signal); experts edit them as short paragraphs. A model
+reads them along the walk and decides; the graph does not pick the action.
 
-**The graph index (FalkorDB).** Searching incidents by how they started runs on FalkorDB (lore-coldstart's
-graph and vector store, port 6380). **The lake stays the record of truth; the graph is an index built
-from it** and can always be rebuilt.
-- **Its own graph,** `lore_demo`, so it never touches other graphs on the same FalkorDB and can be wiped
-  and rebuilt alone.
-- **One `Incident` node per ingested incident, keyed by ticket number** (created or updated, never
-  duplicated), holding only what is needed to find and explain incidents: the number, **its location in
-  the lake** (`incidents/<number>/`, stored explicitly rather than assumed), when it opened, its short
-  description, its trigger statement and its **vector**.
-- **One `IncidentType` node per saved group, keyed by its group id,** holding its label, member count,
-  its location in the lake (`groups/<name>-<id>/`) and its **vector** (the centroid), with a `MEMBER_OF`
-  link from each member and `SIMILAR_TO` links (with their similarity) between members that explain
-  the grouping. Saving a group creates or updates its node; other saved groups are left as they are.
-- **Two vector indexes,** one on the incidents' vectors and one on the groups' vectors, the same space:
-  384 dimensions (all-MiniLM-L6-v2), cosine. FalkorDB
-  returns a cosine distance; code turns it into similarity (1 minus the distance). The graph and the
-  index are created on first use.
-- **Written during Pull** as the last part of the same pass, overwritten when an updated ticket is
-  re-pulled, and **deleted by Remove incidents**. If FalkorDB is unreachable the pull still succeeds (the
-  lake never depends on the index): the incident is marked not indexed in its manifest and the batch,
-  and indexed on the next pull. **Rebuild index** rewrites every incident node, then every saved group's
-  node and links, from the lake.
-- **From a search result to the incident's records:** the node gives the incident's lake location; its
-  `manifest.json` lists where each record is (ticket, episode, page, channel). FalkorDB never holds the
-  records themselves.
+### The sources
 
-**The faux sources.** For the demo, each tool is a folder in the lake under `sources/`, holding simple but
-realistic records: what an export from that tool contains, kept small. The four records of one incident
-are linked by their ids and agree on people and times. Each source sits behind a small faux API that
-answers what the real one would; swapping in a real tool later changes only its faux API.
-
-| Source | Path in the lake | What a record holds |
+| Feed | What it gives | Trusted for |
 | --- | --- | --- |
-| **ServiceNow** incident | `sources/servicenow/incidents/<number>.json` | The full ticket. **Fields:** number, CI, category, priority, impact and urgency, group, assignee, state, times, and what the ITSI integration writes on a ticket it opens: the episode's title and details in `description`, the episode id in `correlation_id`; and what the PagerDuty integration writes: the PagerDuty incident's id and number in `pagerduty_incident`. **Resolution:** close code, close notes, resolved by and when; the linked problem and change. **Work notes:** the internal journal: the ITSI integration's note on opening, notes synced from PagerDuty (triggered, acknowledged, responder added, resolved), and a handful of engineer notes on the key moments (an approval, a rollback, a decision to monitor). **Additional comments:** one or two stakeholder status updates, on priority 1 and 2 tickets. **Activity history:** created by ITSI, assigned, state and priority changes, problem linked, resolved, closed |
-| **ITSI** episode | `sources/itsi/episodes/<id>.json` | **The episode:** id, title, severity, status, service, aggregation policy, first and last event, the linked ServiceNow ticket. **Its notable events:** the individual alerts grouped into it, each with time, severity, KPI, value and threshold (an early signal, such as storage latency rising, is a notable event). **Activity:** created, ticket opened, closed |
-| **PagerDuty** incident | `sources/pagerduty/incidents/<id>.json` | **The incident:** number, title, service, urgency, priority, escalation policy, status, the ServiceNow ticket as external reference, the Slack channel. **Log entries:** trigger, notify on-call, acknowledge, escalate or add responders, notes, status updates, resolve, each with its time and who |
-| **Slack** channel | `sources/slack/channels/<id>.json` | In Slack's export shape: channel name (`#inc-<number>-…`), created by PagerDuty, topic, members, and the messages (user ids, timestamps, text), including the PagerDuty bot's posts when the incident opens and resolves |
+| ServiceNow CMDB (with the CSDM tables) | Lines of business, business and technical services, platforms, infrastructure, dependencies, owners, agreements | What exists, its kind, tier and lifecycle; relationships; who owns it |
+| Splunk ITSI | KPIs and thresholds (the Signals); no dependencies from ITSI | Signals |
+| Workday | Teams and people | People; teams and who is in them |
+| PagerDuty | Which service covers which component, escalation policies, schedules, teams | Who is paged and when |
 
-- **Left out on purpose:** KPI history beyond the notable events, the CMDB, SLAs and attachments.
-- **The faux ServiceNow API:** list the tickets opened between two dates; get one ticket. The others get
-  theirs when ingest reaches them (get an episode, an incident, a channel by id).
-- **The held-back incidents need no rule in the sources:** they are dated September to October and the
-  working set June to August, and real tools know nothing of a holdout.
+Each kind of fact has a trusted source and a fallback; the trusted source's value is shown and the others are kept
+beside it (`by_source`). Code applies the table; no AI and no person per field. Most conflicts go away: owned by
+(CMDB) and paged via (PagerDuty) are both true, each in its own lane. The table is editable on the Estate tab. Who is
+on call now is worked out when asked, never stored.
 
-**How the demo's faux sources are made** (one-off, like the tickets, from each incident's own records,
-never the answer key):
-- **Code** sets every id, time and structure, and builds the activity histories and the ITSI notable
-  events (from the KPI values crossing their thresholds).
-- **A model** writes only the free text that must come from the incident's records: the engineer work
-  notes, the stakeholder comments, and the PagerDuty notes and status updates.
-- **The demo's mixed `timeline.json` is split by kind:** paging and status events go to PagerDuty,
-  engineers' notes to ServiceNow work notes, observations of the systems to ITSI notable events. The
-  Slack channel is the demo's chat in Slack's shape. The old incident folders are left as they are.
+For the demo the four feeds are rendered from one archetype company (`data/records/estate/payments.yaml`, Kestrel
+Payments) in each API's own shape (`engine/lore/collection/estate.py`), with what each feed gets wrong on purpose.
+The incidents' four tools are faux sources behind small APIs that answer what the real ones would
+(`engine/lore/collection/source.py`, `servicenow.py`, `itsi.py`, `pagerduty.py`, `slack.py`), built from the demo
+incidents' recorded inputs. Swapping in a real tool changes only its API.
 
-**Runbooks are kept separate from incidents.** A runbook belongs to the team, not to an incident, and has
-versions. Runbooks are stored apart in the lake, each version kept.
-- **The runbooks an incident used fall out of its record:** a runbook linked from the PagerDuty
-  incident or service, a knowledge article attached to the ServiceNow ticket, or a link or mention in
-  the Slack channel. Ingest records them on the package as references (which runbook, which version,
-  and the entry that shows it), never assumed.
-- **A runbook is used only at the end,** by the comparison with the virtual runbook. Building the virtual
-  runbook never reads it.
-- **Runbooks are searchable by vector.** Each runbook version gets a trigger statement written to the
-  same template as the incidents' (what it is for, the kind of asset, the signals, the symptoms; one
-  model call per version) and its vector, so runbooks and incidents compare directly. The search is used:
-  - **at the comparison,** to choose the runbooks to compare the virtual runbook against: those the incidents
-    referenced, and any other that fits its trigger (a better-fitting runbook the team never used is a
-    finding in itself);
-  - **maybe later, for live briefings,** to find the runbook for a new incident.
-  
-  It is **not used at ingest:** an incident's package records only the runbooks its record shows, never
-  a suggested one.
+### Adapters
 
-**The package holds only what is known from the incident's own records:** the ITSI episode, the Slack
-channel, the timeline (PagerDuty and ServiceNow work notes) and the ServiceNow ticket with its
-disposition. Ingest makes no extra calls (no KPI history, no CMDB lookup). Signals come from what the
-records state; checking the team's statements against the CMDB is a later, separate step.
+The AI writes an adapter for each source: the mapping from the source's shape to the schema, as YAML
+(`engine/lore/engine/adapter_builder.py`; prompt `prompts/estate/adapter.md`). Code runs it on every pull
+(`collection/adapters.py`) and checks the load: records in = mapped + skipped on purpose + failed; every source field
+mapped, ignored on purpose or new; required properties present; references resolve; against the last load, what went
+missing or moved sharply. Kept as a load report beside the load. A failed check never changes the adapter or the
+graph; it is what calls the AI in to propose a new version, which a person approves on the Estate tab, seeing what
+it would change. Learnings in an adapter are only about the source's shape; what is learnt about particular records
+is matching and confirming, never the adapter.
 
-**The demo's ServiceNow tickets** (`ticket.json`) were added once by `scripts/gen_tickets.py`: each
-written from that incident's own episode, timeline and chat only (never the answer key, the generator's
-summary, the runbook or the seed), with numbers, ids and times set by code and the close notes drafted
-by a model as the resolving engineer would write them.
+**Onboarding a source** (the Onboarding tab, `engine/lore/engine/onboarding.py`): a person and the agent agree how to
+read one source, a step at a time, each opening once the one before is agreed: research (the agent searches the web for
+how the source is framed, each point cited; the person corrects it), sample (a pull, or the files the person adds),
+mapping (the adapter drafted from the sample, the research and the person's answers; then the questions only the
+person can settle), test load, approve. Code keeps the steps and runs the drafts; the research, the adapter and the
+questions are the model's.
+
+### Building the estate (`engine/lore/engine/estate_build.py`)
+
+1. **Inputs:** each source's newest load whose report is clean. A load that isn't clean never reaches the graph.
+2. **Identity, by code:** a record's id within its source is already one thing.
+3. **Matching, by the AI** (`prompts/estate/match.md`), per family of types the sources describe in common
+   (components, teams, people): which records are one thing, each group with a reason and sure or unsure. The last
+   build's groups stand (an unsure one waits for a person; one a person said is wrong is split); only records new
+   since then go to the model, which may also join them to a standing group.
+4. **Contradictions, by the AI** (`prompts/estate/settle.md`): only those across the sources' lanes that change who
+   acts and that the trust table can't settle. A measure for each agreement (`measure.md`) and a kind for each signal
+   (`signal_kind.md`) are proposed the same way, asked on the card when unsure.
+5. **Assembly, by code:** one node per group; the trusted source's values and links shown, the others kept beside;
+   a person's decisions applied. Then written to FalkorDB by difference (`storage/estate_graph.py`): new added, changed
+   updated, gone from every source marked gone, never deleted, so what experts hang on a thing survives every update.
+
+**The AI judges; people settle the unsure; code joins identical ids, checks the AI's output and writes.** Code checks
+every record lands in exactly one group, joins only to standing groups, and never a join a person forbade; the problems
+go back to the model once (`gateway.ask(check=)`); what is still wrong is flagged unsure for a person, never fixed.
+
+**A person's decisions**, each a file in `estate/decisions/`, with who and when: **Same thing** and **Different**
+on a match; **Not this** on an alias from a source (the record is split off and the AI told never to join it again,
+with undo); an **alias** added by hand (what the team calls it); **Verify**, one toggle per card ("I've looked at
+this thing and it's right"), kept with the card's fields and links at that moment, so if a source later changes any of
+them the mark lapses and the card says what changed; **Use** on a proposed adapter version. Aliases are plain data,
+each source's name for the thing and any a person adds; different names for the same thing are resolved by the AI,
+always, never by code name matching. A named sign-in (single sign-on later) records who decided.
+
+**On screen:** the Estate tab (the cards, every field a kind expects shown, "tbd" when no source gives it; Needs you;
+the trust table; the gaps in the sources; adapter versions to approve) and the Estate graph page (the service kinds,
+a thing's neighbours when focused, search by name or alias, a dot per node for verified, verified-but-changed, or
+never).
+
+## Runbooks built on the estate, from the incidents
+
+Steps 1 and 2 are **built**; 3 to 7 are **agreed, not built**.
+
+1. **Pull** (built; the Replay tab, `collection/ingest.py`, `engine/incident_graph.py`). Choose the source and a from
+   date; code lists each ticket opened since as new, updated or unchanged against the incidents zone; a person picks.
+   Each picked ticket is copied as it is, keyed by its number, and its links followed: the ITSI episode, the PagerDuty
+   incident, the Slack channel, one file per source in `incidents/<number>/inputs/`, with `pull.json`. A link that
+   can't be followed doesn't stop the pull. The last thing a pull does is write the replay; there is no separate gate,
+   trigger, statement or vector: matching is by the Signal the alert fired on. **Remove incidents** deletes a folder
+   whole; the source is never touched, so an incident can be pulled again.
+
+   **The replay** (`prompts/replay/write.md`, the `replay` job, one call per incident), for people and for the walk,
+   in four sections: a title and summary (what broke, who felt it, how it was fixed, how long it took); **Timeline**,
+   `| Step | Time | Kind | What happened |`, everything that happened in order, kinds used strictly (Alert, Check,
+   Action, Caveat, Rule, Call, Result), numbered as deep as a thread goes (7, 7.1, 7.2.1) so the top level stays in
+   time order and each thread reads to its end, the step being the thing tried and the rule or caveat that held it
+   under it; **Still open**, what the records leave unfixed; **Referenced**, `| Type | Name | Id | Steps |`, every
+   name the timeline's things go by (Service, Measure, Person, Team, Role, Action, Outside), exactly as a record writes
+   it, one row per name even when two seem the same thing: the AI doesn't group here, matching is a decision in the
+   walk. Code checks every name and id in Referenced is in the inputs.
+
+2. **The AI reads the replay, with an expert** (built; the Learn tab, `engine/learn.py`, `references.py`,
+   `learn_common.py`). The AI can't resolve everything on its own until enough decisions are made and the graph is
+   steady, so this is a person and the AI together, not a review afterwards. A queue of replays waiting for an expert,
+   each with how many of its steps are decided.
+
+   **Things first, then steps.** The unit is the thing, not the name:
+   1. *Ids to graph*, by code: each name's ids are looked up on the graph. The expert sees what was found and what
+      wasn't (an id the graph doesn't have; one that hits several things, to pick) and confirms the step.
+   2. *Names to things*, by the AI (`prompts/learn/groups.md`): names on the same graph thing are one thing, exactly;
+      the AI consolidates the rest ("Ravi" joins Ravi Menon; "pool bump" and "bump the pool size" go together), sure or
+      not each. Code checks the prompt's own rules (every row once, rows on one graph thing together, never two graph
+      things in one group), sends the problems back once, and stores the groups as the model gave them, the ids groups
+      standing, anything still wrong flagged for the expert. The expert confirms each thing, or moves a name to another
+      thing or splits it off.
+   3. *Things to the graph*, by the AI (`prompts/learn/things.md`): each thing its ids didn't settle gets a graph
+      thing, new, or not on the estate, with a chat about it (`thing_chat.md`). Agreeing adds the thing's names as the
+      person's aliases on the node, so the next incident's names are known.
+   4. *The steps* (`prompts/learn/place.md`, `chat.md`): code seeds each alert from its KPI id; the AI walks every
+      timeline step with a suggestion: where it goes on the estate, what it teaches, or a fix to the step itself. The
+      expert agrees, changes it (its options, the wording, or through the chat: "we also look at the change calendar"),
+      or moves on (it stays open and counted).
+
+   The AI works each step as it opens; no button. Only what is left to confirm is shown, the first one open with the
+   chat about it; what is done folds into one line. Every confirmation is a decision in `learn/decisions/` at once,
+   with who and when. When every step is decided, the corrected replay is kept as a new version with the corrections
+   beside it, so making the replay again from the records never loses them. Not built yet: Result and Call rows
+   grouped under their step, so there are fewer to agree.
+
+3. **The AI updates the graph** with what it knows: a Signal's checks, an Action's caveats, new nodes and links (an
+   Action, a Rule, a Role, a missing dependency). Every change is marked suggested, with the incident as its evidence;
+   it never overwrites what a person has verified (a change to a verified node turns its dot red); the changes are
+   written to the lake first (`incidents/<number>/learnt-<UTC>.json`), then applied, so one incident's changes can be
+   undone or made again.
+4. **A person confirms.** Needs you lists each incident that changed the graph and what it changed; the Verify toggle
+   confirms it, with the incident as the evidence. Until then it stays suggested, and a runbook shows it unconfirmed.
+5. **Outcomes.** For each Action tried, the AI says what was done, by whom, when, whether it worked (worked, didn't,
+   made it worse) and why: one file per try, `outcomes/<action id>/outcome-<UTC>.json`, not on the graph. Code only
+   tallies them onto the Action (tried 5, worked 4, last tried): the evidence for the autonomy ladder.
+6. **The runbook** is a thin `Runbook` node per problem in the estate graph, holding only the order and the
+   conditions: `Runbook -[STARTS_AT]-> Signal`; `Runbook -[STEP {order, if}]-> Signal` (a check) or `Action`.
+   Everything else is read off the estate nodes (caveats, Rules and approvers, owners, counts, who to call, what it
+   depends on, who is hurt above); the same Action can be a step in several runbooks and is still one node. One Signal
+   can start several runbooks when the causes differ. Which runbook an incident updates: code takes the runbooks that
+   start at the Signal; the AI judges the same problem, a different cause, or none there; unsure goes to a person.
+   Read for people: code follows the STEP links in order, the AI writes it as readable steps, unconfirmed parts
+   marked. Experts change the graph, never the document.
+7. **Next time.** An alert fires: code finds the Signal from its monitor id, then the runbooks that start at it; with
+   several, the AI picks the one that fits and shows the others as other possible causes. Afterwards the incident is
+   pulled like any other and updates the runbook it followed or adds one.
+
+**Automation and trust.** An Action is automatable when it has how it is run, when (the IF condition), what must
+hold first (Rules), when not to (caveats, read by the model), how to know it worked (the Signal's normal level and hold
+time) and who is hurt if it goes wrong. Trust is earned per Action on a ladder: suggest, approve, tell, auto; it
+climbs on evidence and a person's say, and a failure moves it down. An Action on a tier-1 service, or with an
+approver, stays at approve whatever its record.
+
+## The rules every stage keeps
+
+- **Code ingests, checks, stores, merges and tallies; a judgement is the model's or a person's.** Code owns the
+  plumbing: gathering, linking by id, validation, storage, a plain merge of model outputs as they are, a tally of the
+  model's labels. The judgements are model-only: the replay, which records are one thing, where a step goes, an
+  Action's outcome, which runbook an incident updates. No code-computed counts, order, clustering or assembly in a
+  synthesis step. **A check flags, it never fixes:** the gateway sends a reply's problems back to the model once; what
+  is still wrong is stored unsure with the problem, for a person.
+- **Nothing is fitted to the demo's incidents.** Lore must run unchanged on any team's records: no prompt examples,
+  stoplists or heuristics shaped by the known incidents (`tests/test_prompts.py` blocks the demo's words in prompts).
+- **The prompts are the owner's.** Each prompt is that step's specification, as Markdown under `engine/lore/prompts/`,
+  read and filled by `gateway.prompt` (a field named but not given, or given but not named, is an error).
+- **Named by time, not version.** Outputs are `<kind>-<UTC>`, each kind in its own folder; parts made together share
+  a folder; what a build used is copied in, not listed in a manifest; nothing is overwritten.
+- **Traceability.** Every line of every artifact cites where it came from, down to the record entry.
 
 ## The test data set
 
-**Scenario.** Database connections running out on a payments service, in a small world of four
-services, three databases and five teams. Eighteen incidents (INC0010001 to INC0010018 in the faux
-ServiceNow); six are held back for testing (`data/holdout.yaml`) and not used during development.
+**Scenario.** Database connections running out on a payments service, in a small world of four services, three
+databases and five teams. Eighteen incidents (`data/records/incidents/`); six are held back for testing
+(`data/holdout.yaml`) and not used during development. The estate is the Kestrel Payments archetype
+(`data/records/estate/payments.yaml`), aligned to the incidents' ids.
 
-**Simple first, enrich later.** The data set is the smallest one that tests the whole path end to end.
-Each target rule appears in at least two incidents and has at least one incident where it does not
-apply.
+**Forms of team knowledge,** from easiest to hardest to extract: stated outright; only shown by what the team did;
+written down but no longer followed; disputed; known only to a person. The current data covers the first, second and
+last; the others come with enrichment.
 
-**Forms of team knowledge,** from easiest to hardest to extract:
+**No answer key.** Anything that can read an answer will be influenced by it, so there is none in the lake or the
+pipeline. The seed the data was made from (`seed/`) stays in git as the record of how, and nothing reads it. The
+held-back incidents are a list of numbers, nothing about their content.
 
-1. **Stated outright**, for example in chat: "Don't restart ledger-db-2; it's the primary."
-2. **Only shown by what the team did**, with no reason given. The rule's "why" stays empty.
-3. **Written down but no longer followed**: the runbook says one thing, the team does another.
-4. **Disputed**: two people disagree. Lore flags it for a person to settle.
-5. **Known only to a person**: in no record; it comes out only in an interview.
-
-The current data covers forms 1, 2 and 5; forms 3 and 4 come with enrichment.
-
-**No answer key.** Anything that can read an answer will be influenced by it, so there is none in the
-lake or the pipeline: no expected decisions, no causes, no summaries written by the data generator.
-Output is judged on its own terms (does the cited evidence support each line), by the comparison with the
-written runbook, and by people in the review.
-- The synthetic data was generated from a seed (`seed/incidents.yaml`, naming the rules planted in it).
-  The seed stays in git as the record of how the data was made; nothing in the pipeline reads it.
-- The incident packages hold only incident data. The loader opens only incident files, and a guard test
-  fails if a package holds anything else.
-- **The held-back incidents** are a list in `data/holdout.yaml`: which incidents are not used yet,
-  nothing about their content.
-- A real incident review, when the data has one, is incident data like the chat.
-## The pipeline: from sources to live artifacts
-
-The goal is artifacts useful in a live incident, holding both the written and the unwritten rules,
-usable by an agent or by a human with a copilot, with guardrails any agent can call. Built simply, one
-step at a time.
-
-### The artifacts
-
-1. **The virtual runbook.** One per saved incident group: the team's procedure as practised, as three
-   artifacts: its gates, the runbook itself, and its audit (the reasons, open questions and coverage).
-2. **The rule set.** Small rules people approve, from the virtual runbook once it has been compared with
-   the written runbook and reviewed; guardrails are the rules marked "never".
-3. **The briefing.** For a live incident: what applies right now at this step, and why.
-4. **The guardrail service.** A check any agent calls before it acts ("may I fail over payments-db
-   now?"), answering allow or block with the rule behind the answer.
-
-### The stages
-
-| Stage | Does | Produces | Status |
-| --- | --- | --- | --- |
-| **Ingest** | Pulls each incident's records, fingerprints how it started, summarizes it | An incident folder with its summary | Built |
-| **Group** | Groups incidents that started alike; a person saves a group | A group folder with its vector | Built |
-| **Brief** | Collates the group's incident replays | The brief | Built |
-| **Virtual runbook** | Extracts the gates from the brief, writes the procedure as practised from the brief and the gates, then audits it | The gates, the runbook, the audit | Built |
-| **Compare** | Reads the team's written runbook for the first time and marks where practice differs | The comparison | Next |
-| **Review** | People who did the work confirm, correct or reject; the open questions are the agenda | Confirmed practice | Later |
-| **Rules and guardrails** | Proposes rules from confirmed practice, at the bar below | The rule set, guardrails | Later |
-| **Briefer** | At live time, reads the situation and selects what applies | The briefing | Later |
-
-The guardrail service is code, not an agent, so it cannot be talked out of a block. Nothing a model
-proposes is in force until a person approves it.
-
-**Traceability.** Every line of every artifact cites where it came from, down to the record entry.
-
-**Rules come from what the team did,** not from where an agent went wrong, so the rule set does not
-change with the agent tested.
-
-**Agents under test come last.** SRE agents are replayed with a time cut, given the briefing and held by
-the guardrails, to check that they now act as the team would. Where one still goes wrong, a rule may be
-missing or unclear.
-
-**Code and models.** Code gathers, links, checks and stores; summarizing, the brief, the gates, the
-runbook and the audit are model passes alone, with no code-computed counts, order or assembly in them.
-
-### The virtual runbook
-
-The team's procedure **as practised** for one saved incident group, built from one of its briefs in
-three parts, each one model pass (Opus) run in this order, and joined into one consolidated runbook.
-Each prompt is that part's full specification.
-
-1. **The gates** (`engine/lore/prompts/gates/extract.md`). From the brief: the constraints responders
-   hold to, as YAML. A constraint is a **never** or an **approval** (an action allowed only with a recorded
-   approver, inside a recorded window or state), and only where the brief records someone saying it. An
-   instruction scoped to one diagnostic path, including a prohibition cut out of a redirect ("don't do X,
-   do Y instead"), is a **decline** for that path, not a constraint. Every constraint is a `candidate`
-   until a person approves it. The YAML also lists conflicts (a constrained action performed against its
-   constraint) and gaps.
-2. **The procedure** (`engine/lore/prompts/procedure/write.md`). From the brief and the gates: what a
-   responder paged into a live incident reads top to bottom and acts on.
-   - **Layout:** a version line (group, brief version and incident count, gates version, runbook
-     version), then when it applies; constraints (the gates reproduced word for word, marked "not yet
-     approved" until they are); roles; severity and communication; before you start; triage; decide; act
-     (one subsection per branch); if it doesn't resolve (only when shown); closing; not recorded.
-   - **Every path out of the decision is a branch,** its condition tagged `stated` (someone gave it as
-     the reason to take that path) or `observed · N of M`. A declined action is a `Do not:` line in its
-     branch, never a constraint. A `Gate:` line goes only in the step that performs the gated action.
-   - **Steps** carry an identifier (never the same as a gate's), `N of M`, and who did them: the role
-     stated in that incident, or "actor not recorded". Provenance lives in tags and the not-recorded
-     list, never inside an instruction.
-   - **No people's names, dates, clock times of past events or incident identifiers.**
-3. **The audit** (`engine/lore/prompts/audit/audit.md`). From the brief, the gates and the procedure: it
-   reports and corrects nothing. A. why, for every step, branch, decline and constraint;
-   B. written procedures referred to, and whether they were followed; C. open questions by who can answer,
-   naming people (the interview agenda, and the only place names appear); D. coverage, and the gaps no
-   one could close by being asked; E. every place the runbook or the gates do not match the records or
-   each other.
-
-- **Each build is a folder of its own,** named by when it was built and never changed afterwards:
-  `groups/<group>/virtual-runbooks/virtual-runbook-<time>/` holding `brief.json` (a copy of the brief
-  used), `gates.json`, `procedure.json`, `audit.json` and `virtual-runbook.md`. No version numbers: the
-  newest folder is the latest.
-- **A part can be written new or taken from an earlier build,** only where it was built from the same
-  inputs: the gates from the same brief, the procedure from the same gates, the audit from the same
-  procedure. A part taken over keeps its own id and time (`gates-<time>` was written by the build of that
-  time), so the folder shows where each part came from without a separate manifest.
-- **The consolidated runbook** (`virtual-runbook.md`) is joined by code, each part unchanged: a header
-  naming the build, the brief and its incidents, then three labelled sections in this order, **Procedure**,
-  **Gates** (the YAML as extracted) and **Audit**, each with the part's id, its model and, if it was taken
-  from an earlier build, which one.
-- **Code does plumbing only:** it copies the brief in, runs or copies each part, refuses parts that do not
-  fit together (never fixes them), checks the procedure for incident identifiers (shown, never fixed), and
-  joins the consolidated runbook. Model replies are cached on their input, so gates extracted again from
-  an unchanged brief, prompt and model are the same reply.
-- **On screen: the Connect tab and its Capture page.** **Connect** (`#/connect`) is the grouping: a live likeness
-  slider regrouping every incident into a table of groups (see "The catalogue"). Choosing a group's row opens its
-  Capture page. A group not yet a type opens unsaved (`#/capture/new`), and is saved
-  as a type (the model names it) only when **Capture** is pressed, so a stray click saves nothing.
-  **Capture** (`#/capture/<id>`, under Connect) is one type: its name with a menu (rename, merge, split, place incidents, rebuild
-  the index), a bar with its incidents and one button, **Capture**, which runs the whole chain as one run of
-  the AI framework, `build-virtual-runbook` (`virtual_runbook.update`): the incident replays, the brief, the
-  gates, the procedure and the audit, joined into a new build. Every build reads all the type's ticked incidents
-  (no previous build's parts are carried into it), and writes again only what changed: a summary when its records
-  changed, the brief when the summaries behind it changed (`summarize.current_brief`), and a new build only when
-  the newest is not from that brief. When nothing has changed the button reads **Up to date**
-  (`virtual_runbook.freshness`, no model call), with **Capture again**. A progress line follows the steps. Below, the
-  incidents (folded until opened, to change which are included) and the type's runbook, one artefact at a time: a
-  build dropdown and buttons for the incident summaries, the brief, the guardrails, the playbook, the audit and the
-  full runbook. (Incident groups and Virtual runbook were tabs until 2026-11-19; `#/types`, `#/runbook` and
-  `#/playbooks` open Connect.)
-
-### The rules every artefact keeps
-
-The four prompts that write what a responder acts on, the gates, the procedure, the audit and the expert interview,
-share one set of rules, `prompts/rules.md`, read at the top of each: no people's names; no times or dates of past
-events, while keeping the times a responder acts on (windows, schedules, cut-offs); system names exactly as given;
-numbers only where a responder acts on them; reasons in reported speech; say only what the input shows. Each prompt
-keeps only its own job's rules (the audit, for one, allows names in its interview agenda). The working prompts (the
-trigger statement, the type label, the incident summary, the brief and the merge) keep their own rules, which
-differ on purpose: a summary keeps names and cites times. Changing rules.md changes all four prompts, so the next
-Capture writes those parts again.
-
-### The artefact life cycle
-
-The guardrails and the playbook of every build carry a label: **Draft**, **In review** or **Approved**
-(`engine/lore/engine/lifecycle.py`). The summaries, the brief and the audit are working material, kept but never
-labelled.
-
-- Everything Capture writes is Draft, and so is everything built before the life cycle.
-- Starting an expert interview moves a build's guardrails and playbook to In review. At its end the expert approves
-  them, and they are Approved; if not, they stay In review, and the interview resumes later.
-- The newest Approved version of each is the one that is used; a draft never reaches people or AI assistants.
-- Builds are never moved or changed. The labels are a log in the type's folder, `lifecycle.jsonl`, one line each
-  time a label changes: which build, which artefact, the new label, who, when and why. The current label is the
-  last line for it, Draft when there is none. An approval names who approved.
-- On screen, each build in the viewer's dropdown shows its playbook's label, and the guardrails and the playbook
-  each show their own.
-
-### The expert interview
-
-Step 4, Ask the experts: a conversation between an expert who has handled incidents of one type and an AI
-interviewer, Lore's first agent (`engine/lore/engine/interview.py`, prompt `prompts/interview/interview.md`,
-`LORE_INTERVIEW_MODEL`, Sonnet by default: a conversation needs quick turns).
-
-- The interviewer has read the type's brief, gate list, runbook and audit; the audit's open questions are its agenda.
-  It asks one question at a time, shows an artefact beside the conversation when the expert asks, proposes a change
-  when an answer calls for one (the exact wording now, the wording proposed, the reason), and saves it only once the
-  expert confirms. Its tools: `show_artefact`, `propose_change`, `save_change`, `finish`. A change whose "wording now"
-  is not found in the artefact, once, is refused and the interviewer asked to quote it exactly.
-- Starting moves the newest build's guardrails and playbook to In review. Every confirmed change is a new build,
-  named by time, holding the changed part and the rest as they were, In review.
-- At the end the expert approves: Lore, in code, marks every guardrail entry `approval_state: approved` in a last
-  build and labels its guardrails and playbook Approved, by the expert. Or the interview pauses, everything stays In
-  review, and the expert resumes later where they stopped.
-- Each interview is kept in the type's folder, `interviews/interview-<time>.json`: the expert, the build it started
-  from, the conversation, the changes saved and its state. Every turn is one traced run, `interview-turn`, with a
-  span per tool use; the system part of each call is cached.
-- On screen: the **Ask the experts** tab (`#/experts`): the types with a playbook, then for one type the
-  conversation on the left (a proposed change shown as was / now, with Yes, save it and Not like that) and the
-  artefact viewer on the right, steered by the interviewer. The Capture page links to it.
-
-### The catalogue
-
-Every kind of incident in the history, found by Lore and reviewed by a person (`engine/lore/engine/catalogue.py`).
-A type is a saved group: its folder in the lake (the record of truth), its label, its centre (the average of its
-members' "how it started" vectors) and its likeness, the closeness an incident needs to belong.
-
-- **Finding types is code, not AI.** Lore clusters the vectors of the incidents no type holds yet, at a likeness:
-  it starts from the incident with the most others within the likeness, takes those within the likeness of the
-  group's centre, sets them aside and repeats. Each cluster of two or more is proposed; an incident close to no
-  other is left as a possible new type. The model writes a type's label and sentence only when a person accepts it.
-- **An incident belongs to every type it is close enough to,** so types can share incidents. Placing incidents
-  (**Place incidents**, and at the end of every pull for the incidents pulled) adds each one to every type it is
-  within the likeness of; it never takes one out.
-- **A person reviews:** accepts a proposed type, renames a type (its folder keeps its first name), merges another
-  type into it (the merged one is marked `merged_into` and leaves the catalogue), or splits it by finding the
-  types inside it at a tighter likeness and accepting them (each records `split_from`; the incidents it takes leave
-  the type split, which is retired once it has none). A type formed again from members an old type had gets a new
-  id.
-- **The graph mirrors it:** a node per type with its centre, a `MEMBER_OF` link from each member, `SIMILAR_TO`
-  links between members, and `MERGED_INTO` and `SPLIT_FROM` links between types.
-- **The catalogue's rows:** each type's incidents, how many are new since its newest build, its builds, and how
-  many of its incidents other types share; then how many incidents no type holds.
-- **A large type's brief reads a representative set** (`catalogue.representative`): when a type holds more than
-  `LORE_BRIEF_SAMPLE` incidents (20), the brief reads half the most typical (closest to the centre), a quarter the
-  most unusual, and the rest the most recent, and its input says how many the type holds and how these were
-  chosen. The brief records the incidents read and (`of`) all the type's incidents. A type no larger is read whole,
-  as before.
-
-### The bar for a rule
-
-The rules stage sorts what the virtual runbook and the interviews show into three levels, and always
-says which test was passed ("seen in INC-002 and INC-007", "stated by Priya"), so a person can disagree
-with the reasoning, not just the result.
-
-| Level | What gets it there | What happens to it |
-| --- | --- | --- |
-| **Proposed rule** | Seen in at least two incidents; or stated as a rule by someone ("we never…", "always…"); or told to us in an interview | Goes to a person for approval |
-| **Observation** | Noteworthy, but seen once with no rule-like statement | Kept with its evidence, not proposed; becomes a rule if seen again or confirmed |
-| **Noise** | Routine, or clearly one person's habit | Dropped, but counted |
-
-The virtual runbook applies no bar: it records everything, with counts. The bar is a
-starting point, to be judged in action: target rules that end up as noise mean it is too strict;
-invented rules mean it is too loose.
+**Good representation, not perfect data.** The sources are shaped like a real enterprise's, mess included (a person's
+team differs between two tools); it is not polished.
 
 ## Which model does what
 
-Decided by testing each stage's alternatives on the same input (`docs/review/virtual-runbook-design.md`,
-`docs/review/summary-model-test.md`):
-
-| Stage | Model | Runs | Why |
-| --- | --- | --- | --- |
-| Trigger statement | Claude Haiku 5.5 | 1 per incident | A short fixed template |
-| Group label | Claude Haiku 5.5 | 1 per group, cached | A label and a sentence |
-| Incident replay (each source, the grouping, the render) | Claude Sonnet 5.5 | 5 per incident | Runs for every incident, so its cost grows with every one |
-| Group brief | Claude Opus 5.5 | 1 per group | Opus carried facts a Sonnet brief dropped |
-| Gates | Claude Opus 5.5 | 1 per build | Followed the prompt's format more closely than Sonnet on the same brief, for a few cents more |
-| Procedure | Claude Opus 5.5 | 1 per build | The faults that reach a responder come from the writer; Opus fixed them |
-| Audit | Claude Opus 5.5 | 1 per build | The user's choice when the audit became its own pass |
-| Expert interview | Claude Sonnet 5.5 | 1 or more per turn | The user's choice: a conversation needs quick turns, and an interview has many |
-
-Each is a setting (`LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`,
-`LORE_GATES_MODEL`, `LORE_PROCEDURE_MODEL`, `LORE_AUDIT_MODEL`). Every model reply is cached on its input, so a rebuild
-from unchanged input costs nothing. Every model is reached through the model route ("The AI framework").
+Every model call is a job in one table, `config.JOBS`, each with its model, reply cap, effort and a line on what it
+does; the README's job table is generated from it. Synthesis (the replay, the estate match, an adapter, the Learn
+walk and the things) runs on Claude Opus 5.5; the onboarding conversation (research, the adapter draft, the
+questions) on Claude Sonnet 5.5. Any job's model, cap or effort is overridden by `LORE_<JOB>_MODEL`,
+`LORE_<JOB>_MAX_TOKENS`, `LORE_<JOB>_EFFORT`. Every ask is a real call; nothing is cached beside the lake.
 
 ## The AI framework
 
-Lore's AI is built the way a company builds AI: on a framework, reaching the models by a route it chooses, every call
-through one gateway. The code is laid out by the Architecture diagram's layers: `collection/`, `storage/`, `engine/`,
-`communication/` and `observability/`.
+The code is laid out by the Architecture diagram's layers, each importing only downwards: `collection/` (ingest, the
+faux sources, the estate feeds, the adapters) and `storage/` (the lake, the incident folders, the SQLite counter, the
+estate graph on one FalkorDB connection); `engine/` (the AI); `communication/` (the FastAPI app and its routes, with
+the jobs that run on); `observability/`.
 
-- **The framework: LangGraph.** Each multi-step AI run is a graph, its steps in a fixed order: summarizing a group
-  (the incident replays, the brief, storing it) and building a virtual runbook (the gates, the procedure, the
-  audit, joining and storing them). Code sets the order; the AI never chooses its next step. A single AI call (a
-  ticket's trigger statement, a group's label) is not a run and goes straight through the gateway. The steps' own
-  work, and the prompts, are unchanged by the framework (`engine/lore/engine/framework.py`).
-- **The gateway: Lore's own.** The one door every model call goes through: the usage limit, saved replies (each job
-  keyed on its version, model, instructions and inputs, the same keys as before the framework, so every earlier
-  reply still counts), token counts, a run record beside each saved reply (the route and the trace it was made in),
-  and retries (`engine/gateway.py`).
-- **The model route: a setting.** `LORE_MODEL_ROUTE` is `anthropic` (the default: the Anthropic API) or `bedrock`
-  (Amazon Bedrock, with `LORE_BEDROCK_REGION` and `LORE_BEDROCK_MODELS`, each model's Bedrock ID; none is guessed).
-  Each route is a LangChain chat model; each job keeps the model chosen for it, and the route is only how it is
-  reached. Effort and the reply format are sent as they always were, with no thinking or sampling settings added. The
-  Bedrock route is built and tested without a model call; the demo has no AWS account to run it on
-  (`engine/model_route.py`).
+- **The gateway** (`engine/gateway.py`): the one door every model call goes through. `ask(job, task, ...)` takes the
+  job's model, cap and effort from `config.JOBS`; returns text or the JSON a schema asks for (structured output); a
+  refusal or a reply cut off at the cap is an error, never a half answer; `mark` splits the task where the shared part
+  ends, for the prompt cache; `check` is how code checks a judgement without making it. `converse` is one turn of a
+  conversation with tools (the onboarding research). Every call is counted against `LORE_MAX_MODEL_CALLS`.
+- **The model route: a setting.** `LORE_MODEL_ROUTE` is `anthropic` or `bedrock` (with `LORE_BEDROCK_REGION` and
+  `LORE_BEDROCK_MODELS`, each model's Bedrock ID; none is guessed). Each route is a LangChain chat model; each job keeps
+  its model, the route is only how it is reached.
+- **Configuration has one home.** `config.py` is the only module that reads the environment; its tables of settings
+  and jobs generate the README's tables and `.env.example`, and a test keeps them current. `lore config` prints every
+  setting with the value in effect, never a key.
 
 ## Observability
 
-Every layer of Lore reports traces, metrics and logs through OpenTelemetry, as service `lore-engine`
+Every layer reports traces, metrics and logs through OpenTelemetry, as service `lore-engine`
 (`engine/lore/observability/telemetry.py`). Metadata only: names, counts, sizes, times, models, routes and outcomes;
-never prompt or reply text, nor record contents, which stay in the lake. The Anthropic client's own span for each call
-is held to metadata only too.
+never prompt or reply text, nor record contents.
 
 | Layer | What it reports |
 | --- | --- |
 | Communication | A span for every API call, with its status and time |
-| Lore engine | One trace per AI run: the run, each step, each AI job (saved reply used or not) and each model call, in OpenTelemetry's generative AI conventions (`gen_ai.*`: model, provider, tokens, finish reason). Metrics: `gen_ai.client.token.usage`, `gen_ai.client.operation.duration`, `lore.ai.calls`, `lore.ai.jobs`, `lore.ai.retries` |
-| Storage | `lore.storage.writes` and `lore.storage.written` (bytes) by lake zone; a span for each index rebuild |
-| Collection | A span for each pull (counts of new, updated, unchanged and problem tickets) and each link followed; `lore.collection.records`, `lore.collection.links`, `lore.collection.problems`; a warning log for a pull that could not finish some tickets |
+| Engine | One span per AI job and per model call, in OpenTelemetry's generative AI conventions (`gen_ai.*`: model, provider, tokens, finish reason). Metrics: `gen_ai.client.token.usage`, `gen_ai.client.operation.duration`, `lore.ai.calls`, `lore.ai.jobs`, `lore.ai.reasked`, `lore.ai.retries` |
+| Storage | `lore.storage.writes` and `lore.storage.written` (bytes) by lake zone |
+| Collection | A span for each pull (new, updated, unchanged and problem tickets) and each link followed; `lore.collection.records`, `lore.collection.links`, `lore.collection.problems` |
 
 Where it goes is a setting. With `LORE_OTEL_ENDPOINT` set, Lore sends OTLP/HTTP to a Collector: here the Splunk
-Distribution of the OpenTelemetry Collector (`deploy/otel/`, `docker compose -p lore-otel -f deploy/otel/compose.yaml
-up -d`), listening on 127.0.0.1:4319. It stands in for Splunk Observability Cloud by writing what it receives to
-`data/state/telemetry/collector/`, drops any message content should it ever arrive, and sends traces to the local
-Jaeger (lore-coldstart's, UI on 127.0.0.1:16686) to look at. Connecting to Splunk Observability Cloud is the
-Collector's realm, token and exporters, not a change to Lore. Without the endpoint, Lore writes the same signals
-itself to `data/state/telemetry/`; `LORE_OTEL=off` records nothing (the tests run so).
+Distribution of the OpenTelemetry Collector (`deploy/otel/`), which stands in for Splunk Observability Cloud and sends
+traces to the local Jaeger to look at. Without the endpoint, Lore writes the same signals itself under
+`data/state/telemetry/`; `LORE_OTEL=off` records nothing (the tests run so). The **Traces** tab reads the trace
+viewer's query API (`LORE_TRACES_URL`), so connecting Splunk changes only that source.
 
-**The Traces tab** (`#/traces`, a working tab after Virtual runbook, unnumbered) shows the traces: the recent runs and
-pulls (API requests when asked for), each with when, how long, its model calls, saved replies, tokens and errors;
-choosing one opens its timeline, each span a bar, and choosing a span shows what it recorded. The server reads them
-from the trace viewer's query API (`LORE_TRACES_URL`, Jaeger's `/api/v3` by default;
-`engine/lore/communication/routes_traces.py`), so connecting Splunk changes only that source. The status the app
-polls and the tab's own reads are left out of the traces, so they don't bury the runs.
-
-## Gaps in the demo data, for when it is enriched
-
-- **Business impact.** Some incidents (INC-004) state none, so the blast radius says "not in the
-  record".
-- **Telemetry after recovery.** Latency and traffic stop being reported after the fix, so signals at
-  recovery are often "not in the record".
-- **Identifiers** for people and CIs.
-- **Forms 3 and 4** of team knowledge (written but not followed; disputed).
-- **Commands and tools.** The records name few tools and quote no commands or queries, so "Before you
-  start" and the procedure's commands are mostly "not in the brief". Enriched data should carry what
-  responders typed and which consoles they used.
-- **Which runbook was used.** Three incidents mention "the runbook" in chat, but none names or links
-  it; each folder just holds a copy. Enriched data should carry the reference (a link on the page or the
-  ticket, or in chat).
-
-## Open questions
+## Open
 
 Not yet decided; to be taken one at a time.
 
-- **The comparison with the written runbook:** how it is matched to the group, and what it marks.
-- **Generality:** the prompts were tuned on one group of four incidents; build other groups unchanged
-  before tuning further.
-- **Interviews as a source:** how they are captured and turned into evidence.
-- **Compiling the briefing:** how the briefer selects, orders and delivers what applies.
+- **Where Actions that belong to no service live** (bringing in an incident commander, status updates, calling a
+  vendor): proposed, on the business service that was hurt.
+- **The feeds keep bringing newer data into the graph alongside what incidents add** (parked, its own
+  conversation): the estate writer replaces all of a changed node's properties, so what was added to it would be lost;
+  matching reads only the sources, so a service the AI adds can come again from a feed as a second node.
+- **The confirm inbox** (step 4 of the port): Needs you, Verify, Not this and the trust table cover it for now.
+
+**To watch.** Per-incident values leaking into a runbook (a lag value in a condition): it must stay generic. The same
+problem in two runbooks, or the same Action written two ways as two nodes: a person must be able to join them.
+Knowledge that never reaches the records: the AI asks the expert targeted questions on what is suggested, missing or
+conflicting, so validation becomes capture.
