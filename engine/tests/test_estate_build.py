@@ -27,6 +27,25 @@ def test_standing_groups_are_not_asked_again_and_every_record_lands_once(monkeyp
     assert "a:1 |" not in asked[0] and "b:2 |" in asked[0]          # only the open records go to the model
 
 
+def test_what_the_ai_still_gets_wrong_is_flagged_for_a_person_not_fixed(monkeypatch):
+    previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": True, "reason": "same", "by": "ai"}]
+    standing = {g["key"]: g for g in previous}
+    reply = {"groups": [{"ids": ["a:2", "b:2"], "join": "", "sure": True, "reason": "one"},
+                        {"ids": ["b:2", "a:1"], "join": "zz", "sure": True, "reason": "two"}]}
+    assert E._problems(reply, ["a:2", "b:2"], standing, set()) == [
+        "b:2 is in two groups", "a:1 is not an open record", "zz is not an existing group's key"]
+    monkeypatch.setattr(E.gateway, "ask", lambda *a, **k: reply)
+    groups = {g["ids"][0]: g for g in E.match("service", RECS, {}, previous, {})}
+    assert groups["b:2"]["sure"] is False and groups["b:2"]["reason"] == "the AI put it in two groups"
+    assert groups["a:2"]["sure"] is True and groups["a:2"]["reason"] == "one"             # its group stands without b:2
+    reply["groups"] = [{"ids": ["a:2"], "join": "zz", "sure": True, "reason": "joins"}, {"ids": ["b:2"], "join": "a:1", "sure": True, "reason": "same db"}]
+    ds = {'["not_this", "a:1", "b:2"]': {"kind": "not_this", "key": "a:1", "about": "b:2", "value": "yes", "by": "Ann"}}
+    groups = {g["ids"][0]: g for g in E.match("service", RECS, {}, previous, ds)}
+    assert groups["a:2"]["sure"] is False and groups["a:2"]["reason"] == "joins; the AI joined these to zz, which is not a group"
+    assert groups["b:2"]["sure"] is False and "a person said b:2 is not" in groups["b:2"]["reason"]
+    assert groups["a:1"]["ids"] == ["a:1", "b:1"]                                           # the standing group untouched
+
+
 def test_a_person_saying_different_splits_a_group_without_the_model(monkeypatch):
     monkeypatch.setattr(E.gateway, "ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no model call")))
     previous = [{"key": "a:1", "ids": ["a:1", "b:1"], "sure": False, "reason": "maybe", "by": "ai"},

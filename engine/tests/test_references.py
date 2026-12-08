@@ -48,6 +48,29 @@ def test_step_2_the_ai_groups_names_and_code_holds_the_ids_together(lake_with_in
     assert refs.things_view(N, EST)["stage"] == 2
 
 
+def test_what_is_still_wrong_after_the_re_ask_is_flagged_not_fixed(lake_with_incident, aliases, monkeypatch):
+    refs.confirm_ids(N, {}, "Ann")
+    rs = {r["n"]: r for r in refs.rows(REPLAY)}
+    nodes = refs.placed_by_ids(N)
+    # rows: 1 b-db (svc-b) 2 a-api 3 Connections (sig-1) 4 connections 5 Ann (ann) 6 Annie
+    reply = {"groups": [{"rows": [1, 2], "sure": True, "why": "w"}, {"rows": [3], "sure": True, "why": "w"},
+                        {"rows": [4, 5], "sure": True, "why": "w"}, {"rows": [2, 7], "sure": True, "why": "w"}]}
+    assert refs._problems(reply, rs, nodes) == ["row 2 is in two groups", "row 7 is not in the list", "not placed: rows 6"]
+    ai(monkeypatch, reply)
+    g = {x["keys"][0]: x for x in refs.make_groups(N)["groups"]}
+    assert g[key("a-api")]["sure"] is False and g[key("a-api")]["why"] == "the AI put it in two things"
+    assert g[key("Annie")]["why"] == "left out by the AI" and g[key("b-db")]["agreed"] == {"by": "ids"}
+    assert g[key("Ann")]["keys"] == [key("Ann"), key("connections")] and g[key("Ann")]["agreed"] is None  # as the AI said
+    split = {"groups": [{"rows": [1, 3], "sure": True, "why": "w"}, {"rows": [2], "sure": True, "why": "w"},
+                        {"rows": [4], "sure": True, "why": "w"}, {"rows": [5], "sure": True, "why": "w"}, {"rows": [6], "sure": True, "why": "w"}]}
+    assert refs._problems(split, rs, nodes) == ["one group holds rows on different graph things: svc-b, sig-1"]
+    ai(monkeypatch, {"groups": [{"rows": [1], "sure": True, "why": "w"}, {"rows": [2], "sure": True, "why": "w"},
+                                {"rows": [3, 5, 4], "sure": True, "why": "w"}, {"rows": [6], "sure": True, "why": "w"}]})
+    g = {x["keys"][0]: x for x in refs.make_groups(N)["groups"]}     # two graph things in one group: connections is left to the person
+    assert g[key("connections")]["sure"] is False and "different things on the graph" in g[key("connections")]["why"]
+    assert g[key("Connections")]["agreed"] == {"by": "ids"} and g[key("Ann")]["agreed"] == {"by": "ids"}
+
+
 def test_a_person_moves_names_and_confirms_each_thing(lake_with_incident, aliases, monkeypatch):
     refs.confirm_ids(N, {}, "Ann")
     ai(monkeypatch, {"groups": [{"rows": [3, 4], "sure": True, "why": "w"}, {"rows": [2, 6], "sure": False, "why": "w"}]})

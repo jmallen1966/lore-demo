@@ -146,33 +146,70 @@ def placed_by_ids(number: str) -> dict[str, str] | None:
 
 # ------------------------------------------------------------------ 2. names to things
 
-def _repair(ai: list[dict], rs: dict[int, dict], nodes: dict[str, str]) -> list[dict]:
-    """The AI's groups made to hold, by code: rows on one graph thing together, never two graph things in one
-    group, every row once. A group that only the ids made is confirmed by them."""
+def _problems(reply: dict, rs: dict[int, dict], nodes: dict[str, str]) -> list[str]:
+    """What is wrong with the AI's grouping, by the rules the prompt states: every row in exactly one group, rows on
+    the same graph thing together, rows on two graph things never together."""
+    seen, problems, groups_on = set(), [], {}
+    for gi, g in enumerate(reply["groups"]):
+        on = []
+        for n in g["rows"]:
+            if n not in rs:
+                problems.append(f"row {n} is not in the list")
+            elif n in seen:
+                problems.append(f"row {n} is in two groups")
+            elif rs[n]["key"] in nodes and nodes[rs[n]["key"]] not in on:
+                on.append(nodes[rs[n]["key"]])
+            seen.add(n)
+        if len(on) > 1:
+            problems.append(f"one group holds rows on different graph things: {', '.join(on)}")
+        for node in on:
+            if node in groups_on:
+                problems.append(f"rows on {node} are in two groups: they are one thing by their ids")
+            groups_on[node] = gi
+    missing = [str(n) for n in rs if n not in seen]
+    if missing:
+        problems.append("not placed: rows " + ", ".join(missing))
+    return problems
+
+
+def _things(ai: list[dict], rs: dict[int, dict], nodes: dict[str, str]) -> list[dict]:
+    """The AI's groups as stored. Rows on one graph thing are one thing by their ids, whatever the AI said (a fact
+    code made, not a judgement); the rest is the AI's grouping as it gave it, the rows it joined to a graph thing
+    joined. What is still wrong after the re-ask is flagged for the expert, never fixed: a group that mixes graph
+    things keeps its other rows as a thing of their own, unsure; a graph thing whose rows the AI split, or put in two
+    things, is unsure; a row the AI put in two things, or in none, is a thing of its own, unsure."""
     by_node: dict[str, dict] = {}
-    for n, r in rs.items():
+    for r in rs.values():
         if r["key"] in nodes:
-            g = by_node.setdefault(nodes[r["key"]], {"keys": [], "joined": [], "sure": True, "why": "the same thing on the graph by its ids"})
-            g["keys"].append(r["key"])
-    out, seen = [], {r["key"] for r in rs.values() if r["key"] in nodes}
+            by_node.setdefault(nodes[r["key"]], {"keys": [], "joined": [], "sure": True,
+                                                 "why": "the same thing on the graph by its ids"})["keys"].append(r["key"])
+    doubled = {n for n, c in Counter(n for g in ai for n in g["rows"]).items() if c > 1}
+    out, seen, groups_on = [], set(), Counter()
     for g in ai:
-        ks = [rs[n]["key"] for n in dict.fromkeys(g["rows"]) if n in rs and rs[n]["key"] not in seen]
-        if not ks and not any(n in rs for n in g["rows"]):
-            continue
-        on = {nodes[rs[n]["key"]] for n in g["rows"] if n in rs and rs[n]["key"] in nodes}
+        ns = [n for n in g["rows"] if n in rs and n not in doubled]
+        on = list(dict.fromkeys(nodes[rs[n]["key"]] for n in ns if rs[n]["key"] in nodes))
+        ks = [rs[n]["key"] for n in ns if rs[n]["key"] not in nodes]
+        seen.update(ns)
+        groups_on.update(on)
         if len(on) == 1 and ks:
-            h = by_node[on.pop()]
+            h = by_node[on[0]]
             h["keys"] += ks
             h["joined"] += ks
             h["sure"], h["why"] = h["sure"] and g["sure"], g["why"]
         elif ks:
             out.append({"keys": ks, "joined": ks, "sure": g["sure"] and not on,
-                        "why": g["why"] if not on else "the AI put these with things that are different on the graph"})
-        seen.update(ks)
-    for r in rs.values():
-        if r["key"] not in seen:
-            out.append({"keys": [r["key"]], "joined": [r["key"]], "sure": False, "why": "left out by the AI"})
-    return [{**g, "agreed": None if g["joined"] else {"by": "ids"}} for g in list(by_node.values()) + out]
+                        "why": g["why"] if not on else f"{g['why']}; the AI put these with names that are different things on the graph"})
+    for node, h in by_node.items():
+        if groups_on[node] > 1:
+            h["sure"], h["why"] = False, f"{h['why']}; the AI split them across things"
+        twice = [rs[n]["name"] for n in doubled if rs[n]["key"] in nodes and nodes[rs[n]["key"]] == node]
+        if twice:
+            h["sure"], h["why"] = False, f"{h['why']}; the AI put {', '.join(twice)} in two things"
+    for n, r in rs.items():
+        if n not in seen and r["key"] not in nodes:
+            out.append({"keys": [r["key"]], "joined": [r["key"]], "sure": False,
+                        "why": "the AI put it in two things" if n in doubled else "left out by the AI"})
+    return [{**g, "agreed": None if g["joined"] or not g["sure"] else {"by": "ids"}} for g in list(by_node.values()) + out]
 
 
 def make_groups(number: str) -> dict:
@@ -193,9 +230,10 @@ def make_groups(number: str) -> dict:
             + "\n\n## Grouped by people in other incidents (incident | names that are one thing)\n\n"
             + ("\n".join(before) or "Nothing yet."))
 
-    got = gateway.ask("things", task, schema=GROUPS_SCHEMA, mark=learn_common.MARK, kind="learn-groups")["groups"]
+    got = gateway.ask("things", task, schema=GROUPS_SCHEMA, mark=learn_common.MARK, kind="learn-groups",
+                      check=lambda reply: _problems(reply, rs, nodes))["groups"]
     d = {"incident": number, "made_at": learn_common.now().isoformat(timespec="seconds"), "model": config.model("things"),
-         "groups": _repair(got, rs, nodes)}
+         "groups": _things(got, rs, nodes)}
     lake.put(f"{learn_common.learn_dir(number)}groups-{learn_common.stamp()}.json", json.dumps(d, indent=1) + "\n")
     return d
 

@@ -5,7 +5,8 @@
 - `ask(job, task, ...)` is one model call for a job in config.JOBS: the job's model, reply cap and effort come from
   there; the reply is text, or the JSON the schema asks for (structured output). A refusal or a reply cut off at the
   cap is an error, never a half answer. `mark` splits the task where the part every call shares ends, so that part
-  is read from the prompt cache at a fraction of the price.
+  is read from the prompt cache at a fraction of the price. `check` is how code checks a judgement without making
+  it: the problems it finds go back to the model once, and what is still wrong is the caller's to flag, never to fix.
 - `converse(messages, job, tools)` is one turn of a conversation that can use tools (the Onboarding research).
 - Every call is counted against LORE_MAX_MODEL_CALLS before it is made; nothing is saved beside the lake.
 - One span per job and per model call (metadata only: the model, the route, tokens, time; never the prompt or the
@@ -20,7 +21,7 @@ import json
 import re
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import anthropic
 
@@ -145,24 +146,35 @@ def _cached(text: str, mark: str | None) -> str | list[dict]:
 
 def ask(job: str, task: str, *, schema: dict | None = None, system: str | None = None, mark: str | None = None,
         kind: str | None = None, model: str | None = None, max_tokens: int | None = None, effort: str | None = None,
-        stream: bool = True) -> Any:
+        stream: bool = True, check: Callable[[Any], list[str]] | None = None) -> Any:
     """One model call for `job` (config.JOBS): the reply's text, or the JSON object the `schema` asks for. `kind`
     names the call in traces when a job makes more than one kind of call. `model`, `max_tokens` and `effort` stand
-    in for the job's own only when given."""
+    in for the job's own only when given. `check(reply)` lists what is wrong with the reply: when it finds anything,
+    the task is sent once more with the problems under "Your last answer was wrong", and the second reply is
+    returned as it is, for the caller to flag what is still wrong. Never a third call."""
     model = model or config.model(job)
     max_tokens = max_tokens or config.max_tokens(job)
     output_config: dict = {"effort": effort or config.effort(job)}
     if schema is not None:
         output_config["format"] = {"type": "json_schema", "schema": schema}
     name = kind or job
+
+    def once(text: str) -> Any:
+        reply, stop = _call(system, _cached(text, mark), model, max_tokens, output_config, stream)
+        if stop == "refusal":
+            raise RuntimeError(f"{name}: the model refused the request")
+        if stop == "max_tokens":
+            raise RuntimeError(f"{name}: the reply was cut off at max_tokens={max_tokens}")
+        return json.loads(reply) if schema is not None else reply
+
     with telemetry.span(f"lore.ai.job {name}", **{"lore.job": name, "gen_ai.request.model": model}):
         telemetry.count("lore.ai.jobs", description="AI jobs run", **{"lore.job": name})
-        text, stop = _call(system, _cached(task, mark), model, max_tokens, output_config, stream)
-    if stop == "refusal":
-        raise RuntimeError(f"{name}: the model refused the request")
-    if stop == "max_tokens":
-        raise RuntimeError(f"{name}: the reply was cut off at max_tokens={max_tokens}")
-    return json.loads(text) if schema is not None else text
+        reply = once(task)
+        problems = check(reply) if check is not None else []
+        if problems:
+            telemetry.count("lore.ai.reasked", description="AI replies sent back once with their problems", **{"lore.job": name})
+            reply = once(task + "\n\n## Your last answer was wrong\n" + "\n".join(f"- {p}" for p in problems))
+    return reply
 
 
 def converse(messages: list, job: str, tools: list[dict]) -> Any:

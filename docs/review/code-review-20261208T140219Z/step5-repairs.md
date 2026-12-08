@@ -3,6 +3,9 @@
 The rule: code ingests, checks, stores, merges and tallies; a judgement is the model's or a person's; a check flags,
 it never fixes. Four places were named by the reviewers. Read on 2026-12-08, after steps 1–4.
 
+**Built 2026-12-08** as proposed below, the two chains having gone: `gateway.ask(..., check=)`, `estate_build._problems`
+and the flags in `match`, `references._problems` and `_things` (replacing `_repair`).
+
 ## What the real lake holds today
 
 Five incidents, each with `replay.md`. No `graph.json`, no `replay.json`, no `similarity.json`. One runbook.

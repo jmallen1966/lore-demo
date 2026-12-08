@@ -82,6 +82,21 @@ def test_the_part_before_the_mark_is_sent_for_the_prompt_cache(fake_route):
     assert blocks[0]["cache_control"] == {"type": "ephemeral"} and "cache_control" not in blocks[1]
 
 
+def test_a_check_sends_the_problems_back_once_and_the_second_answer_is_returned_as_it_is(fake_route):
+    checks = []
+
+    def check(reply):
+        checks.append(reply)
+        return ["the reply is wrong"]
+    out = gateway.ask("replay", "the task", schema={}, check=check)
+    assert out == {"text": "the reply"} and len(checks) == 1 and len(fake_route["seen"]) == 2    # never a third call
+    assert fake_route["seen"][0][0].content == "the task"
+    assert fake_route["seen"][1][0].content == "the task\n\n## Your last answer was wrong\n- the reply is wrong"
+    fake_route["seen"].clear()
+    gateway.ask("replay", "the task", schema={}, check=lambda r: [])
+    assert len(fake_route["seen"]) == 1
+
+
 @pytest.mark.parametrize("stop, said", [("refusal", "refused"), ("max_tokens", "cut off")])
 def test_a_refusal_or_a_cut_off_reply_is_an_error_not_a_half_answer(fake_route, stop, said):
     fake_route["stop"] = stop

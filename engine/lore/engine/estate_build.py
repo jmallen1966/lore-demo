@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
@@ -269,48 +270,58 @@ def match(fam: str, recs: dict[str, dict], ls: dict[str, list[str]], previous: l
             + ("\n\n## A person said these records are not these things (never join them)\n" + "\n".join(told) if told else "")
             + MARK + "## Open records (each goes in exactly one group)\n"
             + "\n".join(line(recs[i], ls.get(i, [])) for i in open_ids))
-    out, problems = None, []
-    for attempt in range(2):
-        reply = gateway.ask("estate", gateway.prompt(MATCH_PROMPT, task=task + ("\n\n## Your last answer was wrong\n" + "\n".join(problems)
-                                                                                if problems else "")),
-                            schema=MATCH_SCHEMA, mark=MARK, kind="estate.match")
-        seen, problems = {}, []
-        for g in reply["groups"]:
-            for i in g["ids"]:
-                if i not in open_ids:
-                    problems.append(f"{i} is not an open record")
-                elif i in seen:
-                    problems.append(f"{i} is in two groups")
-                seen[i] = True
-            if g["join"] and g["join"] not in standing:
-                problems.append(f"{g['join']} is not an existing group's key")
-        missing = [i for i in open_ids if i not in seen]
-        if missing:
-            problems.append("not placed: " + ", ".join(missing))
-        out = reply
-        if not problems:
-            break
+    reply = gateway.ask("estate", gateway.prompt(MATCH_PROMPT, task=task), schema=MATCH_SCHEMA, mark=MARK, kind="estate.match",
+                        check=lambda reply: _problems(reply, open_ids, standing, banned))
+    # what is still wrong after the re-ask is flagged for a person, never fixed: a group with a problem joins nothing
+    # and is unsure, with the problem in its reason; a record in two groups is in neither, waiting
     groups = list(fixed)
+    doubled = {i for i, n in Counter(i for g in reply["groups"] for i in g["ids"]).items() if n > 1}
     taken = set()
-    for g in out["groups"]:
-        members = [i for i in g["ids"] if i in open_ids and i not in taken]
-        taken.update(members)
+    for g in reply["groups"]:
+        members = [i for i in g["ids"] if i in open_ids and i not in doubled]
         if not members:
             continue
-        if g["join"] in standing and any((i, g["join"]) in banned for i in members):
-            g = {**g, "join": ""}   # a person said not this: never joined to it, whatever the answer
-        if g["join"] in standing:
+        taken.update(members)
+        problems = [f"the AI put {i} with these, but it is not an open record" for i in g["ids"] if i not in open_ids]
+        if g["join"] and g["join"] not in standing:
+            problems.append(f"the AI joined these to {g['join']}, which is not a group")
+        banned_here = [i for i in members if (i, g["join"]) in banned]
+        if banned_here:
+            problems.append(f"the AI joined these to {g['join']}, which a person said {', '.join(banned_here)} is not")
+        if g["join"] in standing and not problems:
             standing[g["join"]]["ids"] = standing[g["join"]]["ids"] + members
             standing[g["join"]]["reason"] += f"; joined: {g['reason']}"
             continue
         k = _key(members, recs)
         k = f"{k}:split" if k in standing else k   # a record split off from the thing it named keeps that thing's key apart
-        groups.append({"key": k, "ids": members, "sure": bool(g["sure"]), "reason": g["reason"], "by": "ai"})
+        groups.append({"key": k, "ids": members, "sure": bool(g["sure"]) and not problems,
+                       "reason": "; ".join([g["reason"]] + problems), "by": "ai"})
     for i in open_ids:
         if i not in taken:
             groups.append({"key": f"{i}:split" if i in standing else i, "ids": [i], "sure": False,
-                           "reason": "the AI didn't place it", "by": "code"})
+                           "reason": "the AI put it in two groups" if i in doubled else "the AI didn't place it", "by": "code"})
     return groups
+
+
+def _problems(reply: dict, open_ids: list[str], standing: dict[str, dict], banned: set[tuple[str, str]]) -> list[str]:
+    """What is wrong with the AI's match, by the rules the task states: every open record in exactly one group, only
+    open records, joins only to existing groups, and never a join a person forbade."""
+    seen, problems = set(), []
+    for g in reply["groups"]:
+        for i in g["ids"]:
+            if i not in open_ids:
+                problems.append(f"{i} is not an open record")
+            elif i in seen:
+                problems.append(f"{i} is in two groups")
+            seen.add(i)
+            if (i, g["join"]) in banned:
+                problems.append(f"{i} is not {g['join']}: a person said so")
+        if g["join"] and g["join"] not in standing:
+            problems.append(f"{g['join']} is not an existing group's key")
+    missing = [i for i in open_ids if i not in seen]
+    if missing:
+        problems.append("not placed: " + ", ".join(missing))
+    return problems
 
 
 # --- settling --------------------------------------------------------------------------------------------------------
