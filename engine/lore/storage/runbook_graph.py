@@ -8,14 +8,14 @@ import json
 import threading
 
 from .. import config
-from . import embed, graph
+from . import embed
 
 NODE_TYPES = {"Trigger", "Service", "Signal", "Team", "Action", "Rule"}
 EDGE_TYPES = {"ON", "IMPACTS", "CHECK", "DEPENDS_ON", "HAS", "OWNS", "DOES", "IF", "LIMITS", "APPROVED_BY"}
 
 
 def name() -> str:
-    return config.env("LORE_RUNBOOK_GRAPH_NAME", f"{graph.name()}_runbooks")
+    return config.graph_name("runbooks")
 
 
 def _flat(props: dict) -> dict:
@@ -34,7 +34,7 @@ def _flat(props: dict) -> dict:
 class FalkorRunbooks:
     def __init__(self):
         from falkordb import FalkorDB
-        db = FalkorDB(host=config.env("LORE_FALKORDB_HOST", "127.0.0.1"), port=int(config.env("LORE_FALKORDB_PORT", "6380")))
+        db = FalkorDB(*config.falkordb())
         self.g = db.select_graph(name())
         try:   # each runbook's vector, on its Trigger, for matching incidents to runbooks
             self.g.query(f"CREATE VECTOR INDEX FOR (n:Trigger) ON (n.vector) "
@@ -110,7 +110,7 @@ def get():
     global _store
     with _lock:
         if _store is None:
-            _store = MemoryRunbooks() if config.env("LORE_GRAPH_FAKE") else FalkorRunbooks()
+            _store = MemoryRunbooks() if config.fake_graph() else FalkorRunbooks()
         return _store
 
 

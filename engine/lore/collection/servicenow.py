@@ -43,7 +43,7 @@ def episode_id(incident_id: str) -> str:
     return str(uuid.uuid5(EPISODE_NAMESPACE, incident_id))
 
 
-FACTS = config.ROOT / "data" / "faux"
+FACTS = config.FAUX_DIR
 PRIORITY_OF = {"SEV1": "1 - Critical", "SEV2": "2 - High", "SEV3": "3 - Moderate", "SEV4": "4 - Low"}
 ITSI_DEFAULT_PRIORITY = "3 - Moderate"   # what the integration opens with, before the team sets severity
 

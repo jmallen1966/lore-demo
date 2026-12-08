@@ -14,24 +14,17 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
-from pathlib import Path
 
 from .. import config
 from ..collection import ingest
 from ..storage import lake
 from . import gateway
 
-PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "summarize" / "source.md"
+PROMPT = config.PROMPTS_DIR / "summarize" / "source.md"
 # Each source: its kind as the prompt names it, its short label for citations, and the file it is kept in.
 SOURCES = (("monitoring", "mon", "itsi.json"), ("ticket", "ticket", "ticket.json"),
            ("paging", "page", "pagerduty.json"), ("chat", "chat", "slack.json"))
-LORE_FIELDS = ("trigger", "vector", "similarity")   # what Lore added to the ticket; not part of the record
-MAX_TOKENS = 64000
-
-
-def model() -> str:
-    """Sonnet by default, the user's choice. LORE_SOURCE_MODEL overrides it."""
-    return config.env("LORE_SOURCE_MODEL", "claude-sonnet-5-5")
+ADDED_FIELDS = ("trigger", "vector", "similarity")   # what Lore added to the ticket; not part of the record
 
 
 def prompt() -> str:
@@ -54,7 +47,7 @@ def source(number: str, fname: str) -> str | None:
         return None
     if fname == "ticket.json":
         rec = json.loads(body)
-        return json.dumps({k: v for k, v in rec.items() if k not in LORE_FIELDS}, indent=1)
+        return json.dumps({k: v for k, v in rec.items() if k not in ADDED_FIELDS}, indent=1)
     return body
 
 
@@ -67,15 +60,15 @@ def _task(kind: str, label: str, text: str) -> str:
 
 def _call(task: str) -> str:
     """One model call: the reply as written."""
-    m = model()
+    m = config.model("source")
 
     def make() -> dict:
         # the prompt is the same for every source: cached, so the next source reads it at a fraction of the price
-        text, stop = gateway.call(None, gateway.cached(task, SOURCE_MARK), m, MAX_TOKENS, {"effort": "medium"}, stream=True)
+        text, stop = gateway.call(None, gateway.cached(task, SOURCE_MARK), m, config.max_tokens("source"), {"effort": config.effort("source")}, stream=True)
         if stop == "refusal":
             raise RuntimeError("model refused the request")
         if stop == "max_tokens":
-            raise RuntimeError(f"reply cut off at max_tokens={MAX_TOKENS}")
+            raise RuntimeError(f"reply cut off at max_tokens={config.max_tokens("source")}")
         return {"text": text}
     return gateway.job("extract-source", {"v": 1, "model": m, "task": task}, make)["text"]
 
@@ -133,7 +126,7 @@ def extract(number: str, kind: str, label: str, fname: str) -> dict | None:
     parsed, error = _parse(reply)
     return {"incident": number, "kind": kind, "label": label, "extract": parsed, "error": error,
             **({"text": reply} if parsed is None else {}), "checks": check(parsed, label) if parsed else None,
-            "model": model(), "prompt": _hash(prompt())}
+            "model": config.model("source"), "prompt": _hash(prompt())}
 
 
 def extract_all(number: str) -> dict[str, dict]:
@@ -218,11 +211,6 @@ def merge(number: str, extracts: dict[str, dict]) -> dict:
 GROUP_PROMPT = PROMPT.parent / "group.md"
 
 
-def group_model() -> str:
-    """Sonnet by default, the user's choice. LORE_GROUP_MODEL overrides it."""
-    return config.env("LORE_GROUP_MODEL", "claude-sonnet-5-5")
-
-
 def _records(merged: dict) -> list[dict]:
     """The merged events as the grouping call sees them, each with a short id of its own (r1, r2, ...) that maps
     back to exactly one record: its source, time, actor, kind and words."""
@@ -237,9 +225,9 @@ GROUPS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["
 
 
 def _group_call(task: str) -> str:
-    m = group_model()
+    m = config.model("group")
     return json.dumps(gateway.job("group-acts", {"v": 2, "model": m, "task": task}, lambda: gateway.json_call(
-        None, task, GROUPS_SCHEMA, max_tokens=MAX_TOKENS, effort="medium", model=m, stream=True)))
+        None, task, GROUPS_SCHEMA, max_tokens=config.max_tokens("group"), effort=config.effort("group"), model=m, stream=True)))
 
 
 def check_groups(groups, records: list[dict]) -> dict:
@@ -268,7 +256,7 @@ def group(number: str, merged: dict) -> dict:
            "groups": groups, "error": error if parsed is None else (None if isinstance(groups, list) else "no groups list"),
            **({"text": reply} if parsed is None else {}),
            "checks": check_groups(groups, records) if isinstance(groups, list) else None,
-           "model": group_model(), "prompt": _hash(GROUP_PROMPT.read_text())}
+           "model": config.model("group"), "prompt": _hash(GROUP_PROMPT.read_text())}
     return rec
 
 
@@ -335,20 +323,15 @@ def _replay_core(rep: dict) -> str:
 ABSENCE = re.compile(r"\b(not recorded|not stated|not given|unknown|none recorded|no reason|n/?a)\b", re.I)
 
 
-def render_model() -> str:
-    """Sonnet by default. LORE_RENDER_MODEL overrides it."""
-    return config.env("LORE_RENDER_MODEL", "claude-sonnet-5-5")
-
-
 def _render_call(task: str) -> str:
-    m = render_model()
+    m = config.model("render")
 
     def make() -> dict:
-        text, stop = gateway.call(None, gateway.cached(task, REPLAY_END), m, MAX_TOKENS, {"effort": "medium"}, stream=True)
+        text, stop = gateway.call(None, gateway.cached(task, REPLAY_END), m, config.max_tokens("render"), {"effort": config.effort("render")}, stream=True)
         if stop == "refusal":
             raise RuntimeError("model refused the request")
         if stop == "max_tokens":
-            raise RuntimeError(f"reply cut off at max_tokens={MAX_TOKENS}")
+            raise RuntimeError(f"reply cut off at max_tokens={config.max_tokens("render")}")
         return {"text": text}
     return gateway.job("render-incident", {"v": 1, "model": m, "task": task}, make)["text"]
 
@@ -406,7 +389,7 @@ def render(number: str, rep: dict) -> dict:
     text = _render_call("THE REPLAY:\n" + _replay_core(rep) + REPLAY_END + "THE GUARDRAILS AND FORKS IT CARRIES:\n" + rails
                         + "\n\n" + RENDER_PROMPT.read_text())
     return {"incident": number, "summary": summary_of(text), "error": None, "checks": check_render(text, rep["timeline"]),
-            "model": render_model(), "prompt": _hash(RENDER_PROMPT.read_text())}
+            "model": config.model("render"), "prompt": _hash(RENDER_PROMPT.read_text())}
 
 
 # ------------------------------------------------------------------ the guardrails the incident shows, by the model
@@ -425,15 +408,10 @@ GUARDRAILS_SCHEMA = {"type": "object", "additionalProperties": False, "required"
                        "cite": {"type": "array", "items": {"type": "string"}}}}}}}
 
 
-def guard_model() -> str:
-    """Sonnet by default. LORE_GUARDRAILS_MODEL overrides it."""
-    return config.env("LORE_GUARDRAILS_MODEL", "claude-sonnet-5-5")
-
-
 def _guard_call(task: str) -> str:
-    m = guard_model()
+    m = config.model("guardrails")
     return json.dumps(gateway.job("incident-guardrails", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-        None, gateway.cached(task, REPLAY_END), GUARDRAILS_SCHEMA, max_tokens=MAX_TOKENS, effort="medium", model=m,
+        None, gateway.cached(task, REPLAY_END), GUARDRAILS_SCHEMA, max_tokens=config.max_tokens("guardrails"), effort=config.effort("guardrails"), model=m,
         stream=True)))
 
 
@@ -465,7 +443,7 @@ def guardrails(number: str, rep: dict) -> dict:
         error, items = error or "no guardrails list", None
     rec = {"incident": number, "guardrails": items, "error": error,
            "checks": check_guardrails(items, rep["timeline"]) if items is not None else None,
-           "model": guard_model(), "prompt": _hash(GUARD_PROMPT.read_text())}
+           "model": config.model("guardrails"), "prompt": _hash(GUARD_PROMPT.read_text())}
     return rec
 
 
@@ -486,15 +464,10 @@ FORKS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["f
                        "cite": {"type": "array", "items": {"type": "string"}}}}}}}
 
 
-def fork_model() -> str:
-    """Sonnet by default. LORE_FORKS_MODEL overrides it."""
-    return config.env("LORE_FORKS_MODEL", "claude-sonnet-5-5")
-
-
 def _fork_call(task: str) -> str:
-    m = fork_model()
+    m = config.model("forks")
     return json.dumps(gateway.job("incident-forks", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-        None, gateway.cached(task, REPLAY_END), FORKS_SCHEMA, max_tokens=MAX_TOKENS, effort="medium", model=m,
+        None, gateway.cached(task, REPLAY_END), FORKS_SCHEMA, max_tokens=config.max_tokens("forks"), effort=config.effort("forks"), model=m,
         stream=True)))
 
 
@@ -523,15 +496,14 @@ def forks(number: str, rep: dict) -> dict:
         items = sorted(items, key=lambda f: min(f.get("acts") or [10 ** 9]))
     rec = {"incident": number, "forks": items, "error": error,
            "checks": check_forks(items, rep["timeline"]) if items is not None else None,
-           "model": fork_model(), "prompt": _hash(FORK_PROMPT.read_text())}
+           "model": config.model("forks"), "prompt": _hash(FORK_PROMPT.read_text())}
     return rec
 
 
 # ------------------------------------------------------------------ one incident, start to end
 
 def models() -> dict:
-    return {"source": model(), "group": group_model(), "guardrails": guard_model(), "forks": fork_model(),
-            "render": render_model()}
+    return {j: config.model(j) for j in ("source", "group", "guardrails", "forks", "render")}
 
 
 SHAPE = "3"   # raised when what replay.json holds changes (2: the steps' checks; 3: the summary), so every replay is made again

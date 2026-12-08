@@ -22,14 +22,13 @@ GROUP = "IncidentType"
 
 
 def name() -> str:
-    return config.env("LORE_GRAPH_NAME", "lore_demo")
+    return config.graph_name("incidents")
 
 
 class FalkorGraph:
     def __init__(self):
         from falkordb import FalkorDB
-        self.db = FalkorDB(host=config.env("LORE_FALKORDB_HOST", "127.0.0.1"),
-                           port=int(config.env("LORE_FALKORDB_PORT", "6380")))
+        self.db = FalkorDB(*config.falkordb())
         self.g = self.db.select_graph(name())
         self._ready = False
         self._lock = threading.Lock()
@@ -180,7 +179,7 @@ def get():
     global _graph
     with _glock:
         if _graph is None:
-            _graph = MemoryGraph() if config.env("LORE_GRAPH_FAKE") else FalkorGraph()
+            _graph = MemoryGraph() if config.fake_graph() else FalkorGraph()
         return _graph
 
 

@@ -28,9 +28,10 @@ from typing import Any
 
 import yaml
 
+from .. import config
 from ..storage import lake
 
-SCHEMA = Path(__file__).resolve().parents[1] / "prompts" / "estate" / "schema.yaml"
+SCHEMA = config.PROMPTS_DIR / "estate" / "schema.yaml"
 
 # Each source: its folder in the lake and the name its pulls go by (collection/estate.py writes them).
 SOURCES = {

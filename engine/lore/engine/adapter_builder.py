@@ -11,43 +11,37 @@ A load of a source, on its newest pull:
 3. The new version is saved (status proposed; a person approves adapter versions, later in the UI) and the load is
    kept with its report and a copy of the adapter.
 
-Opus by default, the user's choice. LORE_ADAPTER_MODEL overrides it.
+Its model is the `adapter` job's (config.JOBS).
 """
 from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 from .. import config
 from ..collection import adapters
 from . import gateway
 
-PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "estate" / "adapter.md"
+PROMPT = config.PROMPTS_DIR / "estate" / "adapter.md"
 PULL_MARK = "\n\n=== THE SOURCE ===\n\n"
-MAX_TOKENS = 64000
 FIXES = 2
-
-
-def model() -> str:
-    return config.env("LORE_ADAPTER_MODEL", "claude-opus-5-5")
 
 
 def prompt(task: str) -> str:
     return PROMPT.read_text().replace("{schema}", adapters.SCHEMA.read_text().strip()).replace("{task}", task)
 
 
-def _call(kind: str, task: str, model_name: str | None = None) -> str:
+def _call(kind: str, task: str, job: str = "adapter") -> str:
     text = prompt(task)
-    use = model_name or model()
+    use = config.model(job)
 
     def make():
-        out, stop = gateway.call(None, gateway.cached(text, PULL_MARK), use, MAX_TOKENS, {"effort": "medium"},
+        out, stop = gateway.call(None, gateway.cached(text, PULL_MARK), use, config.max_tokens(job), {"effort": config.effort(job)},
                                  stream=True)
         if stop == "refusal":
             raise RuntimeError("the model refused to write the adapter")
         if stop == "max_tokens":
-            raise RuntimeError(f"the adapter was cut off at max_tokens={MAX_TOKENS}")
+            raise RuntimeError(f"the adapter was cut off at max_tokens={config.max_tokens(job)}")
         return {"text": out}
     return gateway.job(kind, {"v": 1, "model": use, "task": task}, make)["text"]
 
@@ -72,12 +66,12 @@ def _source(source: str, files: dict) -> str:
 
 
 def write(source: str, files: dict, previous: tuple[str, str] | None = None, report: dict | None = None,
-          last: tuple[str, dict] | None = None, context: str = "", model_name: str | None = None
+          last: tuple[str, dict] | None = None, context: str = "", job: str = "adapter"
           ) -> tuple[str, dict, dict, int]:
     """Have the model write an adapter for this pull (the next version of `previous` when given, from the report that
     called for it), run each draft, and send it back with the report while the report finds fault, up to FIXES times.
-    `context` (the onboarding tab: the research and a person's answers) goes after the pull; `model_name` overrides
-    the model. Returns the adapter's text, its mapped load, its report and the number of drafts."""
+    `context` (the onboarding tab: the research and a person's answers) goes after the pull; `job` names the model
+    settings (config.JOBS) the call runs with. Returns the adapter's text, its mapped load, its report and the number of drafts."""
     if previous:
         task = ("Write the next version of this source's adapter. The version in use (below) ran on a new pull of the "
                 "source and the load report found what it can't account for (below). Change only what the report "
@@ -90,14 +84,14 @@ def write(source: str, files: dict, previous: tuple[str, str] | None = None, rep
         task = ("This source has no adapter yet. Write its first version." + PULL_MARK + _source(source, files)
                 + context)
         kind = "adapter.write"
-    text = _yaml(_call(kind, task, model_name))
+    text = _yaml(_call(kind, task, job))
     mapped, rep = adapters.run(text, files, source, last)
     drafts = 1
     while rep["needs_new_adapter"] and drafts <= FIXES:
         fix = (task + f"\n\n## Your draft\n\n```yaml\n{text.strip()}\n```\n\n"
                "## What code found when it ran your draft on the pull\n\n```json\n" + json.dumps(problems(rep), indent=1)
                + "\n```\n\nFix what it found and give the whole adapter again.")
-        text = _yaml(_call("adapter.fix", fix, model_name))
+        text = _yaml(_call("adapter.fix", fix, job))
         mapped, rep = adapters.run(text, files, source, last)
         drafts += 1
     return text, mapped, rep, drafts

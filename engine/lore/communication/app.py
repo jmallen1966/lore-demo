@@ -15,16 +15,11 @@ telemetry.setup()
 telemetry.instrument_app(app)
 
 
-def is_local_host(host: str) -> bool:
-    return host in ("127.0.0.1", "localhost", "::1")
-
-
 def require_passcode(x_demo_passcode: str | None = Header(default=None)) -> None:
     """Endpoints that start model calls or delete output need the passcode when exposed."""
-    host = config.env("HOST", "127.0.0.1")
-    if is_local_host(host):
+    if config.is_local():
         return
-    if x_demo_passcode != config.env("DEMO_PASSCODE"):
+    if x_demo_passcode != config.passcode():
         raise HTTPException(401, "Passcode required.")
 
 
@@ -45,7 +40,7 @@ def status() -> dict:
         "telemetry": telemetry.where(),
         "store": get_store().name,
         "usage": gateway.cap_status(),
-        "passcode_required": not is_local_host(config.env("HOST", "127.0.0.1")),
+        "passcode_required": not config.is_local(),
     }
 
 

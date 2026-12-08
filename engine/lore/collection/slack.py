@@ -19,7 +19,7 @@ from ..storage import lake
 from . import estate
 
 PREFIX = "sources/slack/channels/"
-FAUX = config.ROOT / "data" / "faux"
+FAUX = config.FAUX_DIR
 BOT = {"id": "B0PAGERDTY", "name": "PagerDuty"}
 
 

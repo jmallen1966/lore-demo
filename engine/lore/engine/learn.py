@@ -18,28 +18,21 @@ here (that is step 3). Opus by default; LORE_LEARN_MODEL overrides it.
 from __future__ import annotations
 
 import json
-import re
 from datetime import datetime, timezone
-from pathlib import Path
 
 from .. import config
 from ..collection import ingest
 from ..storage import lake
 from . import gateway
 
-PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "learn"
+PROMPTS = config.PROMPTS_DIR / "learn"
 PROMPT = PROMPTS / "place.md"
 CHAT_PROMPT = PROMPTS / "chat.md"
-THINGS_PROMPT = PROMPTS / "things.md"
 MARK = "\n\n=== THE INCIDENT ===\n\n"
 KINDS = ["Alert", "Check", "Action", "Caveat", "Rule", "Call", "Result"]
 PLACED = ("Alert", "Check", "Action", "Rule")          # the kinds that go on a node; a Caveat is on its action's step
 SPECIAL = ("new", "none")
 DECISIONS = "learn/decisions/"
-
-
-def model() -> str:
-    return config.env("LORE_LEARN_MODEL", "claude-opus-5-5")
 
 
 def _now() -> datetime:
@@ -235,9 +228,9 @@ def make_draft(number: str) -> dict:
     task = PROMPT.read_text() + MARK + _context(number, est, sd)
 
     def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), SCHEMA, max_tokens=48000, effort="medium",
-                                 model=model(), stream=True)
-    reply = gateway.job("learn-draft", {"v": 2, "model": model(), "task": task}, make)
+        return gateway.json_call(None, gateway.cached(task, MARK), SCHEMA, max_tokens=config.max_tokens("learn"), effort=config.effort("learn"),
+                                 model=config.model("learn"), stream=True)
+    reply = gateway.job("learn-draft", {"v": 2, "model": config.model("learn"), "task": task}, make)
     seeded = {s["signal"] for s in sd if s["signal"]}
     got = {r["step"]: r for r in reply["rows"]}
     rows = []
@@ -246,7 +239,7 @@ def make_draft(number: str) -> dict:
                                    "says": "", "about_step": "", "choices": [], "pick": "", "sure": True,
                                    "why": "", "new_name": "", "new_kind": "", "new_on": "", "fix": ""}
         rows.append(_clean(r, est, seeded))
-    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": model(), "seeds": sd,
+    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": config.model("learn"), "seeds": sd,
          "rows": rows}
     lake.put(f"{_dir(number)}draft-{_stamp()}.json", json.dumps(d, indent=1) + "\n")
     return d
@@ -262,9 +255,9 @@ def chat(number: str, step: str, row: dict, messages: list[dict]) -> dict:
             + f"\n\n## The conversation about it\n\n{talk}")
 
     def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), CHAT_SCHEMA, max_tokens=8000, effort="medium",
-                                 model=model(), stream=True)
-    out = gateway.job("learn-chat", {"v": 1, "model": model(), "task": task}, make)
+        return gateway.json_call(None, gateway.cached(task, MARK), CHAT_SCHEMA, max_tokens=config.max_tokens("learn"), effort=config.effort("learn"),
+                                 model=config.model("learn"), stream=True)
+    out = gateway.job("learn-chat", {"v": 1, "model": config.model("learn"), "task": task}, make)
     new = _clean({**out["row"], "step": step}, est, {s["signal"] for s in sd if s["signal"]}) if out["changes"] else None
     return {"reply": out["reply"], "row": new}
 

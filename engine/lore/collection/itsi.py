@@ -18,7 +18,7 @@ from ..storage import lake
 from . import estate, servicenow
 
 PREFIX = "sources/itsi/episodes/"
-FAUX = config.ROOT / "data" / "faux"
+FAUX = config.FAUX_DIR
 LEVELS = ["normal", "medium", "high", "critical"]
 WINDOW_BEFORE = timedelta(minutes=30)   # notable events this long before the alert belong to the episode
 

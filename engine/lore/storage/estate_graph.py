@@ -9,14 +9,13 @@ import json
 import threading
 
 from .. import config
-from . import graph
 from .runbook_graph import _flat
 
 ORIGIN = "sources"   # the links the sources give; rewritten on every write
 
 
 def name() -> str:
-    return config.env("LORE_ESTATE_GRAPH_NAME", f"{graph.name()}_estate")
+    return config.graph_name("estate")
 
 
 def _props(n: dict) -> dict:
@@ -32,7 +31,7 @@ def _same(a: dict, b: dict) -> bool:
 class FalkorEstate:
     def __init__(self):
         from falkordb import FalkorDB
-        db = FalkorDB(host=config.env("LORE_FALKORDB_HOST", "127.0.0.1"), port=int(config.env("LORE_FALKORDB_PORT", "6380")))
+        db = FalkorDB(*config.falkordb())
         self.g = db.select_graph(name())
 
     def _nodes(self) -> dict[str, tuple[str, dict]]:
@@ -124,7 +123,7 @@ def get():
     global _store
     with _lock:
         if _store is None:
-            _store = MemoryEstate() if config.env("LORE_GRAPH_FAKE") else FalkorEstate()
+            _store = MemoryEstate() if config.fake_graph() else FalkorEstate()
         return _store
 
 

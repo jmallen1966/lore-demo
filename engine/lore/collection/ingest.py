@@ -13,7 +13,6 @@ import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from pathlib import Path
 
 from .. import config
 from ..engine import gateway
@@ -362,12 +361,7 @@ def index(rec: dict, fp: dict | None = None) -> tuple[bool, str | None]:
 
 # ---------------------------------------------------------------- the statement the similarity search uses
 
-STATEMENT_PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "ingest" / "statement.md"
-
-
-def statement_model() -> str:
-    """Haiku by default. LORE_STATEMENT_MODEL overrides it."""
-    return config.env("LORE_STATEMENT_MODEL", "claude-haiku-5-5")
+STATEMENT_PROMPT = config.PROMPTS_DIR / "ingest" / "statement.md"
 
 
 STATEMENT_SCHEMA = {"type": "object", "additionalProperties": False,
@@ -379,9 +373,9 @@ STATEMENT_SCHEMA = {"type": "object", "additionalProperties": False,
 
 def _restate_call(task: str) -> dict:
     from ..engine import gateway
-    m = statement_model()
+    m = config.model("statement")
     return gateway.job("statement", {"v": 2, "model": m, "task": task}, lambda: gateway.json_call(
-        None, task, STATEMENT_SCHEMA, max_tokens=2000, effort="low", model=m))
+        None, task, STATEMENT_SCHEMA, max_tokens=config.max_tokens("statement"), effort=config.effort("statement"), model=m))
 
 
 def statement_text(f: dict) -> str:

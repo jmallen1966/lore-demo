@@ -23,14 +23,13 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 from .. import config
 from ..collection import ingest
 from ..storage import embed, graph, lake, runbook_graph
 from . import gateway
 
-PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "merge"
+PROMPTS = config.PROMPTS_DIR / "merge"
 SUGGEST_PROMPT = PROMPTS / "suggest.md"
 MATCH_PROMPT = PROMPTS / "match.md"
 RUNBOOKS = "runbooks/"
@@ -39,11 +38,6 @@ OUTCOMES = ("resolved", "failed", "done", "set_aside")
 NOT_PROPS = {"id", "type", "basis", "suggested", "sources", "outcome"}
 # Kept on the runbook only (never from an incident): the tallies.
 TALLIES = {"incidents", "resolved_incidents", "counts"}
-
-
-def model() -> str:
-    """Opus by default. LORE_MERGE_MODEL overrides it."""
-    return config.env("LORE_MERGE_MODEL", "claude-opus-5-5")
 
 
 def _now() -> str:
@@ -266,9 +260,9 @@ def suggest(number: str) -> dict:
                 + json.dumps({"number": number, "statement": (ingest.fingerprint(number).get("statement") or {}).get("text"),
                               "graph": _plain_graph(g)}, indent=1)
                 + "\n\n=== THE CANDIDATES ===\n\n" + json.dumps(c, indent=1))
-        m = model()
+        m = config.model("merge")
         out = gateway.job("merge-suggest", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-            None, task, SUGGEST_SCHEMA, max_tokens=4000, effort="medium", model=m))
+            None, task, SUGGEST_SCHEMA, max_tokens=config.max_tokens("merge"), effort=config.effort("merge"), model=m))
         if out.get("runbook") not in {r["id"] for r in c["runbooks"]}:
             out["runbook"] = None
         queued = {q["number"] for q in c["queued"]}
@@ -316,9 +310,9 @@ def match(number: str, rid: str | None) -> dict:
                     "edges": [{k: v for k, v in e.items() if k not in TALLIES} for e in rb["edges"]]}
         task = (MATCH_PROMPT.read_text() + "\n\n=== THE RUNBOOK ===\n\n" + json.dumps(plain_rb, indent=1)
                 + "\n\n=== THE INCIDENT'S GRAPH ===\n\n" + json.dumps(_plain_graph(g), indent=1))
-        m = model()
+        m = config.model("merge")
         out = gateway.job("merge-match", {"v": 1, "model": m, "task": task}, lambda: gateway.json_call(
-            None, task, MATCH_SCHEMA, max_tokens=16000, effort="medium", model=m))
+            None, task, MATCH_SCHEMA, max_tokens=config.max_tokens("merge"), effort=config.effort("merge"), model=m))
         # Kept to what can be applied: every incident node once; a runbook node of the same type, used once; the
         # Trigger on the Trigger.
         types = {n["id"]: n["type"] for n in rb["nodes"]}

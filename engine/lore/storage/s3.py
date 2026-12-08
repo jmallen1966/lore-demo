@@ -14,12 +14,13 @@ from .base import RecordStore
 def _client():
     import boto3
     from botocore.config import Config
+    c = config.s3()
     return boto3.client(
         "s3",
-        endpoint_url=config.env("LORE_S3_ENDPOINT"),
-        region_name=config.env("LORE_S3_REGION", "us-east-1"),
-        aws_access_key_id=config.env("LORE_S3_ACCESS_KEY"),
-        aws_secret_access_key=config.env("LORE_S3_SECRET_KEY"),
+        endpoint_url=c["endpoint"],
+        region_name=c["region"],
+        aws_access_key_id=c["access_key"],
+        aws_secret_access_key=c["secret_key"],
         config=Config(s3={"addressing_style": "path"}, retries={"max_attempts": 5}),
     )
 
@@ -28,11 +29,13 @@ class S3Store(RecordStore):
     name = "s3"
 
     def __init__(self, bucket: str | None = None, prefix: str | None = None):
-        missing = [k for k in ("LORE_S3_ENDPOINT", "LORE_S3_ACCESS_KEY", "LORE_S3_SECRET_KEY") if not config.env(k)]
+        c = config.s3()
+        missing = [n for n, k in (("LORE_S3_ENDPOINT", "endpoint"), ("LORE_S3_ACCESS_KEY", "access_key"),
+                                  ("LORE_S3_SECRET_KEY", "secret_key")) if not c[k]]
         if missing:
             raise RuntimeError(f"LORE_STORE=s3 needs {', '.join(missing)}")
-        self.bucket = bucket or config.env("LORE_S3_BUCKET", "lore-demo")
-        p = config.env("LORE_S3_PREFIX", "") if prefix is None else prefix
+        self.bucket = bucket or c["bucket"]
+        p = c["prefix"] if prefix is None else prefix
         self.prefix = (p.strip("/") + "/") if p.strip("/") else ""
         self.s3 = _client()
         self._cache: dict[str, str] = {}

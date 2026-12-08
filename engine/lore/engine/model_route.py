@@ -14,7 +14,6 @@ Azure AI Foundry and Google Vertex AI would be routes the same way.
 """
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from .. import config
@@ -28,7 +27,7 @@ class RouteError(RuntimeError):
 
 
 def name() -> str:
-    r = config.env("LORE_MODEL_ROUTE", "anthropic").lower()
+    r = config.model_route()
     if r not in ROUTES:
         raise RouteError(f"LORE_MODEL_ROUTE={r} is not one of {', '.join(ROUTES)}")
     return r
@@ -40,9 +39,9 @@ def provider() -> str:
 
 def bedrock_model(model: str) -> str:
     try:
-        table = json.loads(config.env("LORE_BEDROCK_MODELS", "{}"))
-    except json.JSONDecodeError as e:
-        raise RouteError(f"LORE_BEDROCK_MODELS is not JSON: {e}") from None
+        table = config.bedrock_models()
+    except ValueError as e:
+        raise RouteError(str(e)) from None
     if model not in table:
         raise RouteError(f"no Bedrock model ID for {model}: add it to LORE_BEDROCK_MODELS")
     return table[model]
@@ -52,7 +51,8 @@ def chat_model(model: str, max_tokens: int, output_config: dict[str, Any] | None
     """The chat model for one call on the current route. Effort and the reply format go in `output_config`, sent as
     given; nothing else is set (no sampling parameters, no thinking settings), so the request is the one Lore has
     always sent."""
-    common = {"max_tokens": max_tokens, "max_retries": 8, "timeout": 300.0, "streaming": stream,
+    common = {"max_tokens": max_tokens, "max_retries": config.model_retries(), "timeout": config.model_timeout_s(),
+              "streaming": stream,
               "output_config": output_config or None}
     r = name()
     if r == "anthropic":
@@ -66,5 +66,5 @@ def chat_model(model: str, max_tokens: int, output_config: dict[str, Any] | None
         from langchain_aws import ChatAnthropicBedrock
     except ImportError:
         raise RouteError("the bedrock route needs langchain-aws: pip install -e 'engine[bedrock]'") from None
-    region = config.env("LORE_BEDROCK_REGION") or None
+    region = config.bedrock_region()
     return ChatAnthropicBedrock(model=bedrock_model(model), region_name=region, **common)

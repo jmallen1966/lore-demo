@@ -32,17 +32,13 @@ from ..collection import adapters
 from ..storage import estate_graph, lake
 from . import gateway
 
-PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "estate"
+PROMPTS = config.PROMPTS_DIR / "estate"
 MATCH_PROMPT, SETTLE_PROMPT, MEASURE_PROMPT = PROMPTS / "match.md", PROMPTS / "settle.md", PROMPTS / "measure.md"
 SIGNAL_KIND_PROMPT = PROMPTS / "signal_kind.md"
 MARK = "\n\n=== THE RECORDS ===\n\n"
 FAMILIES = ["service", "team", "person"]   # what the AI matches across sources: services, teams, people
 ORDER = ["servicenow_cmdb", "workday", "pagerduty", "itsi"]   # which source's record names a group, and its key
 LINKS_SHOWN = 10
-
-
-def model() -> str:
-    return config.env("LORE_ESTATE_MODEL", "claude-opus-5-5")
 
 
 def kind(rec: dict) -> str | None:
@@ -237,9 +233,9 @@ def _json_job(kind: str, prompt: Path, task: str, schema: dict) -> dict:
     text = prompt.read_text().replace("{task}", task)
 
     def make():
-        return gateway.json_call(None, gateway.cached(text, MARK), schema, max_tokens=32000, effort="medium",
-                                 model=model(), stream=True)
-    return gateway.job(kind, {"v": 1, "model": model(), "task": task}, make)
+        return gateway.json_call(None, gateway.cached(text, MARK), schema, max_tokens=config.max_tokens("estate"), effort=config.effort("estate"),
+                                 model=config.model("estate"), stream=True)
+    return gateway.job(kind, {"v": 1, "model": config.model("estate"), "task": task}, make)
 
 
 def _key(ids: list[str], recs: dict[str, dict]) -> str:

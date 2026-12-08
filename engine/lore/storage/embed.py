@@ -11,14 +11,13 @@ import threading
 
 from .. import config
 
-MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DIMENSION = 384
 _model = None
 _lock = threading.Lock()
 
 
 def model_name() -> str:
-    return config.env("LORE_EMBED_MODEL", MODEL)
+    return config.embed_model()
 
 
 def _unit(v: list[float]) -> list[float]:
@@ -33,7 +32,7 @@ def embed(texts: list[str]) -> list[list[float]]:
     global _model
     if any(not t.strip() for t in texts):
         raise ValueError("cannot embed an empty text")
-    if config.env("LORE_EMBED_FAKE"):
+    if config.fake_embed():
         return [fake(t) for t in texts]
     with _lock:
         if _model is None:

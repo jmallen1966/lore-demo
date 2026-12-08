@@ -20,7 +20,6 @@ import atexit
 import contextvars
 import functools
 import logging
-import os
 import threading
 from contextlib import contextmanager
 from typing import Any, Callable, Iterator
@@ -37,18 +36,18 @@ _instruments: dict[str, Any] = {}
 
 
 def enabled() -> bool:
-    return config.env("LORE_OTEL", "on").lower() not in ("off", "0", "false", "no")
+    return config.otel_enabled()
 
 
 def endpoint() -> str:
-    return config.env("LORE_OTEL_ENDPOINT").rstrip("/")
+    return config.otel_endpoint()
 
 
 def where() -> str:
     """Where the signals go, in words, for the server's status."""
     if not enabled():
         return "off"
-    return f"OTLP to {endpoint()}" if endpoint() else f"files in {config.STATE_DIR / 'telemetry'}"
+    return f"OTLP to {endpoint()}" if endpoint() else f"files in {config.telemetry_dir()}"
 
 
 def setup() -> None:
@@ -66,18 +65,15 @@ def setup() -> None:
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
         from opentelemetry._logs import set_logger_provider
 
-        # The Anthropic SDK records a span of its own for every call (HTTP status, request id, time to first token),
-        # metadata only unless this says otherwise; Lore holds it to metadata only, whatever the environment says.
-        os.environ["ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE"] = "metadata_only"
         resource = Resource.create({"service.name": SERVICE, "service.namespace": "lore",
-                                    "deployment.environment.name": config.env("LORE_ENVIRONMENT", "demo")})
+                                    "deployment.environment.name": config.environment()})
         spans, metric_out, logs = _exporters()
 
         tp = TracerProvider(resource=resource)
         tp.add_span_processor(BatchSpanProcessor(spans))
         trace.set_tracer_provider(tp)
 
-        interval = int(config.env("LORE_OTEL_METRIC_INTERVAL_MS", "15000"))
+        interval = config.otel_metric_interval_ms()
         mp = MeterProvider(resource=resource, metric_readers=[
             PeriodicExportingMetricReader(metric_out, export_interval_millis=interval)])
         metrics.set_meter_provider(mp)
@@ -105,7 +101,7 @@ def _exporters():
     from opentelemetry.sdk._logs.export import ConsoleLogExporter
     from opentelemetry.sdk.metrics.export import ConsoleMetricExporter
     from opentelemetry.sdk.trace.export import ConsoleSpanExporter
-    folder = config.STATE_DIR / "telemetry"
+    folder = config.telemetry_dir()
     folder.mkdir(parents=True, exist_ok=True)
 
     def out(name: str):

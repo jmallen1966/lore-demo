@@ -18,7 +18,7 @@ def _s3():
 def _local(key: str) -> Path:
     if ".." in key or key.startswith("/"):
         raise ValueError("bad lake key")
-    return config.STATE_DIR / "lake" / key
+    return config.lake_dir() / key
 
 
 META = ".meta.json"   # local folder only: the object metadata S3 keeps with an object, in a file beside it
@@ -84,7 +84,7 @@ def keys(prefix: str) -> list[str]:
             if not r.get("IsTruncated"):
                 return sorted(out)
             token = r["NextContinuationToken"]
-    root = config.STATE_DIR / "lake"
+    root = config.lake_dir()
     base = root / prefix.rsplit("/", 1)[0] if "/" in prefix else root   # a prefix may end partway into a name
     if not base.exists():
         return []
@@ -95,7 +95,7 @@ def keys(prefix: str) -> list[str]:
 def where() -> str:
     """Where the lake is: the bucket's URI, or the local folder."""
     st = _s3()
-    return f"s3://{st.bucket}/{st.prefix}" if st else str(config.STATE_DIR / "lake") + "/"
+    return f"s3://{st.bucket}/{st.prefix}" if st else str(config.lake_dir()) + "/"
 
 
 def info() -> dict:
@@ -103,7 +103,7 @@ def info() -> dict:
     st = _s3()
     if st:
         return {"store": "s3", "endpoint": st.s3.meta.endpoint_url, "bucket": st.bucket, "prefix": st.prefix}
-    return {"store": "local", "endpoint": str(config.STATE_DIR / "lake"), "bucket": "", "prefix": ""}
+    return {"store": "local", "endpoint": str(config.lake_dir()), "bucket": "", "prefix": ""}
 
 
 def list_dir(prefix: str = "") -> dict:
@@ -130,7 +130,7 @@ def list_dir(prefix: str = "") -> dict:
             token = r["NextContinuationToken"]
     else:
         from datetime import datetime, timezone
-        base = config.STATE_DIR / "lake" / prefix
+        base = config.lake_dir() / prefix
         if base.is_dir():
             for p in sorted(base.iterdir()):
                 k = prefix + p.name

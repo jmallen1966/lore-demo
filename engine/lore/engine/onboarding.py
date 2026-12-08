@@ -12,8 +12,7 @@ time. Each step opens once the person agrees the one before it.
 5. Approve: the draft becomes the source's adapter in use, with the person's name, and its load goes to the estate.
 
 Code keeps the steps, runs the drafts and checks them; the research, the adapter and the questions are the model's.
-Each step's model is a setting (LORE_ONBOARD_RESEARCH_MODEL, LORE_ONBOARD_ADAPTER_MODEL,
-LORE_ONBOARD_QUESTIONS_MODEL); Sonnet 5.5 until a test says otherwise.
+Each step's model is a job in config.JOBS (onboard_research, onboard_adapter, onboard_questions).
 
 In the lake:
   onboarding/sources.json                            the sources added on the tab: {source: {label, about}}
@@ -32,16 +31,10 @@ from ..collection import adapters
 from ..storage import lake
 from . import adapter_builder, gateway
 
-PROMPTS = Path(__file__).resolve().parents[1] / "prompts" / "onboarding"
+PROMPTS = config.PROMPTS_DIR / "onboarding"
 STEPS = ("research", "sample", "mapping", "test", "approve")
 SEARCH = {"type": "web_search_20260209", "name": "web_search", "max_uses": 8}
 REGISTRY = "onboarding/sources.json"
-
-
-def models() -> dict[str, str]:
-    return {"research": config.env("LORE_ONBOARD_RESEARCH_MODEL", "claude-sonnet-5-5"),
-            "adapter": config.env("LORE_ONBOARD_ADAPTER_MODEL", "claude-sonnet-5-5"),
-            "questions": config.env("LORE_ONBOARD_QUESTIONS_MODEL", "claude-sonnet-5-5")}
 
 
 # ---------------------------------------------------------------- sources
@@ -192,13 +185,14 @@ def research(source: str, correction: str | None = None) -> dict:
         task = "Research the source."
     text = ((PROMPTS / "research.md").read_text().replace("{schema}", adapters.SCHEMA.read_text().strip())
             .replace("{source}", about).replace("{task}", task))
-    model = models()["research"]
+    model = config.model("onboard_research")
 
     def make():
         msgs: list[Any] = [HumanMessage(text)]
         replies = []
         for _ in range(4):        # a long search can pause the turn; send it back to carry on
-            msg = gateway.converse(msgs, model, [SEARCH], max_tokens=16000, effort="medium")
+            msg = gateway.converse(msgs, model, [SEARCH], max_tokens=config.max_tokens("onboard_research"),
+                                   effort=config.effort("onboard_research"))
             replies.append(msg)
             stop = (msg.response_metadata or {}).get("stop_reason")
             if stop == "refusal":
@@ -326,10 +320,10 @@ def draft(source: str, answers: dict[str, str] | None = None, note: str | None =
     report = drafts[-1]["report"] if drafts else None
     if previous and report is None:
         _, report = adapters.run(previous[1], files, source, last)
-    model = models()["adapter"]
-    text, _, rep, n = adapter_builder.write(source, files, previous, report, last, context, model)
+    model = config.model("onboard_adapter")
+    text, _, rep, n = adapter_builder.write(source, files, previous, report, last, context, "onboard_adapter")
     questions = ask(st, files, text, rep)
-    drafts.append({"at": adapters.now(), "model": model, "questions_model": models()["questions"], "adapter": text,
+    drafts.append({"at": adapters.now(), "model": model, "questions_model": config.model("onboard_questions"), "adapter": text,
                    "tries": n, "report": rep, "questions": questions, "note": None})
     st["mapping"]["agreed"] = False
     st["test"] = None
@@ -342,10 +336,11 @@ def ask(st: dict, files: dict, adapter: str, report: dict) -> list[dict]:
             .replace("{research}", _research_text(st)).replace("{answers}", _answers_text(st))
             .replace("{shape}", adapters.shape(files)).replace("{adapter}", adapter.strip())
             .replace("{report}", json.dumps(adapter_builder.problems(report), indent=1)))
-    model = models()["questions"]
+    model = config.model("onboard_questions")
     out = gateway.job("onboarding.questions", {"v": 1, "model": model, "task": text},
                       lambda: gateway.json_call("You help a person connect a data source.", text, QUESTIONS_SCHEMA,
-                                                max_tokens=16000, effort="medium", model=model))
+                                                max_tokens=config.max_tokens("onboard_questions"),
+                                                effort=config.effort("onboard_questions"), model=model))
     return [{**q, "answer": None} for q in out.get("questions") or []]
 
 

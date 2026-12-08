@@ -16,7 +16,7 @@ from ..storage import lake
 from . import estate, servicenow, slack
 
 PREFIX = "sources/pagerduty/incidents/"
-FAUX = config.ROOT / "data" / "faux"
+FAUX = config.FAUX_DIR
 PRIORITY = {"1": "P1", "2": "P2", "3": "P3", "4": "P4"}
 # The incidents name the team they asked for in their own words; the archetype's team each means. A label that names a
 # person is a request to that person. Labels not here page no policy (kept, as real records keep such things).

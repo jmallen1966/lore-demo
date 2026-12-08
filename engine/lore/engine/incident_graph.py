@@ -5,29 +5,20 @@ The replay: one call writes what happened, step by step, from the incident's rec
 (matching is by the Signal the alert fired on); `statement` and `statement_text` read an old graph for the merge engine
 until it goes.
 
-Opus by default, the user's choice.
 """
 from __future__ import annotations
 
-from pathlib import Path
 
 from .. import config
 from ..collection import ingest
 from ..storage import lake
 from . import gateway
 
-PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
-REPLAY_PROMPT = PROMPTS / "replay" / "write.md"
+REPLAY_PROMPT = config.PROMPTS_DIR / "replay" / "write.md"
 # Each record: its kind, as the prompts name it, and the file it is kept in.
 RECORDS = (("ticket", "ticket.json"), ("monitoring", "itsi.json"), ("paging", "pagerduty.json"), ("chat", "slack.json"))
 REPLAY = "replay.md"
 RECORDS_MARK = "\n\n=== THE INCIDENT'S RECORDS ===\n\n"
-MAX_TOKENS = 64000
-
-
-def replay_model() -> str:
-    """Opus by default. LORE_REPLAY_MODEL overrides it."""
-    return config.env("LORE_REPLAY_MODEL", "claude-opus-5-5")
 
 
 def records(number: str) -> str:
@@ -46,12 +37,12 @@ def _call(kind: str, model: str, task: str) -> str:
     """One model call: the reply as written."""
     def make() -> dict:
         # the instructions come first and are the same for every incident: cached
-        text, stop = gateway.call(None, gateway.cached(task, RECORDS_MARK), model, MAX_TOKENS, {"effort": "medium"},
+        text, stop = gateway.call(None, gateway.cached(task, RECORDS_MARK), model, config.max_tokens("replay"), {"effort": config.effort("replay")},
                                   stream=True)
         if stop == "refusal":
             raise RuntimeError("model refused the request")
         if stop == "max_tokens":
-            raise RuntimeError(f"reply cut off at max_tokens={MAX_TOKENS}")
+            raise RuntimeError(f"reply cut off at max_tokens={config.max_tokens("replay")}")
         return {"text": text}
     return gateway.job(kind, {"v": 1, "model": model, "task": task}, make)["text"]
 
@@ -59,7 +50,7 @@ def _call(kind: str, model: str, task: str) -> str:
 def write_replay(number: str) -> str:
     """The replay, from the incident's records, kept in the lake."""
     task = REPLAY_PROMPT.read_text() + RECORDS_MARK + records(number)
-    text = _call("incident-replay", replay_model(), task).strip() + "\n"
+    text = _call("incident-replay", config.model("replay"), task).strip() + "\n"
     lake.put(ingest.key(number, REPLAY), text)
     return text
 

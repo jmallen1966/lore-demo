@@ -18,10 +18,11 @@ import json
 import re
 from collections import Counter
 
+from .. import config
 from ..storage import lake
 from . import gateway
 from .learn import (DECISIONS, MARK, PROMPTS, ROW, SPECIAL, _aliases, _dir, _now, _stamp, decisions, estate,
-                    estate_text, label, model, replay_text)
+                    estate_text, label, replay_text)
 
 GROUPS_PROMPT = PROMPTS / "groups.md"
 PLACE_PROMPT = PROMPTS / "things.md"
@@ -201,10 +202,10 @@ def make_groups(number: str) -> dict:
             + ("\n".join(before) or "Nothing yet."))
 
     def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), GROUPS_SCHEMA, max_tokens=16000, effort="medium",
-                                 model=model(), stream=True)
-    got = gateway.job("learn-groups", {"v": 1, "model": model(), "task": task}, make)["groups"]
-    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": model(),
+        return gateway.json_call(None, gateway.cached(task, MARK), GROUPS_SCHEMA, max_tokens=config.max_tokens("things"), effort=config.effort("things"),
+                                 model=config.model("things"), stream=True)
+    got = gateway.job("learn-groups", {"v": 1, "model": config.model("things"), "task": task}, make)["groups"]
+    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": config.model("things"),
          "groups": _repair(got, rs, nodes)}
     lake.put(f"{_dir(number)}groups-{_stamp()}.json", json.dumps(d, indent=1) + "\n")
     return d
@@ -343,12 +344,12 @@ def make_places(number: str) -> dict:
             + ("\n".join(before) or "Nothing yet."))
 
     def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), PLACE_SCHEMA, max_tokens=16000, effort="medium",
-                                 model=model(), stream=True)
-    got = {s["g"]: s for s in gateway.job("learn-place", {"v": 1, "model": model(), "task": task}, make)["things"]} if todo else {}
+        return gateway.json_call(None, gateway.cached(task, MARK), PLACE_SCHEMA, max_tokens=config.max_tokens("things"), effort=config.effort("things"),
+                                 model=config.model("things"), stream=True)
+    got = {s["g"]: s for s in gateway.job("learn-place", {"v": 1, "model": config.model("things"), "task": task}, make)["things"]} if todo else {}
     out = [{"thing": _gid(g), "suggestion": _clean(got.get(i) or {"choices": [], "pick": "", "sure": False, "why": ""}, est)}
            for i, g in todo.items()]
-    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": model(), "things": out}
+    d = {"incident": number, "made_at": _now().isoformat(timespec="seconds"), "model": config.model("things"), "things": out}
     lake.put(f"{_dir(number)}place-{_stamp()}.json", json.dumps(d, indent=1) + "\n")
     return d
 
@@ -451,7 +452,7 @@ def chat(number: str, gkey: str, suggestion: dict | None, messages: list[dict]) 
             + f"\n\n## The conversation about it\n\n{talk}")
 
     def make() -> dict:
-        return gateway.json_call(None, gateway.cached(task, MARK), CHAT_SCHEMA, max_tokens=8000, effort="medium",
-                                 model=model(), stream=True)
-    out = gateway.job("learn-thing-chat", {"v": 2, "model": model(), "task": task}, make)
+        return gateway.json_call(None, gateway.cached(task, MARK), CHAT_SCHEMA, max_tokens=config.max_tokens("things"), effort=config.effort("things"),
+                                 model=config.model("things"), stream=True)
+    out = gateway.job("learn-thing-chat", {"v": 2, "model": config.model("things"), "task": task}, make)
     return {"reply": out["reply"], "suggestion": _clean(out, est) if out["changes"] else None}

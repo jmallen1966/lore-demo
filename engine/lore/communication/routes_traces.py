@@ -24,7 +24,7 @@ SERVICE = telemetry.SERVICE
 
 
 def _base() -> str:
-    return config.env("LORE_TRACES_URL", "http://127.0.0.1:16686").rstrip("/")
+    return config.traces_url()
 
 
 def _fetch(path: str, query: dict | None = None) -> dict:
