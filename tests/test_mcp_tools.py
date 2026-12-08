@@ -41,6 +41,6 @@ def test_loop_drives_a_tool_call_through_mcp(runner):
     reply = Assistant(provider, InMemoryConversationStore(), runner).run("conv", "is lore connected?")
     assert reply.text == "Connected."
     assert reply.trace == [{"tool": "explore_get_status", "ms": reply.trace[0]["ms"], "error": False}]
-    assert [t.name for t in provider.calls[0][1]] == ["explore_get_status"]   # the model saw the tool list
+    assert [t.name for t in provider.calls[0][1]] == ["explore_get_status", "explore_get_schema"]   # the tool list
     assert '"connected"' in provider.calls[1][0][-1].tool_results[0].content   # and got the result back
 

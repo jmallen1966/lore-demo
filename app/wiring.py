@@ -9,6 +9,7 @@ from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
 from app.core.services import onboarding
+from app.core.services.schema import explore_get_schema
 from app.core.services.status import explore_get_status
 from app.shared import config
 
@@ -25,6 +26,7 @@ def build_object_stores() -> tuple[ObjectStore, ObjectStore]:
 def build_registry(sources: ObjectStore, workspace: ObjectStore) -> Registry:
     r = Registry()
     r.register(explore_get_status)
+    r.register(explore_get_schema)
     for op in onboarding.operations(sources, workspace):
         r.register(op)
     return r

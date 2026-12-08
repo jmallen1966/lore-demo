@@ -64,3 +64,19 @@ def test_parse_accepts_a_consistent_schema():
 def test_parse_rejects_a_schema_that_contradicts_itself(bad, message):
     with pytest.raises(SchemaError, match=message):
         parse(bad)
+
+
+def test_explore_get_schema_is_a_read_every_role_may_run_and_names_no_values():
+    from app.adapters.fakes.audit import InMemoryAuditSink
+    from app.adapters.fakes.objectstore import InMemoryObjectStore
+    from app.core.dispatcher import Dispatcher
+    from app.shared.context import RequestContext
+    from app.wiring import build_registry
+
+    d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore()), InMemoryAuditSink())
+    for role in ("viewer", "editor", "reviewer", "administrator"):
+        ctx = RequestContext(user_id=f"dev-{role}", roles=(role,), client_id="c1", channel="test")
+        out = d.run(ctx, "explore_get_schema", {})
+        assert out["version"] == 1 and "Service" in out["entity_types"]
+    assert out["relationship_types"]["OWNED_BY"]["connects"][0] == {
+        "from_type": "Service", "to": "Contact", "from_kind": None, "to_kind": None, "description": "A team or a person."}

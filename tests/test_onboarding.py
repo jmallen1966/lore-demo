@@ -33,9 +33,9 @@ def test_list_sources_mirrors_the_lake_layout():
 
 
 def test_only_administrators_see_the_onboarding_tool(mcp_url):
-    for token, expected in [("dev-admin", ["explore_get_status", "onboarding_list_sources",
-                                           "onboarding_get_source_profile"]),
-                            ("dev-viewer", ["explore_get_status"]), ("dev-editor", ["explore_get_status"])]:
+    explore = ["explore_get_status", "explore_get_schema"]
+    for token, expected in [("dev-admin", explore + ["onboarding_list_sources", "onboarding_get_source_profile"]),
+                            ("dev-viewer", explore), ("dev-editor", explore)]:
         runner = MCPTools(http_connect(mcp_url, token=token))
         try:
             assert [t.name for t in runner.tools()] == expected, token
