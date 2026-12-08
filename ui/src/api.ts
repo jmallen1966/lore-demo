@@ -18,14 +18,36 @@ function headers(token: string) {
   return { "Content-Type": "application/json", "X-Lore-Token": token };
 }
 
-export async function sendMessage(conversationId: string, text: string, token: string): Promise<Reply> {
+export type Step = { tool: string; status: "started" | "done"; ms?: number; error?: boolean };
+
+/** Sends a message and reads the assistant's stream: each tool step as it starts and ends, then the reply. */
+export async function sendMessage(conversationId: string, text: string, token: string,
+                                  onStep: (step: Step) => void): Promise<Reply> {
   const r = await fetch(`${assistant}/conversations/${encodeURIComponent(conversationId)}/messages`, {
     method: "POST",
     headers: headers(token),
     body: JSON.stringify({ text }),
   });
-  if (!r.ok) throw new Error(`assistant: ${r.status} ${r.statusText}`);
-  return r.json();
+  if (!r.ok || !r.body) throw new Error(`assistant: ${r.status} ${r.statusText}`);
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let at;
+    while ((at = buffer.indexOf("\n\n")) >= 0) {
+      const frame = buffer.slice(0, at);
+      buffer = buffer.slice(at + 2);
+      const line = frame.split("\n").find((l) => l.startsWith("data: "));
+      if (!line) continue;
+      const event = JSON.parse(line.slice(6));
+      if (event.event === "step") onStep(event as Step);
+      else if (event.event === "reply") return event as Reply;
+      else if (event.event === "error") throw new Error(event.message);
+    }
+  }
+  throw new Error("assistant: the stream ended without a reply");
 }
 
 /** Runs a registered operation as the signed-in user: how the canvas resolves a view reference. */

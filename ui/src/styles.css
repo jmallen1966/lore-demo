@@ -134,3 +134,7 @@ body { background: var(--navy); }
 .profile details.nested { margin-left: 24px; }
 .mapping .problems { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--error-bg); color: var(--error-text); }
 .mapping .problems ul { margin: 6px 0 0; padding-left: 18px; }
+.steps { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); font-size: 0.86em; color: var(--muted); }
+.steps li { padding: 1px 0; }
+.steps li.started { color: var(--accent); }
+.steps li.error { color: var(--error-text); }

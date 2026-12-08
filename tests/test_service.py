@@ -1,3 +1,5 @@
+import json
+
 from fastapi.testclient import TestClient
 
 from app.assistant.service import app
@@ -5,14 +7,21 @@ from app.assistant.service import app
 client = TestClient(app)
 
 
+def events(r) -> list[dict]:
+    assert r.headers["content-type"].startswith("text/event-stream")
+    return [json.loads(line[len("data: "):]) for line in r.text.splitlines() if line.startswith("data: ")]
+
+
 def test_health_names_the_provider():
     assert client.get("/health").json() == {"ok": True, "provider": "fake"}
 
 
-def test_send_message_returns_a_structured_reply():
+def test_send_message_streams_the_steps_then_a_structured_reply():
     r = client.post("/conversations/c1/messages", json={"text": "who owns billing?"})
     assert r.status_code == 200
-    body = r.json()
+    got = events(r)
+    assert [e["event"] for e in got] == ["reply"]          # the fake model calls no tools
+    body = got[-1]
     assert body["text"] == "Fake model. You said: who owns billing?"
     assert body["views"] == [] and body["actions"] == [] and body["trace"] == []
 

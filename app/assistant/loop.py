@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from typing import Protocol
+from typing import Any, Callable, Protocol
 
 from .conversation import ConversationStore
 from .provider import Message, ModelProvider, ToolCall, ToolDef, ToolResult
@@ -36,7 +36,11 @@ class Assistant:
         self.system = system
         self.max_iterations = max_iterations
 
-    def run(self, conversation_id: str, text: str) -> Reply:
+    def run(self, conversation_id: str, text: str, on_event: Callable[[dict[str, Any]], None] | None = None
+            ) -> Reply:
+        """on_event, when given, hears each step as it happens: {"event": "step", "tool", "status": "started"} and
+        then {"event": "step", "tool", "status": "done", "ms", "error"}. Names and timings only, never arguments."""
+        emit = on_event or (lambda e: None)
         history = self.store.load(conversation_id)
         user = Message(role="user", text=text)
         self.store.append(conversation_id, user)
@@ -57,10 +61,12 @@ class Assistant:
             by_name = {t.name: t for t in tools}
             for call in reply.tool_calls:
                 key = uuid.uuid4().hex   # generated here, never by the model (section 9)
+                emit({"event": "step", "tool": call.name, "status": "started"})
                 t0 = time.perf_counter()
                 result = self.tools.run(call, idempotency_key=key)
-                trace.append({"tool": call.name, "ms": round((time.perf_counter() - t0) * 1000),
-                              "error": result.is_error})
+                step = {"tool": call.name, "ms": round((time.perf_counter() - t0) * 1000), "error": result.is_error}
+                trace.append(step)
+                emit({"event": "step", "status": "done", **step})
                 tool = by_name.get(call.name)
                 if tool and not result.is_error:
                     view = view_for(tool, call.arguments, result.content, by_name)

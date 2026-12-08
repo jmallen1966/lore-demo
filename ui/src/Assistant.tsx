@@ -1,15 +1,43 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { sendMessage, ViewRef } from "./api";
+import { sendMessage, Step, ViewRef } from "./api";
 
-type Turn = { role: "user" | "assistant"; text: string; error?: boolean };
+type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[] };
+
+// "onboarding_get_source_profile" -> "reading the source profile" / "read the source profile"
+const VERBS: Record<string, [string, string]> = {
+  get: ["reading", "read"], list: ["listing", "listed"], search: ["searching", "searched"],
+  find: ["finding", "found"], count: ["counting", "counted"], preview: ["previewing", "previewed"],
+  create: ["creating", "created"], update: ["updating", "updated"], delete: ["deleting", "deleted"],
+  submit: ["submitting", "submitted"], approve: ["approving", "approved"], reject: ["rejecting", "rejected"],
+  propose: ["proposing", "proposed"], run: ["running", "ran"], export: ["exporting", "exported"],
+};
+function describe(step: Step): string {
+  const [, verb, ...thing] = step.tool.split("_");
+  const words = VERBS[verb] ?? [verb + "ing", verb];
+  return `${step.status === "done" ? words[1] : words[0]} the ${thing.join(" ")}`;
+}
+
+function Steps({ steps }: { steps: Step[] }) {
+  return (
+    <ul className="steps">
+      {steps.map((s, i) => (
+        <li key={i} className={s.error ? "error" : s.status}>
+          {s.status === "done" ? (s.error ? "✗" : "✓") : "…"} {describe(s)}
+          {s.status === "done" && s.ms !== undefined && <span className="muted"> · {(s.ms / 1000).toFixed(1)}s</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Assistant({ token, onViews }: { token: string; onViews: (views: ViewRef[]) => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [steps, setSteps] = useState<Step[]>([]);
   const conversationId = useRef(crypto.randomUUID());
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy]);   // keep the newest turn in view
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy, steps]);   // keep the newest turn in view
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -18,14 +46,22 @@ export function Assistant({ token, onViews }: { token: string; onViews: (views: 
     setTurns((t) => [...t, { role: "user", text }]);
     setDraft("");
     setBusy(true);
+    const seen: Step[] = [];
+    const onStep = (s: Step) => {
+      // a "done" replaces the "started" of the same step; the list keeps the order the steps ran in
+      const i = s.status === "done" ? seen.findIndex((x) => x.tool === s.tool && x.status === "started") : -1;
+      if (i >= 0) seen[i] = s; else seen.push(s);
+      setSteps([...seen]);
+    };
     try {
-      const reply = await sendMessage(conversationId.current, text, token);
-      setTurns((t) => [...t, { role: "assistant", text: reply.text }]);
+      const reply = await sendMessage(conversationId.current, text, token, onStep);
+      setTurns((t) => [...t, { role: "assistant", text: reply.text, steps: [...seen] }]);
       onViews(reply.views);
     } catch (err) {
-      setTurns((t) => [...t, { role: "assistant", text: String(err), error: true }]);
+      setTurns((t) => [...t, { role: "assistant", text: String(err), error: true, steps: [...seen] }]);
     } finally {
       setBusy(false);
+      setSteps([]);
     }
   }
 
@@ -35,9 +71,12 @@ export function Assistant({ token, onViews }: { token: string; onViews: (views: 
       <div className="turns">
         {turns.length === 0 && <p className="hint">Ask about the organisation.</p>}
         {turns.map((t, i) => (
-          <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}`}>{t.text}</div>
+          <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}`}>
+            {t.text}
+            {t.steps && t.steps.length > 0 && <Steps steps={t.steps} />}
+          </div>
         ))}
-        {busy && <div className="turn assistant hint">…</div>}
+        {busy && <div className="turn assistant hint">{steps.length > 0 ? <Steps steps={steps} /> : "…"}</div>}
         <div ref={end} />
       </div>
       <form className="composer" onSubmit={send}>

@@ -2,13 +2,19 @@
 
 The caller's token arrives in the X-Lore-Token header (not Authorization, which the front door's own sign-in
 uses) and is forwarded to the MCP server as a bearer token as is; the assistant asserts nothing about who the user
-is. One endpoint for now. Streaming and pending actions come later. No business logic lives here.
+is. Sending a message answers with a stream of server-sent events: one per tool step as it starts and ends, then
+the reply; so the panel can show what is happening while the run goes on. No business logic lives here.
 """
 from __future__ import annotations
 
+import json
+import queue
+import threading
 from pathlib import Path
+from typing import Iterator
 
 from fastapi import FastAPI, Header
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from ..shared import config
@@ -64,6 +70,28 @@ def health() -> dict:
     return {"ok": True, "provider": assistants.provider.model}
 
 
+def _events(assistant: Assistant, conversation_id: str, text: str) -> Iterator[str]:
+    """The run's events as they happen, the reply last. The loop runs in a thread; this generator drains its
+    queue so each event reaches the client at once."""
+    q: queue.Queue = queue.Queue()
+    done = object()
+
+    def work() -> None:
+        try:
+            reply = assistant.run(conversation_id, text, on_event=q.put)
+            q.put({"event": "reply", **reply.to_dict()})
+        except Exception as e:            # the panel shows the failure; the detail stays in the log
+            q.put({"event": "error", "message": f"the assistant failed: {type(e).__name__}"})
+        finally:
+            q.put(done)
+
+    threading.Thread(target=work, daemon=True).start()
+    while (item := q.get()) is not done:
+        yield f"data: {json.dumps(item)}\n\n"
+
+
 @app.post("/conversations/{conversation_id}/messages")
-def send(conversation_id: str, body: SendMessage, x_lore_token: str = Header(default="")) -> dict:
-    return assistants.for_token(x_lore_token.strip()).run(conversation_id, body.text).to_dict()
+def send(conversation_id: str, body: SendMessage, x_lore_token: str = Header(default="")) -> StreamingResponse:
+    assistant = assistants.for_token(x_lore_token.strip())
+    return StreamingResponse(_events(assistant, conversation_id, body.text), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

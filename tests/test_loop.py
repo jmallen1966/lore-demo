@@ -83,3 +83,19 @@ def test_a_write_shows_through_the_matching_read_when_its_result_names_the_id():
     provider = FakeProvider([tool_reply("x_create_thing"), tool_reply("x_run_job"), text_reply("done")])
     reply = Assistant(provider, InMemoryConversationStore(), Runner()).run("conv1", "make a thing")
     assert reply.views == [{"kind": "thing", "operation": "x_get_thing", "arguments": {"thing_id": "t1"}}]
+
+
+def test_each_tool_step_is_announced_as_it_starts_and_ends():
+    class Runner:
+        def tools(self):
+            return [ToolDef("x_get_thing", "", {"type": "object"})]
+
+        def run(self, call, *, idempotency_key):
+            return ToolResult(call.id, "{}")
+
+    heard = []
+    provider = FakeProvider([tool_reply("x_get_thing"), text_reply("done")])
+    Assistant(provider, InMemoryConversationStore(), Runner()).run("conv1", "go", on_event=heard.append)
+    assert heard[0] == {"event": "step", "tool": "x_get_thing", "status": "started"}
+    assert heard[1]["status"] == "done" and heard[1]["error"] is False and "ms" in heard[1]
+    assert len(heard) == 2 and all("arguments" not in e for e in heard)
