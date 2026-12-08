@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lore-app"
+version = "0.1.0"
+description = "The assistant-based application (docs/architecture.md). Separate from engine/; nothing here imports it."
+requires-python = ">=3.10"
+dependencies = [
+  "anthropic>=1.0",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.17,<1", "httpx"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+include = ["app/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["F", "E4", "E7", "E9"]
+ignore = ["E731", "E741"]

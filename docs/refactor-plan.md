@@ -1,0 +1,135 @@
+# Refactor plan
+
+The working checklist for moving the prototype to the design in docs/architecture.md. Keep it current: tick items as they finish, update the inventory table when a function changes status, and put anything unexpected in Notes.
+
+Items marked (owner) need a decision or review from the product owner. Everything else can be done by the developer or the coding agent.
+
+## Targets
+
+Proposed values. The owner sets the final numbers in phase 0.
+
+| Target | Value |
+|---|---|
+| Evaluation pass bar, per group, on the reference model | 90% |
+| Trials per evaluation task | 5 |
+| Adversarial tasks | 100% pass |
+| Sample load size for the ingestion acceptance test | 10,000 records |
+
+## Phase 0: Groundwork
+
+Nothing is moved in this phase. It makes the later phases safe.
+
+- [ ] Fill in the commands in CLAUDE.md and confirm each one runs.
+- [ ] Inventory the prototype. For every tab, list what a user looks at and what they do there. Enter each as a function in the inventory table, with the file where its queries live.
+- [ ] Record how data gets into the prototype today, and whether any ingestion code exists.
+- [ ] Compare section 2 of the architecture doc with the actual code. List the differences in Notes and propose updates to the doc.
+- [ ] Write the standard schema file in app/core/schema/ from the existing FalkorDB schema: a description for every type and property, match identifiers, required fields, allowed values, relationship rules.
+- [ ] (owner) Review the schema descriptions. The assistant's behavior depends on them.
+- [ ] Create a synthetic seed dataset and a fixture graph for tests and evaluation.
+- [ ] Set up CI: test runner, typecheck, and the import-boundary lint from the import rules in CLAUDE.md.
+- [ ] Add the query-language lint: Cypher and SQL allowed only under app/adapters/, with a legacy allowlist for existing locations that may only shrink.
+- [ ] Add a Stop hook so a coding session cannot end with failing tests or typecheck.
+- [ ] Create .env.example listing every required variable, with no real values.
+- [ ] (owner) Decide how existing prototype data gains core IDs, client ID, domain, and status: re-ingest from sources, or migrate in place.
+- [ ] (owner) Get the FalkorDB licence reviewed. If it fails, a second graph adapter moves to phase 1.
+- [ ] (owner) Confirm or replace the first version in section 20 of the architecture doc.
+- [ ] (owner) Set the targets above.
+
+## Phase 1: Skeleton and first slice
+
+One read-only function working end to end. This phase builds most of the spine, so expect it to take longer than any later slice.
+
+- [ ] app/shared: request context, configuration, error types, telemetry helper.
+- [ ] IdentityProvider port, the development stub adapter (refuses to load outside development mode), and a fake.
+- [ ] AuditSink port with a fake and a minimal append-only adapter. The hash chain comes in phase 3.
+- [ ] Registry format, and the dispatcher: verify context, authorize (deny by default), validate, enforce tier, execute, audit.
+- [ ] A role-matrix test: every role against every registered operation, proving nothing runs without a grant.
+- [ ] GraphStore port (read operations), the FalkorDB adapter, the in-memory fake, and the conformance suite including scope isolation.
+- [ ] One API route generated from the registry.
+- [ ] MCP server: one endpoint, token verification, a static tool list filtered by role.
+- [ ] ModelProvider port, the Claude adapter, and a scripted fake model for tests.
+- [ ] Assistant: a minimal loop with an iteration cap, forwarding the user's token to the MCP server.
+- [ ] Evaluation harness in evals/: seeded dataset loader, task format, graders written as code, repeated trials, pass-rate report.
+- [ ] First function end to end (proposed: explore_get_entity), following "Moving one function" in the architecture doc.
+- [ ] The web panel renders the structured reply using an existing tab component.
+
+### Acceptance for phase 1
+
+- [ ] A signed-in test user asks for an entity in the web panel and sees it rendered.
+- [ ] The same request with no token, or with a role lacking Explore, is refused and audited.
+- [ ] The function's characterization tests pass against both the FalkorDB adapter and the fake.
+- [ ] Its evaluation tasks meet the pass bar.
+- [ ] No query language exists outside app/adapters/, apart from the allowlist.
+
+## Phase 2: Explore
+
+- [ ] explore_search (vector search returning entity IDs, expanded through the graph).
+- [ ] explore_get_neighbors
+- [ ] explore_find_path
+- [ ] explore_list_entities and explore_count, with the typed filter.
+- [ ] explore_get_schema
+- [ ] VectorStore and Embedder ports, FalkorDB vector adapter, fakes, conformance suites.
+- [ ] Multi-step evaluation tasks across Explore tools.
+- [ ] Adversarial evaluation tasks using planted instructions in fixture text.
+
+explore_get_history waits for phase 3, since it reads assertions.
+
+## Phase 3: Staging and review
+
+- [ ] OperationalStore port and the SQL adapter, tested on two engines.
+- [ ] Assertions, cross-references, and survivorship rules.
+- [ ] Identity resolution with match rules and merge proposals.
+- [ ] ObjectStore port, S3-compatible adapter, two configured instances (read-only source, read-write workspace).
+- [ ] SourceConnector port and a file-based connector.
+- [ ] Ingestion engine driven by a hand-written ServiceNow mapping file: two entity tables plus the relationship table.
+- [ ] Proposals, auto-apply rules, review by exception.
+- [ ] Pending actions and the confirmation card in the web panel.
+- [ ] Journaled batch apply to the graph, and the change sequence feeding the vector index.
+- [ ] Retirement proposals and the circuit breaker.
+- [ ] Reversing a sync run.
+- [ ] Hash-chained audit sink.
+- [ ] Review group tools and explore_get_history.
+- [ ] Fixture source files per the test-data list in section 13 of the architecture doc.
+
+## Phase 4: Maintain
+
+- [ ] Create, update, and delete for entities and relationships, through the confirm and review tiers.
+- [ ] Human edits recorded as assertions.
+- [ ] Data quality group tools.
+
+## Phase 5: Assistant-driven onboarding
+
+- [ ] Source profiler and field classification.
+- [ ] Mapping drafts and the Data onboarding tools.
+- [ ] Mapping editor, test report, and version comparison views in the web panel.
+- [ ] ServiceNow source template.
+- [ ] Secure connection settings form backed by the SecretStore port.
+
+## Later
+
+- Slack plug-in (direct messages only, with account linking).
+- A second real graph and vector adapter.
+- Kubernetes packaging.
+- MCP-only and no-AI deployment profiles.
+- Drift detection for mappings.
+- One simulated source API.
+
+## Function inventory
+
+Filled in during phase 0. Status moves left to right: not started, captured, quarantined, ported, registered, exposed, done.
+
+| Function | Prototype location | Group | Read or write | Tool name | Status |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Legacy allowlist
+
+Every file outside app/adapters/ that still contains query language. Entries are only ever removed.
+
+| File | Functions depending on it | Removed on |
+|---|---|---|
+| | | |
+
+## Notes
+
+Bugs found during moves, differences between the architecture doc and the code, and anything out of scope for the current slice.

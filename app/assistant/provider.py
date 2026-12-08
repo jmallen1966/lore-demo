@@ -1,0 +1,78 @@
+"""The ModelProvider port (docs/architecture.md, section 7, "assistant side"): messages and tool definitions in;
+text and tool calls out, with a stop reason.
+
+The assistant owns this port because app.assistant may not import app.core. Every adapter and the fake pass the
+same conformance suite. Provider-specific content (for example reasoning state a provider requires back with its
+tool calls) travels in `blocks`, opaque to the loop and handed back exactly as received.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable, Literal, Protocol
+
+Role = Literal["user", "assistant"]
+StopReason = Literal["end_turn", "tool_use", "max_tokens"]
+
+
+@dataclass(frozen=True)
+class ToolDef:
+    """One tool as the model sees it. `input_schema` is a flat JSON schema (tool contract, section 11)."""
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    """The model asking for one tool to run. `id` is the provider's; the loop quotes it in the result."""
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    """What a tool returned, going back to the model. `content` is untrusted text (section 14)."""
+    call_id: str
+    content: str
+    is_error: bool = False
+
+
+@dataclass(frozen=True)
+class Message:
+    """One turn of the conversation, provider-neutral.
+
+    A user message carries `text`, or `tool_results` after tool calls. An assistant message carries the model's
+    `blocks` as the provider returned them, plus `text` for display; adapters send `blocks` back unchanged.
+    """
+    role: Role
+    text: str | None = None
+    blocks: list[dict[str, Any]] | None = None
+    tool_results: list[ToolResult] | None = None
+
+
+@dataclass(frozen=True)
+class ModelReply:
+    """One model response. `usage` holds token counts only; never content (telemetry rule, section 6)."""
+    text: str
+    tool_calls: list[ToolCall]
+    stop_reason: StopReason
+    blocks: list[dict[str, Any]]
+    usage: dict[str, int] = field(default_factory=dict)
+
+    def as_message(self) -> Message:
+        """The reply as the assistant turn to append to the conversation."""
+        return Message(role="assistant", text=self.text, blocks=self.blocks)
+
+
+OnText = Callable[[str], None]
+"""Called with each piece of text as it streams; the pieces concatenate to `ModelReply.text`."""
+
+
+class ModelProvider(Protocol):
+    """One call to the model. `model` names what was called, for traces; it is a setting, never code."""
+
+    model: str
+
+    def complete(self, messages: list[Message], tools: list[ToolDef], *, system: str | None = None,
+                 on_text: OnText | None = None) -> ModelReply: ...

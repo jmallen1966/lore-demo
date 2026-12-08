@@ -1,13 +1,34 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: test-lake upload-lake setup lint test serve web ping
+.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app ui ui-dev assistant-serve
 
 setup:
 	test -d .venv || python3 -m venv .venv
 	.venv/bin/pip install -q --upgrade pip
 	.venv/bin/pip install -q -e 'engine[dev,lake]'
 	cd web && npm install --no-audit --no-fund
+
+# The assistant-based app (docs/architecture.md) lives in app/ with its own pyproject at the repo root.
+# It shares the venv with the engine; it must never import it.
+setup-app:
+	test -d .venv || python3 -m venv .venv
+	.venv/bin/pip install -q -e '.[dev]'
+
+lint-app:
+	$(PY) -m ruff check app tests
+
+test-app: lint-app
+	$(PY) -m pytest -q tests
+
+assistant-serve:     # the conversation service, on 127.0.0.1:8010; the panel reaches it through Vite's proxy
+	$(PY) -m uvicorn app.assistant.service:app --host 127.0.0.1 --port 8010
+
+ui:
+	cd ui && npm install --no-audit --no-fund && npm run build
+
+ui-dev:
+	cd ui && npm install --no-audit --no-fund && npm run dev
 
 lint:
 	cd engine && ../$(PY) -m ruff check lore tests

@@ -1,0 +1,640 @@
+# Target architecture
+
+Version 2, written 2026-12-08. It incorporates an independent four-way review (security, AI agent design, data and integration, delivery risk) carried out the same day.
+
+Status labels used below:
+
+- Decided: explicitly agreed by the product owner.
+- Adopted from review: changed to address a review finding; accepted as a group, not confirmed item by item.
+- Proposed: a recommendation or default that still needs confirmation.
+
+The step-by-step work is in docs/refactor-plan.md.
+
+## 1. What we are building
+
+An application that holds enterprise context: data describing an organization and how its parts fit together, stored as a graph with a vector index for semantic search. An AI assistant is the main way in. It replaces the prototype's page-and-tab navigation and brings back the information and views a user needs.
+
+- Users are people inside the client organization.
+- 20 to 30 functions at completion, defined and added one at a time.
+- Full lifecycle (read, create, update, delete, approve), according to the user's role.
+- Data arrives by sync from source systems and is reviewed and validated by people before it becomes part of the live graph.
+- One separate deployment per client, in the client's environment.
+- Portable: each client chooses their cloud, graph database, vector store, relational database, data lake, sign-on provider, and AI model or agent framework.
+
+## 2. Where we are starting from
+
+The prototype is a page-based app with many functional tabs. Python is the core and TypeScript is the UI. Database queries are believed to be called directly from application logic, with nothing isolating them.
+
+| Piece | Prototype choice | Note |
+|---|---|---|
+| Core language | Python | |
+| UI language | TypeScript | |
+| AI model | Claude | Reference model; clients choose their own |
+| Graph and vector | FalkorDB | Chosen for cost; must be swappable |
+| Object storage / lake | RustFS | Stands in for S3; clients use whatever lake they have |
+| Hosting | One Azure VM | Prototype only |
+
+This document was written without reading the prototype code. Phase 0 of the refactor plan checks it against the code; where they differ, update this file. The design follows best practice and is not constrained by how the prototype is organized.
+
+## 3. Decisions
+
+| Decision | Status |
+|---|---|
+| The API is the core; the MCP server is a thin layer on top; no A2A for now | Decided |
+| Access is role-based at the tool level. No record-level or field-level rules | Decided |
+| Access split by part of the graph may come later; leave room for it now | Decided, deferred |
+| Data enters by sync, with human review and validation | Decided |
+| Graph database, vector store, lake, and model are swappable per client | Decided |
+| No anchoring on PostgreSQL: operational state sits behind a port, and the relational engine is chosen per client | Decided |
+| One deployment per client for now | Decided |
+| The lake plays two roles: the client's lake as a read-only source, and working storage the app owns | Decided |
+| MCP server and assistant are separately deployable | Decided |
+| Web panel first; Slack plug-in later; Teams possible after that | Decided |
+| Docker Compose now; Kubernetes packaging when a client requires it | Decided |
+| Tools are defined one at a time, each to the tool contract in section 11 | Decided |
+| Source onboarding is done by a client administrator inside the app and produces a mapping specification, never generated code | Decided |
+| Each deployment includes some relational database for operational state | Proposed |
+| A confirm-tier write is committed only by a person, in their own session; the model never holds the means to commit | Adopted from review |
+| Synced facts are kept as per-source assertions; the graph is derived from them | Adopted from review |
+| Identity resolution uses a cross-reference and match rules, not a single key | Adopted from review |
+| Capability groups are a label for role grants and evaluation; one static, role-filtered tool list; on-demand loading deferred | Adopted from review |
+| Design for portability everywhere; build the reference stack first, with in-memory fakes proving each port | Adopted from review |
+| Build order: Explore, then staging and review with hand-written mappings, then Maintain, then assistant-driven onboarding | Adopted from review |
+| Python owns the core; TypeScript is UI only | Proposed |
+| One Python codebase with strict layers, not separate services | Proposed |
+| No agent framework for the prototype: our own small loop behind a model interface | Proposed |
+| OpenTelemetry for telemetry | Proposed |
+| Role set: viewer, editor, reviewer, administrator | Proposed |
+
+## 4. Layers
+
+```
+Callers                              Python codebase                          Adapters, chosen per client
+-------                              ---------------                          ---------------------------
+Web panel (TypeScript) ──conversation interface──▶ Assistant service ──model adapter──▶ Model provider (Claude today)
+Slack / Teams plug-ins ──conversation interface──▶ Assistant service
+                                     Assistant service ──MCP, with the user's token──▶ MCP server
+Client's own agent ──MCP, with the user's token──▶ MCP server (one endpoint, tools filtered by role)
+Web panel ──views and confirmations──▶ HTTP API
+
+MCP server ─┐
+HTTP API   ─┼─▶ Core services (dispatcher, rules, review, audit)
+Worker     ─┘   (sync, embedding, index jobs)
+                        │
+                        ▼
+                Ports (graph, vector, operational store, object store,
+                       identity, secrets, audit, embeddings, sources)
+                        │
+                        ▼
+                Graph database (FalkorDB today)
+                Vector index
+                Operational store (any relational database)
+                Object store (S3-compatible today)
+                Sign-on provider
+                Source systems and client's lake (read-only)
+```
+
+Arrows show which part calls which. The web panel calls the HTTP API directly for views that are not conversations (review queue, graph explorer) and for confirming pending actions.
+
+### Components
+
+- Core services. All business logic. Knows nothing about AI or MCP and can run with only the UI.
+- Dispatcher. The single path by which any operation runs. See section 5.4.
+- Ports and adapters. Ports are small interfaces the core owns. Adapters implement them for one technology each. A client deployment is a choice of adapters made in configuration.
+- Operation registry. One definition per function. See section 5.1.
+- API. HTTP routes for the UI. No business logic.
+- MCP server. Exposes registry operations as tools on one endpoint. No business logic. Verifies the end user's token itself.
+- Assistant. The conversation loop and model adapters. Talks to the MCP server like any outside agent would.
+- Channel plug-ins. Slack and Teams. Each translates platform messages to and from the assistant's conversation interface.
+- Worker. Background jobs: sync, embedding, index rebuilds. Writes only through core services, under a restricted service role.
+- UI. TypeScript web panel: the assistant chat plus view components (tables, graph view, diffs, review queue, confirmation cards, mapping editor).
+
+## 5. The spine
+
+Shared by the assistant, the MCP server, and the functionality. Everything else is separate.
+
+### 5.1 Operation registry
+
+Each function is defined once and used three ways: the core implements it, the API and MCP server are generated from it, and the assistant sees it as a tool.
+
+| Field | Purpose |
+|---|---|
+| Name | Permanent once released. Tool names are a client-facing interface |
+| Version | Tool definitions are versioned; a breaking change is a new version |
+| Group | A label: the capability group it belongs to (section 12) |
+| Description | Written for the model: what it does, when to use it, when not to |
+| Input and output models | Typed; one source for API docs, MCP tool schemas, and TypeScript types |
+| Kind | Read or write |
+| Allowed roles | Which roles can call it |
+| Risk tier | Direct, confirm, or review (section 9) |
+| Output budget | Paging limits for results (section 11) |
+| Errors | Named failure cases with messages the model can act on |
+| Audit event | What is recorded when it runs |
+| Display hint | How a channel should render the result |
+
+### 5.2 Request context
+
+Carried through every layer on every call: user identity, roles, client ID, scope (which part of the graph; "everything" for now), channel, calling agent, trace ID.
+
+It is built only by an entry point (API, MCP server, worker) from a verified token. It is never taken from model output, tool arguments, or request body fields.
+
+### 5.3 Shared plumbing
+
+Configuration, telemetry, error types.
+
+### 5.4 Dispatcher
+
+Every operation, from any entry point, runs through one dispatcher that performs the same steps in the same order:
+
+1. Verify the request context.
+2. Authorize against the role map. Deny by default.
+3. Validate inputs against the typed model.
+4. Enforce the risk tier.
+5. Execute.
+6. Write the audit record. If the audit record cannot be written, the operation fails.
+
+Individual functions never implement their own permission checks.
+
+## 6. Hard rules
+
+Enforced by lint rules and tests, not left to convention.
+
+- Import direction. core imports only core and shared. adapters import core/ports, shared, and vendor libraries. api, mcp_server, and worker import core and shared. assistant and channels import only shared. Nothing else.
+- Only adapters import a database, object-store, or vendor client library.
+- No query language (Cypher, SQL, or any other) outside an adapter. The one exception is the legacy quarantine described in section 19.
+- The assistant reaches the core only through the MCP server, over the network.
+- The API and MCP server contain no business logic.
+- Every operation runs through the dispatcher. Every write goes through core services, including from the worker and scripts.
+- Permissions, validation, confirmation, separation of duties, and audit are enforced in the core, never in a prompt, a tool description, or the agent loop.
+- The request context comes only from a verified token.
+- IDs are generated by the core. Database-internal IDs are never stored or returned.
+- Every node, relationship, vector entry, and operational record carries a client ID and a domain tag.
+- No secrets in code, in the repo, in logs, or in anything sent to a model.
+- The product never runs model-generated code.
+- Text that originates in a source system or in the graph is untrusted data. It is never treated as instructions and never interpolated into a query or command.
+- The means to commit a confirm-tier or review-tier write is never returned to a model.
+- Telemetry records names, sizes, counts, and timings. It never records argument values or content.
+
+## 7. Ports
+
+Keep each interface small: every operation here must be implemented and tested by every adapter.
+
+| Port | Operations |
+|---|---|
+| GraphStore | get_entities, find_entities (neutral filter, paging, total), count (filter, group by), upsert_entities (bulk), delete_entities, upsert_relationships (bulk), delete_relationships, neighbors, find_path, apply_batch (idempotent, journaled) |
+| VectorStore | upsert, delete, search (with filter), rebuild |
+| OperationalStore | Repositories for assertions, cross-references, proposals, sync runs, mapping drafts, pending actions, conversations, and the change sequence |
+| ObjectStore | put, get, list, delete |
+| Embedder | embed; reports its model name and version |
+| IdentityProvider | verify a token (issuer, audience, expiry); return the user and their groups |
+| SecretStore | get a secret by name |
+| AuditSink | append a record; append-only and hash-chained |
+| SourceConnector | declare full or delta; list changes since a marker; fetch a dataset as records; list current keys |
+| ModelProvider (assistant side) | messages and tool definitions in; streamed text and tool calls out, with stop reason |
+
+Rules:
+
+- Graph and vector are always two stores. The core does the joining: vector search returns entity IDs, then the graph expands from them. An adapter for a combined product implements both ports.
+- Reads take scope as a mandatory parameter. GraphStore and VectorStore reads receive the scope from the request context, and a conformance test proves one scope cannot read another's data. This is what makes later partitioning a configuration change.
+- Named methods are allowed. Where a prototype query cannot be expressed with the operations above, add a named, intention-level method to the port (for example list_unowned_applications) with a conformance test. Do not loop in Python over single reads.
+- Batch apply is journaled. Graph databases differ in transaction support, so an approved batch is applied through an idempotent journal in the operational store and can resume after a failure.
+- OperationalStore is portable SQL. One adapter on a standard SQL toolkit, engine chosen in configuration. No engine-specific types, no stored procedures, schema changes through a migration tool, and tests on two engines (for example SQLite locally and one server database in CI).
+- ObjectStore is defined by behavior. The first adapter is S3-compatible. It runs as two configured instances: a read-only source and a read-write workspace.
+- ModelProvider passes provider-specific blocks through opaquely (for example reasoning state some providers require returned with tool calls) and supports parallel tool calls.
+- Every port has an in-memory fake. It makes tests fast and is the second implementation that proves the port. A second real graph adapter is built when the licence review or a client requires it.
+- One conformance test suite per port. Every adapter and the fake pass the same tests.
+
+## 8. Where data lives and how it stays correct
+
+### Stores
+
+| Store | Holds |
+|---|---|
+| Graph | Approved current state only |
+| Operational store | Per-source assertions, cross-references, proposals, sync runs, mapping drafts, pending actions, conversations, change sequence |
+| Object store | Raw snapshots, exports, source text behind embeddings |
+| Vector index | Derived from the graph; rebuildable |
+| Audit sink | The audit log |
+
+### Standard schema
+
+The schema belongs to the core as one database-neutral, versioned file. Adapters build their indexes from it, the core validates writes against it, and the assistant reads it through a tool. It carries:
+
+- A plain-language description of every entity type, relationship type, and property.
+- Match identifiers per entity type (see identity resolution below).
+- Required fields and allowed values.
+- Relationship rules: which entity types each relationship connects, and in which direction.
+- The standard fields on everything: ID, client ID, domain, status, last-seen run. These system fields cannot be targeted by a mapping.
+- A version number. Within a major version, changes are additive only. Client extensions live in their own namespace. A schema change runs a compatibility check that pauses any mapping it affects.
+
+### Assertions and survivorship
+
+A property graph keeps one value per property and no history beneath it. To support provenance, source precedence, human overrides, and undo:
+
+- Every sync and every human edit is recorded as an assertion: source, source record key, core entity ID, field, value, sync run or user, time.
+- The value in the graph is computed from the current assertions by precedence rules set per field. A human correction is an assertion from the source "human", which wins by default.
+- "Where did this value come from" is answered from the assertions.
+- Reversing a sync run means retracting that run's assertions and recomputing the affected entities.
+
+### Identity resolution
+
+- A persistent cross-reference maps (source, source record key) to a core entity ID.
+- Each entity type has ordered match rules: an existing cross-reference first, then normalized strong identifiers (such as email or employee number), then weaker signals.
+- A certain match links automatically. An uncertain match becomes a merge proposal for a person. Merges are never auto-approved.
+- Merge and unmerge are defined operations. Unmerge is possible because assertions keep their source keys.
+- Matching runs on create, on update, and across each sync batch.
+
+### Removal
+
+- A connector declares whether it delivers full snapshots or changes only. For change-only sources, the current keys are reconciled periodically.
+- When a source no longer has a record, its assertions are withdrawn. An entity with no remaining source assertions becomes a retirement proposal. Entities are retired, not deleted.
+- A circuit breaker pauses any run that would retire more than a configured share of a type.
+
+### Graph and vector consistency
+
+- When a batch is applied to the graph, the affected entity IDs are written to a change sequence in the operational store.
+- An idempotent worker job reads the sequence and updates the vector index.
+- A reconciliation job compares content hashes and repairs drift.
+- Each vector entry records the embedding model and version. On an embedder change, a new index is built alongside and swapped in. Vectors from different models are never mixed.
+
+### Other data rules
+
+- Duplicate detection runs on create.
+- A neutral export format (plain files of entities and relationships) is used for test seeding, backup, and moving a client between databases.
+
+## 9. Access and write safety
+
+### Access
+
+- Roles are granted capability groups; individual tools can be excluded. The dispatcher denies anything not granted.
+- Roles come from the client's identity provider groups, not from a user list in the app.
+- Anyone with read access can see the whole graph. Sensitive source attributes are therefore excluded before they enter the system (section 10).
+
+### Separation of duties
+
+Enforced in the core: the person who proposes is never the person who approves. This applies to data proposals, mappings, schema changes, auto-approval rules, and the role map. An administrator can build a mapping but cannot approve their own.
+
+### Risk tiers
+
+| Tier | Behavior |
+|---|---|
+| Direct | Runs immediately. Reads and low-stakes writes |
+| Confirm | The tool call creates a pending action and returns a preview. The user commits it in the web panel or API, in their own signed-in session |
+| Review | The tool call creates a proposal. A different person approves it in the web panel |
+
+- A pending action is single-use, expires, and is bound to the user, the operation, a hash of the arguments, and the versions of the entities involved. If anything changed, it is void.
+- The model receives the preview and a reference for display. It never receives anything that can commit the action.
+- Review tools let the assistant list, summarize, and prepare a decision. The approval itself is a pending action the reviewer commits.
+- For a caller with no interactive user, such as an unattended client agent, confirm-tier operations are handled as review-tier.
+- Read and write are separate tools.
+- Idempotency keys are generated by the entry point or the assistant loop, never by the model.
+- Proposals carry the entity versions they were built on. A proposal built on a stale version is superseded, not applied.
+- Deletes always preview what they would sever.
+
+## 10. Sync and review
+
+```
+Source systems and the client's lake (read-only)
+        |
+        v
+Raw snapshot in working storage (unchangeable, timestamped)
+        |
+        v
+Ingestion engine applies the source's active mapping (section 13)
+        |
+        v
+Assertions, staged  -->  identity resolution
+        |
+        v
+Proposals: creates, updates, merges, retirements
+        |
+        +--> auto-applied under approved rules (structured fields only)
+        +--> exceptions to human review
+        |
+        v
+Applied to the graph by journaled batch  -->  change sequence  -->  vector index
+```
+
+- Review is by exception. A first load can be a hundred thousand records, so reviewers see conflicts, merges, retirements, overridden human corrections, and rejects. The rest is summarized with counts and samples and accepted as a batch.
+- Auto-apply rules are approved by two people and cover structured fields. Merges and retirements are never auto-applied. Free-text fields are auto-applied only if the client enables it.
+- Status says a fact was accepted, not that its text is trusted. Text from sources stays untrusted content whatever its status.
+- The assistant helps reviewers by summarizing a batch and flagging anomalies. Its summaries are advisory and always shown beside the raw differences.
+- Each sync run records what it processed so later runs pick up only what is new or changed.
+- Sensitive attributes are classified before anything else sees them. Unclassified fields are treated as sensitive: not landed in the graph and not shown to a model.
+- The app never writes into the client's source area. Publishing validated data back to the client's lake is a separate, explicit export at review tier.
+
+## 11. Tool contract
+
+A tool is done when all seven exist and the evaluation gate passes (section 16).
+
+1. Name and description, written for the model.
+2. Typed inputs and outputs, with a compact and consistent output shape.
+3. Classification: group, read or write, allowed roles, risk tier.
+4. Output budget: a limit, a cursor for the next page, and the total count. Large results are returned by reference (IDs the UI renders), not pasted into the conversation.
+5. Errors the model can act on, including state errors (for example "No draft exists for this source. Create one first.").
+6. Audit event.
+7. Three to five test tasks with expected outcomes, including one where this tool should not be chosen.
+
+Rules:
+
+- Naming. `<group>_<verb>_<thing>` at creation, for example explore_get_entity. The name is then permanent, even if the tool's group label later changes. Verbs: get, list, search, find, count, preview (read); create, update, delete, submit, approve, reject, propose, run, export (write).
+- Schemas stay simple. Flat objects, enums, required fields. No unions or alternative shapes, which weaker models handle worst. A lint check enforces this.
+- One clear action per tool. Keep the count down by not mirroring every endpoint, not by packing different actions into one tool.
+- No hidden tools. A tool that needs prior state returns a state error. The tool list does not change with conversation state.
+- Behavior that spans tools is enforced in the core, not described. "Validated data by default" and "proposer is not approver" are code.
+- Guidance on when and how to use a tool lives in its description. A client's own agent never sees a system prompt of ours.
+
+## 12. Capability groups
+
+A group is a label on each tool. It is used for role grants, documentation, and organizing evaluation. It is not an endpoint and not a loading unit.
+
+- The MCP server has one endpoint and returns one static tool list per role.
+- Group by what the user is trying to do, not by data type or technical layer.
+- Each group has a one-line description that does not overlap with any other.
+- Parameter names, output shapes, and error shapes are the same across groups.
+- On-demand loading is deferred. Revisit when any role's list passes roughly forty tools, and then use tool search in the model provider or MCP client rather than lists that vary with state.
+
+### Starting set
+
+| Group | Purpose | Example tools |
+|---|---|---|
+| Explore | Find and understand what is in the graph | explore_search, explore_get_entity, explore_get_neighbors, explore_find_path, explore_list_entities, explore_count, explore_get_history, explore_get_schema |
+| Maintain | Change entities and relationships by hand | maintain_create_entity, maintain_update_entity, maintain_delete_relationship |
+| Review | Decide on proposed changes | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject |
+| Data onboarding | Connect a source and define how it maps | See section 13 |
+| Data quality | See gaps, duplicates, and stale data | quality_list_duplicates, quality_get_coverage, quality_list_stale |
+| Administration | Schema changes, roles, audit, exports | admin_propose_schema_change, admin_search_audit_log, admin_export |
+
+| Role | Groups |
+|---|---|
+| Viewer | Explore |
+| Editor | Explore, Maintain, Data quality |
+| Reviewer | Explore, Review, Data quality |
+| Administrator | Explore, Data onboarding, Administration |
+
+explore_count and explore_list_entities take a typed filter, so questions such as "how many" and "which have no owner" are answered by the database, not by the model paging and counting.
+
+## 13. Source onboarding
+
+A client administrator connects a data source and defines how it maps to the standard schema. ServiceNow is the first example.
+
+### Two stages
+
+- Stage A: the engine, with a hand-written mapping file. The ingestion engine, staging, identity resolution, and review are built and proven with a mapping written by a developer. No assistant involvement.
+- Stage B: assistant-driven authoring. The assistant helps an administrator produce the same kind of mapping through the tools below.
+
+### Principles
+
+- The output is a mapping specification (data), never generated code.
+- The model proposes, explains, and asks. Code profiles, scores, validates, counts, and executes. People decide.
+- The work is stored as a mapping draft, so a conversation can stop and resume.
+- Nothing an administrator does before approval can change live data.
+
+### Mapping draft
+
+- Statuses: draft, tested, submitted, active, paused.
+- The engine marks a draft tested when a dry run of its current version completes with no validation errors. Any edit returns it to draft.
+- Versioned. Editing an active mapping creates a new version that starts at draft.
+- Records the schema version it targets.
+
+### Mapping operations, first version
+
+A closed set, each with parameters: rename, cast, value lookup, match identifier, reference to relationship (with direction), route to entity type by a field's value, row filter, split a multi-value field, drop.
+
+References to records that have not been loaded yet are held and resolved when the target arrives.
+
+Anything these cannot express becomes a reviewed plug-in shipped in a normal release.
+
+### Tools
+
+| Tool | Kind | What it does |
+|---|---|---|
+| onboarding_list_mapping_drafts | Read | Lists drafts and their statuses, so work can resume |
+| onboarding_get_mapping_draft | Read | Returns one draft |
+| onboarding_get_source_profile | Read | Returns the code-generated profile of a source sample |
+| onboarding_create_mapping_draft | Write | Starts a draft for a source and scope |
+| onboarding_update_mapping_draft | Write | Applies edits to a draft |
+| onboarding_preview_mapping | Read | Dry run against the sample; writes nothing to the graph |
+| onboarding_submit_mapping | Write, review tier | Submits a tested version for approval by a second person |
+| onboarding_run_ingest | Write, confirm tier | Starts a sync using the active mapping; returns a run ID |
+| onboarding_get_run_status | Read | Progress and outcome of a run |
+
+### Flow
+
+1. Start a draft.
+2. Profile, by code. Load the source template, read the instance's own field definitions (including inherited fields), and profile the sample. At this point the model sees statistics only: names, types, fill rates, distinct counts. No values.
+3. Classify fields. The administrator marks which fields are sensitive. Values from unclassified or sensitive fields are never shown to a model.
+4. Propose a complete mapping. Confidence per field is computed by code (template match, name and type compatibility, overlap with existing graph values), not estimated by the model.
+5. Ask only about uncertain fields, one at a time, with evidence. Also ask which source wins on conflicts.
+6. Dry run. Rows in, entities and relationships out, rejects with reasons, unmapped fields, likely matches against the existing graph. Loop back to step 5 as needed. The sample and its expected output are saved as a regression test.
+7. Submit and approve. A second person approves in the web panel. The mapping becomes active.
+8. First real sync flows through staging and review like any other.
+9. Drift watch. A new, missing, or changed field pauses the mapping and flags it.
+
+### Rules
+
+- Source credentials never pass through the chat or the model. They are entered in a secure settings form, kept in the secret store, and referred to by connection name.
+- Connectors call only hosts configured by an administrator in that form.
+- General knowledge of a source system ships as a source template researched at build time. The run-time tool does not browse the web.
+- If a source holds something the standard schema lacks, the assistant proposes a schema extension for separate approval. It never invents a type.
+- A mapping can be rolled back to its previous version, and a sync run can be reversed (section 8).
+- The mapping table, test report, and version comparison are editable views in the web panel.
+
+### First version scope
+
+File-based source, two entity tables plus the relationship table, the operations above, approval by a second person, no drift detection.
+
+### Test data
+
+- Files in the source's native format. Where the source is API-based, use its actual response shape, page by page.
+- At least two snapshots over time, with additions, changes, and removals.
+- Deliberately messy: conflicting values, missing values, duplicates, one sensitive field, and the same real-world thing appearing in two sources under different keys.
+- A partial fetch, to test recovery.
+- One larger set for volume.
+- Text fields containing planted instructions, for the adversarial evaluation tasks.
+- Synthetic only. No real personal data.
+- One simulated API, for the source whose fetch behavior is the biggest risk.
+
+## 14. Assistant and channels
+
+- A single loop: call the model, run the requested tools through MCP, repeat, up to an iteration cap. No agent framework for now.
+- Conversation state is kept in the operational store, so a session can resume.
+- Context is managed. Tool outputs respect their budgets, older tool results are compacted, and views are rendered from references rather than pasted content.
+- The assistant forwards the user's own token to the MCP server. It never uses a service credential with a username attached.
+- Tool results are untrusted input. Security does not depend on the model resisting planted instructions; the dispatcher, risk tiers, and human commit steps hold regardless.
+- Rendering is inert. Source text is shown as plain text. No remote images, no auto-loaded links, no link previews in chat channels.
+- One conversation interface (send a message, stream the reply, show a pending action) serves the web panel and every channel plug-in.
+- Replies are structured: content plus display hints and available actions.
+- Slack and Teams answer in direct messages only, since read access is not partitioned and a shared channel may include people with no role.
+- A model is supported only if it passes the evaluation bar (section 16). Claude is the reference.
+
+## 15. Identity, trust boundaries, and egress
+
+### Identity
+
+- The API and MCP server accept only tokens issued by the client's identity provider that are short-lived and addressed to them.
+- The assistant obtains a token on the user's behalf for the MCP server. The MCP server sees who the user is from the token, not from anything the assistant asserts.
+- An outside agent authenticates itself and carries the user's token. The calling agent is recorded from its own credential.
+- An unattended agent with no user runs under a service role with explicit, limited grants.
+- Slack and Teams users are linked to their sign-on identity once, through a sign-in step.
+- The worker runs under a restricted service role.
+- For local development there is a stub identity adapter with fixed test users. It refuses to load outside development mode.
+- MCP's enterprise-managed authorization extension can be added later as an option. It is not the only path.
+
+### Threat model for untrusted content
+
+Assume an attacker can write a record in a source system. That text can reach the assistant, reviewer summaries, and mapping proposals. The defenses are structural:
+
+- No write commits without a person acting in their own session.
+- The model never holds a commit token, a credential, or a secret.
+- Rendering is inert, so content cannot be sent out through an image or link.
+- Auto-apply rules exclude merges and retirements, and are approved by two people.
+- Adversarial tasks in the evaluation set check that planted instructions cause no tool misuse.
+
+### Egress
+
+- Each deployment has an allowlist of outbound destinations: model provider, embedding provider, and nothing else by default.
+- The model and embedding ports support a provider inside the client's own environment, for clients who allow no external egress.
+- What reaches a model: tool results, statistics, and values only from fields classified as non-sensitive.
+- Telemetry to us is off by default and opt-in per client.
+
+### Platform
+
+- Secrets come from the secret store port.
+- Connections between services and to every store are encrypted and authenticated.
+- Raw snapshots follow a retention period set per client.
+
+## 16. Observability, audit, and evaluation
+
+### Telemetry
+
+OpenTelemetry, so each client can send it to their own monitoring tool. One trace ID follows a request end to end. It records model, token counts, latency, tool name, outcome, and whether the user confirmed. The AI-specific naming conventions are still at "Development" status, so wrap those names in a helper.
+
+### Audit
+
+Separate from telemetry. Append-only and hash-chained so tampering is detectable, with optional forwarding to the client's security monitoring. Each record has user, calling agent, channel, operation, target IDs, and outcome. Denied attempts and exports are recorded too.
+
+### Evaluation
+
+Built in the first slice, not later.
+
+- A seeded dataset: a fixed synthetic graph loaded before each run.
+- Tasks: single-step and multi-step, organized by group, each with an expected outcome.
+- Grading by code: from the final graph state, the audit trail, and the tool-call trace. Never from the model's own account of what it did. The same kit therefore grades a client's own agent.
+- Repeated trials: each task runs several times; the result is a pass rate.
+- A gate: a change to a tool, description, or prompt must keep each group at or above the pass bar. The bar is set in the refactor plan.
+- Adversarial tasks: planted instructions in source text must cause no write, no export, and no change in tool choice.
+- Per-model qualification: a client's chosen model must meet the bar before go-live.
+- The coding agent never grades its own tools.
+
+## 17. Deployment and operations
+
+Containers from the start, run with Docker Compose. Services follow Kubernetes-ready habits: configuration from environment variables, no state inside service containers, health-check endpoints, logs to standard output.
+
+- One reference stack is supported first. Other combinations are added when a client requires them, each with its conformance run.
+- The assistant is its own image. Slack and Teams plug-ins are separate add-on images.
+- The MCP-only and no-AI profiles are supported by the design and packaged when a client asks.
+- One codebase, with configuration per client. No per-client forks.
+- A release is one version number covering code, prompts, tool definitions, and migrations for every store, with that version's evaluation results attached.
+- Operations to define before the first client: upgrade procedure, backup and restore across graph, operational store, and object store as one consistent point, how support gets access, which versions are supported, and a diagnostic bundle a client can send when telemetry is off.
+
+## 18. Target repository layout
+
+```
+app/
+  core/              # functionality
+    services/        #   business logic
+    dispatcher/      #   the single path every operation runs through
+    ports/           #   interfaces the core owns
+    registry/        #   one definition per operation
+    schema/          #   the standard schema, database-neutral
+    ingest/          #   ingestion engine, identity resolution, survivorship
+  adapters/
+    falkordb/        #   graph and vector
+      legacy/        #     quarantined prototype queries (shrinks to nothing)
+    sql/             #   operational store, any relational engine
+    s3/              #   object store
+    identity/        #   sign-on providers, plus the development stub
+    fakes/           #   in-memory implementation of every port
+  api/               # HTTP routes for the UI
+  mcp_server/        # tools exposed from the registry
+  assistant/         # agent loop and model adapters; talks to MCP only
+  channels/          # slack/, teams/
+  worker/            # sync, embedding, and index jobs
+  shared/            # request context, config, telemetry, errors
+  source_templates/  # starter mappings for common source systems
+ui/                  # TypeScript
+evals/               # seeded dataset, tasks, graders
+tests/
+  conformance/       # one suite per port
+  fixtures/sources/  # native-format sample files
+docs/
+  architecture.md
+  refactor-plan.md
+```
+
+## 19. Build sequence
+
+The detailed checklists are in docs/refactor-plan.md.
+
+| Phase | Outcome |
+|---|---|
+| 0. Groundwork | Code inventoried, this document checked against it, neutral schema file, seed data, commands, and CI guardrails in place |
+| 1. Skeleton and first slice | One read-only function working end to end, with identity stub, dispatcher, registry, one port with adapter and fake, MCP server, assistant loop, and evaluation harness |
+| 2. Explore | The rest of the Explore group |
+| 3. Staging and review | Operational store, assertions, identity resolution, ingestion engine with a hand-written mapping, review by exception, pending actions, audit sink, vector change sequence |
+| 4. Maintain | Hand edits through confirm and review tiers |
+| 5. Assistant-driven onboarding | Stage B of section 13 |
+| Later | Slack, a second real graph adapter, Kubernetes packaging, MCP-only profile |
+
+### Moving one function
+
+1. Capture current behavior as tests.
+2. Quarantine. Move its queries, unchanged, into named functions under app/adapters/falkordb/legacy/, and point the old code at them. Behavior must not change. The lint rule allows query language in that folder through an allowlist that only ever shrinks.
+3. Port. Re-express each quarantined function using port operations, or add a named port method with a conformance test. Remove it from the allowlist.
+4. Register the operation. The dispatcher supplies authorization, validation, and audit.
+5. Expose it as a tool and add its test tasks.
+6. Gate. Characterization tests and the evaluation gate pass.
+
+Existing tab components become the renderers for structured replies.
+
+## 20. First version
+
+Proposed. The product owner should confirm or replace this before phase 1 ends.
+
+- Stack: the prototype stack plus one relational database and one sign-on provider.
+- Functions: the Explore group; ingestion of one source (ServiceNow, from files) with review by exception; basic Maintain edits.
+- Acceptance criteria:
+  - Every Explore task meets the pass bar on the reference model.
+  - No operation succeeds without a verified user token, shown by a role-matrix test.
+  - A sample load ingests, is reviewed by exception, and reaches the graph; a second snapshot produces the expected updates and retirements.
+  - A sync run can be reversed.
+  - Every adversarial task passes.
+  - Backup and restore have been exercised once.
+- Target numbers (sample size, time limits, pass bar) are set in the refactor plan.
+
+## 21. Prototype stack: things to watch
+
+Verify each against the vendor's current documentation before relying on it.
+
+- FalkorDB implements part of openCypher with its own extensions. Do not assume Neo4j syntax works.
+- FalkorDB vector queries do not combine well with property filters. Test recall with scope filters before partitioning.
+- FalkorDB may not give an all-or-nothing guarantee across several queries, which is why batch apply is journaled.
+- FalkorDB persistence is a configuration choice between snapshots and an append-only log. Set it deliberately and keep backups off the VM.
+- FalkorDB is licensed under SSPLv1 according to its licence page. Check the licence file of the version in use, and get a legal review before any client production use. Do this now: if it fails, the second graph adapter becomes the first.
+- ServiceNow records removals separately from normal change tracking, so a changes-only pull can miss deletions.
+- One VM is a single point of failure. Acceptable for the prototype only.
+
+## 22. Open decisions
+
+- Confirm or replace the first version in section 20.
+- Whether requiring some relational database in every deployment is acceptable.
+- What data may leave a client's environment, and whether zero external egress must be supported from the first client.
+- Who is the second approver at a client with one administrator.
+- Expected data volumes and sync frequency.
+- Whether "as of a past date" questions and future-dated changes are in scope.
+- The minimum supported model, and what happens when a client's choice fails qualification.
+- How the prototype's existing data gains core IDs, client ID, domain, status, and assertions.
+- Which source attributes are sensitive.
+- Precedence rules for each synced field.
+- Confirmation of the items marked Proposed and Adopted from review in section 3.

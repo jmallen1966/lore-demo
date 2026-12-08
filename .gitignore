@@ -9,3 +9,5 @@ web/dist/
 logs/
 *.log
 *.egg-info/
+ui/node_modules/
+ui/dist/

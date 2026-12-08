@@ -1,0 +1,49 @@
+from app.assistant.conversation import InMemoryConversationStore
+from app.assistant.fake import FakeProvider
+from app.assistant.loop import Assistant, NoTools
+from app.assistant.provider import ModelReply, ToolCall
+
+
+def text_reply(text):
+    return ModelReply(text=text, tool_calls=[], stop_reason="end_turn", blocks=[{"type": "text", "text": text}])
+
+
+def tool_reply(name):
+    return ModelReply(text="", tool_calls=[ToolCall("c1", name, {})], stop_reason="tool_use",
+                      blocks=[{"type": "tool_use", "id": "c1", "name": name, "input": {}}])
+
+
+def test_plain_reply_is_stored_and_returned():
+    store = InMemoryConversationStore()
+    a = Assistant(FakeProvider([text_reply("hello")]), store)
+    reply = a.run("conv1", "hi")
+    assert reply.text == "hello" and reply.trace == []
+    assert [m.role for m in store.load("conv1")] == ["user", "assistant"]
+
+
+def test_history_is_sent_back_on_the_next_turn():
+    provider = FakeProvider()
+    a = Assistant(provider, InMemoryConversationStore())
+    a.run("conv1", "first")
+    a.run("conv1", "second")
+    sent = provider.calls[1][0]
+    assert [m.role for m in sent] == ["user", "assistant", "user"]
+    assert sent[0].text == "first" and sent[2].text == "second"
+
+
+def test_unknown_tool_gets_an_error_result_and_the_loop_continues():
+    provider = FakeProvider([tool_reply("explore_get_entity"), text_reply("done")])
+    a = Assistant(provider, InMemoryConversationStore(), NoTools())
+    reply = a.run("conv1", "look up e1")
+    assert reply.text == "done"
+    assert reply.trace[0]["tool"] == "explore_get_entity" and reply.trace[0]["error"] is True
+    follow = provider.calls[1][0][-1]
+    assert follow.tool_results[0].is_error and "explore_get_entity" in follow.tool_results[0].content
+
+
+def test_iteration_cap_stops_a_loop_that_keeps_calling_tools():
+    provider = FakeProvider([tool_reply("x")] * 10)
+    a = Assistant(provider, InMemoryConversationStore(), max_iterations=3)
+    reply = a.run("conv1", "go")
+    assert len(provider.calls) == 3
+    assert reply.trace[-1] == {"event": "iteration_cap", "cap": 3}
