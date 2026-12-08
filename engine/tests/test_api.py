@@ -20,7 +20,7 @@ def test_exposed_host_requires_passcode(tmp_index, monkeypatch):
     monkeypatch.setenv("DEMO_PASSCODE", "s3cret")
     client = TestClient(app)
     for path, body in [("/api/ingest/pull", BAD_PULL), ("/api/ingest/remove", {"numbers": []}),
-                       ("/api/runbook/flow", {"selected": []})]:
+                       ("/api/estate/build", {})]:
         assert client.post(path, json=body).status_code == 401, path
         assert client.post(path, json=body, headers={"X-Demo-Passcode": "wrong"}).status_code == 401, path
     assert client.post("/api/ingest/pull", json=BAD_PULL, headers={"X-Demo-Passcode": "s3cret"}).status_code == 400
@@ -38,6 +38,6 @@ def test_serve_refuses_exposed_host_without_passcode(monkeypatch, capsys):
 def test_cap_reached_is_reported(tmp_index, monkeypatch):
     monkeypatch.setenv("LORE_MAX_MODEL_CALLS", "0")
     monkeypatch.setenv("HOST", "127.0.0.1")
-    r = TestClient(app).post("/api/runbook/flow", json={"selected": ["INC1"], "group": "NOPE"})
+    r = TestClient(app).post("/api/estate/build", json={})
     assert r.status_code == 429 and "cap" in r.json()["detail"].lower()
     assert TestClient(app).get("/api/status").json()["usage"]["reached"] is True

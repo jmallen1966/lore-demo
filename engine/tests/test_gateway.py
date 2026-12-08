@@ -1,4 +1,4 @@
-"""The AI framework, the AI gateway, the model route and the telemetry they record (no model is called)."""
+"""The AI gateway, the model route and the telemetry they record (no model is called)."""
 import pytest
 from langchain_core.messages import AIMessage
 from opentelemetry import trace
@@ -7,7 +7,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from lore import config
-from lore.engine import framework, gateway, model_route
+from lore.engine import gateway, model_route
 
 SPANS = InMemorySpanExporter()
 _tp = TracerProvider()
@@ -75,21 +75,12 @@ def test_every_job_is_a_real_call_and_nothing_is_saved(fake_route, tmp_path):
     assert not (config.STATE_DIR / "cache").exists()
 
 
-def test_a_run_is_its_steps_in_order(fake_route):
-    order = []
-    out = framework.run("demo", [("a", lambda s: order.append("a") or {"x": 1}),
-                                 ("b", lambda s: order.append("b") or {"y": s["x"] + 1}),
-                                 ("c", lambda s: order.append("c"))], {"given": True})
-    assert order == ["a", "b", "c"] and out == {"given": True, "x": 1, "y": 2}
-
-
-def test_one_trace_per_run_and_no_text_in_it(fake_route):
+def test_one_trace_per_job_and_no_text_in_it(fake_route):
     secret = "THE TASK TEXT THAT MUST NOT LEAVE"
-    framework.run("build-runbook", [("gates", lambda s: {"g": gateway.job(
-        "gates", {"v": 1, "model": "m-1", "task": secret}, lambda: gateway.json_call("sys", secret, {}, model="m-1"))})],
-        {})
+    gateway.job("gates", {"v": 1, "model": "m-1", "task": secret},
+                lambda: gateway.json_call("sys", secret, {}, model="m-1"))
     spans = {s.name: s for s in SPANS.get_finished_spans()}
-    assert {"lore.run build-runbook", "lore.step gates", "lore.ai.job gates", "chat m-1"} <= set(spans)
+    assert {"lore.ai.job gates", "chat m-1"} <= set(spans)
     assert len({s.context.trace_id for s in spans.values()}) == 1
     chat = spans["chat m-1"].attributes
     assert chat["gen_ai.operation.name"] == "chat" and chat["gen_ai.provider.name"] == "anthropic"

@@ -5,7 +5,7 @@ import dagre from "@dagrejs/dagre";
 import { get } from "../api";
 import { ErrorNote, useData } from "../components";
 
-// The Ask the experts tab (#/experts): a runbook as FalkorDB holds it, drawn as a graph (React Flow, laid out top to
+// The Runbook graph tab (#/runbook-graph): a runbook as FalkorDB holds it, drawn as a graph (React Flow, laid out top to
 // bottom by dagre). It starts with the Trigger and its Services; clicking a node opens (or closes) the next level and shows
 // its details.
 
@@ -130,7 +130,7 @@ export default function RunbookGraphScreen() {
 
   return (
     <>
-      <h1>Ask the experts</h1>
+      <h1>Runbook graph</h1>
       <ErrorNote error={err || list.error} />
       {list.data && books.length === 0 && <p className="muted">No runbooks yet. Build one on Capture.</p>}
       {books.length > 0 && <div className="controls">

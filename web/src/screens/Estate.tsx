@@ -21,7 +21,7 @@ type Data = { sources: Source[]; needs: Need[]; changes: Change[]; build: BuildS
 
 type Group = { source_file: string; records: string; in: number; mapped: number; skipped: Record<string, number>;
   failed: number; adds_up: boolean };
-type Report = { ok: boolean; why: string[]; records: Group[]; failed: { record: string; reason: string }[];
+export type Report = { ok: boolean; why: string[]; records: Group[]; failed: { record: string; reason: string }[];
   files: { new: string[]; ignored: string[] }; fields: { new: { source_file: string; field: string }[] };
   missing: Record<string, Record<string, { count: number; of: number; records: string[] }>>;
   not_from_this_source: Record<string, string[]>;
@@ -183,7 +183,7 @@ function LoadDetail({ source, stamp }: { source: string; stamp: string }) {
   return <ReportView r={d.data} />;
 }
 
-function ReportView({ r }: { r: Report }) {
+export function ReportView({ r }: { r: Report }) {
   const setAside = r.records.flatMap((g) => Object.entries(g.skipped).map(([why, n]) => ({ why, n, file: g.source_file })));
   const unresolved = Object.entries(r.references.unresolved);
   const gaps = Object.entries(r.missing).flatMap(([t, fs]) => Object.entries(fs).map(([f, v]) => ({ t, f, ...v })));

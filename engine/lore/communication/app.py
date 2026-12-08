@@ -51,14 +51,12 @@ def status() -> dict:
 
 from . import routes_lake  # noqa: E402,F401  (the data lake explorer)
 from . import routes_ingest  # noqa: E402,F401  (the ingest panel)
-from . import routes_catalogue  # noqa: E402,F401  (the incident-type catalogue)
-from . import routes_summarize  # noqa: E402,F401  (summaries and the brief)
-from . import routes_runbook  # noqa: E402,F401  (the virtual runbook, from the group's brief)
+from . import routes_summarize  # noqa: E402,F401  (one incident's replay, as written)
 from . import routes_traces  # noqa: E402,F401  (the Traces tab: Lore's own traces)
-from . import routes_interview  # noqa: E402,F401  (the Ask the experts tab)
 from . import routes_merge  # noqa: E402,F401  (the merge queue: incidents into runbooks)
 from . import routes_estate  # noqa: E402,F401  (the Estate tab: sources, what needs a person, what changed)
 from . import routes_learn  # noqa: E402,F401  (the Learn tab: an incident placed on the estate, with a person)
+from . import routes_onboarding  # noqa: E402,F401  (the Onboarding tab: a person and the agent agree how to read a source)
 
 
 # ------------------------------------------------------------------ the built interface

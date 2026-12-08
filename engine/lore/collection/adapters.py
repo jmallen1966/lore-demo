@@ -41,6 +41,15 @@ SOURCES = {
 }
 FEEDS = {"servicenow_cmdb": "cmdb", "itsi": "itsi", "workday": "workday", "pagerduty": "pagerduty"}   # estate.py's names
 LABELS = {"servicenow_cmdb": "ServiceNow CMDB", "itsi": "Splunk ITSI", "workday": "Workday", "pagerduty": "PagerDuty"}
+ONBOARDED = "sources/onboarded"   # a source added on the Onboarding tab: its pulls are the files a person gave
+
+
+def add_source(source: str, label: str) -> None:
+    """A source added on the Onboarding tab (engine/onboarding.py), its pulls under sources/onboarded/<source>/."""
+    SOURCES.setdefault(source, (f"{ONBOARDED}/{source}", "pull"))
+    LABELS.setdefault(source, label)
+
+
 STAMP = re.compile(r"\d{8}T\d{6}Z")
 MOVED = 0.25        # a count or fill rate that moves by more than this since the last load is reported
 SHOWN = 10          # names listed per finding; the count is always given

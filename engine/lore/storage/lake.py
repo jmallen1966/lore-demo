@@ -85,8 +85,11 @@ def keys(prefix: str) -> list[str]:
                 return sorted(out)
             token = r["NextContinuationToken"]
     root = config.STATE_DIR / "lake"
-    return sorted(str(p.relative_to(root)) for p in root.glob(prefix + "**/*")
-                  if p.is_file() and not p.name.endswith(META)) if root.exists() else []
+    base = root / prefix.rsplit("/", 1)[0] if "/" in prefix else root   # a prefix may end partway into a name
+    if not base.exists():
+        return []
+    return sorted(k for p in base.rglob("*") if p.is_file() and not p.name.endswith(META)
+                  and (k := str(p.relative_to(root))).startswith(prefix))
 
 
 def where() -> str:

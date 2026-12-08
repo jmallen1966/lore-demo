@@ -1,39 +1,28 @@
 """Per incident, the last thing a pull does: its replay (data/graph/.../process.md, "Runbooks built on the estate").
 
 The replay: one call writes what happened, step by step, from the incident's records exactly as pulled
-(prompts/replay/write.md). Kept as `incidents/<number>/replay/replay.md`. The incident graph and the statement and
-vector are no longer made (matching is by the Signal the alert fired on); their functions stay for the merge engine
+(prompts/replay/write.md). Kept as `incidents/<number>/replay/replay.md`. The incident graph is no longer made
+(matching is by the Signal the alert fired on); `statement` and `statement_text` read an old graph for the merge engine
 until it goes.
 
 Opus by default, the user's choice.
 """
 from __future__ import annotations
 
-import hashlib
-import json
-from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import config
 from ..collection import ingest
-from ..storage import embed, lake
+from ..storage import lake
 from . import gateway
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
-GRAPH_PROMPT = PROMPTS / "graph" / "map.md"
-SCHEMA = PROMPTS / "graph" / "schema.yaml"
 REPLAY_PROMPT = PROMPTS / "replay" / "write.md"
 # Each record: its kind, as the prompts name it, and the file it is kept in.
 RECORDS = (("ticket", "ticket.json"), ("monitoring", "itsi.json"), ("paging", "pagerduty.json"), ("chat", "slack.json"))
-GRAPH = "graph.json"
 REPLAY = "replay.md"
 RECORDS_MARK = "\n\n=== THE INCIDENT'S RECORDS ===\n\n"
 MAX_TOKENS = 64000
-
-
-def graph_model() -> str:
-    """Opus by default. LORE_GRAPH_MODEL overrides it."""
-    return config.env("LORE_GRAPH_MODEL", "claude-opus-5-5")
 
 
 def replay_model() -> str:
@@ -65,31 +54,6 @@ def _call(kind: str, model: str, task: str) -> str:
             raise RuntimeError(f"reply cut off at max_tokens={MAX_TOKENS}")
         return {"text": text}
     return gateway.job(kind, {"v": 1, "model": model, "task": task}, make)["text"]
-
-
-def _json(text: str) -> dict:
-    """The reply as a JSON object; a code fence around it is allowed."""
-    t = text.strip()
-    if t.startswith("```"):
-        t = t.split("\n", 1)[1] if "\n" in t else ""
-        t = t.rsplit("```", 1)[0]
-    v = json.loads(t)
-    if not isinstance(v, dict):
-        raise ValueError("graph reply is not a JSON object")
-    return v
-
-
-def build_graph(number: str) -> dict:
-    """Step 1: the incident's graph, from its records, kept in the lake."""
-    prompt = GRAPH_PROMPT.read_text().replace("<schema.yaml>", SCHEMA.read_text())
-    g = _json(_call("incident-graph", graph_model(), prompt + RECORDS_MARK + records(number)))
-    old = lake.get(ingest.key(number, GRAPH))
-    old = json.loads(old) if old else {}
-    prev = old.get("merged") or old.get("previous_merge")
-    if prev:   # made again after a merge: back in the queue; the next merge takes the old one out of its runbook first
-        g["previous_merge"] = prev
-    lake.put(ingest.key(number, GRAPH), json.dumps(g, indent=1) + "\n")
-    return g
 
 
 def write_replay(number: str) -> str:
@@ -138,26 +102,6 @@ def statement_text(f: dict) -> str:
     if f["conditions"]:
         parts.append("conditions: " + "; ".join(f["conditions"]))
     return " · ".join(p for p in parts if p)
-
-
-def index_statement(number: str, g: dict) -> tuple[bool, str | None]:
-    """Step 3: the statement and its vector, kept in similarity.json and indexed in FalkorDB. The vector is made again
-    only when the text or the embedding model changes. Indexing is never fatal: an incident not indexed now is
-    indexed on the next pull or by Rebuild index."""
-    fields = statement(g)
-    text = statement_text(fields)
-    stamp = hashlib.sha256(json.dumps([text, embed.model_name()]).encode()).hexdigest()[:12]
-    fp = ingest.fingerprint(number)
-    if (fp.get("statement") or {}).get("stamp") != stamp:
-        values = embed.embed([text])[0]
-        fp = {"statement": {"text": text, "fields": fields, "from": "the graph", "stamp": stamp,
-                            "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds")},
-              "vector": {"model": embed.model_name(), "dimension": len(values),
-                         "values": [round(float(x), 6) for x in values], "from": "the statement"}}
-        ingest._save_fingerprint(number, fp)
-    ok, why = ingest.index(json.loads(lake.get(ingest.key(number)) or "{}"), fp)
-    ingest._mark_indexed(number, ok, why)
-    return ok, why
 
 
 def run(number: str) -> tuple[bool, str | None]:

@@ -24,7 +24,7 @@ chmod 600 .env
 | --- | --- | --- |
 | `LORE_ANTHROPIC_API_KEY` | (required) | The Anthropic API key the demo uses. If unset, `ANTHROPIC_API_KEY` is used. Never printed or logged. |
 | `ANTHROPIC_API_KEY` | | Fallback key. |
-| `LORE_MODEL` | `claude-sonnet-5-5` | Default model for calls that do not set their own. Each stage's model is in DESIGN.md ("Which model does what") and overridable with `LORE_TRIGGER_MODEL`, `LORE_TYPES_MODEL`, `LORE_SUMMARY_MODEL`, `LORE_BRIEF_MODEL`, `LORE_GATES_MODEL`, `LORE_PROCEDURE_MODEL` and `LORE_AUDIT_MODEL`. |
+| `LORE_MODEL` | `claude-sonnet-5-5` | Default model for calls that do not set their own. Each stage's model is in DESIGN.md ("Which model does what") and overridable per stage (`LORE_<STAGE>_MODEL`). |
 | `LORE_EFFORT` | `medium` | Default reasoning effort. Part of the cache key. |
 | `LORE_MAX_MODEL_CALLS` | `4000` | Hard cap on model calls, counted across every process. When reached, the interface says so and no further calls are made. |
 | `LORE_STORE` | `local` (`.env`: `s3`) | Record store: `s3`, the RustFS lake, which the demo serves from (run `make upload-lake` once; `lore serve` stops with a message if the lake is unreachable), or `local` (`data/records/`). `make test` always uses `local`; `make test-lake` runs the suite against the lake. |
@@ -92,7 +92,6 @@ ssh -N -L 8000:127.0.0.1:8000 azureuser@20.1.172.213
 | --- | --- |
 | `make upload-lake` | Copies `data/records/` into the lake bucket and checks every file reads back the same. |
 | `.venv/bin/lore usage` | Model calls and tokens so far. |
-| `.venv/bin/python scripts/gen_tickets.py` | Writes a ServiceNow ticket for any incident without one (one-off data enrichment; see DESIGN.md, "Ingest"). |
 
 ## Layout
 

@@ -133,61 +133,8 @@ def test_when_every_step_is_decided_the_replay_is_kept_again_confirmed(lake_with
     assert text.count("## Confirmed") == 1 and learn.progress(N)["decided"] == 5
 
 
-def test_the_names_are_read_from_referenced_and_placed_by_their_ids(lake_with_incident):
-    rows = learn.things(REPLAY)
-    assert [(r["n"], r["type"], r["name"]) for r in rows][:2] == [(1, "Service", "b-db"), (2, "Service", "a-api")]
-    idx = learn._by_id(EST)
-    placed = [learn.from_id(r, EST, idx) for r in rows]
-    assert placed == ["svc-b", None, "sig-1", None, "ann", None]          # a KPI row with a service id too: its type wins
-
-
-def test_the_ai_suggests_only_for_names_not_placed_and_only_real_choices(lake_with_incident, monkeypatch):
-    seen = {}
-
-    def job(kind, key, make):
-        seen["task"] = key["task"]
-        return {"rows": [{"n": 2, "choices": [{"key": "svc-a", "label": ""}, {"key": "made-up", "label": ""}],
-                          "pick": "svc-a", "sure": True, "why": "w"},
-                         {"n": 4, "choices": [{"key": "same:3", "label": ""}, {"key": "same:4", "label": ""}],
-                          "pick": "same:3", "sure": True, "why": "w"}]}
-    monkeypatch.setattr(learn.gateway, "job", job)
-    d = learn.make_things(N)
-    by = {r["n"]: r for r in d["rows"]}
-    assert by[1]["from_id"] == "svc-b" and by[1]["suggestion"] is None
-    assert [c["key"] for c in by[2]["suggestion"]["choices"]] == ["svc-a"]        # not made-up
-    assert [c["key"] for c in by[4]["suggestion"]["choices"]] == ["same:3"]        # not itself
-    assert by[6]["suggestion"] == {"choices": [], "pick": "", "sure": False, "why": ""}   # left out: asks the person
-    assert "placed by its ids: svc-b" in seen["task"]
-
-
-def test_a_name_decided_is_kept_globally_and_a_match_adds_it_as_an_alias(lake_with_incident, monkeypatch):
-    from lore.engine import estate_build
-    added = []
-    monkeypatch.setattr(estate_build, "decide", lambda kind, key, value, about=None, by=None: added.append((kind, key, value, by)))
-    rows = {r["n"]: r for r in learn.things(REPLAY)}
-    with pytest.raises(ValueError):
-        learn.decide_thing(N, rows[2]["key"], "agree", "made-up", "Ann")
-    d = learn.decide_thing(N, rows[6]["key"], "change", "same:5", "Ann")         # Annie is Ann, placed by her email
-    assert d["on"] == 'the same as Person "Ann"' and d["alias"] == {"thing": "ann", "name": "Annie"}
-    assert added == [("alias", "ann", "Annie", "Ann")]
-    learn.decide_thing(N, rows[2]["key"], "agree", "svc-a", "Ann")             # a-api is already its name: no alias
-    assert len(added) == 1
-    learn.decide_thing(N, rows[4]["key"], "agree", "none", "Ann")
-    assert learn.things_view(N, EST)["placed"] == 6
-    assert learn.decided(N) == {}                                              # names are not steps
-
-
-def test_the_steps_walk_is_given_the_names_as_placed(lake_with_incident, monkeypatch):
-    from lore.engine import estate_build
-    monkeypatch.setattr(estate_build, "decide", lambda *a, **k: None)
-    learn.decide_thing(N, learn.things(REPLAY)[1]["key"], "agree", "svc-a", "Ann")
-    text = learn._context(N, EST, learn.seeds(N, EST))
-    assert 'Service "b-db" | svc-b Service · platform "b-db"' in text
-    assert 'Service "a-api" | svc-a Service · technical "a-api"' in text
-    assert 'Person "Annie"' not in text                                        # not placed yet
-
-
-@pytest.mark.parametrize("prompt", [learn.PROMPT, learn.CHAT_PROMPT, learn.THINGS_PROMPT, learn.THING_CHAT_PROMPT])
+@pytest.mark.parametrize("prompt", [learn.PROMPT, learn.CHAT_PROMPT, learn.PROMPTS / "groups.md", learn.PROMPTS / "things.md",
+                                    learn.PROMPTS / "thing_chat.md"])
 def test_the_learn_prompts_carry_no_words_from_the_test_incidents(prompt):
     text = prompt.read_text()
     assert [w for w in DEV_WORDS if re.search(rf"\b{re.escape(w)}" + ("" if w.islower() else r"\b"), text,

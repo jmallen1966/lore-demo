@@ -7,12 +7,15 @@ import { ErrorNote, useData } from "../components";
 
 type Job = { state: string; error: string | null } | null;
 type Item = { number: string; opened_at?: string; short_description?: string; steps: number; decided: number;
-  drafted: boolean; things: number; things_placed: number; job: Job };
+  drafted: boolean; refs: { stage: number; names: number; count: number; to_confirm: number; to_place: number }; job: Job };
+type Name = { key: string; type: string; name: string; id: string; steps?: string };
+type IdRow = Name & { status: string; node: string | null; label: string | null; options: Choice[] };
 type TSug = { choices: Choice[]; pick: string; sure: boolean; why: string };
-type Thing = { n: number; key: string; type: string; name: string; id: string; steps: string; suggestion: TSug | null;
-  decision: { decision: string; by: string; at: string; on: string; pick: string } | null;
-  placed: { how: string; pick: string; label: string } | null };
-type Things = { made_at: string | null; rows: Thing[]; placed: number; total: number };
+type ThingV = { gkey: string; type: string; names: Name[]; joined: string[]; sure: boolean; why: string;
+  agreed: { by: string; at?: string } | null; by_ids: { node: string; label: string } | null; suggestion: TSug | null;
+  place: { pick: string; on: string; by: string; at: string; decision: string } | null };
+type Refs = { stage: number; ids: { rows: IdRow[]; confirmed: { by: string; at: string } | null }; things: ThingV[];
+  grouped: boolean; placing_made: boolean; names: number; count: number; to_confirm: number; to_place: number };
 type Choice = { key: string; label: string };
 type Row = { step: string; kind: string; says: string; about_step: string; choices: Choice[]; pick: string;
   sure: boolean; why: string; new_name: string; new_kind: string; new_on: string; fix: string; from_ids?: boolean;
@@ -20,7 +23,7 @@ type Row = { step: string; kind: string; says: string; about_step: string; choic
 type Decision = Row & { decision: string; by: string; at: string; on: string };
 type Step = { step: string; time: string; kind: string; text: string; suggestion: Row | null; decision: Decision | null };
 type View = { incident: string; made_at: string | null; fired: { label: string | null } | null; steps: Step[]; job: Job;
-  things: Things; things_job: Job };
+  refs: Refs; refs_job: Job };
 type Msg = { role: string; text: string };
 
 const KINDS = ["Alert", "Check", "Action", "Caveat", "Rule", "Call", "Result"];
@@ -41,7 +44,7 @@ export default function LearnScreen() {
           <tr key={i.number}>
             <td><strong>{i.number}</strong></td>
             <td>{i.short_description}</td>
-            <td className="muted">{i.things_placed} of {i.things} things placed · {!i.drafted ? "steps not started" : i.decided === i.steps ? `all ${i.steps} steps decided` : `${i.decided} of ${i.steps} steps decided`}</td>
+            <td className="muted">{refsLine(i.refs)} · {!i.drafted ? "steps not started" : i.decided === i.steps ? `all ${i.steps} steps decided` : `${i.decided} of ${i.steps} steps decided`}</td>
             <td style={{ textAlign: "right" }}><button className="btn" onClick={() => setOpen(i.number)}>Open</button></td>
           </tr>))}</tbody></table>)}
     </>
@@ -52,121 +55,211 @@ function Doc({ number, onBack }: { number: string; onBack: () => void }) {
   const v = useData<View>(`/api/learn/${number}`, [number]);
   const [tab, setTab] = useState<"things" | "steps">("things");
   if (!v.data) return v.error ? <ErrorNote error={v.error} /> : <p className="muted">Loading…</p>;
-  const th = v.data.things;
+  const rf = v.data.refs;
   const done = v.data.steps.filter((s) => s.decision).length;
   return (
     <div className="ld">
       <p><button className="btn" onClick={onBack}>← Queue</button> <strong style={{ marginLeft: 8 }}>{number}</strong>
         {v.data.fired?.label && <span className="muted"> · the alert is {v.data.fired.label}, found by its id</span>}</p>
       <p className="ld-tabs">
-        <button className={`btn small${tab === "things" ? " primary" : ""}`} onClick={() => setTab("things")}>Things · {th.placed} of {th.total} placed</button>
+        <button className={`btn small${tab === "things" ? " primary" : ""}`} onClick={() => setTab("things")}>Things · {refsLine(rf)}</button>
         <button className={`btn small${tab === "steps" ? " primary" : ""}`} onClick={() => setTab("steps")}>Steps · {done} of {v.data.steps.length} decided</button>
       </p>
-      {tab === "things" ? <ThingsDoc number={number} th={th} job={v.data.things_job} reload={v.reload} />
+      {tab === "things" ? <RefsDoc number={number} rf={rf} job={v.data.refs_job} reload={v.reload} />
         : <StepsDoc number={number} v={v} />}
     </div>
   );
 }
 
-function ThingsDoc({ number, th, job, reload }: { number: string; th: Things; job: Job; reload: () => void }) {
-  const [cur, setCur] = useState<string | null>(null);
-  const [over, setOver] = useState<Record<string, TSug>>({});
-  const [editing, setEditing] = useState<string | null>(null);
-  const [talk, setTalk] = useState<Record<string, Msg[]>>({});
+const refsLine = (r: { stage: number; names: number; count: number; to_confirm: number; to_place: number }) =>
+  r.stage === 1 ? "1 ids to check" : r.stage === 2 ? `2 ${r.to_confirm} of ${r.count} things to confirm`
+    : r.stage === 3 ? `3 ${r.to_place} things to place` : `${r.count} things from ${r.names} names, done`;
+const STAGES = ["Ids to graph", "Names to things", "Things to the graph"];
+
+function RefsDoc({ number, rf, job, reload }: { number: string; rf: Refs; job: Job; reload: () => void }) {
   const [err, setErr] = useState<unknown>(null);
-  const walking = job?.state === "walking";
+  const working = job?.state === "walking";
+  const needsAi = (rf.stage === 2 && !rf.grouped) || (rf.stage === 3 && !rf.placing_made);
+  useEffect(() => {                       // the AI works a step as soon as it opens
+    if (needsAi && !working && !job?.error) post(`/api/learn/${number}/refs/walk`).then(reload).catch(setErr);
+  }, [rf.stage, needsAi]);
   useEffect(() => {
-    if (!walking) return;
+    if (!working) return;
     const t = setInterval(reload, 3000);
     return () => clearInterval(t);
-  }, [walking]);
-  const rows = th.rows;
-  useEffect(() => {
-    if (cur === null && rows.length) { const f = rows.find((r) => !r.placed && r.suggestion); if (f) setCur(f.key); }
-  }, [rows.length, th.made_at]);
-  const sugOf = (r: Thing) => over[r.key] || r.suggestion;
-  const next = (from: string) => {
-    const i = rows.findIndex((r) => r.key === from);
-    const n = [...rows.slice(i + 1), ...rows.slice(0, i)].find((r) => !r.placed && r.suggestion);
-    setCur(n ? n.key : null); setEditing(null);
-  };
-  const decide = async (r: Thing, how: "agree" | "change", pick: string) => {
+  }, [working]);
+  const act = async (path: string, body: object) => {
     setErr(null);
-    try {
-      await post(`/api/learn/${number}/things/decide`, { key: r.key, how, pick });
-      const o = { ...over }; delete o[r.key]; setOver(o);
-      reload(); next(r.key);
-    } catch (e) { setErr(e); }
+    try { await post(`/api/learn/${number}/refs/${path}`, body); reload(); } catch (e) { setErr(e); }
   };
-  const walk = async () => {
-    setErr(null);
-    try { await post(`/api/learn/${number}/things/walk`); reload(); } catch (e) { setErr(e); }
-  };
-  const curRow = rows.find((r) => r.key === cur) || null;
   return (
     <>
+      <p className="ld-stages">{STAGES.map((s, i) => (
+        <span key={s} className={rf.stage === i + 1 ? "here" : rf.stage > i + 1 ? "done" : "muted"}>
+          {i + 1} {s}{rf.stage > i + 1 ? " ✓" : ""}{i < 2 ? " · " : ""}</span>))}
+        {rf.stage === 4 && <span className="muted"> · now the steps</span>}</p>
       <ErrorNote error={err || job?.error} />
-      {!th.made_at && !walking && <p><button className="btn primary" onClick={walk}>Walk the things with the AI</button>
-        <span className="muted"> Those placed by their ids are done; the AI suggests what the rest are.</span></p>}
-      {walking && <p className="muted">The AI is looking at the things…</p>}
-      <div className="ld-cols">
-        <div className="ld-doc">{rows.map((r) => {
-          const s = sugOf(r);
-          const here = r.key === cur;
-          const p = r.placed;
-          return (
-            <div key={r.key} className={`ld-step${here ? " here" : ""}${p ? " done" : ""}`} onClick={() => setCur(r.key)}>
-              <div className="ld-line"><span className="ld-k">{r.type}</span><span><strong>{r.name}</strong></span>
-                {r.id && <span className="muted ld-id">{r.id.length > 48 ? r.id.slice(0, 48) + "…" : r.id}</span>}</div>
-              {p ? (
-                <div className="ld-ai"><span className="ok">✓</span> {p.label}
-                  <span className="muted"> · {p.how === "id" ? "from its id" : `${r.decision?.decision === "agree" ? "agreed" : "changed"} by ${r.decision?.by}, ${at(r.decision!.at)}`}</span>
-                  {" "}<button className="btn small" onClick={(e) => { e.stopPropagation(); setCur(r.key); setEditing(r.key); }}>change</button>
-                  {editing === r.key && <PickThing r={r} s={s} onSave={(k) => decide(r, "change", k)} onCancel={() => setEditing(null)} />}
-                </div>
-              ) : s ? (
-                <div className="ld-ai"><span className="muted">AI:</span>{" "}
-                  {s.pick ? <span>{s.choices.find((c) => c.key === s.pick)?.label}</span> : <span className="warn">? which is it</span>}
-                  {!s.sure && s.pick && <span className="tag">not sure</span>}
-                  {s.why && <span className="muted ld-why"> · {s.why}</span>}
-                  {over[r.key] && <span className="tag">changed in the chat</span>}
-                  {here && (editing === r.key
-                    ? <PickThing r={r} s={s} onSave={(k) => decide(r, "change", k)} onCancel={() => setEditing(null)} />
-                    : <div className="ld-btns">
-                        <button className="btn primary small" disabled={!s.pick}
-                          onClick={(e) => { e.stopPropagation(); decide(r, over[r.key] ? "change" : "agree", s.pick); }}>Agree</button>
-                        <button className="btn small" onClick={(e) => { e.stopPropagation(); setEditing(r.key); }}>Change</button>
-                        <button className="btn small" onClick={(e) => { e.stopPropagation(); next(r.key); }}>Move on</button>
-                      </div>)}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}</div>
-        {curRow && (
-          <Chat key={curRow.key} about={`${curRow.type} "${curRow.name}"`} msgs={talk[curRow.key] || []}
-            onMsgs={(m) => setTalk({ ...talk, [curRow.key]: m })}
-            ask={async (m) => {
-              const r = await post<{ reply: string; suggestion: TSug | null }>(`/api/learn/${number}/things/chat`,
-                { key: curRow.key, suggestion: sugOf(curRow), messages: m });
-              if (r.suggestion) setOver({ ...over, [curRow.key]: r.suggestion });
-              return r.reply;
-            }} />)}
-      </div>
+      {working && <p className="muted">The AI is working on step {rf.stage}…</p>}
+      {rf.stage === 1 && <IdsStep rf={rf} onConfirm={(picks) => act("ids", { picks })} />}
+      {rf.stage === 2 && rf.grouped && <GroupsStep number={number} rf={rf} act={act} />}
+      {rf.stage >= 3 && rf.placing_made && <PlaceStep number={number} rf={rf} act={act} />}
+      {rf.stage === 4 && !rf.placing_made && <PlaceStep number={number} rf={rf} act={act} />}
     </>
   );
 }
 
-function PickThing({ r, s, onSave, onCancel }: { r: Thing; s: TSug | null; onSave: (k: string) => void; onCancel: () => void }) {
+function IdsStep({ rf, onConfirm }: { rf: Refs; onConfirm: (picks: Record<string, string>) => void }) {
+  const rows = rf.ids.rows;
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const odd = rows.filter((r) => r.status !== "found");
+  const ok = rows.filter((r) => r.status === "found");
+  const [open, setOpen] = useState(false);
+  const ready = odd.filter((r) => r.status === "several").every((r) => picks[r.key]);
+  return (
+    <div className="ld-doc">
+      <p className="muted">Each name's ids, looked up on the graph. {rf.names - rows.length} names have no ids; they come in step 2.</p>
+      {odd.map((r) => (
+        <div key={r.key} className="ld-step here">
+          <div className="ld-line"><span className="ld-k">{r.type}</span><strong>{r.name}</strong><span className="muted ld-id">{r.id}</span></div>
+          {r.status === "missing" ? <div className="ld-ai"><span className="warn">not on the graph</span> <span className="muted">· it goes on as a name in step 2</span></div>
+            : <div className="ld-ai"><span className="warn">its ids hit several things:</span>
+                <div className="ld-opts">{[...r.options, { key: "none", label: "none of them" }].map((o) => (
+                  <label key={o.key}><input type="radio" name={`id-${r.key}`} checked={picks[r.key] === o.key}
+                    onChange={() => setPicks({ ...picks, [r.key]: o.key })} /> {o.label}</label>))}</div></div>}
+        </div>))}
+      <p><button className="btn small" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Found ({ok.length})</button></p>
+      {open && ok.map((r) => (
+        <div key={r.key} className="ld-step done"><div className="ld-line"><span className="ld-k">{r.type}</span><strong>{r.name}</strong>
+          <span className="muted ld-id">{r.id}</span></div><div className="ld-ai"><span className="ok">✓</span> {r.label}</div></div>))}
+      <p><button className="btn primary" disabled={!ready} onClick={() => onConfirm(picks)}>These are right</button>
+        <span className="muted"> {odd.length ? `${odd.length} to look at` : `all ${ok.length} found`}</span></p>
+    </div>
+  );
+}
+
+const names = (t: ThingV) => t.names.map((n) => n.name).join(" · ");
+
+function GroupsStep({ number, rf, act }: { number: string; rf: Refs; act: (p: string, b: object) => void }) {
+  const todo = rf.things.filter((t) => !t.agreed);
+  const done = rf.things.filter((t) => t.agreed);
+  const [cur, setCur] = useState<string | null>(todo[0]?.gkey || null);
+  const [moving, setMoving] = useState<string[]>([]);
+  const [to, setTo] = useState("new");
+  const [open, setOpen] = useState(false);
+  const [talk, setTalk] = useState<Record<string, Msg[]>>({});
+  useEffect(() => { if (!todo.some((t) => t.gkey === cur)) setCur(todo[0]?.gkey || null); setMoving([]); }, [rf.to_confirm, rf.count]);
+  const curT = rf.things.find((t) => t.gkey === cur);
+  const row = (t: ThingV, here: boolean) => (
+    <div key={t.gkey} className={`ld-step${here ? " here" : ""}${t.agreed ? " done" : ""}`} onClick={() => { setCur(t.gkey); setMoving([]); }}>
+      <div className="ld-line"><span className="ld-k">{t.type}</span>
+        {here ? <span>{t.names.map((n) => (
+          <label key={n.key} className="ld-name"><input type="checkbox" checked={moving.includes(n.key)} onClick={(e) => e.stopPropagation()}
+            onChange={() => setMoving(moving.includes(n.key) ? moving.filter((k) => k !== n.key) : [...moving, n.key])} /> {n.name}</label>))}</span>
+          : <strong>{names(t)}</strong>}</div>
+      <div className="ld-ai">{t.by_ids && <><span className="ok">✓</span> {t.by_ids.label} <span className="muted">· from ids</span> </>}
+        {t.agreed ? <span className="muted">{t.agreed.by === "ids" ? "the same thing by their ids" : `confirmed by ${t.agreed.by}`}</span>
+          : <><span className="muted">AI:</span> {t.names.length > 1 ? "one thing" : "a thing of its own"}{!t.sure && <span className="tag">not sure</span>}
+            {t.why && <span className="muted ld-why"> · {t.why}</span>}</>}
+        {here && !t.agreed && (moving.length ? (
+          <div className="ld-btns" onClick={(e) => e.stopPropagation()}>Move {moving.length} to{" "}
+            <select value={to} onChange={(e) => setTo(e.target.value)}>
+              <option value="new">a thing of its own</option>
+              {rf.things.filter((x) => x.gkey !== t.gkey).map((x) => <option key={x.gkey} value={x.gkey}>{x.type}: {names(x)}</option>)}
+            </select>{" "}
+            <button className="btn primary small" onClick={() => act("move", { keys: moving, to })}>Move</button>
+            <button className="btn small" onClick={() => setMoving([])}>Cancel</button></div>
+        ) : (
+          <div className="ld-btns">
+            <button className="btn primary small" onClick={(e) => { e.stopPropagation(); act("agree", { gkey: t.gkey }); }}>Agree</button>
+            <span className="muted"> or tick names to move them </span>
+            <button className="btn small" onClick={(e) => { e.stopPropagation(); const i = todo.indexOf(t); setCur(todo[(i + 1) % todo.length]?.gkey || null); }}>Move on</button>
+          </div>))}
+      </div>
+    </div>);
+  return (
+    <div className="ld-cols">
+      <div className="ld-doc">
+        <p className="muted">The {rf.names} names as {rf.count} things. Confirm each, or move a name to another thing or off on its own.</p>
+        {todo.map((t) => row(t, t.gkey === cur))}
+        <p><button className="btn small" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Confirmed ({done.length})</button>
+          {!open && <span className="muted"> {done.slice(0, 6).map(names).join(" · ")}{done.length > 6 ? " …" : ""}</span>}</p>
+        {open && done.map((t) => row(t, false))}
+      </div>
+      {curT && <Chat key={curT.gkey} about={`${curT.type} "${curT.names[0].name}"`} msgs={talk[curT.gkey] || []}
+        onMsgs={(m) => setTalk({ ...talk, [curT.gkey]: m })}
+        ask={async (m) => (await post<{ reply: string }>(`/api/learn/${number}/refs/chat`, { gkey: curT.gkey, suggestion: null, messages: m })).reply} />}
+    </div>
+  );
+}
+
+function PlaceStep({ number, rf, act }: { number: string; rf: Refs; act: (p: string, b: object) => void }) {
+  const todo = rf.things.filter((t) => !t.by_ids && !t.place);
+  const done = rf.things.filter((t) => t.by_ids || t.place);
+  const [cur, setCur] = useState<string | null>(todo[0]?.gkey || null);
+  const [over, setOver] = useState<Record<string, TSug>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [talk, setTalk] = useState<Record<string, Msg[]>>({});
+  useEffect(() => { if (!todo.some((t) => t.gkey === cur)) setCur(todo[0]?.gkey || null); setEditing(null); }, [rf.to_place]);
+  const sugOf = (t: ThingV) => over[t.gkey] || t.suggestion;
+  const place = (t: ThingV, how: string, pick: string) => {
+    const o = { ...over }; delete o[t.gkey]; setOver(o);
+    act("place", { gkey: t.gkey, how, pick });
+  };
+  const curT = rf.things.find((t) => t.gkey === cur);
+  const row = (t: ThingV, here: boolean) => {
+    const s = sugOf(t);
+    return (
+      <div key={t.gkey} className={`ld-step${here ? " here" : ""}${t.by_ids || t.place ? " done" : ""}`} onClick={() => setCur(t.gkey)}>
+        <div className="ld-line"><span className="ld-k">{t.type}</span><strong>{names(t)}</strong></div>
+        <div className="ld-ai">
+          {t.by_ids ? <><span className="ok">✓</span> {t.by_ids.label} <span className="muted">· from ids</span></>
+            : t.place ? <><span className="ok">✓</span> {t.place.on} <span className="muted">· {t.place.decision === "agree" ? "agreed" : "changed"} by {t.place.by}</span>{" "}
+                <button className="btn small" onClick={(e) => { e.stopPropagation(); setCur(t.gkey); setEditing(t.gkey); }}>change</button></>
+            : s ? <><span className="muted">AI:</span> {s.pick ? s.choices.find((c) => c.key === s.pick)?.label : <span className="warn">? which is it</span>}
+                {!s.sure && s.pick && <span className="tag">not sure</span>}{s.why && <span className="muted ld-why"> · {s.why}</span>}
+                {over[t.gkey] && <span className="tag">changed in the chat</span>}</> : null}
+          {(here || editing === t.gkey) && !t.by_ids && (editing === t.gkey
+            ? <PickPlace t={t} s={s} onSave={(k) => place(t, "change", k)} onCancel={() => setEditing(null)} />
+            : !t.place && <div className="ld-btns">
+                <button className="btn primary small" disabled={!s?.pick} onClick={(e) => { e.stopPropagation(); place(t, over[t.gkey] ? "change" : "agree", s!.pick); }}>Agree</button>
+                <button className="btn small" onClick={(e) => { e.stopPropagation(); setEditing(t.gkey); }}>Change</button>
+                <button className="btn small" onClick={(e) => { e.stopPropagation(); const i = todo.indexOf(t); setCur(todo[(i + 1) % todo.length]?.gkey || null); }}>Move on</button>
+              </div>)}
+        </div>
+      </div>);
+  };
+  return (
+    <div className="ld-cols">
+      <div className="ld-doc">
+        <p className="muted">{todo.length ? "Where each thing its ids didn't place goes on the graph." : "Every thing is placed. Now the steps."}</p>
+        {todo.map((t) => row(t, t.gkey === cur))}
+        <p><button className="btn small" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Placed ({done.length})</button>
+          {!open && <span className="muted"> {done.slice(0, 6).map((t) => t.names[0].name).join(" · ")}{done.length > 6 ? " …" : ""}</span>}</p>
+        {open && done.map((t) => row(t, false))}
+      </div>
+      {curT && !curT.by_ids && <Chat key={curT.gkey} about={`${curT.type} "${curT.names[0].name}"`} msgs={talk[curT.gkey] || []}
+        onMsgs={(m) => setTalk({ ...talk, [curT.gkey]: m })}
+        ask={async (m) => {
+          const r = await post<{ reply: string; suggestion: TSug | null }>(`/api/learn/${number}/refs/chat`,
+            { gkey: curT.gkey, suggestion: sugOf(curT), messages: m });
+          if (r.suggestion) setOver({ ...over, [curT.gkey]: r.suggestion });
+          return r.reply;
+        }} />}
+    </div>
+  );
+}
+
+function PickPlace({ t, s, onSave, onCancel }: { t: ThingV; s: TSug | null; onSave: (k: string) => void; onCancel: () => void }) {
   const opts = [...(s?.choices || [])];
-  if (r.placed && !opts.some((c) => c.key === r.placed!.pick)) opts.unshift({ key: r.placed.pick, label: r.placed.label });
+  if (t.place && !opts.some((c) => c.key === t.place!.pick)) opts.unshift({ key: t.place.pick, label: t.place.on });
   for (const [k, l] of [["new", "new on the estate"], ["none", "not on the estate"]])
     if (!opts.some((c) => c.key === k)) opts.push({ key: k, label: l });
-  const [pick, setPick] = useState(r.placed?.pick || s?.pick || "");
+  const [pick, setPick] = useState(t.place?.pick || s?.pick || "");
   return (
     <div className="ld-change" onClick={(e) => e.stopPropagation()}>
       <div className="ld-opts">{opts.map((c) => (
-        <label key={c.key}><input type="radio" name={`th-${r.key}`} checked={pick === c.key} onChange={() => setPick(c.key)} /> {c.label || c.key}</label>))}
+        <label key={c.key}><input type="radio" name={`pl-${t.gkey}`} checked={pick === c.key} onChange={() => setPick(c.key)} /> {c.label || c.key}</label>))}
         <span className="muted">For something else, say it in the chat.</span></div>
       <div className="ld-btns"><button className="btn primary small" disabled={!pick} onClick={() => onSave(pick)}>Record</button>
         <button className="btn small" onClick={onCancel}>Cancel</button></div>
