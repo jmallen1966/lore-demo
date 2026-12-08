@@ -17,16 +17,19 @@ def test_list_sources_mirrors_the_lake_layout():
                 "servicenow/cmdb/cmdb-20261203T174531Z/business_unit.json",
                 "servicenow/cmdb/cmdb-20261101T000000Z/cmdb_ci_appl.json",
                 "workday/workers/workers-20261203T180643Z/workers.json",
+                "slack/channels/C1.json", "slack/channels/C2.json",
                 "stray.txt", "itsi/notes.md"]:
         lake.seed(key, b"12345")
     out = Dispatcher(build_registry(lake), InMemoryAuditSink()).run(admin(), "onboarding_list_sources", {})
-    assert [s["name"] for s in out["sources"]] == ["servicenow", "workday"]       # stray keys never reported
+    assert [s["name"] for s in out["sources"]] == ["servicenow", "slack", "workday"]   # stray keys never reported
     cmdb = out["sources"][0]["datasets"][0]
-    assert cmdb["name"] == "cmdb"
+    assert cmdb["name"] == "cmdb" and cmdb["layout"] == "snapshots"
     assert [s["name"] for s in cmdb["snapshots"]] == ["cmdb-20261203T174531Z", "cmdb-20261101T000000Z"]
     assert cmdb["snapshots"][0] == {"name": "cmdb-20261203T174531Z", "files": 2, "bytes": 10,
                                     "taken": cmdb["snapshots"][0]["taken"]}
     assert cmdb["latest_files"] == ["business_unit.json", "cmdb_ci_appl.json"]
+    slack = out["sources"][1]["datasets"][0]
+    assert slack == {"name": "channels", "layout": "flat", "snapshots": [], "latest_files": ["C1.json", "C2.json"]}
 
 
 def test_only_administrators_see_the_onboarding_tool(mcp_url):

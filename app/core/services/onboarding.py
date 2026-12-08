@@ -1,7 +1,8 @@
 """Data onboarding: connect a source and define how it maps to the standard schema (architecture.md, section 13).
 
 onboarding_list_sources: what is in the lake to onboard. The lake's source area is laid out as
-sources/<source>/<dataset>/<snapshot>/<file>; the tool mirrors that and reads nothing inside the files.
+sources/<source>/<dataset>/<snapshot>/<file>, or sources/<source>/<dataset>/<file> for a dataset pulled without
+snapshots; the tool mirrors that and reads nothing inside the files.
 """
 from __future__ import annotations
 
@@ -27,8 +28,9 @@ class Snapshot(BaseModel):
 
 class Dataset(BaseModel):
     name: str
-    snapshots: list[Snapshot]       # newest first
-    latest_files: list[str]         # file names in the newest snapshot
+    layout: str                     # "snapshots": files under dated snapshot folders; "flat": files directly
+    snapshots: list[Snapshot]       # newest first; empty when flat
+    latest_files: list[str]         # file names in the newest snapshot, or the dataset's files when flat
 
 
 class Source(BaseModel):
@@ -45,19 +47,29 @@ def list_sources(store: ObjectStore):
         tree: dict[str, dict[str, dict[str, list]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
         for obj in store.list(""):
             parts = obj.key.split("/")
-            if len(parts) != 4 or not all(parts):
-                continue    # not source/dataset/snapshot/file; ignored, never reported
-            source, dataset, snapshot, file = parts
+            if len(parts) == 4 and all(parts):
+                source, dataset, snapshot, file = parts
+            elif len(parts) == 3 and all(parts):
+                source, dataset, file = parts
+                snapshot = ""          # a flat dataset: files directly under it
+            else:
+                continue               # anything else is ignored, never reported
             tree[source][dataset][snapshot].append((file, obj.size, obj.modified))
         sources = []
         for source in sorted(tree):
             datasets = []
             for dataset in sorted(tree[source]):
+                by_snapshot = tree[source][dataset]
+                flat = by_snapshot.pop("", [])
                 snaps = [Snapshot(name=s, files=len(f), bytes=sum(x[1] for x in f), taken=max(x[2] for x in f))
-                         for s, f in tree[source][dataset].items()]
+                         for s, f in by_snapshot.items()]
                 snaps.sort(key=lambda s: s.name, reverse=True)
-                latest = sorted(x[0] for x in tree[source][dataset][snaps[0].name])
-                datasets.append(Dataset(name=dataset, snapshots=snaps, latest_files=latest))
+                if snaps:
+                    latest = sorted(x[0] for x in by_snapshot[snaps[0].name])
+                    datasets.append(Dataset(name=dataset, layout="snapshots", snapshots=snaps, latest_files=latest))
+                else:
+                    datasets.append(Dataset(name=dataset, layout="flat", snapshots=[],
+                                            latest_files=sorted(x[0] for x in flat)))
             sources.append(Source(name=source, datasets=datasets))
         return ListSourcesOut(sources=sources)
     return run
@@ -70,9 +82,10 @@ def operations(sources: ObjectStore) -> list[Operation]:
             version=1,
             group="Data onboarding",
             description=("Lists the data sources in the lake that can be onboarded: each source, its datasets, "
-                         "the snapshots taken of each dataset (newest first) and the files in the newest one. Use "
-                         "first, before creating a mapping draft, or when asked what sources or snapshots exist. "
-                         "Reads nothing inside the files; use the source profile for that."),
+                         "the snapshots taken of each dataset (newest first) and the files in the newest one. A "
+                         "dataset with layout 'flat' was pulled without snapshots and lists its files directly. "
+                         "Use first, before creating a mapping draft, or when asked what sources or snapshots "
+                         "exist. Reads nothing inside the files; use the source profile for that."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
