@@ -1,4 +1,4 @@
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { sendMessage, ViewRef } from "./api";
 
 type Turn = { role: "user" | "assistant"; text: string; error?: boolean };
@@ -8,6 +8,8 @@ export function Assistant({ token, onViews }: { token: string; onViews: (views: 
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const conversationId = useRef(crypto.randomUUID());
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [turns, busy]);   // keep the newest turn in view
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -36,6 +38,7 @@ export function Assistant({ token, onViews }: { token: string; onViews: (views: 
           <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}`}>{t.text}</div>
         ))}
         {busy && <div className="turn assistant hint">…</div>}
+        <div ref={end} />
       </div>
       <form className="composer" onSubmit={send}>
         <input

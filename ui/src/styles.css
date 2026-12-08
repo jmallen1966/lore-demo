@@ -66,6 +66,7 @@ body { background: var(--navy); }
   gap: 10px;
 }
 .turn {
+  flex-shrink: 0;                 /* a flex child shrinks by default; a shrunk bubble spills its text over the next */
   max-width: 85%;
   padding: 9px 12px;
   border-radius: 10px;
