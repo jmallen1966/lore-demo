@@ -1,27 +1,27 @@
 // What you get: the four deliverables as a row of tiles, each with its icon, name and what it is. Choosing a tile
-// shows what it is on a sheet below; Playbooks is chosen first.
+// shows what it is on a sheet below; Runbooks is chosen first.
 import { useState } from "react";
-import { FileSearch, Library, ListChecks, ShieldCheck } from "lucide-react";
+import { Link, ListChecks, Network, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { WithLearnMore } from "./Explain";
 
 type Item = { id: string; icon: LucideIcon; title: string; line: string; what: string };
 export const ITEMS: Item[] = [
-  { id: "playbooks", icon: ListChecks, title: "Playbooks", line: "The steps to follow for each kind of incident.",
-    what: "The steps a responder follows for one kind of incident: what to check, how to find the cause, and what to do for each cause." },
-  { id: "guardrails", icon: ShieldCheck, title: "Guardrails", line: "What never to do, and what needs approval first.",
-    what: "What never to do, and what needs approval first, each with who approves. Each one waits for a person to approve it." },
-  { id: "audit", icon: FileSearch, title: "Audit trail", line: "Where every line came from, and what's still unknown.",
-    what: "Where every line came from, what the records don't show, and the questions for the experts who handled the incidents." },
-  { id: "patterns", icon: Library, title: "Pattern library", line: "Proven playbooks other teams can start from.",
-    what: "Proven playbooks, generalized so other teams and organizations can start from what works, not a blank page." },
+  { id: "runbooks", icon: ListChecks, title: "Runbooks", line: "A living runbook per problem: the checks and actions in order, strengthened by every incident.",
+    what: "One runbook per problem, starting at the signal that fires: what to check, how to tell the causes apart, and what to do for each, with how often each action worked. Every incident of that problem updates it; an expert's work is never overwritten." },
+  { id: "guardrails", icon: ShieldCheck, title: "Guardrails", line: "What needs approval first, from whom, and what never to do.",
+    what: "The rules on each action: what must hold or who must approve before it goes ahead, and when it won't help or would make things worse, as your team said it. Each one waits for a person to confirm it." },
+  { id: "estate", icon: Network, title: "The estate", line: "Your services, signals, teams and who is paged, as one picture.",
+    what: "One picture of your environment from the tools that already hold it: what exists and what depends on what, the signals and their thresholds, the teams and people, who is paged and when. Each fact carries where it came from, and what your incidents taught sits on it." },
+  { id: "evidence", icon: Link, title: "Evidence", line: "Every step, rule and fact points back to the records and decisions behind it.",
+    what: "Behind every step the incidents that taught it, behind every fact the source it came from, behind every change the person who confirmed it and when. Nothing rests on Lore's say-so." },
 ];
 
 export default function DeliverablesScreen() {
-  const [pick, setPick] = useState("playbooks");
+  const [pick, setPick] = useState("runbooks");
   const chosen = ITEMS.find((i) => i.id === pick) || ITEMS[0];
   return (
-    <WithLearnMore here="get" title="What you get" intro="What to do, what never to do, and why, plus proven patterns any team can start from.">
+    <WithLearnMore here="get" title="What you get" intro="What to do, what never to do, and why, each traced to the incidents and the people behind it.">
     <div className="hiw">
       <div className="dtiles" role="tablist" aria-label="Deliverables">
         {ITEMS.map((i) => {
@@ -40,7 +40,7 @@ export default function DeliverablesScreen() {
       <div id="dlv-example" role="tabpanel" className="dlvex dlvsheet" style={{ ["--at" as string]: `${(ITEMS.indexOf(chosen) + 0.5) * 25}%` }}>
         <p className="dlvwhat">{chosen.what}</p>
       </div>
-      <p className="ainote">Playbooks, guardrails and the audit trail together make the virtual runbook.</p>
+      <p className="ainote">A runbook holds only its order and conditions; the caveats, rules, owners and outcomes are read off the estate, so every runbook that touches an action shares one truth about it.</p>
     </div>
     </WithLearnMore>
   );

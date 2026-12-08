@@ -16,7 +16,7 @@ const SECTIONS: { title: string; headline: string; cards: Card[] }[] = [
   { title: "What Lore does",
     headline: "Learn from your past. Keep what your experts know.",
     cards: STEPS.map((s) => ({ key: s.name, icons: s.makesIcons, name: s.name, line: s.line, n: s.n })) },
-  { title: "What you get", headline: "What to do, what never to do, and why, plus proven patterns any team can start from.",
+  { title: "What you get", headline: "What to do, what never to do, and why, each traced to the incidents and the people behind it.",
     cards: ITEMS.map((i) => ({ key: i.id, icons: [i.icon], name: i.title, line: i.line })) },
   { title: "Who uses it", headline: "Your experts teach it once. Everyone else, from new hires to AI assistants, uses it from then on.",
     cards: ROLES.map((r) => ({ key: r.id, icons: [r.icon], name: r.name, line: r.line })) },
@@ -33,7 +33,7 @@ export default function OverviewScreen() {
     <div className="ov">
       <header className="ovhero">
         <h1 className="ovheadline">When your expert is off shift, their know-how shouldn't be.</h1>
-        <p className="ovproblem ovproblemtop">Lore turns what your team learned the hard way into playbooks and guardrails anyone can follow, person or AI.</p>
+        <p className="ovproblem ovproblemtop">Lore turns what your team learned the hard way into runbooks and guardrails anyone can follow, person or AI.</p>
       </header>
       <div className="ovwithpanel">
       <LearnMore here="overview" />

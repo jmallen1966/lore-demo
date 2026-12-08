@@ -1,11 +1,8 @@
-// Shared by the screens: a small Markdown reader (Md) for summaries, briefs and runbooks, a time formatter, and the
-// shape of a brief.
+// Shared by the screens: a small Markdown reader (Md) for the replays, and a time formatter.
 
 export const when = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
-export type Brief = { group: string; label: string | null; incidents: string[]; brief: string; batches: number; model: string;
-  made_at: string; id: string };
-// A small Markdown reader for summaries, briefs and runbooks: headings (a level-1 heading is a section of its own),
+// A small Markdown reader for the replays: headings (a level-1 heading is a section of its own),
 // bullet lists, bold, code, fenced blocks shown as written, paragraphs, keeping each line's indentation.
 function inline(t: string) {
   return t.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((x, i) =>

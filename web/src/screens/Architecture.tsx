@@ -1,6 +1,6 @@
 // Architecture (#/architecture): how Lore is built, drawn bottom up and built one layer at a time with the user. Each
-// box shows only its name; clicking it opens a callout with what it holds and examples. From the bottom: the incident
-// sources Lore reads from; collection (the integration methods and the three steps); storage (the stores below, what
+// box shows only its name; clicking it opens a callout with what it holds and examples. From the bottom: the
+// sources Lore reads from; collection (the integration methods and the four steps); storage (the stores below, what
 // they hold above); the Lore engine (what it does above, what it runs on below); communication (how people, agents and
 // tools reach it); and, at the top, the users. Down the right side, observability across all of Lore's own layers.
 import { BoxMap, type MapBox } from "./BoxMap";
@@ -10,7 +10,7 @@ import { WithLearnMore } from "./Explain";
 const H = 50, W = 124, GAP = 10, LW = 122, LEFT = 12;
 const START = LEFT + LW + 16;                         // where a band's boxes begin
 const x = (i: number) => START + i * (W + GAP);        // the bottom row's columns
-const RIGHT = x(7) - GAP;                              // where every band ends
+const RIGHT = x(8) - GAP;                              // where every band ends
 const FULL = RIGHT - START;
 
 // Rows, top to bottom (the page will grow upward as layers are added).
@@ -30,19 +30,21 @@ const Y_METHODS = Y_STEPS + BH + TIER;                 // layer 2, lower tier: t
 const Y_SOURCES = Y_METHODS + BH + LAYER;              // layer 1: the incident sources
 const HEIGHT = Y_SOURCES + H + 12;
 
-// Layer 1: the incident sources.
+// Layer 1: the sources, of the incidents and of the estate.
 const SOURCES: MapBox[] = [
-  { id: "itsm", label: "ITSM", text: "Tickets, problem and change records, and the CMDB: the record of which systems depend on which. Every incident in Lore starts from a ticket.",
+  { id: "itsm", label: "ITSM", text: "Tickets, problem and change records, and the CMDB: what exists, what depends on what, who owns it. Every incident in Lore starts from a ticket, and the estate starts from the CMDB.",
     eg: "E.g., ServiceNow, Jira Service Management." },
+  { id: "people", label: "People and\nteams", text: "Who is on which team, who manages whom, who has left: the people and teams the estate's owners, approvers and rotas point at.",
+    eg: "E.g., Workday, SAP SuccessFactors." },
   { id: "oncall", label: "On-call and\nincident response", text: "Pages, escalations and incident timelines: who was called, when, and how the response unfolded.",
     eg: "E.g., PagerDuty, incident.io, Opsgenie." },
-  { id: "obs", label: "Observability", text: "Alerts and episodes, and the metrics, events, logs and traces behind them: what went wrong, and when.",
+  { id: "obs", label: "Observability", text: "The signals and their thresholds, the alerts and episodes they raise, and the metrics, events, logs and traces behind them: what went wrong, and when.",
     eg: "E.g., Splunk ITSI, Datadog, Dynatrace." },
   { id: "change", label: "Change and\ndeploy history", text: "Deployments, config changes and change requests: what changed in the hours before an incident.",
     eg: "E.g., GitHub, CI/CD pipelines, ServiceNow change records." },
   { id: "comms", label: "Communication\nchannels", text: "Chat and bridge calls, where most of the real decisions are made, and transcripts where teams keep them.",
     eg: "E.g., Slack, Microsoft Teams." },
-  { id: "runbooks", label: "Runbooks", text: "The team's written procedures. Lore doesn't learn from them: it learns from what happened, and reads them only to compare, marking where practice differs.",
+  { id: "runbooks", label: "Runbooks", text: "The team's written procedures. Lore doesn't learn from them: it learns from what happened; a procedure a responder referred to is kept as they said it.",
     eg: "E.g., Confluence, SharePoint." },
   { id: "postmortems", label: "Post-mortems", text: "Reviews, root causes and lessons: the why behind what was done, and what the team would do differently.",
     eg: "E.g., Confluence, incident.io." },
@@ -64,18 +66,18 @@ const METHODS: MapBox[] = [
 ].map((b, i) => ({ ...b, x: START + i * (MW + GAP), y: Y_METHODS, w: MW, h: BH, kind: "tech" as const }));
 
 // Layer 2, upper tier: what collection does with what comes in.
-const SW = (FULL - 2 * GAP - 2 * 28) / 3;
+const SW = (FULL - 3 * GAP - 3 * 28) / 4;
 const sx = (i: number) => START + i * (SW + GAP + 28);
 const STEPS: MapBox[] = [
   { id: "pull", label: "Pull", text: "Finds the tickets opened since a chosen date and brings in the new or updated ones. One already collected comes in again only if it has changed." },
   { id: "piece", label: "Piece together", text: "Starts from each ticket and follows its links to the matching alert, call-out and chat, so each incident arrives whole." },
-  { id: "store", label: "Store as recorded", text: "Writes each record into the incident's folder exactly as the tool recorded it, stamped with when the data was created, with a list of what was found and any link that couldn't be followed." },
+  { id: "store", label: "Store as recorded", text: "Writes each record into the lake exactly as the tool recorded it: an incident's records into its folder, with a list of what was found and any link that couldn't be followed; a source's pull into its own folder, named by time." },
+  { id: "map", label: "Map and check", text: "Runs each estate source's approved adapter on its pull, and checks the load: records in equal mapped plus skipped on purpose plus failed, every field accounted for, every reference resolves. A load that isn't clean never reaches the estate." },
 ].map((b, i) => ({ ...b, x: sx(i), y: Y_STEPS, w: SW, h: BH }));
 
-// Layer 3: storage, two tiers like collection. Lower tier, the technology: the Machine Data Lake, then the vector and
-// graph databases built from it. Upper tier, what they hold, each over its store: six boxes over the lake (raw MELT
-// data is planned, so drawn dashed), similar-incident search over the vector database, and incident links over the
-// graph database (planned use, so dashed).
+// Layer 3: storage, two tiers like collection. Lower tier, the technology: the Machine Data Lake, then the graph
+// database built from it. Upper tier, what they hold, each over its store: six boxes over the lake (raw MELT data is
+// planned, so drawn dashed), and over the graph database the estate and the runbooks on it (planned, so dashed).
 const BG = 28;                                         // the gap between the lake and the indexes
 const SB = (FULL - 5 * GAP - BG - GAP) / 8;            // every storage box's width
 const lx = (i: number) => START + i * (SB + GAP);
@@ -85,27 +87,24 @@ const HOLDS: MapBox[] = [
   { id: "records", label: "Incident\nrecords", text: "One folder per incident, holding the ticket, alert, call-out and chat exactly as each tool recorded them, with a list of what was found and any link that couldn't be followed. Nothing here is ever changed." },
   { id: "melt", label: "Raw MELT\ndata", kind: "future", text: "Planned: the metrics, events, logs and traces from around each incident, kept raw, so Lore can see what the systems were doing as well as what the team recorded.",
     eg: "E.g., from Splunk, Datadog or an OpenTelemetry Collector." },
-  { id: "summaries", label: "Incident\nsummaries", text: "One summary per incident, made from its records: what happened, in order, and what the team did." },
-  { id: "groups", label: "Groups and\nbriefs", text: "Each group of similar incidents a person chose, with which incidents were picked and when, and the brief made from them, named by the time it was made." },
-  { id: "runbooks", label: "Virtual\nrunbooks", text: "One folder per build, named by the time it was made: the procedure, gates and audit, the brief they were built from, and the joined runbook. Earlier builds are kept." },
-  { id: "runs", label: "Run\nrecords", text: "A record of each AI job: the model that answered, and how much text it read and wrote. Work isn't repeated: each result is kept in the lake with a stamp of its inputs and instructions, and redone only when they change." },
+  { id: "replays", label: "Replays", text: "One replay per incident, made from its records: what broke and how it was fixed, every step in order with the caveats and rules that held it, what is still open, and every name it used. Beside it, the AI's work on it in the Learn walk." },
+  { id: "builds", label: "Estate\nbuilds", text: "Each build of the estate from the sources' loads, named by time: the loads used, the AI's matches, what it settled, the trust table, and the estate as written to the graph." },
+  { id: "adapters", label: "Adapters and\nonboarding", text: "Each source's adapter versions and its loads with their reports, and each onboarding of a source, every step and draft in it. A new version is kept beside the old; nothing is overwritten." },
+  { id: "decisions", label: "Decisions", text: "Every decision a person made, one file each, with who and when: on the estate (same, not this, an alias, verified, an adapter approved) and in the Learn walk (names, things, steps). Every AI job reads them all." },
 ].map((b, i) => ({ ...b, x: lx(i), y: Y_STORE, w: SB, h: STOREBOX_H })) as MapBox[];
 HOLDS.push(
-  { id: "similar", label: "Similar\nincidents", x: ix(0), y: Y_STORE, w: SB, h: STOREBOX_H,
-    text: "Finds incidents like a chosen one by what they are about, not by matching words. Correlate uses it to suggest which incidents belong together." },
-  { id: "links", label: "Incident\nlinks", x: ix(1), y: Y_STORE, w: SB, h: STOREBOX_H, kind: "future",
-    text: "Planned: following the links between incidents, groups, systems and changes to answer questions across incidents, such as which systems and changes keep turning up together." },
+  { id: "estate", label: "The estate", x: ix(0), y: Y_STORE, w: SB, h: STOREBOX_H,
+    text: "Your services, signals, teams, people, roles, rules and agreements, with the links between them, each fact carrying its source; and what the incidents add: actions, their caveats and rules, and how each action fared." },
+  { id: "runbookgraph", label: "Runbooks", x: ix(1), y: Y_STORE, w: SB, h: STOREBOX_H, kind: "future",
+    text: "Planned: a thin thread per problem on the estate, the signal it answers and its steps in order, each a check or an action with its condition. Everything else is read off the estate it points at." },
 );
 const STORES: MapBox[] = [
   { id: "lake", label: "Machine Data Lake", x: lx(0), y: Y_STORE_TECH, w: LAKE_END - lx(0), h: STOREBOX_H, kind: "tech",
     text: "Lore's record of truth, in your own environment, kept by folder. Records are kept exactly as they came in; what Lore makes is named by the time it was made, and earlier versions are kept.",
     eg: "E.g., Amazon S3, Azure Blob Storage, a Splunk MDL." },
-  { id: "vector", label: "Vector\ndatabase", x: ix(0), y: Y_STORE_TECH, w: SB, h: STOREBOX_H, kind: "tech",
-    text: "Each incident and each group stored as a vector: a list of numbers that captures what it is about, made inside your environment. Built from the lake, and can be rebuilt from it at any time.",
-    eg: "E.g., pgvector, OpenSearch, or the vector index in a graph database." },
-  { id: "graph", label: "Graph\ndatabase", x: ix(1), y: Y_STORE_TECH, w: SB, h: STOREBOX_H, kind: "tech",
-    text: "Incidents, the groups they belong to, and the links between similar ones, as nodes and links. Built from the lake, and can be rebuilt from it at any time.",
-    eg: "E.g., Neo4j, Amazon Neptune, FalkorDB." },
+  { id: "graph", label: "Graph database", x: ix(0), y: Y_STORE_TECH, w: 2 * SB + GAP, h: STOREBOX_H, kind: "tech",
+    text: "The estate as nodes and links, written by difference from each build: new things added, changed things updated, things gone from every source marked gone, never deleted, so what experts hang on a thing survives every update. Built from the lake, and can be rebuilt from it at any time.",
+    eg: "E.g., FalkorDB, Neo4j, Amazon Neptune." },
 ];
 
 // Layer 5: communication, two tiers like collection and storage. Three technologies below, in groups, with what each
@@ -117,13 +116,13 @@ const cx = [START, START + CW + CG];
 cx.push(cx[1] + CW + GAP, cx[1] + 2 * CW + GAP + CG);
 const COMMS: MapBox[] = [
   { id: "review", label: "Review and\napprove", x: cx[0], y: Y_COMMS, w: CW, h: COMMS_H,
-    text: "People browse the lake and the runbooks, choose which incidents belong together, and approve guardrails." },
+    text: "People browse the lake, the estate and the replays; settle what the AI is unsure of; confirm every name and step of a replay in the Learn walk; verify things; approve adapters." },
   { id: "check", label: "Guardrail\ncheck", x: cx[1], y: Y_COMMS, w: CW, h: COMMS_H, kind: "future",
-    text: "Planned: an agent sends a step it proposes, and ordinary code, not AI, answers allowed or blocked against the approved guardrails, before the agent acts." },
+    text: "Planned: an agent sends a step it proposes, and ordinary code, not AI, answers allowed or blocked against the rules a person confirmed, before the agent acts." },
   { id: "briefing", label: "Briefing and\nlook-up", x: cx[2], y: Y_COMMS, w: CW, h: COMMS_H, kind: "future",
-    text: "Planned: at each decision, an agent gets the current step and the guardrails that apply, and can look up the playbooks and the audit trail." },
+    text: "Planned: at each decision, an agent gets the runbook's current step with the caveats and rules that apply, and can look up the runbooks, the estate and the evidence behind them." },
   { id: "notify", label: "Notify", x: cx[3], y: Y_COMMS, w: CW, h: COMMS_H, kind: "future",
-    text: "Planned: Lore tells the right people when something needs them, such as a runbook ready for review, a guardrail waiting for approval, or an expert interview due." },
+    text: "Planned: Lore tells the right people when something needs them, such as a thing waiting in Needs you, a replay waiting for an expert, or an adapter version to approve." },
   { id: "rest", label: "REST API", x: cx[0], y: Y_COMMS_TECH, w: CW, h: COMMS_H, kind: "tech",
     text: "The engine's web API. The Lore web app is built on it, and other tools can call it too.",
     eg: "E.g., HTTPS and JSON." },
@@ -141,9 +140,9 @@ const COMMS: MapBox[] = [
 // Layer 6, at the top: the users, outside Lore like the sources at the bottom. Each sits over the way in it uses.
 const USERS: MapBox[] = [
   { id: "people", label: "People", x: cx[0], y: Y_USERS, w: CW, h: USERS_H,
-    text: "On-call staff, experts, team leads and new team members, using the Lore web app in a browser, and administrators, who set up the sources, roles and AI usage limit. Experts confirm each runbook in an interview." },
+    text: "On-call staff, experts, team leads and new team members, using the Lore web app in a browser, and administrators, who onboard the sources and set the AI usage limit. Experts walk each replay with Lore, name by name and step by step." },
   { id: "agents", label: "AI agents", x: cx[1], y: Y_USERS, w: 2 * CW + GAP, h: USERS_H,
-    text: "Your team's AI assistants. At each decision they get a briefing, and each step they propose is checked against the guardrails before they act.",
+    text: "Your team's AI assistants. At each decision they get a briefing, and each step they propose is checked against the rules before they act.",
     eg: "E.g., agents built on Claude or other models." },
   { id: "tools", label: "Your tools", x: cx[3], y: Y_USERS, w: CW, h: USERS_H,
     text: "Ticketing, chat and dashboards that receive Lore's events, or call its API.",
@@ -156,17 +155,16 @@ const ex = (i: number) => START + i * (EW + GAP);
 const ETW = (FULL - 2 * GAP) / 3;
 const etx = (i: number) => START + i * (ETW + GAP);
 const ENGINE: MapBox[] = [
-  { id: "reconstruct", label: "Reconstruct", text: "Reads each incident's records from the lake and writes one summary of it: what happened, in order, and what the team did. An AI job." },
-  { id: "correlate", label: "Correlate", kind: "people", text: "Finds incidents like a chosen one by searching the vector index. A person decides which belong together; Lore then writes the group and a combined brief of it, an AI job." },
-  { id: "synthesize", label: "Synthesize", text: "From a brief, writes the gates, then the procedure, then the audit, each an AI job, and joins them into one virtual runbook in a new folder named by time." },
-  { id: "checks", label: "Checks", text: "Ordinary code, not AI. Checks that guardrails are well-formed and that each runbook cites only incidents in its group. What it finds is shown, never fixed." },
+  { id: "replay", label: "Replay", text: "Reads each incident's records from the lake, exactly as pulled, and writes one replay of it: the summary, every step in order, what is still open, every name it used. An AI job." },
+  { id: "estate", label: "Build the estate", kind: "people", text: "Matches each source's records into one thing each, settles the contradictions the trust table can't, and writes the estate to the graph by difference. The AI judges, with a reason and how sure it is; what it is unsure of waits for a person." },
+  { id: "learn", label: "Learn", kind: "people", text: "Walks each replay with an expert: the names into things and onto the estate, then every step. The AI proposes; the expert agrees, changes or moves on; every decision is kept at once, and every later walk reads it." },
+  { id: "checks", label: "Checks", text: "Ordinary code, not AI. Checks every load against its adapter, every name in a replay against the records, and every AI reply against the rules its task states. Problems go back to the model once; what is still wrong is flagged, never fixed." },
 ].map((b, i) => ({ ...b, x: ex(i), y: Y_ENGINE, w: EW, h: BH })) as MapBox[];
 ENGINE.push(...([
-  { id: "framework", label: "AI framework",
-    text: "Runs each multi-step AI run as a graph of steps, in a fixed order that code sets, with every step traced. A step can later become an agent with tools.",
-    eg: "E.g., LangGraph, which Lore uses." },
+  { id: "jobs", label: "Jobs table",
+    text: "Every model call is one of a fixed set of jobs in one table: its model, reply cap, effort and what it does. Code sets the order they run in; the AI never chooses its next step. A setting overrides any job's model." },
   { id: "gateway", label: "AI gateway",
-    text: "Lore's own. Every model call goes through it: it checks the usage limit, counts the text read and written, and writes a run record for each job." },
+    text: "Lore's own. Every model call goes through it: it checks the usage limit, counts the text read and written, sends a reply a check found wrong back once, and treats a refusal or a cut-off reply as an error, never a half answer." },
   { id: "route", label: "Model route",
     text: "How Lore reaches the AI models, chosen by a setting: the only way out to an AI service, sending only the records each job needs. Each kind of job uses the model chosen for it, and the models can change.",
     eg: "E.g., the Anthropic API (today), Amazon Bedrock, Azure AI Foundry, Google Vertex AI." },
@@ -177,7 +175,7 @@ const OBS_X = RIGHT + 14, OBS_W = 34;
 const WIDTH = OBS_X + OBS_W + 12;
 const OBSERVABILITY: MapBox = { id: "observability", label: "Observability: OpenTelemetry", x: OBS_X, y: Y_COMMS, w: OBS_W,
   h: Y_METHODS + BH - Y_COMMS, kind: "tech", vertical: true,
-  text: "Every layer of Lore reports traces, metrics and logs through OpenTelemetry into one Collector in your environment, which sends them on. Only metadata leaves; prompt and reply text stays in the lake. Communication: API requests, response times, sign-in failures, guardrail checks allowed or blocked. Engine: each job and model call, with model, route, tokens, timing and errors. Storage: writes, sizes, index rebuilds. Collection: each pull, records found, links not followed, failures by source.",
+  text: "Every layer of Lore reports traces, metrics and logs through OpenTelemetry into one Collector in your environment, which sends them on. Only metadata leaves; prompt and reply text stays in the lake. Communication: API requests, response times, sign-in failures, guardrail checks allowed or blocked. Engine: each job and model call, with model, route, tokens, timing and errors. Storage: writes and sizes by zone. Collection: each pull, records found, links not followed, failures by source.",
   eg: "E.g., Splunk Observability Cloud, through the Splunk Distribution of the OpenTelemetry Collector, which Lore uses (its files stand in for Splunk until Lore is connected)." };
 
 const LABELS: MapBox[] = [
@@ -187,13 +185,13 @@ const LABELS: MapBox[] = [
     text: "How people, AI agents and other tools reach the Lore engine, and how Lore tells them when something needs them. Every request passes through access control." },
   { id: "engine", label: "Lore engine", x: LEFT, y: Y_ENGINE, w: LW, h: ENGINE_H, kind: "label",
     text: "Lore's own software, running in your environment: what it does above, what it runs on below. It reads from the Machine Data Lake, does each step's work, and writes what it makes back to the lake." },
-  { id: "sources", label: "Incident\nsources", x: LEFT, y: Y_SOURCES + 6, w: LW, h: H - 12, kind: "label",
-    text: "Where incidents leave their records. Lore only reads from them, and changes nothing." },
+  { id: "sources", label: "Sources", x: LEFT, y: Y_SOURCES + 6, w: LW, h: H - 12, kind: "label",
+    text: "Where incidents leave their records, and where the estate is already described. Lore only reads from them, and changes nothing." },
   { id: "storage", label: "Storage", x: LEFT, y: Y_STORE, w: LW, h: STORE_H, kind: "label",
-    text: "Where Lore keeps everything, in your own environment. The Machine Data Lake is the record of truth: records are kept as they came in, and what Lore makes is named by the time it was made, with earlier versions kept. The indexes are built from the lake and can be rebuilt from it at any time; they let the engine search instead of reading every record. Below, the stores; above, what they hold. Graph and vector can share one database or each have their own.",
-    eg: "E.g., Amazon S3, Azure Blob Storage or a Splunk MDL for the lake; a graph store with a vector index, or a graph database alongside a vector database." },
+    text: "Where Lore keeps everything, in your own environment. The Machine Data Lake is the record of truth: records are kept as they came in, and what Lore makes is named by the time it was made, with earlier versions kept. The estate graph is built from the lake and can be rebuilt from it at any time; it is what a query walks, and what the runbooks point at. Below, the stores; above, what they hold.",
+    eg: "E.g., Amazon S3, Azure Blob Storage or a Splunk MDL for the lake; FalkorDB, Neo4j or Amazon Neptune for the graph." },
   { id: "collection", label: "Collection", x: LEFT, y: Y_STEPS, w: LW, h: Y_METHODS + BH - Y_STEPS, kind: "label",
-    text: "How records get from your tools into the Machine Data Lake: the integration methods below, and the three collection steps above them. Read-only throughout: nothing goes back to the tools." },
+    text: "How records get from your tools into the Machine Data Lake: the integration methods below, and the four collection steps above them. Read-only throughout: nothing goes back to the tools." },
 ];
 
 const BOXES = [...LABELS, ...USERS, ...COMMS, ...ENGINE, OBSERVABILITY, ...HOLDS, ...STORES, ...STEPS, ...METHODS, ...SOURCES];
@@ -214,15 +212,16 @@ const ARROWS = [
   ...COMMS.filter((b) => b.y === Y_COMMS_TECH && b.id !== "access").map((b) => ({ d: `M${b.x + b.w / 2},${Y_COMMS_TECH + COMMS_H + 2} V${Y_ENGINE - 2}`, two: true })),
   // the engine reads from and writes to the lake
   { d: `M${(lx(0) + LAKE_END) / 2},${Y_ENGINE + ENGINE_H + 2} V${Y_STORE - 2}`, two: true },
-  // and the indexes
+  // and the graph
   { d: `M${(ix(0) + ix(1) + SB) / 2},${Y_ENGINE + ENGINE_H + 2} V${Y_STORE - 2}`, two: true },
-  // the indexes are built from the lake
+  // the graph is built from the lake
   { d: `M${LAKE_END},${Y_STORE_TECH + STOREBOX_H / 2} H${ix(0) - 2}` },
   // every source up into the integration methods
   ...SOURCES.map((s) => ({ d: `M${s.x + s.w / 2},${Y_SOURCES} V${Y_METHODS + 58}` })),
   // the steps in order
   { d: `M${sx(0) + SW},${Y_STEPS + BH / 2} H${sx(1) - 2}` },
   { d: `M${sx(1) + SW},${Y_STEPS + BH / 2} H${sx(2) - 2}` },
+  { d: `M${sx(2) + SW},${Y_STEPS + BH / 2} H${sx(3) - 2}` },
   // stored records go up into the Machine Data Lake
   { d: `M${sx(2) + SW / 2},${Y_STEPS} V${Y_STORE + STORE_H + 18} H${lx(0) + SB / 2} V${Y_STORE + STORE_H + 2}` },
 ];
