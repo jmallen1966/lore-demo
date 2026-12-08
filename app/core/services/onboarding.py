@@ -6,18 +6,27 @@ snapshots; the tool mirrors that and reads nothing inside the files.
 
 onboarding_get_source_profile: what one snapshot's files contain, as counts and kinds, computed by code and kept
 in the workspace under profiles/<source>/<dataset>/<snapshot>.json so it is computed once.
+
+onboarding_create_mapping_draft and onboarding_get_mapping_draft: a mapping (app/core/mapping) saved as a draft,
+validated by code against the standard schema and the dataset's newest profile. Every version of a draft is kept
+under drafts/<source>/<dataset>/<draft id>/<UTC time>.json; the newest file is the current one. Drafts live in the
+lake's workspace until the operational store exists.
 """
 from __future__ import annotations
 
+import secrets
 from collections import defaultdict
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ingest.profile import Profile, profile_files
+from ..mapping import Mapping, validate
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
+from ..schema import load as load_schema
 
 
 class ListSourcesIn(BaseModel):
@@ -112,24 +121,87 @@ def _snapshot_files(store: ObjectStore, inp: GetProfileIn) -> tuple[str, list[st
     return chosen, [k for k in keys if k.startswith(prefix) and len(k.split("/")) == (4 if chosen else 3)]
 
 
+def _profile(sources: ObjectStore, workspace: ObjectStore, inp: GetProfileIn) -> Profile:
+    """The profile of the snapshot inp names (or the newest), from the workspace cache or computed and cached."""
+    snapshot, keys = _snapshot_files(sources, inp)
+    cache = f"profiles/{inp.source}/{inp.dataset}/{snapshot or 'flat'}.json"
+    profile = None
+    if not inp.refresh:
+        saved = workspace.get(cache)
+        if saved:
+            try:
+                profile = Profile.model_validate_json(saved)
+            except ValueError:
+                profile = None          # written by an older profiler; recompute
+    if profile is None:
+        files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
+        profile = profile_files(inp.source, inp.dataset, snapshot, files)
+        workspace.put(cache, profile.model_dump_json().encode())
+    return profile
+
+
 def get_source_profile(sources: ObjectStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: GetProfileIn) -> Profile:
-        snapshot, keys = _snapshot_files(sources, inp)
-        cache = f"profiles/{inp.source}/{inp.dataset}/{snapshot or 'flat'}.json"
-        profile = None
-        if not inp.refresh:
-            saved = workspace.get(cache)
-            if saved:
-                try:
-                    profile = Profile.model_validate_json(saved)
-                except ValueError:
-                    profile = None          # written by an older profiler; recompute
-        if profile is None:
-            files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
-            profile = profile_files(inp.source, inp.dataset, snapshot, files)
-            workspace.put(cache, profile.model_dump_json().encode())
         # the whole profile in one call: onboarding runs rarely, so completeness beats a small result here
-        return profile
+        return _profile(sources, workspace, inp)
+    return run
+
+
+class CreateDraftIn(Mapping):
+    """The mapping to save as a new draft: its source and dataset, the schema version it targets, its entities and
+    relationships (see the mapping format)."""
+
+
+class GetDraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    draft_id: str = Field(description="The draft's id, as returned when it was created.")
+
+
+class Draft(BaseModel):
+    draft_id: str
+    source: str
+    dataset: str
+    status: str                 # draft; later tested, submitted, active (architecture.md, section 13)
+    version: str                # the UTC time this version was saved
+    created_by: str
+    checked_against: str        # the snapshot whose profile the mapping was validated against; "" when flat
+    problems: list[str]         # what the validator found; empty means the mapping is consistent
+    mapping: Mapping
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _save(workspace: ObjectStore, draft: Draft) -> None:
+    workspace.put(f"drafts/{draft.source}/{draft.dataset}/{draft.draft_id}/{draft.version}.json",
+                  draft.model_dump_json().encode())
+
+
+def _check(sources: ObjectStore, workspace: ObjectStore, mapping: Mapping) -> tuple[str, list[str]]:
+    """Validate against the schema and the dataset's newest profile. Raises no_such_dataset for an unknown one."""
+    profile = _profile(sources, workspace, GetProfileIn(source=mapping.source, dataset=mapping.dataset))
+    return profile.snapshot, validate(mapping, load_schema(), profile)
+
+
+def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: CreateDraftIn) -> Draft:
+        mapping = Mapping.model_validate(inp.model_dump())
+        snapshot, problems = _check(sources, workspace, mapping)
+        draft = Draft(draft_id=f"draft-{_now()}-{secrets.token_hex(2)}", source=mapping.source, dataset=mapping.dataset,
+                      status="draft", version=_now(), created_by=ctx.user_id, checked_against=snapshot,
+                      problems=problems, mapping=mapping)
+        _save(workspace, draft)
+        return draft
+    return run
+
+
+def get_mapping_draft(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: GetDraftIn) -> Draft:
+        versions = sorted(o.key for o in workspace.list("drafts/") if f"/{inp.draft_id}/" in o.key)
+        if not versions:
+            raise OperationError("no_such_draft", f"No draft {inp.draft_id}.")
+        return Draft.model_validate_json(workspace.get(versions[-1]) or b"")   # the newest version is current
     return run
 
 
@@ -172,5 +244,37 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
                     NamedError("no_such_snapshot", "The snapshot does not exist; the message lists those that do.")),
             handler=get_source_profile(sources, workspace),
+        ),
+        Operation(
+            name="onboarding_create_mapping_draft",
+            version=1,
+            group="Data onboarding",
+            description=("Saves a mapping as a new draft and checks it, by code, against the standard schema and "
+                         "the dataset's newest profile. Returns the draft with its id and a list of problems; an "
+                         "empty list means the mapping is consistent. A draft with problems is still saved: fix "
+                         "them and update it. Read the schema and the source profile before proposing a mapping."),
+            input_model=CreateDraftIn,
+            output_model=Draft,
+            kind="write",
+            risk_tier="direct",
+            audit_event="mapping_draft_created",
+            display_hint="mapping",
+            errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),),
+            handler=create_mapping_draft(sources, workspace),
+        ),
+        Operation(
+            name="onboarding_get_mapping_draft",
+            version=1,
+            group="Data onboarding",
+            description=("Returns the current version of a mapping draft: its status, the problems found when it "
+                         "was last checked, and the mapping itself."),
+            input_model=GetDraftIn,
+            output_model=Draft,
+            kind="read",
+            risk_tier="direct",
+            audit_event="mapping_draft_read",
+            display_hint="mapping",
+            errors=(NamedError("no_such_draft", "No draft has that id."),),
+            handler=get_mapping_draft(workspace),
         ),
     ]

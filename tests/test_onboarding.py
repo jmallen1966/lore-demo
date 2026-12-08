@@ -34,7 +34,9 @@ def test_list_sources_mirrors_the_lake_layout():
 
 def test_only_administrators_see_the_onboarding_tool(mcp_url):
     explore = ["explore_get_status", "explore_get_schema"]
-    for token, expected in [("dev-admin", explore + ["onboarding_list_sources", "onboarding_get_source_profile"]),
+    for token, expected in [("dev-admin", explore + ["onboarding_list_sources", "onboarding_get_source_profile",
+                                                     "onboarding_create_mapping_draft",
+                                                     "onboarding_get_mapping_draft"]),
                             ("dev-viewer", explore), ("dev-editor", explore)]:
         runner = MCPTools(http_connect(mcp_url, token=token))
         try:
@@ -110,3 +112,59 @@ def test_a_stale_cached_profile_is_recomputed():
         admin(), "onboarding_get_source_profile", {"source": "servicenow", "dataset": "cmdb"})
     assert out["tables"][0]["name"] == "cmdb_ci_appl"
     assert b"columns_with_values" in work.get("profiles/servicenow/cmdb/cmdb-20261203T174531Z.json")
+
+
+def nested_lake():
+    from pathlib import Path
+    lake = InMemoryObjectStore(read_only=True)
+    lake.seed("servicenow/cmdb/cmdb-20261208T000000Z/cmdb.json",
+              (Path(__file__).with_name("fixtures") / "servicenow_cmdb_sample.json").read_bytes())
+    return lake
+
+
+def cmdb_mapping() -> dict:
+    from pathlib import Path
+
+    import yaml
+    return yaml.safe_load((Path(__file__).with_name("fixtures") / "servicenow_cmdb_mapping.yaml").read_text())
+
+
+def test_a_mapping_draft_is_checked_saved_and_read_back():
+    work = InMemoryObjectStore()
+    d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
+    draft = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    assert draft["draft_id"].startswith("draft-") and draft["status"] == "draft"
+    assert draft["problems"] == [] and draft["checked_against"] == "cmdb-20261208T000000Z"
+    assert draft["created_by"] == admin().user_id and draft["mapping"]["relationships"][0]["from"] == "sys_id"
+    keys = [i.key for i in work.list("drafts/")]
+    assert keys == [f"drafts/servicenow/cmdb/{draft['draft_id']}/{draft['version']}.json"]
+    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]}) == draft
+
+
+def test_a_draft_with_problems_is_still_saved_and_names_them():
+    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    broken = cmdb_mapping()
+    broken["relationships"][0]["properties"] = {"role": "boss"}
+    broken["entities"][0]["fields"][0]["source"] = "title"
+    draft = d.run(admin(), "onboarding_create_mapping_draft", broken)
+    assert len(draft["problems"]) == 2
+    assert any("cmdb has no column title" in p for p in draft["problems"])
+    assert any("OWNED_BY.role is one of accountable, support, manager" in p for p in draft["problems"])
+    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]})["problems"] == draft["problems"]
+
+
+def test_draft_errors_name_what_is_wrong():
+    import pytest
+
+    from app.shared.errors import InvalidInput, OperationError
+    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_create_mapping_draft", {**cmdb_mapping(), "dataset": "nope"})
+    assert e.value.code == "no_such_dataset"
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": "draft-x"})
+    assert e.value.code == "no_such_draft"
+    malformed = cmdb_mapping()
+    del malformed["entities"][0]["route"]                     # neither route nor target
+    with pytest.raises(InvalidInput):
+        d.run(admin(), "onboarding_create_mapping_draft", malformed)

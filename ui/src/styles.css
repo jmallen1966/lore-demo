@@ -132,3 +132,5 @@ body { background: var(--navy); }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .profile details.nested { margin-left: 24px; }
+.mapping .problems { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--error-bg); color: var(--error-text); }
+.mapping .problems ul { margin: 6px 0 0; padding-left: 18px; }

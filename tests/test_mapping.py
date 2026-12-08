@@ -1,6 +1,5 @@
 """The mapping model: the hand-written CMDB mapping is consistent with the schema and a profile of the nested CMDB
 shape, and every kind of mistake is reported with a message the author can act on."""
-import json
 from pathlib import Path
 
 import pytest
@@ -13,32 +12,12 @@ from app.core.schema import load
 FIXTURE = Path(__file__).with_name("fixtures") / "servicenow_cmdb_mapping.yaml"
 
 # synthetic, shaped like the nested CMDB pull: an envelope, items with attributes, relations and commitments
-SAMPLE = {"instance": "x", "pulled": "2026-01-01T00:00:00Z", "result": [
-    {"sys_id": "s1", "sys_class_name": "cmdb_ci_service_business", "name": "Payments",
-     "attributes": {"short_description": "Takes money", "install_status": "1", "operational_status": "1",
-                    "version": "", "serial_number": "", "assignment_group": {"sys_id": "g1", "table": "sys_user_group", "name": "Pay"}},
-     "outbound_relations": [{"type": "Contains", "target": {"sys_id": "a1", "name": "pay-api",
-                                                            "sys_class_name": "cmdb_ci_appl"},
-                             "connection_strength": "Always"}],
-     "inbound_relations": [],
-     "commitments": [{"sys_id": "c1", "name": "Payments availability", "type": "Availability",
-                      "sla_percent": "99.9", "active": "true"}]},
-    {"sys_id": "a1", "sys_class_name": "cmdb_ci_appl", "name": "pay-api",
-     "attributes": {"short_description": "", "install_status": "1", "operational_status": "1", "version": "2.1",
-                    "serial_number": "", "assignment_group": ""},
-     "outbound_relations": [{"type": "Runs on", "target": {"sys_id": "h1", "name": "host1",
-                                                           "sys_class_name": "cmdb_ci_linux_server"},
-                             "connection_strength": "Always"}],
-     "inbound_relations": [{"type": "Contained by", "source": {"sys_id": "s1", "name": "Payments",
-                                                              "sys_class_name": "cmdb_ci_service_business"},
-                            "connection_strength": "Always"}],
-     "commitments": []},
-]}
+SAMPLE_FILE = Path(__file__).with_name("fixtures") / "servicenow_cmdb_sample.json"
 
 
 @pytest.fixture(scope="module")
 def profile():
-    return profile_files("servicenow", "cmdb", "snap", [("cmdb.json", json.dumps(SAMPLE).encode())])
+    return profile_files("servicenow", "cmdb", "snap", [("cmdb.json", SAMPLE_FILE.read_bytes())])
 
 
 @pytest.fixture(scope="module")

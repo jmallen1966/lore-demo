@@ -1,6 +1,7 @@
 """The conversation loop (section 14): call the model, run its tool calls, repeat, up to an iteration cap."""
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from typing import Protocol
@@ -61,13 +62,35 @@ class Assistant:
                 trace.append({"tool": call.name, "ms": round((time.perf_counter() - t0) * 1000),
                               "error": result.is_error})
                 tool = by_name.get(call.name)
-                if tool and tool.kind == "read" and not result.is_error:
-                    # a reference, not the data: the UI runs the same read itself, as the signed-in user
-                    views.append({"kind": tool.display_hint or call.name, "operation": call.name,
-                                  "arguments": call.arguments})
+                if tool and not result.is_error:
+                    view = view_for(tool, call.arguments, result.content, by_name)
+                    if view:
+                        views.append(view)
                 results.append(result)
             follow = Message(role="user", tool_results=results)
             self.store.append(conversation_id, follow)
             history.append(follow)
         trace.append({"event": "iteration_cap", "cap": self.max_iterations})
         return Reply(text=last_text, views=views, trace=trace)
+
+
+def view_for(tool: ToolDef, arguments: dict, content: str, by_name: dict[str, ToolDef]) -> dict | None:
+    """A reference the UI resolves itself, as the signed-in user: the read that was just made, or for a write
+    <group>_<verb>_<thing>, the read <group>_get_<thing> when the write's result carries its arguments. Never the
+    data itself."""
+    if tool.kind == "read":
+        return {"kind": tool.display_hint or tool.name, "operation": tool.name, "arguments": arguments}
+    group, _, rest = tool.name.partition("_")
+    _, _, thing = rest.partition("_")
+    read = by_name.get(f"{group}_get_{thing}")
+    if read is None:
+        return None
+    try:
+        out = json.loads(content)
+    except ValueError:
+        return None
+    wanted = list((read.input_schema or {}).get("properties", {}))
+    if not isinstance(out, dict) or any(k not in out for k in (read.input_schema or {}).get("required", [])):
+        return None
+    return {"kind": read.display_hint or read.name, "operation": read.name,
+            "arguments": {k: out[k] for k in wanted if k in out}}
