@@ -23,3 +23,10 @@ def test_the_token_is_forwarded_not_interpreted():
     a = assistants.for_token("dev-viewer")
     b = assistants.for_token("dev-editor")
     assert a is not b and assistants.for_token("dev-viewer") is a
+
+
+def test_the_system_prompt_file_is_sent_on_every_call():
+    from app.assistant.service import SYSTEM_PROMPT, assistants
+    client.post("/conversations/c2/messages", json={"text": "hi"}, headers={"X-Lore-Token": "dev-viewer"})
+    sent = assistants.provider.calls[-1][2]
+    assert sent == SYSTEM_PROMPT.read_text().strip() and "plainly" in sent

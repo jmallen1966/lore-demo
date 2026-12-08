@@ -6,6 +6,8 @@ is. One endpoint for now. Streaming and pending actions come later. No business 
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI, Header
 from pydantic import BaseModel
 
@@ -26,19 +28,23 @@ def build_provider():
     raise RuntimeError(f"LORE_ASSISTANT_PROVIDER={name}: no such adapter yet")
 
 
+SYSTEM_PROMPT = Path(__file__).with_name("prompts") / "system.md"
+
+
 class Assistants:
     """One assistant per caller token: each holds its own MCP connection carrying that token."""
 
     def __init__(self) -> None:
         self.provider = build_provider()
         self.store = InMemoryConversationStore()
+        self.system = SYSTEM_PROMPT.read_text().strip()
         self._by_token: dict[str, Assistant] = {}
 
     def for_token(self, token: str) -> Assistant:
         if token not in self._by_token:
             url = config.mcp_url()
             tools = MCPTools(http_connect(url, token or None)) if url else NoTools()
-            self._by_token[token] = Assistant(self.provider, self.store, tools,
+            self._by_token[token] = Assistant(self.provider, self.store, tools, system=self.system,
                                               max_iterations=config.assistant_max_iterations())
         return self._by_token[token]
 
