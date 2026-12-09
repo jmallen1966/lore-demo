@@ -36,6 +36,7 @@ def test_only_administrators_see_the_onboarding_tool(mcp_url):
     explore = ["explore_get_status", "explore_get_schema"]
     for token, expected in [("dev-admin", explore + ["onboarding_list_sources", "onboarding_get_source_profile",
                                                      "onboarding_create_mapping_draft",
+                                                     "onboarding_update_mapping_draft",
                                                      "onboarding_get_mapping_draft"]),
                             ("dev-viewer", explore), ("dev-editor", explore)]:
         runner = MCPTools(http_connect(mcp_url, token=token))
@@ -151,6 +152,36 @@ def test_a_draft_with_problems_is_still_saved_and_names_them():
     assert any("cmdb has no column title" in p for p in draft["problems"])
     assert any("OWNED_BY.role is one of accountable, support, manager" in p for p in draft["problems"])
     assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]})["problems"] == draft["problems"]
+
+
+def test_an_update_saves_a_new_version_of_the_same_draft_and_checks_it_again():
+    work = InMemoryObjectStore()
+    d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
+    broken = cmdb_mapping()
+    broken["entities"][0]["fields"][0]["source"] = "title"
+    first = d.run(admin(), "onboarding_create_mapping_draft", broken)
+    assert len(first["problems"]) == 1
+    fixed = d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": first["draft_id"], **cmdb_mapping()})
+    assert fixed["draft_id"] == first["draft_id"] and fixed["version"] > first["version"]
+    assert fixed["problems"] == [] and fixed["status"] == "draft" and fixed["created_by"] == first["created_by"]
+    assert fixed["mapping"]["entities"][0]["fields"][0]["source"] == "name"
+    keys = sorted(i.key for i in work.list("drafts/"))
+    assert keys == [f"drafts/servicenow/cmdb/{first['draft_id']}/{v}.json" for v in (first["version"], fixed["version"])]
+    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": first["draft_id"]}) == fixed
+
+
+def test_an_update_cannot_move_a_draft_to_another_dataset_or_an_unknown_draft():
+    import pytest
+
+    from app.shared.errors import OperationError
+    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    draft = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": draft["draft_id"], **cmdb_mapping(), "dataset": "other"})
+    assert e.value.code == "wrong_dataset"
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": "draft-x", **cmdb_mapping()})
+    assert e.value.code == "no_such_draft"
 
 
 def test_draft_errors_name_what_is_wrong():

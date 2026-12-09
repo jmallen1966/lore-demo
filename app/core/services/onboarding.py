@@ -7,16 +7,17 @@ snapshots; the tool mirrors that and reads nothing inside the files.
 onboarding_get_source_profile: what one snapshot's files contain, as counts and kinds, computed by code and kept
 in the workspace under profiles/<source>/<dataset>/<snapshot>.json so it is computed once.
 
-onboarding_create_mapping_draft and onboarding_get_mapping_draft: a mapping (app/core/mapping) saved as a draft,
-validated by code against the standard schema and the dataset's newest profile. Every version of a draft is kept
-under drafts/<source>/<dataset>/<draft id>/<UTC time>.json; the newest file is the current one. Drafts live in the
-lake's workspace until the operational store exists.
+onboarding_create_mapping_draft, onboarding_update_mapping_draft and onboarding_get_mapping_draft: a mapping
+(app/core/mapping) saved as a draft, validated by code against the standard schema and the dataset's newest profile.
+An update resubmits the whole mapping and saves a new version under the same id, checked again. Every version of a
+draft is kept under drafts/<source>/<dataset>/<draft id>/<UTC time>.json; the newest file is the current one. Drafts
+live in the lake's workspace until the operational store exists.
 """
 from __future__ import annotations
 
 import secrets
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -152,6 +153,12 @@ class CreateDraftIn(Mapping):
     relationships (see the mapping format)."""
 
 
+class UpdateDraftIn(Mapping):
+    """The draft to replace, by id, and its whole new mapping: the same fields as when it was created. The source
+    and dataset must stay those of the draft."""
+    draft_id: str = Field(description="The id of the draft to update, as returned when it was created.")
+
+
 class GetDraftIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     draft_id: str = Field(description="The draft's id, as returned when it was created.")
@@ -178,6 +185,23 @@ def _save(workspace: ObjectStore, draft: Draft) -> None:
                   draft.model_dump_json().encode())
 
 
+def _current(workspace: ObjectStore, draft_id: str) -> Draft:
+    """The newest version of a draft. Raises no_such_draft."""
+    versions = sorted(o.key for o in workspace.list("drafts/") if f"/{draft_id}/" in o.key)
+    if not versions:
+        raise OperationError("no_such_draft", f"No draft {draft_id}.")
+    return Draft.model_validate_json(workspace.get(versions[-1]) or b"")
+
+
+def _later_than(version: str) -> str:
+    """A version stamp for now that sorts after the given one, even within the same second."""
+    now = _now()
+    if now > version:
+        return now
+    last = datetime.strptime(version, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+    return (last + timedelta(seconds=1)).strftime("%Y%m%dT%H%M%SZ")
+
+
 def _check(sources: ObjectStore, workspace: ObjectStore, mapping: Mapping) -> tuple[str, list[str]]:
     """Validate against the schema and the dataset's newest profile. Raises no_such_dataset for an unknown one."""
     profile = _profile(sources, workspace, GetProfileIn(source=mapping.source, dataset=mapping.dataset))
@@ -196,12 +220,25 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
     return run
 
 
+def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: UpdateDraftIn) -> Draft:
+        current = _current(workspace, inp.draft_id)
+        mapping = Mapping.model_validate(inp.model_dump(exclude={"draft_id"}))
+        if (mapping.source, mapping.dataset) != (current.source, current.dataset):
+            raise OperationError("wrong_dataset", f"Draft {inp.draft_id} maps {current.source}/{current.dataset}; "
+                                                  "create a new draft for another dataset.")
+        snapshot, problems = _check(sources, workspace, mapping)
+        draft = Draft(draft_id=current.draft_id, source=current.source, dataset=current.dataset, status="draft",
+                      version=_later_than(current.version), created_by=current.created_by,
+                      checked_against=snapshot, problems=problems, mapping=mapping)
+        _save(workspace, draft)
+        return draft
+    return run
+
+
 def get_mapping_draft(workspace: ObjectStore):
     def run(ctx: RequestContext, inp: GetDraftIn) -> Draft:
-        versions = sorted(o.key for o in workspace.list("drafts/") if f"/{inp.draft_id}/" in o.key)
-        if not versions:
-            raise OperationError("no_such_draft", f"No draft {inp.draft_id}.")
-        return Draft.model_validate_json(workspace.get(versions[-1]) or b"")   # the newest version is current
+        return _current(workspace, inp.draft_id)
     return run
 
 
@@ -263,6 +300,26 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             display_hint="mapping",
             errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),),
             handler=create_mapping_draft(sources, workspace),
+        ),
+        Operation(
+            name="onboarding_update_mapping_draft",
+            version=1,
+            group="Data onboarding",
+            description=("Replaces a draft's mapping with the whole mapping given, checks it again against the "
+                         "standard schema and the dataset's newest profile, and saves it as a new version of the "
+                         "same draft; earlier versions are kept. Returns the draft with its problems; an empty "
+                         "list means the mapping is consistent. Use to fix the problems a draft reports or to "
+                         "change it as asked. The source and dataset cannot change."),
+            input_model=UpdateDraftIn,
+            output_model=Draft,
+            kind="write",
+            risk_tier="direct",
+            audit_event="mapping_draft_updated",
+            display_hint="mapping",
+            errors=(NamedError("no_such_draft", "No draft has that id."),
+                    NamedError("wrong_dataset", "The mapping names another source or dataset than the draft."),
+                    NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first.")),
+            handler=update_mapping_draft(sources, workspace),
         ),
         Operation(
             name="onboarding_get_mapping_draft",
