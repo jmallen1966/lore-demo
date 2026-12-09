@@ -21,10 +21,17 @@ body { background: var(--navy); }
 
 .app {
   display: grid;
-  grid-template-columns: 380px 1fr;
-  grid-template-rows: 56px 1fr;
+  grid-template-columns: 380px 6px minmax(0, 1fr);   /* set from the remembered split; see App.tsx */
+  grid-template-rows: 56px minmax(0, 1fr);
   height: 100%;
+  overflow: hidden;
 }
+
+/* the drag handle between the panes */
+.handle { cursor: col-resize; background: var(--line); }
+.handle:hover, body.dragging .handle { background: var(--muted); }
+.handle.idle { cursor: default; }
+body.dragging { user-select: none; cursor: col-resize; }
 
 .brand {
   grid-column: 1 / -1;
@@ -45,9 +52,25 @@ body { background: var(--navy); }
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   background: var(--panel);
 }
 .assistant { border-right: 1px solid var(--line); }
+
+/* a folded pane is a strip with its name; its contents stay mounted, only hidden */
+.strip { display: none; }
+.folded > :not(.strip) { display: none !important; }
+.folded .strip {
+  display: block; flex: 1; writing-mode: vertical-rl; background: none; border: none; color: var(--muted);
+  font: inherit; font-weight: 600; letter-spacing: 0.02em; cursor: pointer; padding: 14px 0;
+}
+.folded .strip:hover { color: var(--text); }
+.panel-head .head-actions { display: flex; gap: 8px; align-items: center; }
+.panel-head .fold {
+  background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer; font: inherit;
+  padding: 2px 8px; border-radius: 6px;
+}
+.panel-head .fold:hover { color: var(--text); border-color: var(--line); }
 
 .panel-head {
   display: flex;
@@ -125,6 +148,8 @@ body { background: var(--navy); }
 
 .canvas-body {
   flex: 1;
+  min-height: 0;
+  overflow: auto;           /* the body scrolls both ways; the header and Clear stay put */
   display: grid;
   place-items: center;
   background: var(--navy);

@@ -32,8 +32,8 @@ function Steps({ steps }: { steps: Step[] }) {
 
 /** The assistant panel. `say` lets the rest of the page put a message into the conversation as the signed-in
  *  user: what they did on the canvas reaches the assistant as their own words, so it can carry on. */
-export function Assistant({ token, onViews, say }: { token: string; onViews: (views: ViewRef[]) => void;
-  say?: MutableRefObject<((text: string) => void) | null> }) {
+export function Assistant({ token, onViews, say, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
+  say?: MutableRefObject<((text: string) => void) | null>; folded?: boolean; onFold?: () => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,8 +81,12 @@ export function Assistant({ token, onViews, say }: { token: string; onViews: (vi
   }
 
   return (
-    <aside className="assistant">
-      <header className="panel-head">Assistant</header>
+    <aside className={`assistant${folded ? " folded" : ""}`}>
+      <header className="panel-head">
+        <span>Assistant</span>
+        {onFold && <button type="button" className="fold" onClick={onFold} title="Collapse the assistant">◂</button>}
+      </header>
+      <button type="button" className="strip" onClick={onFold} title="Expand the assistant">Assistant ▸</button>
       <div className="turns">
         {turns.length === 0 && <p className="hint">Ask about the organisation.</p>}
         {turns.map((t, i) => (
