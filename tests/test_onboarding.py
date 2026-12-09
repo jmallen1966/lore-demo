@@ -25,13 +25,14 @@ def test_list_sources_mirrors_the_lake_layout():
     out = Dispatcher(build_registry(lake, InMemoryObjectStore()), InMemoryAuditSink()).run(admin(), "mapping_list_sources", {})
     assert [s["name"] for s in out["sources"]] == ["servicenow", "slack", "workday"]   # stray keys never reported
     cmdb = out["sources"][0]["datasets"][0]
-    assert cmdb["name"] == "cmdb" and cmdb["layout"] == "snapshots"
+    assert cmdb["name"] == "cmdb" and cmdb["layout"] == "snapshots" and cmdb["template"] is True
     assert [s["name"] for s in cmdb["snapshots"]] == ["cmdb-20261203T174531Z", "cmdb-20261101T000000Z"]
     assert cmdb["snapshots"][0] == {"name": "cmdb-20261203T174531Z", "files": 2, "bytes": 10,
                                     "taken": cmdb["snapshots"][0]["taken"]}
     assert cmdb["latest_files"] == ["business_unit.json", "cmdb_ci_appl.json"]
     slack = out["sources"][1]["datasets"][0]
-    assert slack == {"name": "channels", "layout": "flat", "snapshots": [], "latest_files": ["C1.json", "C2.json"]}
+    assert slack == {"name": "channels", "layout": "flat", "snapshots": [], "latest_files": ["C1.json", "C2.json"],
+                     "template": False}
 
 
 def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(mcp_url):

@@ -47,7 +47,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ingest.profile import Profile, profile_files
 from ..mapping import Mapping, check, split_target
-from ..mapping.templates import load_template
+from ..mapping.templates import available, load_template
 from ..mapping.apply import Result, apply, tables_from_files
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
@@ -72,6 +72,7 @@ class Dataset(BaseModel):
     layout: str                     # "snapshots": files under dated snapshot folders; "flat": files directly
     snapshots: list[Snapshot]       # newest first; empty when flat
     latest_files: list[str]         # file names in the newest snapshot, or the dataset's files when flat
+    template: bool = False          # a source template ships for this dataset, the base of its mapping
 
 
 class Source(BaseModel):
@@ -86,6 +87,7 @@ class ListSourcesOut(BaseModel):
 def list_sources(store: ObjectStore):
     def run(ctx: RequestContext, inp: ListSourcesIn) -> ListSourcesOut:
         tree: dict[str, dict[str, dict[str, list]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+        templates = set(available())
         for obj in store.list(""):
             parts = obj.key.split("/")
             if len(parts) == 4 and all(parts):
@@ -105,12 +107,14 @@ def list_sources(store: ObjectStore):
                 snaps = [Snapshot(name=s, files=len(f), bytes=sum(x[1] for x in f), taken=max(x[2] for x in f))
                          for s, f in by_snapshot.items()]
                 snaps.sort(key=lambda s: s.name, reverse=True)
+                shipped = (source, dataset) in templates
                 if snaps:
                     latest = sorted(x[0] for x in by_snapshot[snaps[0].name])
-                    datasets.append(Dataset(name=dataset, layout="snapshots", snapshots=snaps, latest_files=latest))
+                    datasets.append(Dataset(name=dataset, layout="snapshots", snapshots=snaps, latest_files=latest,
+                                            template=shipped))
                 else:
                     datasets.append(Dataset(name=dataset, layout="flat", snapshots=[],
-                                            latest_files=sorted(x[0] for x in flat)))
+                                            latest_files=sorted(x[0] for x in flat), template=shipped))
             sources.append(Source(name=source, datasets=datasets))
         return ListSourcesOut(sources=sources)
     return run
@@ -659,10 +663,12 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             version=1,
             group="Mapping",
             description=("Lists the data sources in the lake that can be onboarded: each source, its datasets, "
-                         "the snapshots taken of each dataset (newest first) and the files in the newest one. A "
-                         "dataset with layout 'flat' was pulled without snapshots and lists its files directly. "
-                         "Use first, before creating a mapping draft, or when asked what sources or snapshots "
-                         "exist. Reads nothing inside the files; use the source profile for that. Reads the lake's "
+                         "the snapshots taken of each dataset (newest first), the files in the newest one, and "
+                         "whether a source template ships for the dataset. A dataset with layout 'flat' was "
+                         "pulled without snapshots and lists its files directly. Use first, before creating a "
+                         "mapping draft, when asked what sources or snapshots exist, and to answer which datasets "
+                         "have a template: read a template only for a dataset this listing marks. Reads nothing "
+                         "inside the files; use the source profile for that. Reads the lake's "
                          "sources/<source>/<dataset>/ folders."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
