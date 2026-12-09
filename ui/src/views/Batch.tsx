@@ -24,7 +24,7 @@ export function Batch({ data }: { data: BatchData }) {
                 <td>{r.source}</td><td>{r.dataset}</td><td>{r.snapshot || "flat"}</td><td className="muted">{r.run_id}</td>
                 <td>{r.status}</td><td>{r.entities}</td><td>{r.relationships}</td>
                 <td className={r.rejected ? "warn" : ""}>{r.rejected}</td>
-                <td className="muted">{r.created} created, {r.updated} updated, {r.linked} linked, {r.retired} retired</td>
+                <td className="muted">{r.created} created, {r.updated} updated, {r.matched} matched, {r.linked} linked, {r.retired} retired{r.ambiguous ? `, ${r.ambiguous} ambiguous` : ""}</td>
               </tr>
             ))}
           </tbody>

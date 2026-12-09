@@ -49,6 +49,8 @@ def test_get_entity_returns_every_field_and_both_directions_of_relationships():
     out = d.run(viewer(), "explore_get_entity", {"entity_id": "api"})
     assert (out["name"], out["type"], out["kind"], out["status"], out["last_seen_run"]) == ("payments-api", "Service", "technical", "active", "r1")
     assert out["source_keys"] == ["servicenow:1"] and out["fields"] == {"description": "Public API"}
+    assert out["field_sources"] == {"kind": "servicenow", "name": "servicenow", "description": "servicenow"}
+    assert out["missing"] == ["lifecycle_state", "tier", "last_deployed_at", "repo"]      # the schema's technical service
     assert out["relationships"] == [
         {"type": "DEPENDS_ON", "direction": "out", "other_id": "db", "other_type": "Service", "other_name": "payments-db",
          "other_sources": ["servicenow"], "properties": {}},

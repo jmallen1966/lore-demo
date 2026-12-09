@@ -65,6 +65,7 @@ One read-only function working end to end. This phase builds most of the spine, 
 
 - [x] explore_search_entities (2026-12-09): by name, source name or source id, narrowed by type and source; GraphStore gained search(); entities view on the canvas.
 - [ ] explore_search (vector search returning entity IDs, expanded through the graph).
+- [x] Cross-source matching in the run (2026-12-09): a record with a new source key joins the entity the schema's match rules find (exact fields; a name folded to lower-case letters and digits), when exactly one that this source has not loaded; ambiguous records start their own and the run counts them. Fields merge by who gave them (field_sources on every node; a source overwrites only what it gave). GraphStore gained find_by_fields() and the merge rule; the entity read lists the schema fields no source gave and the card shows them as tbd.
 - [x] explore_get_entity (2026-12-09): every field, the paired sources and every relationship in both directions with the far end; GraphStore gained neighbours(); entity view on the canvas.
 - [ ] explore_get_neighbors
 - [ ] explore_find_path
@@ -138,5 +139,6 @@ Every file outside app/adapters/ that still contains query language. Entries are
 Bugs found during moves, differences between the architecture doc and the code, and anything out of scope for the current slice.
 
 - 2026-12-09: ingest_run_load runs at direct tier; the architecture lists it as confirm tier. Pending actions are not built, so a run is a direct write the model makes only when the user asks for it. Move it to confirm when pending actions exist.
+- 2026-12-09: when two sources give the same field, the first to load it wins; there is no trust order per type yet, so the batch's alphabetical order decides (itsi before servicenow). A trust order, and a model judgement with a person's say for ambiguous matches as the prototype had, are still to build.
 - 2026-12-09: the three admin_delete tools run at direct tier with the prompt telling the assistant to show the workspace and get a yes first; they belong at confirm tier once pending actions exist.
 - 2026-12-09: a run applies its load straight to the graph; the architecture has it pass through staging and review by exception first. The load in the lake is the staging copy; the review step is still to build.

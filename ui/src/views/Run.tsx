@@ -2,7 +2,8 @@ type RejectCount = { reason: string; count: number; examples: string[] };
 export type RunData = { run_id: string; source: string; dataset: string; snapshot: string; mapping_version: string;
   started_by: string; status: string; rows_in: Record<string, number>; entities: number; relationships: number;
   rejected: number; by_target: Record<string, number>; by_type: Record<string, number>; rejects: RejectCount[];
-  created: number; updated: number; linked: number; unresolved_ends: number; retired: number; error: string };
+  created: number; updated: number; linked: number; unresolved_ends: number; retired: number; matched: number;
+  ambiguous: number; error: string };
 
 function Counts({ title, counts }: { title: string; counts: Record<string, number> }) {
   return (
@@ -31,7 +32,9 @@ export function Run({ data }: { data: RunData }) {
       </p>
       {data.status === "applied" && (
         <p className="muted small">
-          In the graph: {data.created} created, {data.updated} updated, {data.linked} linked, {data.retired} retired
+          In the graph: {data.created} created, {data.updated} updated, {data.matched} matched to another source's entity,{" "}
+          {data.linked} linked, {data.retired} retired
+          {data.ambiguous > 0 && <span className="warn">, {data.ambiguous} ambiguous between several entities</span>}
           {data.unresolved_ends > 0 && <span className="warn">, {data.unresolved_ends} links skipped for an end with no entity</span>}
         </p>
       )}

@@ -26,8 +26,11 @@ snapshot and writes the full result as a load, the staging copy of what the grap
 loads/<source>/<dataset>/<run id>/ as entities.jsonl, relationships.jsonl, rejects.jsonl and run.json; the run id
 is the UTC time it started. A load never changes once written. The run then applies the load to the graph through
 the GraphStore port: each entity is found by its source key or given a new core id and upserted, each relationship
-is linked between resolved ends, and entities of the source the run did not see are retired. A failed apply leaves
-the run at status loaded with the error's kind, so it can be rerun from the file.
+is linked between resolved ends, and entities of the source the run did not see are retired. A record whose source
+key is new joins the entity the schema's match rules find, when they find exactly one that this source has not
+loaded; its key and name join the pair lists and its fields merge under the port's rule (a source overwrites only
+what it gave). More than one candidate is ambiguous: the record starts its own entity and the run counts it. A
+failed apply leaves the run at status loaded with the error's kind, so it can be rerun from the file.
 
 mapping_approve_draft: a person, in the web panel, makes a tested version the dataset's active mapping after
 looking at its preview. Never offered to a model. The approval is kept under approvals/<source>/<dataset>/<version>.json and the
@@ -48,7 +51,7 @@ from ..ingest.profile import Profile, profile_files
 from ..mapping import Mapping, check, split_target
 from ..mapping.templates import load_template
 from ..mapping.apply import Result, apply, tables_from_files
-from ..ports.graph import GraphStore, Scope
+from ..ports.graph import GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import load as load_schema
@@ -433,6 +436,8 @@ class Run(BaseModel):
     linked: int = 0
     unresolved_ends: int = 0    # relationships skipped because an end matched no entity
     retired: int = 0
+    matched: int = 0            # records with a new source key that joined an entity another source had loaded
+    ambiguous: int = 0          # records that could have joined more than one entity, so started their own
     error: str = ""             # the kind of failure when the apply did not complete
 
 
@@ -466,13 +471,37 @@ def _run_summary(ctx: RequestContext, draft: Draft, snapshot: str, run_id: str, 
                by_target=by_target, by_type=by_type, rejects=list(rejects.values()))
 
 
+def _match(graph: GraphStore, scope: Scope, source: str, type: str, fields: dict) -> tuple[str | None, bool]:
+    """The entity a record with an unknown source key belongs to, by the type's match rules in the schema's order.
+    A rule applies when the record has every field in it; a name is compared folded. One active entity that this
+    source has not loaded is a match; none means the next rule; more than one means (None, True): ambiguous."""
+    for rule in load_schema().entity_types[type].match:
+        if not all(fields.get(f) not in (None, "") for f in rule.fields):
+            continue
+        probe = {("name_key" if f == "name" else f): (fold_name(fields[f]) if f == "name" else fields[f])
+                 for f in rule.fields}
+        found = graph.find_by_fields(scope, type, probe, without_source=source)
+        if len(found) == 1:
+            return found[0], False
+        if len(found) > 1:
+            return None, True
+    return None, False
+
+
 def _apply(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Result, summary: Run) -> Run:
-    """The load into the graph. Ids are the core's own; a source key seen before finds its entity again."""
+    """The load into the graph. Ids are the core's own; a source key seen before finds its entity again, and a new
+    one joins the entity the schema's match rules point at, when they point at exactly one."""
     ids: dict[str, str] = {}
-    created = updated = 0
+    created = updated = matched = ambiguous = 0
     for e in result.entities:
-        id = graph.find_by_source_key(scope, source, e.key) or uuid.uuid4().hex
-        outcome = graph.upsert_entity(scope, id, split_target(e.target)[0], e.fields, source, e.key, run_id)
+        type = split_target(e.target)[0]
+        id = graph.find_by_source_key(scope, source, e.key)
+        if id is None:
+            id, unsure = _match(graph, scope, source, type, e.fields)
+            matched += id is not None
+            ambiguous += unsure
+            id = id or uuid.uuid4().hex
+        outcome = graph.upsert_entity(scope, id, type, e.fields, source, e.key, run_id)
         ids[e.key] = id
         created += outcome == "created"
         updated += outcome == "updated"
@@ -486,7 +515,8 @@ def _apply(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Re
         linked += 1
     retired = graph.retire(scope, source, run_id)
     return summary.model_copy(update={"status": "applied", "created": created, "updated": updated, "linked": linked,
-                                      "unresolved_ends": unresolved, "retired": retired})
+                                      "unresolved_ends": unresolved, "retired": retired, "matched": matched,
+                                      "ambiguous": ambiguous})
 
 
 class RunIn(BaseModel):
@@ -847,8 +877,10 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="ingest_get_load",
             version=1,
             group="Ingest",
-            description=("The outcome of an ingest run: what it loaded, by entity type and relationship type, and "
-                         "what it rejected and why. The newest run of the dataset unless a run id is given. Reads "
+            description=("The outcome of an ingest run: what it loaded, by entity type and relationship type, "
+                         "what it rejected and why, and in the graph how many records were created, updated, "
+                         "matched to an entity another source loaded, or ambiguous between several. The newest "
+                         "run of the dataset unless a run id is given. Reads "
                          "workspace/loads/<source>/<dataset>/<run id>/run.json in the lake."),
             input_model=GetRunIn,
             output_model=Run,

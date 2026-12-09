@@ -7,10 +7,11 @@ import json
 import threading
 from typing import Any
 
-from app.core.ports.graph import EntityRecord, Link, Scope
+from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields
 from app.core.schema import Schema
 
-SYSTEM = ("id", "client_id", "domain", "status", "last_seen_run", "source_keys", "source_names")
+SYSTEM = ("id", "client_id", "domain", "status", "last_seen_run", "source_keys", "source_names", "field_sources",
+          "name_key")
 
 
 def _flat(props: dict[str, Any]) -> dict[str, Any]:
@@ -94,8 +95,10 @@ class FalkorGraphStore:
         self._ensure_indexes()
         old = self.get_entity(scope, id)
         keys, names = _sources(old.fields if old else None, source, key, fields.get("name"))
-        props = {**_flat(fields), "id": id, "client_id": scope.client_id, "domain": scope.domain, "status": "active",
-                 "last_seen_run": run_id, "source_keys": keys, "source_names": names}
+        merged, gave = merge_fields(old.fields if old else None, fields, source)
+        props = {**_flat(merged), "id": id, "client_id": scope.client_id, "domain": scope.domain, "status": "active",
+                 "last_seen_run": run_id, "source_keys": keys, "source_names": names, "field_sources": gave,
+                 "name_key": fold_name(merged.get("name"))}
         if old is None:
             self._query(f"CREATE (n:{label}) SET n = $p", {"p": props})
             return "created"
@@ -106,6 +109,22 @@ class FalkorGraphStore:
         self._query(f"MATCH (n:{label} {{id: $id, client_id: $c, domain: $d}}) SET n = $p",
                     {"id": id, "c": scope.client_id, "d": scope.domain, "p": props})
         return "updated"
+
+    def find_by_fields(self, scope: Scope, type: str, fields: dict[str, Any], without_source: str = "") -> list[str]:
+        label = self._label(type)
+        allowed = set(self._schema.entity_types[type].field_names()) | {"name_key"}
+        for f in fields:
+            if f not in allowed:
+                raise ValueError(f"{type} has no field {f}")         # only schema names reach the query text
+        names = list(fields)
+        where = " AND ".join(f"n.{f} = $v{i}" for i, f in enumerate(names))
+        params: dict[str, Any] = {"c": scope.client_id, "d": scope.domain, "s": without_source + ":",
+                                  **{f"v{i}": fields[f] for i, f in enumerate(names)}}
+        rows = self._query(f"MATCH (n:{label}) WHERE n.client_id = $c AND n.domain = $d AND n.status = 'active'"
+                           + (f" AND {where}" if where else "")
+                           + (" AND NOT any(k IN n.source_keys WHERE k STARTS WITH $s)" if without_source else "")
+                           + " RETURN n.id ORDER BY n.id", params)
+        return [r[0] for r in rows]
 
     def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str) -> None:
         rel = self._rel(type)

@@ -16,6 +16,8 @@ system_fields:
   last_seen_run: The sync run that last confirmed the record.
   source_keys: The source ids the node was loaded from, as source:key (servicenow:<sys_id>). How a later run finds it again.
   source_names: The name each source gives the node, paired with source_keys by position.
+  field_sources: Which source gave each field, as field:source. A source overwrites only what it gave.
+  name_key: The name folded to lower-case letters and digits, so sources that spell it differently still meet.
 
 entity_types:
 

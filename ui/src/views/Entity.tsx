@@ -3,7 +3,8 @@
 type Relationship = { type: string; direction: string; other_id: string; other_type: string; other_name: string;
   other_sources: string[]; properties: Record<string, unknown> };
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; last_seen_run: string;
-  source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; relationships: Relationship[] };
+  source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
+  missing: string[]; relationships: Relationship[] };
 
 // each type's label and colour, by type and kind
 const LOOK: Record<string, [string, string]> = {
@@ -77,9 +78,14 @@ export function Entity({ data, open }: { data: EntityData; open?: (id: string, n
 
       <div className="card-section">
         <div className="card-label">Fields</div>
-        {fields.length === 0 && <div className="card-missing">none beyond the name</div>}
         {fields.map(([k, v]) => (
-          <div key={k} className="card-row"><span className="card-key">{words(k)}</span><span className="card-val">{show(v)}</span></div>
+          <div key={k} className="card-row">
+            <span className="card-key">{words(k)}</span><span className="card-val">{show(v)}</span>
+            {sources.length > 1 && data.field_sources[k] && <span className="card-tag">{source(data.field_sources[k])}</span>}
+          </div>
+        ))}
+        {data.missing.map((k) => (
+          <div key={k} className="card-row"><span className="card-key">{words(k)}</span><span className="card-missing">tbd</span></div>
         ))}
       </div>
 

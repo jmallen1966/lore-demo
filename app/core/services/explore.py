@@ -79,13 +79,15 @@ class Relationship(BaseModel):
 class EntityOut(Entity):
     last_seen_run: str
     fields: dict[str, Any]          # every schema field the entity carries, beyond kind and name
+    field_sources: dict[str, str]   # which source gave each field, name and kind included
+    missing: list[str]              # the schema's fields for this type and kind that no source has given
     relationships: list[Relationship]
 
 
-SYSTEM = ("status", "last_seen_run", "source_keys", "source_names", "kind", "name")
+SYSTEM = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "kind", "name")
 
 
-def get_entity(graph: GraphStore):
+def get_entity(graph: GraphStore, schema: Schema):
     def run(ctx: RequestContext, inp: GetEntityIn) -> EntityOut:
         scope = Scope(ctx.client_id, ctx.scope)
         e = graph.get_entity(scope, inp.entity_id)
@@ -96,22 +98,28 @@ def get_entity(graph: GraphStore):
                               other_sources=list(dict.fromkeys(k.split(":")[0] for k in l.other.fields.get("source_keys", []))),
                               properties={k: v for k, v in l.properties.items() if k != "last_seen_run"})
                  for l in graph.neighbours(scope, inp.entity_id)]
-        return EntityOut(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")), name=str(e.fields.get("name", "")),
+        kind = str(e.fields.get("kind", ""))
+        known = schema.entity_types[e.type].field_names(kind or None) if e.type in schema.entity_types else []
+        gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+        return EntityOut(id=e.id, type=e.type, kind=kind, name=str(e.fields.get("name", "")),
                          status=str(e.fields.get("status", "")), last_seen_run=str(e.fields.get("last_seen_run", "")),
                          source_keys=list(e.fields.get("source_keys", [])),
                          source_names=list(e.fields.get("source_names", [])),
-                         fields={k: v for k, v in e.fields.items() if k not in SYSTEM}, relationships=links)
+                         fields={k: v for k, v in e.fields.items() if k not in SYSTEM},
+                         field_sources={k: s for k, s in gave.items() if k in e.fields},
+                         missing=[f for f in known if f not in e.fields], relationships=links)
     return run
 
 
-def explore_get_entity(graph: GraphStore) -> Operation:
+def explore_get_entity(graph: GraphStore, schema: Schema) -> Operation:
     return Operation(
         name="explore_get_entity",
         version=1,
         group="Explore",
         description=("Returns everything the graph holds about one entity: its type, kind, name, status, when it "
-                     "was last seen, the source keys and names it was loaded under, every field it carries, and "
-                     "every relationship in both directions with the entity at the far end. Use after a search, "
+                     "was last seen, the source keys and names it was loaded under, every field it carries with "
+                     "the source that gave it, the schema's fields no source has given, and every relationship in "
+                     "both directions with the entity at the far end. Use after a search, "
                      "whenever the user asks about one thing in particular: what it is, what it depends on, who "
                      "owns it, what is connected to it. Reads the graph."),
         input_model=GetEntityIn,
@@ -121,7 +129,7 @@ def explore_get_entity(graph: GraphStore) -> Operation:
         audit_event="entity_read",
         display_hint="entity",
         errors=(NamedError("no_such_entity", "No entity has that id; search for it first."),),
-        handler=get_entity(graph),
+        handler=get_entity(graph, schema),
     )
 
 

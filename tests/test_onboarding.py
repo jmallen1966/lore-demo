@@ -438,3 +438,30 @@ def test_draft_errors_name_what_is_wrong():
     del malformed["entities"][0]["route"]                     # neither route nor target
     with pytest.raises(InvalidInput):
         d.run(admin(), "mapping_create_draft", malformed)
+
+
+def test_a_record_with_a_new_key_joins_the_entity_the_match_rules_find_and_an_ambiguous_one_starts_its_own():
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.core.mapping.apply import Entity, Relationship, Result
+    from app.core.schema import load
+    from app.core.services.onboarding import Run, _apply
+    graph, scope = InMemoryGraphStore(load()), Scope("c", "all")
+    graph.upsert_entity(scope, "p", "Service", {"kind": "technical", "name": "payments-api", "tier": "2"}, "servicenow", "1", "r1")
+    graph.upsert_entity(scope, "o1", "Service", {"kind": "technical", "name": "orders"}, "servicenow", "2", "r1")
+    graph.upsert_entity(scope, "o2", "Service", {"kind": "technical", "name": "Orders"}, "jira", "9", "r1")
+    result = Result(rows_in={"services": 3}, rejects=[], unmapped={}, entities=[
+        Entity(target="Service/technical", key="x", fields={"kind": "technical", "name": "Payments API", "description": "Authorizes"}),
+        Entity(target="Service/technical", key="y", fields={"kind": "technical", "name": "ORDERS"}),
+        Entity(target="Service/technical", key="z", fields={"kind": "technical", "name": "fraud-scoring"})],
+        relationships=[Relationship(type="DEPENDS_ON", from_key="x", to_key="z")])
+    summary = Run(run_id="r2", source="itsi", dataset="services", snapshot="", mapping_version="v", started_by="a",
+                  status="loaded", rows_in={}, entities=3, relationships=1, rejected=0, by_target={}, by_type={}, rejects=[])
+    out = _apply(graph, scope, "itsi", "r2", result, summary)
+    assert (out.matched, out.ambiguous, out.created, out.updated, out.linked) == (1, 1, 2, 1, 1)
+    p = graph.get_entity(scope, "p")
+    assert p.fields["source_keys"] == ["servicenow:1", "itsi:x"] and p.fields["source_names"] == ["payments-api", "Payments API"]
+    assert p.fields["tier"] == "2" and p.fields["description"] == "Authorizes"      # servicenow's value stands, itsi fills the gap
+    assert graph.count(scope) == {"Service": 5}                                     # ORDERS could be o1 or o2, so it is its own
+    assert [l.other.fields["name"] for l in graph.neighbours(scope, "p")] == ["fraud-scoring"]
+    again = _apply(graph, scope, "itsi", "r3", result, summary)
+    assert (again.matched, again.ambiguous, again.created, again.updated) == (0, 0, 0, 3)    # keys known now

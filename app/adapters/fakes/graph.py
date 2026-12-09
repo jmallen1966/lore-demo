@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from app.core.ports.graph import EntityRecord, Link, Scope
+from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields
 
 if TYPE_CHECKING:
     from app.core.schema import Schema
@@ -50,9 +50,26 @@ class InMemoryGraphStore:
         self._known("entity", type)
         old = self._nodes.get((scope, id))
         keys, names = _sources(old[1] if old else None, source, key, fields.get("name"))
-        self._nodes[(scope, id)] = (type, {**fields, "status": "active", "last_seen_run": run_id, "source_keys": keys,
-                                           "source_names": names})
+        merged, gave = merge_fields(old[1] if old else None, fields, source)
+        self._nodes[(scope, id)] = (type, {**merged, "status": "active", "last_seen_run": run_id, "source_keys": keys,
+                                           "source_names": names, "field_sources": gave,
+                                           "name_key": fold_name(merged.get("name"))})
         return "updated" if old else "created"
+
+    def find_by_fields(self, scope: Scope, type: str, fields: dict[str, Any], without_source: str = "") -> list[str]:
+        self._known("entity", type)
+        if self._schema is not None:
+            allowed = set(self._schema.entity_types[type].field_names()) | {"name_key"}
+            for f in fields:
+                if f not in allowed:
+                    raise ValueError(f"{type} has no field {f}")
+        out = []
+        for (s, id), (t, props) in self._nodes.items():
+            if (s == scope and t == type and props.get("status") == "active"
+                    and all(props.get(f) == v for f, v in fields.items())
+                    and not (without_source and any(k.startswith(without_source + ":") for k in props.get("source_keys", [])))):
+                out.append(id)
+        return sorted(out)
 
     def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str) -> None:
         self._known("relationship", type)

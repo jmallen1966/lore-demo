@@ -36,7 +36,8 @@ def test_upsert_find_and_get_within_a_scope(store):
     e = store.get_entity(A, "id1")
     assert e.id == "id1" and e.type == "Service"
     assert e.fields == {"kind": "technical", "name": "orders-api", "status": "active", "last_seen_run": "r2",
-                        "source_keys": ["sn:ci1"], "source_names": ["orders-api"]}   # the source's current name
+                        "source_keys": ["sn:ci1"], "source_names": ["orders-api"],      # the source's current name
+                        "field_sources": ["kind:sn", "name:sn"], "name_key": "ordersapi"}
     store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "Orders API"}, "jira", "ORD", "r3")
     e = store.get_entity(A, "id1")
     assert e.fields["source_keys"] == ["sn:ci1", "jira:ORD"]        # a second source adds its key and its name
@@ -133,3 +134,38 @@ def test_neighbours_lists_both_directions_with_the_far_end(store):
     assert links[0].other.fields["name"] == "payments-db" and links[0].other.fields["source_keys"] == ["sn:2"]
     assert store.neighbours(A, "team")[0].direction == "in"
     assert store.neighbours(B, "api") == [] and store.neighbours(A, "nope") == []
+
+
+def test_fields_merge_by_who_gave_them(store):
+    store.upsert_entity(A, "p", "Service", {"kind": "technical", "name": "payments-api", "tier": "2", "lifecycle_state": "live"},
+                        "sn", "1", "r1")
+    store.upsert_entity(A, "p", "Service", {"kind": "technical", "name": "Payments API", "description": "Authorizes card payments",
+                                            "tier": "9"}, "itsi", "x", "r2")
+    e = store.get_entity(A, "p")
+    assert e.fields["name"] == "payments-api" and e.fields["tier"] == "2"          # the first giver's values stand
+    assert e.fields["description"] == "Authorizes card payments"                   # a gap is filled
+    assert e.fields["source_names"] == ["payments-api", "Payments API"] and e.fields["name_key"] == "paymentsapi"
+    assert sorted(e.fields["field_sources"]) == ["description:itsi", "kind:sn", "lifecycle_state:sn", "name:sn", "tier:sn"]
+    store.upsert_entity(A, "p", "Service", {"kind": "technical", "name": "payments-api", "tier": "1"}, "sn", "1", "r3")
+    e = store.get_entity(A, "p")
+    assert e.fields["tier"] == "1" and "lifecycle_state" not in e.fields           # updated, and withdrawn
+    assert e.fields["description"] == "Authorizes card payments"                   # another source's field stays
+    assert sorted(e.fields["field_sources"]) == ["description:itsi", "kind:sn", "name:sn", "tier:sn"]
+
+
+def test_find_by_fields_matches_exact_values_within_a_type_leaving_out_a_source(store):
+    store.upsert_entity(A, "p1", "Service", {"kind": "technical", "name": "Payments API", "repo": "git://pay"}, "sn", "1", "r1")
+    store.upsert_entity(A, "p2", "Service", {"kind": "business", "name": "payments-api"}, "sn", "2", "r1")
+    store.upsert_entity(A, "t1", "Contact", {"kind": "team", "name": "Payments API"}, "wd", "3", "r1")
+    store.upsert_entity(A, "p3", "Service", {"kind": "technical", "name": "payments api"}, "itsi", "4", "r1")
+    store.upsert_entity(B, "p1", "Service", {"kind": "technical", "name": "Payments API"}, "sn", "1", "r1")
+    assert store.find_by_fields(A, "Service", {"kind": "technical", "name_key": "paymentsapi"}) == ["p1", "p3"]
+    assert store.find_by_fields(A, "Service", {"kind": "technical", "name_key": "paymentsapi"}, without_source="itsi") == ["p1"]
+    assert store.find_by_fields(A, "Service", {"repo": "git://pay"}) == ["p1"]
+    assert store.find_by_fields(A, "Service", {"name_key": "paymentsapi"}) == ["p1", "p2", "p3"]
+    assert store.find_by_fields(A, "Contact", {"name_key": "paymentsapi"}) == ["t1"]
+    assert store.find_by_fields(A, "Service", {"repo": "git://other"}) == []
+    store.retire(A, "itsi", "r9")
+    assert store.find_by_fields(A, "Service", {"kind": "technical", "name_key": "paymentsapi"}) == ["p1"]   # active only
+    with pytest.raises(ValueError):
+        store.find_by_fields(A, "Service", {"sys_id": "1"})
