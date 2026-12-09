@@ -11,6 +11,8 @@ type Mapping = { source: string; dataset: string; schema_version: number; entiti
 export type DraftData = { source: string; dataset: string; status: string; version: string;
   created_by: string; checked_against: string; problems: string[]; notes: string[]; mapping: Mapping };
 
+import { Approve } from "./Preview";
+
 const pairs = (m: Record<string, string>) => Object.entries(m).map(([k, v]) => `${k} → ${v}`).join(", ");
 const where = (w: Where | null) => w ? `where ${w.column} ${w.equals !== null ? `= ${w.equals}` : `in ${w.in?.join(", ")}`}` : "";
 
@@ -22,13 +24,18 @@ function how(f: FieldMap) {
   return "";
 }
 
-export function MappingDraft({ data }: { data: DraftData }) {
+type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+
+export function MappingDraft({ data, act }: { data: DraftData; act?: Act }) {
   const m = data.mapping;
   return (
     <div className="profile mapping">
-      <p className="hint">
-        {m.source} / {m.dataset} · {data.status}{data.version && ` · version ${data.version}`} · checked against {data.checked_against || "flat"} ·
-        {" "}schema v{m.schema_version}
+      <p className="summary-line">
+        <span className="hint">
+          {m.source} / {m.dataset} · {data.status}{data.version && ` · version ${data.version}`} · checked against {data.checked_against || "flat"} ·
+          {" "}schema v{m.schema_version}
+        </span>
+        {act && data.version && <Approve data={data} act={act} />}
       </p>
       {data.problems.length > 0 ? (
         <div className="problems">

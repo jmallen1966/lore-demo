@@ -28,7 +28,7 @@ function Samples({ rows }: { rows: Record<string, unknown>[] }) {
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 /** Approving is the person's own act, in their session, after looking at this preview. The assistant has no such tool. */
-function Approve({ data, act }: { data: PreviewData; act: Act }) {
+export function Approve({ data, act }: { data: { source: string; dataset: string; status: string }; act: Act }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (data.status === "active") return <span className="ok">active mapping for this dataset</span>;

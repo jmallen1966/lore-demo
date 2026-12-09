@@ -97,7 +97,7 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
-    case "mapping": return <MappingDraft data={data as DraftData} />;
+    case "mapping": return <MappingDraft data={data as DraftData} act={act} />;
     case "preview": return <Preview data={data as PreviewData} act={act} />;
     case "run": return <Run data={data as RunData} />;
     case "status": return <Status data={data as StatusData} />;
