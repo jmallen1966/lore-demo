@@ -489,33 +489,118 @@ def _apply(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Re
                                       "unresolved_ends": unresolved, "retired": retired})
 
 
+class RunIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(description="The source name, as mapping_list_sources reports it.")
+    dataset: str = Field(description="The dataset name within the source.")
+    snapshot: str = Field(default="", description="The snapshot to load, as mapping_list_sources names it; empty "
+                                                  "means the newest.")
+
+
+def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, graph: GraphStore,
+             inp: RunIn) -> Run:
+    """One dataset's run: the load written to the lake, then applied to the graph. Raises the named errors."""
+    draft = _with_status(workspace, _current(workspace, inp.source, inp.dataset))
+    if draft.status != "active":
+        raise OperationError("no_active_mapping", f"The {inp.source}/{inp.dataset} mapping is {draft.status}; "
+                                                  "only an approved mapping loads data. Preview it and approve "
+                                                  "it in the web panel first.")
+    where = GetProfileIn(source=draft.source, dataset=draft.dataset, snapshot=inp.snapshot)
+    snapshot, keys = _snapshot_files(sources, where)
+    files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
+    result = apply(draft.mapping, load_schema(), tables_from_files(files))
+    run_id = _later_than(max(_run_ids(workspace, draft.source, draft.dataset), default=""))
+    lines = lambda rows: "".join(x.model_dump_json() + "\n" for x in rows).encode()  # noqa: E731
+    workspace.put(_run_key(draft.source, draft.dataset, run_id, "entities.jsonl"), lines(result.entities))
+    workspace.put(_run_key(draft.source, draft.dataset, run_id, "relationships.jsonl"), lines(result.relationships))
+    workspace.put(_run_key(draft.source, draft.dataset, run_id, "rejects.jsonl"), lines(result.rejects))
+    summary = _run_summary(ctx, draft, snapshot, run_id, result)
+    workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
+    try:
+        summary = _apply(graph, Scope(ctx.client_id, ctx.scope), draft.source, run_id, result, summary)
+    except Exception as e:
+        failed = summary.model_copy(update={"error": type(e).__name__})
+        workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), failed.model_dump_json().encode())
+        raise OperationError("apply_failed", f"Run {run_id} wrote its load but the graph refused it "
+                                             f"({type(e).__name__}); the run can be repeated.") from e
+    workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
+    return summary
+
+
 def run_ingest(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore):
-    def run(ctx: RequestContext, inp: DatasetIn) -> Run:
-        draft = _with_status(workspace, _current(workspace, inp.source, inp.dataset))
-        if draft.status != "active":
-            raise OperationError("no_active_mapping", f"The {inp.source}/{inp.dataset} mapping is {draft.status}; "
-                                                      "only an approved mapping loads data. Preview it and approve "
-                                                      "it in the web panel first.")
-        where = GetProfileIn(source=draft.source, dataset=draft.dataset)
-        snapshot, keys = _snapshot_files(sources, where)
-        files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
-        result = apply(draft.mapping, load_schema(), tables_from_files(files))
-        run_id = _later_than(max(_run_ids(workspace, draft.source, draft.dataset), default=""))
-        lines = lambda rows: "".join(x.model_dump_json() + "\n" for x in rows).encode()  # noqa: E731
-        workspace.put(_run_key(draft.source, draft.dataset, run_id, "entities.jsonl"), lines(result.entities))
-        workspace.put(_run_key(draft.source, draft.dataset, run_id, "relationships.jsonl"), lines(result.relationships))
-        workspace.put(_run_key(draft.source, draft.dataset, run_id, "rejects.jsonl"), lines(result.rejects))
-        summary = _run_summary(ctx, draft, snapshot, run_id, result)
-        workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
-        try:
-            summary = _apply(graph, Scope(ctx.client_id, ctx.scope), draft.source, run_id, result, summary)
-        except Exception as e:
-            failed = summary.model_copy(update={"error": type(e).__name__})
-            workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), failed.model_dump_json().encode())
-            raise OperationError("apply_failed", f"Run {run_id} wrote its load but the graph refused it "
-                                                 f"({type(e).__name__}); the run can be repeated.") from e
-        workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
-        return summary
+    def run(ctx: RequestContext, inp: RunIn) -> Run:
+        return _run_one(ctx, sources, workspace, graph, inp)
+    return run
+
+
+class BatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    datasets: list[RunIn] = Field(default_factory=list,
+                                  description="The datasets to load, each with the snapshot to take or the newest "
+                                              "when blank. Empty means every dataset that has an active mapping, "
+                                              "at its newest snapshot.")
+
+
+class Skipped(BaseModel):
+    source: str
+    dataset: str
+    snapshot: str
+    reason: str                 # the named error: no_active_mapping, no_such_snapshot, apply_failed, ...
+    detail: str
+
+
+class Batch(BaseModel):
+    batch_id: str               # the UTC time the batch started
+    started_by: str
+    chosen: str                 # "all active" or "named"
+    runs: list[Run]
+    skipped: list[Skipped]
+
+
+class GetBatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    batch_id: str = Field(default="", description="A batch's id as returned when it ran; the newest batch when blank.")
+
+
+def _batch_ids(workspace: ObjectStore) -> list[str]:
+    return sorted(o.key[len("batches/"):-len(".json")] for o in workspace.list("batches/") if o.key.endswith(".json"))
+
+
+def _active_datasets(workspace: ObjectStore) -> list[RunIn]:
+    """Every dataset with an active mapping pointer, in source and dataset order."""
+    out = []
+    for o in workspace.list("active/"):
+        parts = o.key[len("active/"):].split("/")
+        if len(parts) == 2 and parts[1].endswith(".json"):
+            out.append(RunIn(source=parts[0], dataset=parts[1][:-len(".json")]))
+    return out
+
+
+def run_batch(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore):
+    def run(ctx: RequestContext, inp: BatchIn) -> Batch:
+        picks = inp.datasets or _active_datasets(workspace)
+        batch = Batch(batch_id=_later_than(max(_batch_ids(workspace), default="")), started_by=ctx.user_id,
+                      chosen="named" if inp.datasets else "all active", runs=[], skipped=[])
+        for pick in picks:
+            try:
+                batch.runs.append(_run_one(ctx, sources, workspace, graph, pick))
+            except OperationError as e:
+                batch.skipped.append(Skipped(source=pick.source, dataset=pick.dataset, snapshot=pick.snapshot,
+                                             reason=e.code, detail=str(e)))
+        workspace.put(f"batches/{batch.batch_id}.json", batch.model_dump_json().encode())
+        return batch
+    return run
+
+
+def get_batch(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: GetBatchIn) -> Batch:
+        ids = _batch_ids(workspace)
+        if not ids:
+            raise OperationError("no_such_batch", "No batch has run yet.")
+        batch_id = inp.batch_id or ids[-1]
+        if batch_id not in ids:
+            raise OperationError("no_such_batch", f"No batch {batch_id}; the batches are {', '.join(ids)}.")
+        return Batch.model_validate_json(workspace.get(f"batches/{batch_id}.json") or b"")
     return run
 
 
@@ -703,14 +788,14 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="ingest_run_load",
             version=1,
             group="Ingest",
-            description=("Runs the dataset's approved mapping over its newest snapshot, writes the full result "
+            description=("Runs the dataset's approved mapping over its newest snapshot, or the snapshot named, writes the full result "
                          "as a load in the lake (every entity, relationship and rejected row, with a summary), and "
                          "applies the load to the graph: entities are created or updated by their source key, "
                          "relationships linked, and entities the run no longer sees retired. Refuses while the "
                          "mapping is not active. Only when the user asks for a run; the preview is for seeing what "
                          "a mapping would do. Writes workspace/loads/<source>/<dataset>/<run id>/ in the lake, with "
                          "entities.jsonl, relationships.jsonl, rejects.jsonl and run.json, then loads the graph."),
-            input_model=DatasetIn,
+            input_model=RunIn,
             output_model=Run,
             kind="write",
             risk_tier="direct",
@@ -719,8 +804,44 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             errors=(NamedError("no_such_draft", "The dataset has no mapping."),
                     NamedError("no_active_mapping", "The mapping has not been approved; preview and approve first."),
                     NamedError("no_such_dataset", "The dataset no longer exists in the lake."),
+                    NamedError("no_such_snapshot", "The dataset has no snapshot of that name."),
                     NamedError("apply_failed", "The load was written but the graph refused it; repeat the run.")),
             handler=run_ingest(sources, workspace, graph),
+        ),
+        Operation(
+            name="ingest_run_batch",
+            version=1,
+            group="Ingest",
+            description=("Runs several datasets in one go, each as ingest_run_load would: every dataset that has "
+                         "an active mapping at its newest snapshot when none are named, or exactly the datasets "
+                         "and snapshots named. A dataset that cannot run (no active mapping, no such snapshot, the "
+                         "graph refused its load) is skipped with the reason and the rest still run. Use when the "
+                         "user asks to load everything, or a set of sources. Only when the user asks for it. Writes "
+                         "each run's folder as ingest_run_load does and workspace/batches/<batch id>.json in the "
+                         "lake."),
+            input_model=BatchIn,
+            output_model=Batch,
+            kind="write",
+            risk_tier="direct",
+            audit_event="ingest_batch_run",
+            display_hint="batch",
+            handler=run_batch(sources, workspace, graph),
+        ),
+        Operation(
+            name="ingest_get_batch",
+            version=1,
+            group="Ingest",
+            description=("The outcome of a batch run: each dataset's run summary and the datasets skipped with "
+                         "their reasons. The newest batch unless a batch id is given. Reads "
+                         "workspace/batches/<batch id>.json in the lake."),
+            input_model=GetBatchIn,
+            output_model=Batch,
+            kind="read",
+            risk_tier="direct",
+            audit_event="batch_status_read",
+            display_hint="batch",
+            errors=(NamedError("no_such_batch", "No batch with that id, or none has run."),),
+            handler=get_batch(workspace),
         ),
         Operation(
             name="ingest_get_load",

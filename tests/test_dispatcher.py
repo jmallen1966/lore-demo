@@ -74,7 +74,7 @@ def test_status_lists_an_administrators_onboarding_tools_too():
     assert [g["group"] for g in out["tools"]] == ["Explore", "Mapping", "Ingest"]
     names = [t["name"] for t in out["tools"][1]["tools"]]
     assert names[0] == "mapping_list_sources" and "mapping_approve_draft" in names
-    assert [t["name"] for t in out["tools"][2]["tools"]] == ["ingest_run_load", "ingest_get_load"]
+    assert [t["name"] for t in out["tools"][2]["tools"]] == ["ingest_run_load", "ingest_run_batch", "ingest_get_batch", "ingest_get_load"]
     assert all(t["description"] and not t["description"].endswith(".") for g in out["tools"] for t in g["tools"])
 
 

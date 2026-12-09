@@ -3,6 +3,7 @@ from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.assistant.mcp_tools import MCPTools, http_connect
 from app.assistant.provider import ToolCall
 from app.core.dispatcher import Dispatcher
+from app.core.ports.graph import Scope
 from app.core.services.onboarding import Draft, _with_status
 from app.shared.context import RequestContext
 from app.wiring import build_registry
@@ -41,6 +42,8 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "mapping_update_draft",
                                                      "mapping_preview_draft",
                                                      "ingest_run_load",
+                                                     "ingest_run_batch",
+                                                     "ingest_get_batch",
                                                      "ingest_get_load",
                                                      "mapping_get_draft"]),
                             ("dev-viewer", explore), ("dev-editor", explore)]:
@@ -289,7 +292,6 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
 
     from app.shared.errors import OperationError
     from app.adapters.fakes.graph import InMemoryGraphStore
-    from app.core.ports.graph import Scope
     work, graph = InMemoryObjectStore(), InMemoryGraphStore()
     d = Dispatcher(build_registry(nested_lake(), work, graph), InMemoryAuditSink())
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
@@ -336,6 +338,49 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     with pytest.raises(OperationError) as e:
         d.run(admin(), "ingest_get_load", {**CMDB, "run_id": "nope"})
     assert e.value.code == "no_such_run"
+
+
+def test_a_batch_runs_every_active_mapping_or_the_datasets_named_and_skips_what_cannot_run():
+    import pytest
+
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.shared.errors import OperationError
+    lake = nested_lake()
+    lake.seed("servicenow/cmdb/cmdb-20261201T000000Z/cmdb.json", lake.get("servicenow/cmdb/cmdb-20261208T000000Z/cmdb.json"))
+    lake.seed("jira/projects/projects.json", b"[]")
+    work, graph = InMemoryObjectStore(), InMemoryGraphStore()
+    d = Dispatcher(build_registry(lake, work, graph), InMemoryAuditSink())
+    person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "ingest_get_batch", {})
+    assert e.value.code == "no_such_batch"
+    empty = d.run(admin(), "ingest_run_batch", {})                    # nothing active yet: nothing runs, nothing skipped
+    assert (empty["chosen"], empty["runs"], empty["skipped"]) == ("all active", [], [])
+    d.run(admin(), "mapping_create_draft", cmdb_mapping())
+    named = d.run(admin(), "ingest_run_batch", {"datasets": [CMDB, {"source": "jira", "dataset": "projects"}]})
+    assert named["chosen"] == "named" and named["runs"] == []
+    assert [(k["dataset"], k["reason"]) for k in named["skipped"]] == [("cmdb", "no_active_mapping"),
+                                                                       ("projects", "no_such_draft")]
+    d.run(admin(), "mapping_preview_draft", CMDB)
+    d.run(person, "mapping_approve_draft", CMDB)
+    batch = d.run(admin(), "ingest_run_batch", {})
+    assert batch["chosen"] == "all active" and batch["skipped"] == [] and len(batch["runs"]) == 1
+    run = batch["runs"][0]
+    assert (run["source"], run["dataset"], run["snapshot"], run["status"]) == ("servicenow", "cmdb",
+                                                                               "cmdb-20261208T000000Z", "applied")
+    assert graph.count(Scope(admin().client_id, admin().scope)) == {"Agreement": 2, "Contact": 3, "Service": 19}
+    older = d.run(admin(), "ingest_run_batch", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
+                                                              {**CMDB, "snapshot": "nope"}]})
+    assert [r["snapshot"] for r in older["runs"]] == ["cmdb-20261201T000000Z"]      # the snapshot chosen, not the newest
+    assert [(k["snapshot"], k["reason"]) for k in older["skipped"]] == [("nope", "no_such_snapshot")]
+    assert older["runs"][0]["updated"] == 24 and older["batch_id"] > batch["batch_id"]
+    assert d.run(admin(), "ingest_get_batch", {}) == older
+    assert d.run(admin(), "ingest_get_batch", {"batch_id": batch["batch_id"]}) == batch
+    assert sorted(i.key for i in work.list("batches/")) == [f"batches/{b}.json" for b in
+                                                            sorted((empty["batch_id"], named["batch_id"],
+                                                                    batch["batch_id"], older["batch_id"]))]
+    one = d.run(admin(), "ingest_run_load", {**CMDB, "snapshot": "cmdb-20261201T000000Z"})
+    assert one["snapshot"] == "cmdb-20261201T000000Z"
 
 
 def test_a_run_whose_apply_fails_keeps_its_load_and_says_so():
