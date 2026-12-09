@@ -124,6 +124,7 @@ body.dragging { user-select: none; cursor: col-resize; }
 }
 .composer input {
   flex: 1;
+  min-width: 0;             /* shrinks with the pane; the browser's default would push Send past the edge */
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -134,6 +135,7 @@ body.dragging { user-select: none; cursor: col-resize; }
 .composer input::placeholder { color: var(--muted); }
 .composer input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .composer button {
+  flex: none;
   padding: 10px 14px;
   border: 0;
   border-radius: 8px;
