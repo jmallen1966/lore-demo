@@ -56,13 +56,20 @@ def test_entities_are_routed_filtered_keyed_and_folded():
 def test_relationships_resolve_their_ends_and_the_schema_rejects_what_it_does_not_connect():
     r = run()
     assert Counter(x.type for x in r.relationships) == {"OWNED_BY": 15, "DEPENDS_ON": 12, "GOVERNED_BY": 2,
-                                                        "BELONGS_TO": 1}
+                                                        "BELONGS_TO": 4}
     unresolved = [(x.type, x.from_key) for x in r.relationships if x.from_target is None or x.to_target is None]
     assert unresolved == [("OWNED_BY", "ci19"), ("DEPENDS_ON", "ci19"), ("BELONGS_TO", "ci19")]
-    assert [(j.key, j.reason) for j in r.rejects] == [
-        ("ci03", "BELONGS_TO does not connect Service/technical -> Service/technical"),
-        ("ci07", "BELONGS_TO does not connect Service/platform -> Service/technical"),
-        ("ci15", "BELONGS_TO does not connect Service/technical -> Service/technical")]
+    assert r.rejects == []            # an application, a platform and a service each belong to the technical service containing them
+    # a relationship the schema does not connect is rejected with both keys: an offering cannot belong to a technical service
+    m = mapping()
+    m.relationships = [x for x in m.relationships if x.type != "BELONGS_TO" and x.type_lookup != {"Contains": "BELONGS_TO"}] + [
+        x for x in m.relationships if x.type_lookup == {"Contains": "BELONGS_TO"}]
+    import json
+    items = json.loads(files()[0][1])
+    items["result"][3]["sys_class_name"] = "service_offering"                    # ci03, contained by ci02
+    r = run(m, fs=[("cmdb.json", json.dumps(items).encode())])
+    assert [(j.key, j.reason, j.values) for j in r.rejects] == [
+        ("ci03", "BELONGS_TO does not connect Service/offering -> Service/technical", {"target.sys_id": "ci03", "parent.sys_id": "ci02"})]
     owned = next(x for x in r.relationships if x.type == "OWNED_BY")
     assert owned.properties == {"role": "support"} and owned.to_target == "Contact/team"
 

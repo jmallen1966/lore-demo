@@ -169,7 +169,7 @@ def test_a_mapping_draft_is_checked_saved_and_read_back():
 def test_the_shipped_templates_are_listed_with_what_each_produces():
     d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
     out = d.run(admin(), "mapping_list_templates", {})
-    assert [(t["source"], t["dataset"], t["relationships"]) for t in out["templates"]] == [("itsi", "services", 2), ("servicenow", "cmdb", 10)]
+    assert [(t["source"], t["dataset"], t["relationships"]) for t in out["templates"]] == [("itsi", "services", 2), ("servicenow", "cmdb", 9)]
     itsi, cmdb = out["templates"]
     assert itsi["targets"] == ["Service/technical", "Signal/kpi"] and itsi["description"].startswith("The Splunk ITSI services source template")
     assert cmdb["targets"][:3] == ["Service/business", "Service/offering", "Service/technical"] and "Agreement/sla" in cmdb["targets"]
@@ -258,7 +258,7 @@ def test_a_preview_dry_runs_the_draft_and_marks_the_version_tested_until_the_nex
     out = d.run(admin(), "mapping_preview_draft", CMDB)
     assert (out["source"], out["dataset"], out["version"], out["status"], out["snapshot"]) == (
         "servicenow", "cmdb", draft["version"], "tested", "cmdb-20261208T000000Z")
-    assert (out["entities"], out["relationships"], out["rejected"]) == (24, 30, 3)
+    assert (out["entities"], out["relationships"], out["rejected"]) == (24, 33, 0)
     assert out["rows_in"]["cmdb"] == 20
     business = next(t for t in out["by_target"] if t["target"] == "Service/business")
     assert business["count"] == 2 and business["sample"][0] == {"key": "ci00", "kind": "business", "name": "thing-00",
@@ -267,8 +267,7 @@ def test_a_preview_dry_runs_the_draft_and_marks_the_version_tested_until_the_nex
     assert (owned["count"], owned["unresolved_ends"], len(owned["sample"])) == (15, 1, 3)
     assert owned["sample"][0] == {"from_key": "ci01", "to_key": "g1", "from_name": "thing-01", "to_name": "Team 1",
                                   "properties": {"role": "support"}}
-    assert out["rejects"][0]["count"] == 2 and out["rejects"][0]["examples"] == ["cmdb.outbound_relations ci03",
-                                                                                 "cmdb.outbound_relations ci15"]
+    assert out["rejects"] == []
     assert "cmdb.commitments" in out["unmapped"]
     assert [i.key for i in work.list("previews/")] == [f"previews/servicenow/cmdb/{draft['version']}.json"]
     assert d.run(admin(), "mapping_get_draft", CMDB)["status"] == "tested"
@@ -342,7 +341,7 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     run = d.run(admin(), "ingest_run_load", CMDB)
     assert (run["status"], run["snapshot"], run["mapping_version"], run["started_by"]) == (
         "applied", "cmdb-20261208T000000Z", draft["version"], admin().user_id)
-    assert (run["created"], run["updated"], run["linked"], run["unresolved_ends"], run["retired"]) == (24, 0, 27, 3, 0)
+    assert (run["created"], run["updated"], run["linked"], run["unresolved_ends"], run["retired"]) == (24, 0, 30, 3, 0)
     scope = Scope(admin().client_id, admin().scope)
     assert graph.count(scope) == {"Agreement": 2, "Contact": 3, "Service": 19}
     ci07 = graph.get_entity(scope, graph.find_by_source_key(scope, "servicenow", "ci07"))
@@ -361,21 +360,15 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     status = d.run(admin(), "explore_get_status", {})
     assert status["graph"] == "24 entities: 2 Agreement, 3 Contact, 19 Service"
     run = again
-    assert (run["entities"], run["relationships"], run["rejected"]) == (24, 30, 3)
+    assert (run["entities"], run["relationships"], run["rejected"]) == (24, 33, 0)
     assert run["by_target"]["Service/technical"] == 10 and run["by_type"]["OWNED_BY"] == 15
-    assert run["rejects"][0]["count"] == 2
     folder = f"loads/servicenow/cmdb/{run['run_id']}/"
     entities = (work.get(folder + "entities.jsonl") or b"").decode().splitlines()
     assert len(entities) == 24 and '"key":"ci00"' in entities[0] and '"target":"Service/business"' in entities[0]
-    assert len((work.get(folder + "relationships.jsonl") or b"").decode().splitlines()) == 30
-    assert len((work.get(folder + "rejects.jsonl") or b"").decode().splitlines()) == 3
+    assert len((work.get(folder + "relationships.jsonl") or b"").decode().splitlines()) == 33
+    assert (work.get(folder + "rejects.jsonl") or b"").decode() == ""
     assert d.run(admin(), "ingest_get_load", CMDB) == run
-    rejects = d.run(admin(), "ingest_list_rejects", CMDB)                    # the rows behind the counts
-    assert (rejects["run_id"], rejects["total"], len(rejects["rows"])) == (run["run_id"], 3, 3)
-    reason = run["rejects"][0]["reason"]
-    some = d.run(admin(), "ingest_list_rejects", {**CMDB, "reason": reason, "limit": 1})
-    assert some["total"] == 2 and len(some["rows"]) == 1 and some["rows"][0]["reason"] == reason
-    assert some["rows"][0]["table"] == "cmdb.outbound_relations" and set(some["rows"][0]["values"]) == {"parent.sys_id", "target.sys_id"}
+    assert d.run(admin(), "ingest_list_rejects", CMDB)["total"] == 0
     with pytest.raises(OperationError) as e:
         d.run(admin(), "ingest_get_load", {**CMDB, "run_id": "nope"})
     assert e.value.code == "no_such_run"
@@ -496,3 +489,28 @@ def test_a_load_never_joins_two_sources_records():
     x = graph.find_by_source_key(scope, "itsi", "x")
     assert graph.duplicates(scope, "Service", ["kind", "name"]) == [sorted(["p", x])]   # found, for review to decide
     assert graph.neighbours(scope, x)[0].properties["sources"] == ["itsi"]      # a link remembers who gave it
+
+
+def test_the_rows_a_run_rejected_are_listed_by_reason_with_the_values_the_reason_names():
+    import json
+    from pathlib import Path
+    items = json.loads((Path(__file__).with_name("fixtures") / "servicenow_cmdb_sample.json").read_bytes())
+    items["result"][1]["name"] = ""                                          # ci01: a required field left empty
+    items["result"][11]["commitments"][0]["sla_percent"] = "high"            # c11: not a number
+    lake = InMemoryObjectStore(read_only=True)
+    lake.seed("servicenow/cmdb/cmdb-20261208T000000Z/cmdb.json", json.dumps(items).encode())
+    work = InMemoryObjectStore()
+    d = Dispatcher(build_registry(lake, work), InMemoryAuditSink())
+    d.run(admin(), "mapping_create_draft", cmdb_mapping())
+    d.run(admin(), "mapping_preview_draft", CMDB)
+    d.run(admin(), "mapping_approve_draft", CMDB)
+    run = d.run(admin(), "ingest_run_load", CMDB)
+    assert run["rejected"] == 2 and {r["reason"] for r in run["rejects"]} == {
+        "Service/offering: name required and empty", "Agreement/sla: sla_percent = high is not a number"}
+    rejects = d.run(admin(), "ingest_list_rejects", CMDB)                    # the rows behind the counts
+    assert (rejects["run_id"], rejects["total"], len(rejects["rows"])) == (run["run_id"], 2, 2)
+    assert {(r["table"], r["key"], tuple(r["values"].items())) for r in rejects["rows"]} == {
+        ("cmdb", "ci01", (("name", ""),)), ("cmdb.commitments", "c11", (("sla_percent", "high"),))}
+    some = d.run(admin(), "ingest_list_rejects", {**CMDB, "reason": "Service/offering: name required and empty", "limit": 1})
+    assert some["total"] == 1 and some["rows"][0]["key"] == "ci01"
+    assert len((work.get(f"loads/servicenow/cmdb/{run['run_id']}/rejects.jsonl") or b"").decode().splitlines()) == 2

@@ -126,29 +126,13 @@ relationships:
                   Uses: DEPENDS_ON, Connects to: DEPENDS_ON, Sends data to: DEPENDS_ON, Receives data from: DEPENDS_ON}
     from: parent.sys_id
     to: target.sys_id
-  # Contains: a service containing a service is the child belonging to the parent ...
+  # Contains runs parent -> child; whatever a service contains belongs to it, child -> parent: an offering to its
+  # business service, and an application, a platform instance or a machine to the technical service that delivers it
   - table: cmdb.outbound_relations
-    type_column: target.sys_class_name
-    type_lookup: {service_offering: BELONGS_TO, cmdb_ci_service_technical: BELONGS_TO,
-                  cmdb_ci_service_discovered: BELONGS_TO, cmdb_ci_service_by_tags: BELONGS_TO,
-                  cmdb_ci_service_auto: BELONGS_TO, cmdb_ci_business_app: BELONGS_TO, cmdb_ci_appl: BELONGS_TO}
+    type: BELONGS_TO
     where: {column: type, equals: Contains}
     from: target.sys_id
     to: parent.sys_id
-  # ... and a service containing a platform or a machine is the service depending on it
-  - table: cmdb.outbound_relations
-    type_column: target.sys_class_name
-    type_lookup: {cmdb_ci_db_instance: DEPENDS_ON, cmdb_ci_db_postgresql_instance: DEPENDS_ON,
-                  cmdb_ci_db_mysql_instance: DEPENDS_ON, cmdb_ci_db_mssql_instance: DEPENDS_ON,
-                  cmdb_ci_db_ora_instance: DEPENDS_ON, cmdb_ci_db_mongodb_instance: DEPENDS_ON,
-                  cmdb_ci_kubernetes_cluster: DEPENDS_ON, cmdb_ci_lb: DEPENDS_ON, cmdb_ci_lb_f5_ltm: DEPENDS_ON,
-                  cmdb_ci_lb_haproxy: DEPENDS_ON, cmdb_ci_lb_nginx: DEPENDS_ON,
-                  cmdb_ci_server: DEPENDS_ON, cmdb_ci_linux_server: DEPENDS_ON, cmdb_ci_win_server: DEPENDS_ON,
-                  cmdb_ci_unix_server: DEPENDS_ON, cmdb_ci_vm_instance: DEPENDS_ON, cmdb_ci_vmware_instance: DEPENDS_ON,
-                  cmdb_ci_docker_container: DEPENDS_ON, cmdb_ci_kubernetes_node: DEPENDS_ON}
-    where: {column: type, equals: Contains}
-    from: parent.sys_id
-    to: target.sys_id
 
   # service commitments
   - {table: cmdb.commitments, type: GOVERNED_BY, from: parent.sys_id, to: sys_id}

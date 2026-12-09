@@ -5,7 +5,7 @@
 #
 # Within a major version, changes are additive only. Client extensions live in their own namespace.
 
-version: 1
+version: 1        # a mapping targets this; adding a rule or a field is additive and does not bump it
 
 # On every node and relationship, set by the core. A mapping cannot target them.
 system_fields:
@@ -292,13 +292,20 @@ relationship_types:
   BELONGS_TO:
     description: Child to parent. A technical service to its business service, an offering to the business service
       it is a variant of, a business service to its line of business, a person to a team, infrastructure to the
-      cluster or region it sits in.
+      cluster or region it sits in, and an application, a platform or a machine to the technical service that
+      delivers it, as a CMDB's technical service contains its configuration items.
     connects:
       - {from: Service, from_kind: technical, to: Service, to_kind: business}
       - {from: Service, from_kind: offering, to: Service, to_kind: business}
       - {from: Service, from_kind: business, to: LineOfBusiness}
       - {from: Service, from_kind: infrastructure, to: Service, to_kind: infrastructure,
          description: "A node to its cluster, a cluster to its region."}
+      - {from: Service, from_kind: technical, to: Service, to_kind: technical,
+         description: "An application to the technical service that groups it: a broker to Event Streaming."}
+      - {from: Service, from_kind: platform, to: Service, to_kind: technical,
+         description: "A platform instance to the technical service that runs it: a database to Managed PostgreSQL."}
+      - {from: Service, from_kind: infrastructure, to: Service, to_kind: technical,
+         description: "A machine to the technical service that runs it."}
       - {from: Contact, from_kind: person, to: Contact, to_kind: team}
     properties:
       role:
