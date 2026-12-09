@@ -37,7 +37,7 @@ def test_the_standard_schema_loads_and_is_consistent():
     assert set(s.entity_types) == {"Service", "Contact", "Role", "Rule", "Agreement", "LineOfBusiness", "Signal",
                                    "Action"}
     svc = s.entity_types["Service"]
-    assert svc.fields["kind"].values == list(svc.kinds) == ["business", "technical", "platform", "infrastructure",
+    assert svc.fields["kind"].values == list(svc.kinds) == ["business", "offering", "technical", "platform", "infrastructure",
                                                            "api"]
     assert svc.fields["name"].required and "resource_id" in svc.field_names("infrastructure")
     assert "resource_id" not in svc.field_names("api") and svc.match[0].fields == ["resource_id"]

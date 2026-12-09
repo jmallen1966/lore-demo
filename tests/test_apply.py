@@ -40,9 +40,9 @@ def test_nested_tables_carry_the_parent_row_and_match_the_profile_names():
 
 def test_entities_are_routed_filtered_keyed_and_folded():
     r = run()
-    assert Counter(e.target for e in r.entities) == {"Service/technical": 10, "Service/business": 4,
-                                                     "Service/platform": 4, "Contact/team": 3, "Agreement/sla": 2,
-                                                     "Service/infrastructure": 1}
+    assert Counter(e.target for e in r.entities) == {"Service/technical": 10, "Service/business": 2,
+                                                     "Service/offering": 2, "Service/platform": 4, "Contact/team": 3,
+                                                     "Agreement/sla": 2, "Service/infrastructure": 1}
     assert "ci19" not in {e.key for e in r.entities}         # retired: filtered by where, not rejected
     by_key = {e.key: e for e in r.entities}
     assert by_key["ci07"].fields == {"kind": "platform", "name": "thing-07", "description": "Synthetic item 7",
@@ -85,7 +85,7 @@ def test_a_row_is_rejected_for_an_unrouted_value_a_bad_cast_or_an_empty_required
     r = run(fs=[("cmdb.json", json.dumps(items).encode())])
     reasons = {(j.table, j.key): j.reason for j in r.rejects}
     assert reasons[("cmdb", "ci00")] == "sys_class_name = cmdb_ci_printer is not routed"
-    assert reasons[("cmdb", "ci01")] == "Service/business: name required and empty"
+    assert reasons[("cmdb", "ci01")] == "Service/offering: name required and empty"
     assert not any(j.key == "" for j in r.rejects) and "" not in {e.key for e in r.entities}   # no key: nothing to map
     assert reasons[("cmdb.commitments", "c11")] == "Agreement/sla: sla_percent = high is not a number"
 

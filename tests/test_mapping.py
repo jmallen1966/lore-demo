@@ -28,7 +28,7 @@ def mapping():
 def test_the_cmdb_mapping_is_consistent_with_the_schema_and_the_profile(mapping, profile):
     assert validate(mapping, load(), profile) == []
     assert validate(mapping, load()) == []                   # and without a profile
-    assert mapping.entities[0].targets()[:2] == ["Service/business", "Service/technical"]
+    assert mapping.entities[0].targets()[:3] == ["Service/business", "Service/offering", "Service/technical"]
     assert mapping.relationships[1].types() == ["DEPENDS_ON"] and mapping.relationships[1].from_key == "parent.sys_id"
     assert mapping.model_dump()["relationships"][0]["from"] == "sys_id"      # the file's words come back out
 

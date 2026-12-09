@@ -195,7 +195,7 @@ def test_a_preview_dry_runs_the_draft_and_marks_the_version_tested_until_the_nex
     assert (out["entities"], out["relationships"], out["rejected"]) == (24, 30, 3)
     assert out["rows_in"]["cmdb"] == 20
     business = next(t for t in out["by_target"] if t["target"] == "Service/business")
-    assert business["count"] == 4 and business["sample"][0] == {"key": "ci00", "kind": "business", "name": "thing-00",
+    assert business["count"] == 2 and business["sample"][0] == {"key": "ci00", "kind": "business", "name": "thing-00",
                                                                 "lifecycle_state": "operational"}
     owned = next(t for t in out["by_type"] if t["type"] == "OWNED_BY")
     assert (owned["count"], owned["unresolved_ends"], len(owned["sample"])) == (15, 1, 3)

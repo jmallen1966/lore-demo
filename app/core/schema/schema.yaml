@@ -28,12 +28,18 @@ entity_types:
       kind:
         description: What sort of service it is.
         required: true
-        values: [business, technical, platform, infrastructure, api]
+        values: [business, offering, technical, platform, infrastructure, api]
       lifecycle_state:
         description: Free-form from the source (operational, retired, ...). Display only.
     kinds:
       business:
         description: What the business offers, such as Card Acceptance.
+        fields:
+          tier:
+            description: How important it is to the business, as the source rates it.
+      offering:
+        description: A variant of a business service that customers actually get, such as Card Acceptance - Online.
+          Agreements attach here when the source makes them per offering.
         fields:
           tier:
             description: How important it is to the business, as the source rates it.
@@ -273,10 +279,12 @@ entity_types:
 relationship_types:
 
   BELONGS_TO:
-    description: Child to parent. A technical service to its business service, a business service to its line of
-      business, a person to a team, infrastructure to the cluster or region it sits in.
+    description: Child to parent. A technical service to its business service, an offering to the business service
+      it is a variant of, a business service to its line of business, a person to a team, infrastructure to the
+      cluster or region it sits in.
     connects:
       - {from: Service, from_kind: technical, to: Service, to_kind: business}
+      - {from: Service, from_kind: offering, to: Service, to_kind: business}
       - {from: Service, from_kind: business, to: LineOfBusiness}
       - {from: Service, from_kind: infrastructure, to: Service, to_kind: infrastructure,
          description: "A node to its cluster, a cluster to its region."}

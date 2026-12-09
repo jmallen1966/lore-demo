@@ -11,7 +11,7 @@ entities:
       column: sys_class_name
       values:
         cmdb_ci_service_business: Service/business
-        service_offering: Service/business
+        service_offering: Service/offering
         cmdb_ci_business_app: Service/technical
         cmdb_ci_appl: Service/technical
         cmdb_ci_service_technical: Service/technical
