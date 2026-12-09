@@ -94,3 +94,23 @@ def test_clear_empties_one_scope_and_leaves_the_other(store):
     assert store.find_by_source_key(A, "sn", "1") is None
     assert store.count(B) == {"Service": 1}
     assert store.clear(A) == 0
+
+
+def test_search_matches_name_source_name_or_source_id_and_narrows_by_type_source_and_status(store):
+    store.upsert_entity(A, "p1", "Service", {"kind": "business", "name": "Payments"}, "sn", "1234567", "r1")
+    store.upsert_entity(A, "p1", "Service", {"kind": "business", "name": "Payments"}, "itsi", "tfgrg", "r2")
+    store.upsert_entity(A, "p2", "Service", {"kind": "technical", "name": "Payments API"}, "sn", "2345678", "r2")
+    store.upsert_entity(A, "t1", "Contact", {"kind": "team", "name": "Pay Mints"}, "wd", "w-77", "r1")
+    store.upsert_entity(A, "o1", "Service", {"kind": "technical", "name": "Orders"}, "sn", "3", "r2")
+    store.upsert_entity(B, "x1", "Service", {"kind": "technical", "name": "Payments"}, "sn", "9", "r1")
+    store.retire(A, "wd", "r2")                                                  # Pay Mints retired
+    total, hits = store.search(A, "payments")
+    assert total == 2 and [e.id for e in hits] == ["p1", "p2"]                   # both seen in r2, then by name
+    assert hits[0].fields["source_keys"] == ["sn:1234567", "itsi:tfgrg"]
+    assert store.search(A, "PAY", include_retired=True)[0] == 3
+    assert [e.id for e in store.search(A, "pay", include_retired=True, limit=1)[1]] == ["p1"]
+    assert [e.id for e in store.search(A, "1234567")[1]] == ["p1"]              # the id part of a source key
+    assert store.search(A, "234567")[0] == 0                                     # not a partial id
+    assert [e.id for e in store.search(A, "pay", type="Service", source="itsi")[1]] == ["p1"]
+    assert store.search(A, "pay", source="wd")[0] == 0 and store.search(A, "pay", source="wd", include_retired=True)[0] == 1
+    assert store.search(B, "pay") == (1, store.search(B, "pay")[1]) and store.search(B, "pay")[1][0].id == "x1"

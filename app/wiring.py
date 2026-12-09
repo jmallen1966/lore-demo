@@ -9,6 +9,7 @@ from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
 from app.core.services import admin, onboarding
+from app.core.services.explore import explore_search_entities
 from app.core.services.schema import explore_get_schema
 from app.adapters.fakes.graph import InMemoryGraphStore
 from app.core.ports.graph import GraphStore
@@ -38,6 +39,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r = Registry()
     r.register(explore_get_status(graph, r))
     r.register(explore_get_schema)
+    r.register(explore_search_entities(graph, load_schema()))
     for op in onboarding.operations(sources, workspace, graph):
         r.register(op)
     for op in admin.operations(workspace, graph):

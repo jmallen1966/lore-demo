@@ -132,6 +132,24 @@ class FalkorGraphStore:
         return EntityRecord(id=id, type=type, fields={k: v for k, v in props.items()
                                                       if k not in ("id", "client_id", "domain")})
 
+    def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
+               limit: int = 20) -> tuple[int, list[EntityRecord]]:
+        label = f":{self._label(type)}" if type else ""
+        q = text.lower()
+        where = ("n.client_id = $c AND n.domain = $d AND (toLower(n.name) CONTAINS $q "
+                 "OR any(s IN n.source_names WHERE toLower(s) CONTAINS $q) "
+                 "OR any(k IN n.source_keys WHERE toLower(k) ENDS WITH $kq))"
+                 + ("" if include_retired else " AND n.status = 'active'")
+                 + (" AND any(k IN n.source_keys WHERE k STARTS WITH $s)" if source else ""))
+        params = {"c": scope.client_id, "d": scope.domain, "q": q, "kq": ":" + q, "s": source + ":", "l": limit}
+        total = self._query(f"MATCH (n{label}) WHERE {where} RETURN count(n)", params)
+        rows = self._query(f"MATCH (n{label}) WHERE {where} RETURN labels(n)[0], properties(n) "
+                           "ORDER BY n.last_seen_run DESC, n.name LIMIT $l", params)
+        return (int(total[0][0]) if total else 0,
+                [EntityRecord(id=props["id"], type=t, fields={k: v for k, v in props.items()
+                                                              if k not in ("id", "client_id", "domain")})
+                 for t, props in rows])
+
     def count(self, scope: Scope) -> dict[str, int]:
         rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.status = 'active' "
                            "RETURN labels(n)[0], count(n)", {"c": scope.client_id, "d": scope.domain})

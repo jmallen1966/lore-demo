@@ -65,6 +65,7 @@ def test_the_dev_user_is_a_viewer_and_can_read_status():
              "description": "Returns whether Lore is reachable, what it holds (how many entities of each type are "
                             "in the graph), and the tools the user may use, by group"},
             {"name": "explore_get_schema", "kind": "read", "description": out["tools"][0]["tools"][1]["description"]},
+            {"name": "explore_search_entities", "kind": "read", "description": out["tools"][0]["tools"][2]["description"]},
         ]}]}
 
 

@@ -73,6 +73,25 @@ class InMemoryGraphStore:
         node = self._nodes.get((scope, id))
         return EntityRecord(id=id, type=node[0], fields=dict(node[1])) if node else None
 
+    def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
+               limit: int = 20) -> tuple[int, list[EntityRecord]]:
+        if type:
+            self._known("entity", type)
+        q = text.lower()
+        hits = []
+        for (s, id), (t, props) in self._nodes.items():
+            if s != scope or (type and t != type) or (not include_retired and props.get("status") != "active"):
+                continue
+            keys = props.get("source_keys", [])
+            if source and not any(k.startswith(source + ":") for k in keys):
+                continue
+            if (q in str(props.get("name", "")).lower() or any(q in n.lower() for n in props.get("source_names", []))
+                    or any(k.lower().endswith(":" + q) for k in keys)):
+                hits.append(EntityRecord(id=id, type=t, fields=dict(props)))
+        hits.sort(key=lambda e: str(e.fields.get("name", "")))
+        hits.sort(key=lambda e: e.fields.get("last_seen_run", ""), reverse=True)
+        return len(hits), hits[:limit]
+
     def count(self, scope: Scope) -> dict[str, int]:
         out: dict[str, int] = {}
         for (s, _), (type, props) in self._nodes.items():

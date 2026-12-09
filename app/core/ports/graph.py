@@ -48,6 +48,13 @@ class GraphStore(Protocol):
 
     def get_entity(self, scope: Scope, id: str) -> EntityRecord | None: ...
 
+    def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
+               limit: int = 20) -> tuple[int, list[EntityRecord]]:
+        """Entities whose name or a source name contains the text, case folded, or whose source key ends in it as
+        ":<text>"; of the type when given; loaded by the source when given; active only unless retired are included.
+        Returns how many matched and the first `limit` of them, most recently seen first, then by name."""
+        ...
+
     def count(self, scope: Scope) -> dict[str, int]:
         """Active entities by type."""
         ...
