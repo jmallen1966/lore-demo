@@ -15,6 +15,7 @@ system_fields:
   status: active or retired. Entities are retired, never deleted.
   last_seen_run: The sync run that last confirmed the record.
   source_keys: The source ids the node was loaded from, as source:key (servicenow:<sys_id>). How a later run finds it again.
+  source_names: The name each source gives the node, paired with source_keys by position.
 
 entity_types:
 

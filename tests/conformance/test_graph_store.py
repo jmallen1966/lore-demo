@@ -36,9 +36,14 @@ def test_upsert_find_and_get_within_a_scope(store):
     e = store.get_entity(A, "id1")
     assert e.id == "id1" and e.type == "Service"
     assert e.fields == {"kind": "technical", "name": "orders-api", "status": "active", "last_seen_run": "r2",
-                        "source_keys": ["sn:ci1"]}
-    store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "orders-api"}, "jira", "ORD", "r3")
-    assert store.get_entity(A, "id1").fields["source_keys"] == ["sn:ci1", "jira:ORD"]   # a second source adds a key
+                        "source_keys": ["sn:ci1"], "source_names": ["orders-api"]}   # the source's current name
+    store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "Orders API"}, "jira", "ORD", "r3")
+    e = store.get_entity(A, "id1")
+    assert e.fields["source_keys"] == ["sn:ci1", "jira:ORD"]        # a second source adds its key and its name
+    assert e.fields["source_names"] == ["orders-api", "Orders API"]
+    store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "orders"}, "sn", "ci1", "r4")
+    e = store.get_entity(A, "id1")
+    assert e.fields["source_names"] == ["orders", "Orders API"]       # a rename in one source moves only its pair
     assert store.find_by_source_key(A, "jira", "ORD") == "id1"
     assert store.count(A) == {"Service": 1}
 

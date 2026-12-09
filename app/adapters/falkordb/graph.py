@@ -10,7 +10,7 @@ from typing import Any
 from app.core.ports.graph import EntityRecord, Scope
 from app.core.schema import Schema
 
-SYSTEM = ("id", "client_id", "domain", "status", "last_seen_run", "source_keys")
+SYSTEM = ("id", "client_id", "domain", "status", "last_seen_run", "source_keys", "source_names")
 
 
 def _flat(props: dict[str, Any]) -> dict[str, Any]:
@@ -25,6 +25,21 @@ def _flat(props: dict[str, Any]) -> dict[str, Any]:
         else:
             out[k] = json.dumps(v)
     return out
+
+
+def _sources(old: dict[str, Any] | None, source: str, key: str, name: Any) -> tuple[list[str], list[str]]:
+    """The node's source keys and the names those sources give it, paired by position, with this source's pair
+    added or its name brought up to date."""
+    keys = list(old.get("source_keys", [])) if old else []
+    names = list(old.get("source_names", [])) if old else []
+    names += [""] * (len(keys) - len(names))
+    k, n = f"{source}:{key}", str(name) if name is not None else ""
+    if k in keys:
+        names[keys.index(k)] = n
+    else:
+        keys.append(k)
+        names.append(n)
+    return keys, names
 
 
 class FalkorGraphStore:
@@ -78,11 +93,9 @@ class FalkorGraphStore:
         label = self._label(type)
         self._ensure_indexes()
         old = self.get_entity(scope, id)
-        keys = list(old.fields.get("source_keys", [])) if old else []
-        if f"{source}:{key}" not in keys:
-            keys.append(f"{source}:{key}")
+        keys, names = _sources(old.fields if old else None, source, key, fields.get("name"))
         props = {**_flat(fields), "id": id, "client_id": scope.client_id, "domain": scope.domain, "status": "active",
-                 "last_seen_run": run_id, "source_keys": keys}
+                 "last_seen_run": run_id, "source_keys": keys, "source_names": names}
         if old is None:
             self._query(f"CREATE (n:{label}) SET n = $p", {"p": props})
             return "created"

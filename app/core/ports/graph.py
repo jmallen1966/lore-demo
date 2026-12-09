@@ -21,7 +21,8 @@ class Scope:
 class EntityRecord:
     id: str
     type: str
-    fields: dict[str, Any]          # the schema fields, kind included, plus status, last_seen_run, source_keys
+    fields: dict[str, Any]          # the schema fields, kind included, plus status, last_seen_run, and the paired
+                                    # source_keys and source_names
 
 
 class GraphStore(Protocol):
@@ -32,7 +33,8 @@ class GraphStore(Protocol):
     def upsert_entity(self, scope: Scope, id: str, type: str, fields: dict[str, Any], source: str, key: str,
                       run_id: str) -> str:
         """Create or update the entity: its fields become exactly `fields`, it is active, it was last seen in
-        `run_id`, and "<source>:<key>" is among its source keys. Returns "created" or "updated"."""
+        `run_id`, and "<source>:<key>" is among its source keys, paired with the name this source gives it (the
+        name field, or "" when the fields have none). Returns "created" or "updated"."""
         ...
 
     def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str) -> None:

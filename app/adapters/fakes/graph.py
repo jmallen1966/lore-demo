@@ -9,6 +9,21 @@ if TYPE_CHECKING:
     from app.core.schema import Schema
 
 
+def _sources(old: dict[str, Any] | None, source: str, key: str, name: Any) -> tuple[list[str], list[str]]:
+    """The node's source keys and the names those sources give it, paired by position, with this source's pair
+    added or its name brought up to date."""
+    keys = list(old.get("source_keys", [])) if old else []
+    names = list(old.get("source_names", [])) if old else []
+    names += [""] * (len(keys) - len(names))
+    k, n = f"{source}:{key}", str(name) if name is not None else ""
+    if k in keys:
+        names[keys.index(k)] = n
+    else:
+        keys.append(k)
+        names.append(n)
+    return keys, names
+
+
 class InMemoryGraphStore:
     def __init__(self, schema: "Schema | None" = None) -> None:
         """With a schema, a type it does not have is refused, as the real adapters refuse it."""
@@ -34,10 +49,9 @@ class InMemoryGraphStore:
                       run_id: str) -> str:
         self._known("entity", type)
         old = self._nodes.get((scope, id))
-        keys = list(old[1].get("source_keys", [])) if old else []
-        if f"{source}:{key}" not in keys:
-            keys.append(f"{source}:{key}")
-        self._nodes[(scope, id)] = (type, {**fields, "status": "active", "last_seen_run": run_id, "source_keys": keys})
+        keys, names = _sources(old[1] if old else None, source, key, fields.get("name"))
+        self._nodes[(scope, id)] = (type, {**fields, "status": "active", "last_seen_run": run_id, "source_keys": keys,
+                                           "source_names": names})
         return "updated" if old else "created"
 
     def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str) -> None:
