@@ -204,3 +204,9 @@ body { background: var(--navy); }
 .card-link-inline { text-decoration: underline dotted; cursor: pointer; }
 .action button.quiet { background: none; color: var(--muted); border: 1px solid var(--line); }
 .action button.quiet:hover:not(:disabled) { background: var(--raised); color: var(--text); }
+.fold { border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+.fold > summary.fold-line { cursor: pointer; padding: 10px 14px; list-style: none; }
+.fold > summary.fold-line::before { content: "▸ "; color: var(--muted); }
+.fold[open] > summary.fold-line::before { content: "▾ "; }
+.fold[open] > summary.fold-line { border-bottom: 1px solid var(--line); }
+.fold .card { margin: 0; }

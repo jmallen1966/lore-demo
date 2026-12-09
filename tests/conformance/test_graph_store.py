@@ -110,6 +110,8 @@ def test_search_matches_name_source_name_or_source_id_and_narrows_by_type_source
     assert hits[0].fields["source_keys"] == ["sn:1234567", "itsi:tfgrg"]
     assert store.search(A, "PAY", include_retired=True)[0] == 3
     assert [e.id for e in store.search(A, "pay", include_retired=True, limit=1)[1]] == ["p1"]
+    assert [e.id for e in store.search(A, "payments-api")[1]] == ["p2"]         # folded: "paymentsapi"
+    assert [e.id for e in store.search(A, "PAYMENTS API")[1]] == ["p2"]
     assert [e.id for e in store.search(A, "1234567")[1]] == ["p1"]              # the id part of a source key
     assert store.search(A, "234567")[0] == 0                                     # not a partial id
     assert [e.id for e in store.search(A, "pay", type="Service", source="itsi")[1]] == ["p1"]
@@ -253,3 +255,9 @@ def test_split_takes_one_sources_record_out_again(store):
     assert new_links == {("DEPENDS_ON", "db"): ["itsi"], ("HAS", "sig"): ["itsi"], ("OWNED_BY", "team"): ["itsi"]}
     with pytest.raises(KeyError):
         store.split(A, "p9", "itsi", "x")                                            # its only source
+
+
+def test_link_counts_count_both_directions_within_the_scope(store):
+    _services(store)
+    assert store.link_counts(A, ["p1", "p2", "db", "team", "nope"]) == {"p1": 2, "p2": 2, "db": 1, "team": 2}
+    assert store.link_counts(B, ["p1"]) == {} and store.link_counts(A, []) == {}

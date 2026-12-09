@@ -244,16 +244,23 @@ class FalkorGraphStore:
                 out.append(Link(type=rel, direction=direction, other=other, properties=dict(rprops)))
         return sorted(out, key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
 
+    def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
+        rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids "
+                           "OPTIONAL MATCH (n)-[r]-() RETURN n.id, count(r)",
+                           {"c": scope.client_id, "d": scope.domain, "ids": list(ids)})
+        return {id: int(n) for id, n in rows}
+
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
                limit: int = 20) -> tuple[int, list[EntityRecord]]:
         label = f":{self._label(type)}" if type else ""
-        q = text.lower()
+        q, fq = text.lower(), fold_name(text)
         where = ("n.client_id = $c AND n.domain = $d AND (toLower(n.name) CONTAINS $q "
                  "OR any(s IN n.source_names WHERE toLower(s) CONTAINS $q) "
-                 "OR any(k IN n.source_keys WHERE toLower(k) ENDS WITH $kq))"
+                 + ("OR n.name_key CONTAINS $fq " if fq else "")
+                 + "OR any(k IN n.source_keys WHERE toLower(k) ENDS WITH $kq))"
                  + ("" if include_retired else " AND n.status = 'active'")
                  + (" AND any(k IN n.source_keys WHERE k STARTS WITH $s)" if source else ""))
-        params = {"c": scope.client_id, "d": scope.domain, "q": q, "kq": ":" + q, "s": source + ":", "l": limit}
+        params = {"c": scope.client_id, "d": scope.domain, "q": q, "fq": fq, "kq": ":" + q, "s": source + ":", "l": limit}
         total = self._query(f"MATCH (n{label}) WHERE {where} RETURN count(n)", params)
         rows = self._query(f"MATCH (n{label}) WHERE {where} RETURN labels(n)[0], properties(n) "
                            "ORDER BY n.last_seen_run DESC, n.name LIMIT $l", params)

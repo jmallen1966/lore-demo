@@ -39,7 +39,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r = Registry()
     r.register(explore_get_status(graph, r))
     r.register(explore_get_schema)
-    r.register(explore_search_entities(graph, load_schema()))
+    r.register(explore_search_entities(graph, load_schema(), workspace))
     r.register(explore_get_entity(graph, load_schema(), workspace))
     for op in onboarding.operations(sources, workspace, graph):
         r.register(op)

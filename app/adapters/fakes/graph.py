@@ -161,11 +161,20 @@ class InMemoryGraphStore:
                 out.append(Link(type=t, direction=direction, other=other, properties=dict(props)))
         return sorted(out, key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
 
+    def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
+        out = {id: 0 for id in ids if (scope, id) in self._nodes}
+        for (s, _, f, to) in self._links:
+            if s == scope:
+                for end in (f, to):
+                    if end in out:
+                        out[end] += 1
+        return out
+
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
                limit: int = 20) -> tuple[int, list[EntityRecord]]:
         if type:
             self._known("entity", type)
-        q = text.lower()
+        q, fq = text.lower(), fold_name(text)
         hits = []
         for (s, id), (t, props) in self._nodes.items():
             if s != scope or (type and t != type) or (not include_retired and props.get("status") != "active"):
@@ -174,7 +183,7 @@ class InMemoryGraphStore:
             if source and not any(k.startswith(source + ":") for k in keys):
                 continue
             if (q in str(props.get("name", "")).lower() or any(q in n.lower() for n in props.get("source_names", []))
-                    or any(k.lower().endswith(":" + q) for k in keys)):
+                    or (fq and fq in str(props.get("name_key", ""))) or any(k.lower().endswith(":" + q) for k in keys)):
                 hits.append(EntityRecord(id=id, type=t, fields=dict(props)))
         hits.sort(key=lambda e: str(e.fields.get("name", "")))
         hits.sort(key=lambda e: e.fields.get("last_seen_run", ""), reverse=True)

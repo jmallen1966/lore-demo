@@ -26,10 +26,13 @@ def test_a_viewer_searches_and_sees_paired_sources():
     out = d.run(viewer(), "explore_search_entities", {"query": "payments"})
     assert out["total"] == 2 and [e["name"] for e in out["entities"]] == ["Payments", "Payments Team"]
     assert out["entities"][0] == {"id": "p1", "type": "Service", "kind": "business", "name": "Payments", "status": "active",
-                                  "source_keys": ["servicenow:1234567", "itsi:tfgrg"], "source_names": ["Payments", "Payments"]}
+                                  "source_keys": ["servicenow:1234567", "itsi:tfgrg"], "source_names": ["Payments", "Payments"],
+                                  "links": 0}
+    assert out["proposals"] == [] and out["pairs"] == []                      # a Service and a Contact never pair
     assert [e["id"] for e in d.run(viewer(), "explore_search_entities", {"query": "pay", "type": "Contact"})["entities"]] == ["c1"]
     assert d.run(viewer(), "explore_search_entities", {"query": "tfgrg"})["entities"][0]["id"] == "p1"
-    assert d.run(viewer(), "explore_search_entities", {"query": "nothing"}) == {"query": "nothing", "total": 0, "entities": []}
+    assert d.run(viewer(), "explore_search_entities", {"query": "nothing"}) == {"query": "nothing", "total": 0, "entities": [],
+                                                                                "proposals": [], "pairs": []}
     with pytest.raises(OperationError) as e:
         d.run(viewer(), "explore_search_entities", {"query": "pay", "type": "Thing"})
     assert e.value.code == "no_such_type" and "Service" in str(e.value)
@@ -61,3 +64,23 @@ def test_get_entity_returns_every_field_and_both_directions_of_relationships():
     with pytest.raises(OperationError) as e:
         d.run(viewer(), "explore_get_entity", {"entity_id": "nope"})
     assert e.value.code == "no_such_entity"
+
+
+def test_a_search_names_the_look_alikes_nobody_has_judged_and_the_proposals_waiting():
+    from app.shared.context import RequestContext as Ctx
+    graph = InMemoryGraphStore(load())
+    scope = Scope("c", "all")
+    graph.upsert_entity(scope, "p1", "Service", {"kind": "technical", "name": "payments-api"}, "servicenow", "1", "r1")
+    graph.upsert_entity(scope, "p2", "Service", {"kind": "technical", "name": "Payments API"}, "itsi", "9", "r2")
+    graph.upsert_entity(scope, "p3", "Service", {"kind": "business", "name": "Payments API"}, "itsi", "8", "r2")
+    graph.upsert_entity(scope, "db", "Service", {"kind": "technical", "name": "payments-db"}, "servicenow", "2", "r1")
+    graph.link(scope, "DEPENDS_ON", "p1", "db", {}, "r1", source="servicenow")
+    work = InMemoryObjectStore()
+    d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph), InMemoryAuditSink())
+    out = d.run(viewer(), "explore_search_entities", {"query": "payments"})
+    assert {e["id"]: e["links"] for e in out["entities"]} == {"p1": 1, "p2": 0, "p3": 0, "db": 1}
+    assert out["pairs"] == [{"a_id": "p1", "b_id": "p2", "rule": ["kind", "name"]}]        # p3 differs in kind
+    admin = Ctx(user_id="a", roles=("administrator",), client_id="c", channel="t", calling_agent="assistant")
+    p = d.run(admin, "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "same", "reason": "same name and kind"})
+    out = d.run(viewer(), "explore_search_entities", {"query": "payments"})
+    assert out["pairs"] == [] and [x["proposal_id"] for x in out["proposals"]] == [p["proposal_id"]]

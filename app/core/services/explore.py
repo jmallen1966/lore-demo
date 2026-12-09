@@ -18,7 +18,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
-from .review import Proposal, open_proposals
+from .review import Proposal, open_proposals, open_proposals_among, unjudged_pairs
 from ..registry import NamedError, Operation
 from ..schema import Schema
 
@@ -41,25 +41,37 @@ class Entity(BaseModel):
     status: str
     source_keys: list[str]          # "<source>:<id>", paired by position with source_names
     source_names: list[str]
+    links: int = 0                  # relationships, both directions
+
+
+class Pair(BaseModel):
+    a_id: str
+    b_id: str
+    rule: list[str]                 # the schema rule that makes them look alike
 
 
 class SearchOut(BaseModel):
     query: str
     total: int                      # how many matched, of which up to `limit` are listed
     entities: list[Entity]
+    proposals: list[Proposal]       # undecided match proposals between two of the entities listed
+    pairs: list[Pair]               # entities listed that look alike across sources and nobody has judged
 
 
-def search_entities(graph: GraphStore, schema: Schema):
+def search_entities(graph: GraphStore, schema: Schema, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: SearchIn) -> SearchOut:
         if inp.type and inp.type not in schema.entity_types:
             raise OperationError("no_such_type", f"{inp.type} is not an entity type; the types are "
                                                  f"{', '.join(schema.entity_types)}.")
-        total, hits = graph.search(Scope(ctx.client_id, ctx.scope), inp.query, inp.type, inp.source,
-                                   inp.include_retired, inp.limit)
+        scope = Scope(ctx.client_id, ctx.scope)
+        total, hits = graph.search(scope, inp.query, inp.type, inp.source, inp.include_retired, inp.limit)
+        counts = graph.link_counts(scope, [e.id for e in hits])
         return SearchOut(query=inp.query, total=total, entities=[
             Entity(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")), name=str(e.fields.get("name", "")),
                    status=str(e.fields.get("status", "")), source_keys=list(e.fields.get("source_keys", [])),
-                   source_names=list(e.fields.get("source_names", []))) for e in hits])
+                   source_names=list(e.fields.get("source_names", [])), links=counts.get(e.id, 0)) for e in hits],
+            proposals=open_proposals_among(workspace, [e.id for e in hits]),
+            pairs=[Pair(a_id=a, b_id=b, rule=rule) for a, b, rule in unjudged_pairs(workspace, schema, hits)])
     return run
 
 
@@ -149,17 +161,18 @@ def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore
     )
 
 
-def explore_search_entities(graph: GraphStore, schema: Schema) -> Operation:
+def explore_search_entities(graph: GraphStore, schema: Schema, workspace: ObjectStore) -> Operation:
     return Operation(
         name="explore_search_entities",
         version=1,
         group="Explore",
         description=("Finds entities in the graph by name, by the name a source gives them, or by a source's own "
                      "id for them, such as a ServiceNow sys_id: each with its type, kind, status and the source "
-                     "keys and names it was loaded under, paired by position. Narrow by type or source when "
-                     "asked. Use to answer which services, teams, people or agreements exist, to find the entity "
-                     "a question is about before reading more of it, and to tell whether two sources gave the "
-                     "same thing. Reads the graph."),
+                     "keys and names it was loaded under, paired by position, and how many links it has. Also "
+                     "lists the pairs among the results that look alike across sources and nobody has judged, "
+                     "and the match proposals waiting on them. Narrow by type or source when asked. Use to answer "
+                     "which services, teams, people or agreements exist, and to find the entity a question is "
+                     "about before reading more of it. Reads the graph and workspace/matches/ in the lake."),
         input_model=SearchIn,
         output_model=SearchOut,
         kind="read",
@@ -167,5 +180,5 @@ def explore_search_entities(graph: GraphStore, schema: Schema) -> Operation:
         audit_event="entities_searched",
         display_hint="entities",
         errors=(NamedError("no_such_type", "The type is not in the schema; the message lists the types."),),
-        handler=search_entities(graph, schema),
+        handler=search_entities(graph, schema, workspace),
     )

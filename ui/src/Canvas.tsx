@@ -36,6 +36,9 @@ export function Canvas({ view, token, onSaid, onClear, onView }: { view: ViewRef
   // An action a person takes on the canvas, as themselves: the operation runs through the API with their token,
   // never through the assistant. The view is then fetched again so it shows the outcome, and what they did goes
   // into the conversation in their own words, so the assistant can carry on with what they asked for.
+  // A read a view makes for itself, as the signed-in user, to show more of what it already lists.
+  const load = (operation: string, args: Record<string, unknown>) => runOperation({ kind: "", operation, arguments: args }, token);
+
   const act = async (operation: string, args: Record<string, unknown>, said?: string) => {
     await runOperation({ kind: "", operation, arguments: args }, token);
     setFetched((n) => n + 1);
@@ -52,7 +55,7 @@ export function Canvas({ view, token, onSaid, onClear, onView }: { view: ViewRef
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load)}</Guard>}
       </div>
     </main>
   );
@@ -78,8 +81,11 @@ class Guard extends Component<{ children: ReactNode }, { message: string | null 
 }
 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
-function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void) {
+function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load) {
+  const open = (id: string, name: string) => onView?.(
+    { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
   switch (kind) {
     case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
     case "profile": return <Profile data={data as ProfileData} />;
@@ -90,9 +96,8 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "status": return <Status data={data as StatusData} />;
     case "batch": return <Batch data={data as BatchData} />;
     case "workspace": return <Workspace data={data as WorkspaceData} />;
-    case "entities": return <Entities data={data as EntitiesData} />;
-    case "entity": return <Entity data={data as EntityData} act={act} open={(id, name) => onView?.(
-      { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`)} />;
+    case "entities": return <Entities data={data as EntitiesData} act={act} open={open} load={load} />;
+    case "entity": return <Entity data={data as EntityData} act={act} open={open} />;
     case "matches": return <Matches data={data as MatchesData} act={act} />;
     case "candidates": return <Candidates data={data as CandidatesData} />;
     default: return <Generic data={data} />;

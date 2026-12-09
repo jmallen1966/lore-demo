@@ -177,10 +177,15 @@ class GraphStore(Protocol):
         direction (out first) and the far end's name. Empty when the entity does not exist."""
         ...
 
+    def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
+        """How many relationships each entity has, both directions; an id that is not in the scope is left out."""
+        ...
+
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
                limit: int = 20) -> tuple[int, list[EntityRecord]]:
-        """Entities whose name or a source name contains the text, case folded, or whose source key ends in it as
-        ":<text>"; of the type when given; loaded by the source when given; active only unless retired are included.
+        """Entities whose name or a source name contains the text, case folded, whose name_key contains the text
+        folded by fold_name (so "payments api" meets "payments-api"), or whose source key ends in it as ":<text>";
+        of the type when given; loaded by the source when given; active only unless retired are included.
         Returns how many matched and the first `limit` of them, most recently seen first, then by name."""
         ...
 

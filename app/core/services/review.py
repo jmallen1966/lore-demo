@@ -162,7 +162,28 @@ def open_proposals(workspace: ObjectStore, entity_id: str) -> list[Proposal]:
     return [p for p in _all(workspace) if p.status == "proposed" and entity_id in (p.a_id, p.b_id)]
 
 
-def _rule(schema: Schema, a: EntityRecord, b: EntityRecord) -> list[str]:
+def open_proposals_among(workspace: ObjectStore, ids: list[str]) -> list[Proposal]:
+    """The undecided proposals whose both entities are among the ids."""
+    return [p for p in _all(workspace) if p.status == "proposed" and p.a_id in ids and p.b_id in ids]
+
+
+def unjudged_pairs(workspace: ObjectStore, schema: Schema, entities: list[EntityRecord]) -> list[tuple[str, str, list[str]]]:
+    """Pairs among the entities that a schema rule makes look alike, from different sources, with no proposal and
+    no "not this" between them: what the assistant has not judged yet."""
+    taken = {frozenset((p.a_id, p.b_id)) for p in _all(workspace) if p.status != "rejected"}
+    out = []
+    for i, a in enumerate(entities):
+        for b in entities[i + 1:]:
+            if (a.type != b.type or set(_sources(a)) & set(_sources(b)) or frozenset((a.id, b.id)) in taken
+                    or b.id in a.fields.get("not_this", []) or a.id in b.fields.get("not_this", [])):
+                continue
+            rule = pair_rule(schema, a, b)
+            if rule:
+                out.append((min(a.id, b.id), max(a.id, b.id), rule))
+    return sorted(out)
+
+
+def pair_rule(schema: Schema, a: EntityRecord, b: EntityRecord) -> list[str]:
     """The first schema rule under which the two hold equal, non-empty values."""
     for rule in schema.entity_types[a.type].match:
         values = []
@@ -236,7 +257,7 @@ def propose_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
         return _save(workspace, Proposal(
             proposal_id=_later_than(max(_ids(workspace), default="")), type=a.type, a_id=a.id,
             a_name=str(a.fields.get("name", "")), a_sources=_sources(a), b_id=b.id, b_name=str(b.fields.get("name", "")),
-            b_sources=_sources(b), rule=_rule(schema, a, b), judgement=inp.judgement, reason=inp.reason,
+            b_sources=_sources(b), rule=pair_rule(schema, a, b), judgement=inp.judgement, reason=inp.reason,
             judged_by=who, status="proposed", created=_now()))
     return run
 
@@ -273,7 +294,7 @@ def _to_decide(graph: GraphStore, workspace: ObjectStore, schema: Schema, ctx: R
     return _save(workspace, Proposal(
         proposal_id=_later_than(max(_ids(workspace), default="")), type=a.type, a_id=a.id,
         a_name=str(a.fields.get("name", "")), a_sources=_sources(a), b_id=b.id, b_name=str(b.fields.get("name", "")),
-        b_sources=_sources(b), rule=_rule(schema, a, b), judgement=judgement,
+        b_sources=_sources(b), rule=pair_rule(schema, a, b), judgement=judgement,
         reason=inp.reason or f"decided by hand by {ctx.user_id}", judged_by=ctx.user_id, status="proposed",
         created=_now()))
 
