@@ -108,7 +108,8 @@ explore_get_history waits for phase 3, since it reads assertions.
 - [ ] Mapping drafts and the Mapping and Ingest tools.
 - [x] Reset tools in Administration (2026-12-09): admin_get_workspace shows what the workspace and graph hold for a source, a dataset or everything; admin_delete_mappings, admin_delete_loads and admin_delete_graph remove that scope. GraphStore gained clear(scope).
 - [ ] Mapping editor, test report, and version comparison views in the web panel.
-- [ ] ServiceNow source template.
+- [x] ServiceNow source template (2026-12-09): app/source_templates/servicenow/cmdb.yaml, the standard CMDB mapped from the product's documentation; mapping_get_source_template returns it checked against the dataset's newest profile.
+- [ ] ITSI source template: app/source_templates/itsi/services.yaml, the standard ITSI service, entity rule and KPI shapes mapped from the product's documentation, with the mapping the assistant wrote for this instance on 2026-12-09 as the starting point minus anything instance-specific; checked against the itsi sample in the repo. Templates are product content: one per source system we support, researched and kept by us, never written at a client; onboarding starts from the template and adds the instance's own classes, values and columns.
 - [ ] Secure connection settings form backed by the SecretStore port.
 
 ## Later
