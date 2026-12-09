@@ -7,7 +7,7 @@ export function Status({ data }: { data: StatusData }) {
     <div className="profile status">
       <p className="hint">Lore · {data.connected ? "connected" : "not connected"} · graph: {data.graph}</p>
       {data.tools.map((g) => (
-        <details key={g.group} open>
+        <details key={g.group}>
           <summary><b>{g.group}</b> · {g.tools.length}</summary>
           <table className="grid">
             <tbody>

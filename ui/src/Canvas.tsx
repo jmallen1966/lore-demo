@@ -14,12 +14,13 @@ import { Generic } from "./views/Generic";
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
   | { status: "ready"; view: ViewRef; data: unknown };   // the data is kept with the view it answers
 
-export function Canvas({ view, token, onSaid }: { view: ViewRef | null; token: string; onSaid?: (text: string) => void }) {
+export function Canvas({ view, token, onSaid, onClear }: { view: ViewRef | null; token: string;
+  onSaid?: (text: string) => void; onClear?: () => void }) {
   const [state, setState] = useState<State>({ status: "empty" });
   const [fetched, setFetched] = useState(0);         // bumped after a panel action, to fetch the view again
 
   useEffect(() => {
-    if (!view) return;
+    if (!view) { setState({ status: "empty" }); return; }
     let cancelled = false;
     if (fetched === 0) setState({ status: "loading" });
     runOperation(view, token)
@@ -39,7 +40,10 @@ export function Canvas({ view, token, onSaid }: { view: ViewRef | null; token: s
 
   return (
     <main className="canvas">
-      <header className="panel-head">{view ? view.kind : "Canvas"}</header>
+      <header className="panel-head">
+        <span>{view ? title(view) : "Canvas"}</span>
+        {view && <button type="button" className="clear" onClick={onClear}>Clear</button>}
+      </header>
       <div className={`canvas-body ${state.status === "ready" ? "filled" : ""}`}>
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
@@ -48,6 +52,12 @@ export function Canvas({ view, token, onSaid }: { view: ViewRef | null; token: s
       </div>
     </main>
   );
+}
+
+/** The view's kind and what it is of, from the arguments that name it: "preview · servicenow/cmdb". */
+function title(view: ViewRef): string {
+  const named = Object.values(view.arguments).filter((v): v is string => typeof v === "string" && v !== "");
+  return named.length ? `${view.kind} · ${named.join("/")}` : view.kind;
 }
 
 /** A view that throws shows a message in the canvas instead of taking the whole page down. */

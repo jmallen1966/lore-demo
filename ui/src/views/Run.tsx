@@ -6,7 +6,7 @@ export type RunData = { run_id: string; source: string; dataset: string; snapsho
 
 function Counts({ title, counts }: { title: string; counts: Record<string, number> }) {
   return (
-    <details open>
+    <details>
       <summary><b>{title}</b> · {Object.values(counts).reduce((n, c) => n + c, 0)}</summary>
       <table className="grid">
         <tbody>

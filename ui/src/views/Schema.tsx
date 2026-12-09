@@ -34,7 +34,7 @@ export function Schema({ data }: { data: SchemaData }) {
       <p className="hint">
         Standard schema v{data.version} · {types.length} entity types · {rels.length} relationship types
       </p>
-      <details open>
+      <details>
         <summary><b>System fields</b> · on every node, set by Lore</summary>
         <table className="grid">
           <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
@@ -60,7 +60,7 @@ export function Schema({ data }: { data: SchemaData }) {
           </p>
         </details>
       ))}
-      <details open>
+      <details>
         <summary><b>Relationships</b> · how things connect</summary>
         <table className="grid">
           <thead><tr><th>Type</th><th>From</th><th>To</th><th>Meaning</th></tr></thead>

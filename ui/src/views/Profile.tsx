@@ -13,7 +13,7 @@ export function Profile({ data }: { data: ProfileData }) {
         {data.skipped.length ? `, ${data.skipped.length} files skipped` : ""}
       </p>
       {data.tables.map((t) => (
-        <details key={t.name} open={!t.parent} className={t.parent ? "nested" : ""}>
+        <details key={t.name} className={t.parent ? "nested" : ""}>
           <summary>
             <b>{t.name}</b> · {t.rows} rows · {t.columns_with_values} columns with values
           </summary>

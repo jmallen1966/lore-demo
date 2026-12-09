@@ -43,7 +43,7 @@ export function MappingDraft({ data }: { data: DraftData }) {
         </details>
       )}
       {m.entities.map((e, i) => (
-        <details key={i} open>
+        <details key={i}>
           <summary>
             <b>{e.table}</b> → {e.target ?? `by ${e.route?.column}`} · key {e.key} {where(e.where)}
           </summary>
@@ -64,7 +64,7 @@ export function MappingDraft({ data }: { data: DraftData }) {
         </details>
       ))}
       {m.relationships.length > 0 && (
-        <details open>
+        <details>
           <summary><b>Relationships</b> · {m.relationships.length}</summary>
           <table className="grid">
             <thead><tr><th>Table</th><th>Type</th><th>From</th><th>To</th><th>Properties</th></tr></thead>

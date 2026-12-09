@@ -66,13 +66,13 @@ export function Preview({ data, act }: { data: PreviewData; act: Act }) {
         <Approve data={data} act={act} />
       </p>
       {data.by_target.map((t) => (
-        <details key={t.target} open>
+        <details key={t.target}>
           <summary><b>{t.target}</b> · {t.count}</summary>
           <Samples rows={t.sample} />
         </details>
       ))}
       {data.by_type.map((r) => (
-        <details key={r.type} open>
+        <details key={r.type}>
           <summary>
             <b>{r.type}</b> · {r.count}
             {r.unresolved_ends > 0 && <span className="warn"> · {r.unresolved_ends} end{r.unresolved_ends === 1 ? "" : "s"} match no entity</span>}
