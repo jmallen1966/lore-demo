@@ -59,7 +59,22 @@ def test_role_matrix_every_role_against_every_operation():
 def test_the_dev_user_is_a_viewer_and_can_read_status():
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("viewer"), "explore_get_status", {})
-    assert out == {"connected": True, "graph": "empty", "entities": {}}
+    assert out == {"connected": True, "graph": "empty", "entities": {}, "tools": [
+        {"group": "Explore", "tools": [
+            {"name": "explore_get_status", "kind": "read",
+             "description": "Returns whether Lore is reachable, what it holds (how many entities of each type are "
+                            "in the graph), and the tools the user may use, by group"},
+            {"name": "explore_get_schema", "kind": "read", "description": out["tools"][0]["tools"][1]["description"]},
+        ]}]}
+
+
+def test_status_lists_an_administrators_onboarding_tools_too():
+    registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
+    out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("administrator"), "explore_get_status", {})
+    assert [g["group"] for g in out["tools"]] == ["Explore", "Data onboarding"]
+    names = [t["name"] for t in out["tools"][1]["tools"]]
+    assert names[0] == "onboarding_list_sources" and "onboarding_approve_mapping" in names
+    assert all(t["description"] and not t["description"].endswith(".") for g in out["tools"] for t in g["tools"])
 
 
 def test_incomplete_context_is_refused_before_authorization():

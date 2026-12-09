@@ -36,7 +36,7 @@ def build_graph_store() -> GraphStore:
 def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None) -> Registry:
     graph = graph if graph is not None else InMemoryGraphStore(load_schema())
     r = Registry()
-    r.register(explore_get_status(graph))
+    r.register(explore_get_status(graph, r))
     r.register(explore_get_schema)
     for op in onboarding.operations(sources, workspace, graph):
         r.register(op)
