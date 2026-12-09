@@ -258,3 +258,11 @@ button.link:hover { color: var(--text); }
 .work-row .card-why { margin-bottom: 0; }
 .conflict-value { display: inline-block; margin-right: 16px; }
 .conflict-value button.link { margin-left: 6px; }
+
+/* back and forward over the views the canvas has shown */
+.head-title { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.nav { display: inline-flex; gap: 4px; }
+.nav .clear { padding: 2px 8px; font-size: 11px; }
+.nav .clear:disabled { opacity: 0.35; cursor: default; }
+.nav .clear:disabled:hover { color: var(--muted); border-color: var(--line); }
+.canvas.folded .nav { display: none; }

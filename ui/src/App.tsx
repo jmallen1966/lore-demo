@@ -20,7 +20,16 @@ function remember(key: string, value: unknown) {
 
 export function App() {
   const [user, setUser] = useState<DevUser>("dev-admin");
-  const [view, setView] = useState<ViewRef | null>(null);
+  // the views the canvas has shown, in order, and which one it is on; a new view cuts off anything forward of it
+  const [history, setHistory] = useState<{ views: ViewRef[]; at: number }>({ views: [], at: -1 });
+  const view = history.at >= 0 ? history.views[history.at] : null;
+  const setView = (v: ViewRef | null) => setHistory((h) => {
+    if (v === null) return { views: h.views.slice(0, h.at + 1), at: -1 };
+    const views = [...h.views.slice(0, h.at + 1), v];
+    return { views, at: views.length - 1 };
+  });
+  const back = history.at > 0 ? () => setHistory((h) => ({ ...h, at: h.at - 1 })) : undefined;
+  const forward = history.at >= 0 && history.at < history.views.length - 1 ? () => setHistory((h) => ({ ...h, at: h.at + 1 })) : undefined;
   const say = useRef<((text: string) => void) | null>(null);
   const [split, setSplit] = useState<number>(() => remembered("lore.split", 380));
   const [folded, setFolded] = useState<Folded>(() => remembered("lore.folded", { assistant: false, canvas: false }));
@@ -68,7 +77,8 @@ export function App() {
       <div className={`handle${folded.assistant || folded.canvas ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
       <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas."); }}
-        onView={(v, said) => { setView(v); say.current?.(said); }} folded={folded.canvas} onFold={() => fold("canvas")} />
+        onView={(v, said) => { setView(v); say.current?.(said); }} folded={folded.canvas} onFold={() => fold("canvas")}
+        onBack={back} onForward={forward} />
     </div>
   );
 }
