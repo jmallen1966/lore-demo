@@ -19,7 +19,7 @@ export function App() {
         </label>
       </header>
       <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say} />
-      <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => setView(null)} />
+      <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas."); }} />
     </div>
   );
 }
