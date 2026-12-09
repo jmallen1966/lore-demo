@@ -47,16 +47,17 @@ class Assistant:
         history.append(user)
         trace: list[dict] = []
         views: list[dict] = []
-        last_text = ""
         for _ in range(self.max_iterations):
             tools = self.tools.tools()
             reply = self.provider.complete(history, tools, system=self.system)
             msg = reply.as_message()
             self.store.append(conversation_id, msg)
             history.append(msg)
-            last_text = reply.text
+            if reply.stop_reason == "max_tokens":
+                trace.append({"event": "max_tokens"})      # the reply was cut off; the panel shows what there is
             if reply.stop_reason != "tool_use" or not reply.tool_calls:
-                return Reply(text=reply.text, views=views, trace=trace)
+                return Reply(text=reply.text or ("My reply was cut off before it finished." if reply.stop_reason
+                                                 == "max_tokens" else ""), views=views, trace=trace)
             results = []
             by_name = {t.name: t for t in tools}
             for call in reply.tool_calls:
@@ -77,7 +78,12 @@ class Assistant:
             self.store.append(conversation_id, follow)
             history.append(follow)
         trace.append({"event": "iteration_cap", "cap": self.max_iterations})
-        return Reply(text=last_text, views=views, trace=trace)
+        # the cap: one last call with no tools, so the user hears where things got to rather than nothing
+        history.append(Message(role="user", text="Stop here. In one or two sentences, say what you did and what "
+                                                 "is left; the user will tell you whether to go on."))
+        reply = self.provider.complete(history, [], system=self.system)
+        self.store.append(conversation_id, reply.as_message())
+        return Reply(text=reply.text, views=views, trace=trace)
 
 
 def view_for(tool: ToolDef, arguments: dict, content: str, by_name: dict[str, ToolDef]) -> dict | None:

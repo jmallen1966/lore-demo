@@ -42,10 +42,11 @@ def test_unknown_tool_gets_an_error_result_and_the_loop_continues():
 
 
 def test_iteration_cap_stops_a_loop_that_keeps_calling_tools():
-    provider = FakeProvider([tool_reply("x")] * 10)
+    provider = FakeProvider([tool_reply("x")] * 3)       # then the fake echoes
     a = Assistant(provider, InMemoryConversationStore(), max_iterations=3)
     reply = a.run("conv1", "go")
-    assert len(provider.calls) == 3
+    assert len(provider.calls) == 4                        # three rounds, then one last call with no tools
+    assert provider.calls[-1][1] == [] and reply.text.startswith("Fake model. You said: Stop here.")
     assert reply.trace[-1] == {"event": "iteration_cap", "cap": 3}
 
 

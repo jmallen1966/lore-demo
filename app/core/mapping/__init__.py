@@ -30,10 +30,15 @@ FLAT = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True,
 PARENT = "parent."       # in a nested table, parent.<column> reaches the enclosing row
 
 
+TARGET_HOW = ('the entity type and kind written "Type/kind", for example Service/technical or Contact/team; a type '
+              'without kinds is written on its own, for example Role')
+
+
 class Route(BaseModel):
     model_config = FLAT
-    column: str
-    values: dict[str, str]          # source value -> "Type/kind", or "Type" for a type without kinds
+    column: str = Field(description="The column whose value decides the entity type and kind of the row.")
+    values: dict[str, str] = Field(description=f"Source value -> {TARGET_HOW}. Rows with a value not listed are "
+                                               "dropped.")
 
 
 class Where(BaseModel):
@@ -60,7 +65,7 @@ class FieldMap(BaseModel):
     cast: Literal["number", "boolean", "date"] | None = None
     lookup: dict[str, str] | None = None    # source value -> stored value; unlisted values are left blank
     split: str | None = None                # a delimiter: the column holds several values
-    only: str | None = None                 # "Type/kind": the field applies to rows routed there only
+    only: str | None = Field(default=None, description=f"Limits the field to rows routed to one target: {TARGET_HOW}.")
 
     @model_validator(mode="after")
     def _one_source_one_transform(self):
@@ -76,7 +81,8 @@ class EntityMap(BaseModel):
     table: str
     key: str                        # the column holding the source record key
     route: Route | None = None      # the type and kind from a column, or ...
-    target: str | None = None       # ... one "Type/kind" for every row
+    target: str | None = Field(default=None, description=f"One target for every row: {TARGET_HOW}. Use route "
+                                                         "instead when the type depends on a column's value.")
     where: Where | None = None
     fields: list[FieldMap]
 
@@ -96,8 +102,11 @@ class RelationshipMap(BaseModel):
     type: str | None = None         # one relationship type for every row, or ...
     type_column: str | None = None  # ... the type from a column through type_lookup; unlisted values are dropped
     type_lookup: dict[str, str] | None = None
-    from_key: str = Field(alias="from")     # columns holding source record keys, resolved through the cross-reference
-    to_key: str = Field(alias="to")
+    from_key: str = Field(alias="from", description="The column holding the source record key of the from end. In "
+                                                    "a nested table, parent.<column> reaches the enclosing row, for "
+                                                    "example parent.sys_id.")
+    to_key: str = Field(alias="to", description="The column holding the source record key of the to end; "
+                                                "parent.<column> reaches the enclosing row in a nested table.")
     where: Where | None = None
     properties: dict[str, str] = {}         # constant link properties
 
@@ -144,7 +153,8 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
         tname, kind = split_target(target)
         t = schema.entity_types.get(tname)
         if t is None:
-            bad(f"{where}: {tname} is not an entity type")
+            bad(f"{where}: {tname} is not an entity type; write {TARGET_HOW}. The entity types are "
+                f"{', '.join(schema.entity_types)}")
             return None
         if t.kind_values() and kind is None:
             bad(f"{where}: {tname} needs a kind, one of {', '.join(t.kind_values())}")
@@ -171,7 +181,35 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
         if column in t.empty_columns:
             bad(f"{where}: column {column} of {table} is empty in every row")
         elif column not in {c.name for c in t.columns}:
-            bad(f"{where}: {table} has no column {column}")
+            hint = ""
+            if t.parent and column.split(".")[-1] in {c.name for c in tables[t.parent].columns}:
+                hint = f"; parent.{column.split('.')[-1]} reaches the enclosing {t.parent} row's {column.split('.')[-1]}"
+            bad(f"{where}: {table} has no column {column}{hint}")
+
+    def data_values(table: str, column: str) -> dict[str, int] | None:
+        """The values the profile kept for a column, or None when it kept none (or there is no profile)."""
+        t = tables.get(table)
+        if t is None:
+            return None
+        if column.startswith(PARENT) and t.parent:
+            table, column, t = t.parent, column[len(PARENT):], tables[t.parent]
+        col = next((c for c in t.columns if c.name == column), None)
+        return col.values if col else None
+
+    def values_ok(table: str, column: str, used: list[str], where: str, what: str, covering: bool) -> None:
+        """Every value a mapping uses occurs in the data; and when `covering`, every value in the data is used,
+        since an unlisted value drops the row or leaves the field blank."""
+        have = data_values(table, column)
+        if have is None:
+            return
+        absent = [v for v in used if v not in have]
+        if absent:
+            bad(f"{where}: no row has {column} = {', '.join(absent)}; the values are {', '.join(have)}")
+        if covering:
+            unused = [v for v in have if v not in used]
+            if unused:
+                bad(f"{where}: {what} leaves {column} = {', '.join(unused)} unmapped ({sum(have[v] for v in unused)} "
+                    f"rows); list every value, or filter those rows out with where")
 
     # which entity types a column's values name, when the column is some entity map's key on that table
     keyed: dict[tuple[str, str], set[str]] = {}
@@ -183,14 +221,29 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
         column_ok(e.table, e.key, where)
         if e.route:
             column_ok(e.table, e.route.column, where)
+            values_ok(e.table, e.route.column, list(e.route.values), where, "the route",
+                      covering=not (e.where and e.where.column == e.route.column))
         if e.where:
             column_ok(e.table, e.where.column, where)
+            values_ok(e.table, e.where.column, [e.where.equals] if e.where.equals is not None else e.where.one_of or [],
+                      where, "where", covering=False)
         targets = [tk for tk in (target_ok(x, where) for x in e.targets()) if tk]
         keyed.setdefault((e.table, e.key), set()).update(t for t, _ in targets)
         for f in e.fields:
             fwhere = f"{where}, field {f.target}"
             if f.source is not None:
                 column_ok(e.table, f.source, fwhere)
+                if f.lookup and not f.only:
+                    values_ok(e.table, f.source, list(f.lookup), fwhere, "the lookup", covering=True)
+                elif f.lookup and e.route and f.source == e.route.column:
+                    # the field applies to one target only, so the lookup must cover the values routed there
+                    routed = [v for v, tgt in e.route.values.items() if tgt == f.only]
+                    missing = [v for v in routed if v not in f.lookup]
+                    if missing:
+                        bad(f"{fwhere}: the lookup leaves {f.source} = {', '.join(missing)} unmapped, which the "
+                            f"route sends to {f.only}")
+                elif f.lookup:
+                    values_ok(e.table, f.source, list(f.lookup), fwhere, "the lookup", covering=False)
             if f.target in schema.system_fields:
                 bad(f"{fwhere}: {f.target} is a system field, set by Lore")
                 continue
@@ -231,22 +284,28 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
         for col in (r.from_key, r.to_key, r.type_column, r.where.column if r.where else None):
             if col:
                 column_ok(r.table, col, where)
+        if r.type_column and r.type_lookup:
+            values_ok(r.table, r.type_column, list(r.type_lookup), where, "the type lookup", covering=False)
+        if r.where:
+            values_ok(r.table, r.where.column, [r.where.equals] if r.where.equals is not None else r.where.one_of or [],
+                      where, "where", covering=False)
         types = [x for x in r.types() if x in schema.relationship_types
                  or bad(f"{where}: {x} is not a relationship type")]
         # the ends: a key column on this table, or parent.<key> on the enclosing one, names known entity types
         parent = tables[r.table].parent if r.table in tables else None
 
         def types_at(column: str) -> set[str] | None:
+            """The entity types a key column names; None when unknown, including when its targets were wrong."""
             if column.startswith(PARENT) and parent:
-                return keyed.get((parent, column[len(PARENT):]))
-            return keyed.get((r.table, column))
+                return keyed.get((parent, column[len(PARENT):])) or None
+            return keyed.get((r.table, column)) or None
 
         from_types, to_types = types_at(r.from_key), types_at(r.to_key)
         for rtype in types:
             rules = schema.relationship_types[rtype].connects
             fits = [c for c in rules if (from_types is None or c.from_type in from_types)
                     and (to_types is None or c.to in to_types)]
-            if not fits:
+            if not fits and (from_types or to_types):
                 bad(f"{where}: {rtype} does not connect "
                     + (", ".join(sorted(from_types)) if from_types else "?") + " -> "
                     + (", ".join(sorted(to_types)) if to_types else "?")

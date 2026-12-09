@@ -64,3 +64,12 @@ def test_nested_documents_flatten_and_record_lists_become_nested_tables():
     rel = {c.name: c for c in p.tables[1].columns}
     assert rel["type"].distinct == 1 and rel["target.id"].distinct == 2
     assert "Noah" not in p.model_dump_json() and "srv1" not in p.model_dump_json()
+
+
+def test_a_column_with_few_repeating_values_keeps_them_and_a_column_of_names_does_not():
+    rows = [{"id": f"r{i}", "name": f"Thing {i}", "status": "1" if i < 7 else "6", "tier": i % 3} for i in range(10)]
+    by = {c.name: c for c in profile_rows(rows)[0]}
+    assert by["status"].values == {"1": 7, "6": 3} and by["tier"].values == {"0": 4, "1": 3, "2": 3}
+    assert by["id"].values is None and by["name"].values is None       # every value occurs once: not kept
+    many = [{"code": str(i % 25)} for i in range(100)]                   # too many distinct to be a code set
+    assert profile_rows(many)[0][0].values is None

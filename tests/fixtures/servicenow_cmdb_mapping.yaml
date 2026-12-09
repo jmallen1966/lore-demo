@@ -25,7 +25,7 @@ entities:
       - {target: name, source: name}
       - {target: description, source: attributes.short_description}
       - {target: lifecycle_state, source: attributes.operational_status,
-         lookup: {"1": operational, "2": non-operational, "6": retired}}
+         lookup: {"1": operational, "6": retired}}       # only the codes this pull holds; add others as they appear
       - {target: category, source: sys_class_name, only: Service/platform,
          lookup: {cmdb_ci_db_postgresql_instance: database, cmdb_ci_kubernetes_cluster: orchestrator}}
       - {target: version, source: attributes.version, only: Service/platform}

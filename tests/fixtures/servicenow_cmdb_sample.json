@@ -1,13 +1,29 @@
 {
- "instance": "x",
+ "instance": "synthetic",
  "pulled": "2026-01-01T00:00:00Z",
  "result": [
   {
-   "sys_id": "s1",
+   "sys_id": "ci00",
    "sys_class_name": "cmdb_ci_service_business",
-   "name": "Payments",
+   "name": "thing-00",
    "attributes": {
-    "short_description": "Takes money",
+    "short_description": "",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": ""
+   },
+   "outbound_relations": [],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci01",
+   "sys_class_name": "service_offering",
+   "name": "thing-01",
+   "attributes": {
+    "short_description": "Synthetic item 1",
     "install_status": "1",
     "operational_status": "1",
     "version": "",
@@ -15,65 +31,571 @@
     "assignment_group": {
      "sys_id": "g1",
      "table": "sys_user_group",
-     "name": "Pay"
+     "name": "Team 1"
     }
-   },
-   "outbound_relations": [
-    {
-     "type": "Contains",
-     "target": {
-      "sys_id": "a1",
-      "name": "pay-api",
-      "sys_class_name": "cmdb_ci_appl"
-     },
-     "connection_strength": "Always"
-    }
-   ],
-   "inbound_relations": [],
-   "commitments": [
-    {
-     "sys_id": "c1",
-     "name": "Payments availability",
-     "type": "Availability",
-     "sla_percent": "99.9",
-     "active": "true"
-    }
-   ]
-  },
-  {
-   "sys_id": "a1",
-   "sys_class_name": "cmdb_ci_appl",
-   "name": "pay-api",
-   "attributes": {
-    "short_description": "",
-    "install_status": "1",
-    "operational_status": "1",
-    "version": "2.1",
-    "serial_number": "",
-    "assignment_group": ""
    },
    "outbound_relations": [
     {
      "type": "Runs on",
      "target": {
-      "sys_id": "h1",
-      "name": "host1",
-      "sys_class_name": "cmdb_ci_linux_server"
+      "sys_id": "ci02",
+      "name": "thing-02",
+      "sys_class_name": "cmdb_ci_business_app"
      },
      "connection_strength": "Always"
     }
    ],
    "inbound_relations": [
     {
-     "type": "Contained by",
+     "type": "Used by",
      "source": {
-      "sys_id": "s1",
-      "name": "Payments",
+      "sys_id": "ci00",
+      "name": "thing-00",
       "sys_class_name": "cmdb_ci_service_business"
      },
      "connection_strength": "Always"
     }
    ],
+   "commitments": [
+    {
+     "sys_id": "c1",
+     "name": "Commitment 1",
+     "type": "Timeliness",
+     "sla_percent": "99.9",
+     "active": "true"
+    }
+   ]
+  },
+  {
+   "sys_id": "ci02",
+   "sys_class_name": "cmdb_ci_business_app",
+   "name": "thing-02",
+   "attributes": {
+    "short_description": "Synthetic item 2",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g2",
+     "table": "sys_user_group",
+     "name": "Team 2"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Contains",
+     "target": {
+      "sys_id": "ci03",
+      "name": "thing-03",
+      "sys_class_name": "cmdb_ci_appl"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci03",
+   "sys_class_name": "cmdb_ci_appl",
+   "name": "thing-03",
+   "attributes": {
+    "short_description": "",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g0",
+     "table": "sys_user_group",
+     "name": "Team 0"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Consumes",
+     "target": {
+      "sys_id": "ci04",
+      "name": "thing-04",
+      "sys_class_name": "cmdb_ci_service_technical"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci04",
+   "sys_class_name": "cmdb_ci_service_technical",
+   "name": "thing-04",
+   "attributes": {
+    "short_description": "Synthetic item 4",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": ""
+   },
+   "outbound_relations": [
+    {
+     "type": "Depends on",
+     "target": {
+      "sys_id": "ci05",
+      "name": "thing-05",
+      "sys_class_name": "cmdb_ci_service_discovered"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci05",
+   "sys_class_name": "cmdb_ci_service_discovered",
+   "name": "thing-05",
+   "attributes": {
+    "short_description": "Synthetic item 5",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g2",
+     "table": "sys_user_group",
+     "name": "Team 2"
+    }
+   },
+   "outbound_relations": [],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci06",
+   "sys_class_name": "cmdb_ci_service_by_tags",
+   "name": "thing-06",
+   "attributes": {
+    "short_description": "",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g0",
+     "table": "sys_user_group",
+     "name": "Team 0"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Contains",
+     "target": {
+      "sys_id": "ci07",
+      "name": "thing-07",
+      "sys_class_name": "cmdb_ci_db_postgresql_instance"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [
+    {
+     "type": "Used by",
+     "source": {
+      "sys_id": "ci05",
+      "name": "thing-05",
+      "sys_class_name": "cmdb_ci_service_discovered"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci07",
+   "sys_class_name": "cmdb_ci_db_postgresql_instance",
+   "name": "thing-07",
+   "attributes": {
+    "short_description": "Synthetic item 7",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "2.1",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g1",
+     "table": "sys_user_group",
+     "name": "Team 1"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Consumes",
+     "target": {
+      "sys_id": "ci08",
+      "name": "thing-08",
+      "sys_class_name": "cmdb_ci_kubernetes_cluster"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci08",
+   "sys_class_name": "cmdb_ci_kubernetes_cluster",
+   "name": "thing-08",
+   "attributes": {
+    "short_description": "Synthetic item 8",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": ""
+   },
+   "outbound_relations": [
+    {
+     "type": "Depends on",
+     "target": {
+      "sys_id": "ci09",
+      "name": "thing-09",
+      "sys_class_name": "cmdb_ci_linux_server"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci09",
+   "sys_class_name": "cmdb_ci_linux_server",
+   "name": "thing-09",
+   "attributes": {
+    "short_description": "",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g0",
+     "table": "sys_user_group",
+     "name": "Team 0"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Runs on",
+     "target": {
+      "sys_id": "ci10",
+      "name": "thing-10",
+      "sys_class_name": "cmdb_ci_service_business"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci10",
+   "sys_class_name": "cmdb_ci_service_business",
+   "name": "thing-10",
+   "attributes": {
+    "short_description": "Synthetic item 10",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g1",
+     "table": "sys_user_group",
+     "name": "Team 1"
+    }
+   },
+   "outbound_relations": [],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci11",
+   "sys_class_name": "service_offering",
+   "name": "thing-11",
+   "attributes": {
+    "short_description": "Synthetic item 11",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g2",
+     "table": "sys_user_group",
+     "name": "Team 2"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Consumes",
+     "target": {
+      "sys_id": "ci12",
+      "name": "thing-12",
+      "sys_class_name": "cmdb_ci_business_app"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [
+    {
+     "type": "Used by",
+     "source": {
+      "sys_id": "ci10",
+      "name": "thing-10",
+      "sys_class_name": "cmdb_ci_service_business"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "commitments": [
+    {
+     "sys_id": "c11",
+     "name": "Commitment 11",
+     "type": "Timeliness",
+     "sla_percent": "99.9",
+     "active": "true"
+    }
+   ]
+  },
+  {
+   "sys_id": "ci12",
+   "sys_class_name": "cmdb_ci_business_app",
+   "name": "thing-12",
+   "attributes": {
+    "short_description": "",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": ""
+   },
+   "outbound_relations": [
+    {
+     "type": "Depends on",
+     "target": {
+      "sys_id": "ci13",
+      "name": "thing-13",
+      "sys_class_name": "cmdb_ci_appl"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci13",
+   "sys_class_name": "cmdb_ci_appl",
+   "name": "thing-13",
+   "attributes": {
+    "short_description": "Synthetic item 13",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g1",
+     "table": "sys_user_group",
+     "name": "Team 1"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Runs on",
+     "target": {
+      "sys_id": "ci14",
+      "name": "thing-14",
+      "sys_class_name": "cmdb_ci_service_technical"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci14",
+   "sys_class_name": "cmdb_ci_service_technical",
+   "name": "thing-14",
+   "attributes": {
+    "short_description": "Synthetic item 14",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g2",
+     "table": "sys_user_group",
+     "name": "Team 2"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Contains",
+     "target": {
+      "sys_id": "ci15",
+      "name": "thing-15",
+      "sys_class_name": "cmdb_ci_service_discovered"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci15",
+   "sys_class_name": "cmdb_ci_service_discovered",
+   "name": "thing-15",
+   "attributes": {
+    "short_description": "",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g0",
+     "table": "sys_user_group",
+     "name": "Team 0"
+    }
+   },
+   "outbound_relations": [],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci16",
+   "sys_class_name": "cmdb_ci_service_by_tags",
+   "name": "thing-16",
+   "attributes": {
+    "short_description": "Synthetic item 16",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": ""
+   },
+   "outbound_relations": [
+    {
+     "type": "Depends on",
+     "target": {
+      "sys_id": "ci17",
+      "name": "thing-17",
+      "sys_class_name": "cmdb_ci_db_postgresql_instance"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [
+    {
+     "type": "Used by",
+     "source": {
+      "sys_id": "ci15",
+      "name": "thing-15",
+      "sys_class_name": "cmdb_ci_service_discovered"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci17",
+   "sys_class_name": "cmdb_ci_db_postgresql_instance",
+   "name": "thing-17",
+   "attributes": {
+    "short_description": "Synthetic item 17",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "2.1",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g2",
+     "table": "sys_user_group",
+     "name": "Team 2"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Runs on",
+     "target": {
+      "sys_id": "ci18",
+      "name": "thing-18",
+      "sys_class_name": "cmdb_ci_kubernetes_cluster"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci18",
+   "sys_class_name": "cmdb_ci_kubernetes_cluster",
+   "name": "thing-18",
+   "attributes": {
+    "short_description": "",
+    "install_status": "1",
+    "operational_status": "1",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g0",
+     "table": "sys_user_group",
+     "name": "Team 0"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Contains",
+     "target": {
+      "sys_id": "ci19",
+      "name": "thing-19",
+      "sys_class_name": "cmdb_ci_linux_server"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
+   "commitments": []
+  },
+  {
+   "sys_id": "ci19",
+   "sys_class_name": "cmdb_ci_linux_server",
+   "name": "thing-19",
+   "attributes": {
+    "short_description": "Synthetic item 19",
+    "install_status": "7",
+    "operational_status": "6",
+    "version": "",
+    "serial_number": "",
+    "assignment_group": {
+     "sys_id": "g1",
+     "table": "sys_user_group",
+     "name": "Team 1"
+    }
+   },
+   "outbound_relations": [
+    {
+     "type": "Consumes",
+     "target": {
+      "sys_id": "ci00",
+      "name": "thing-00",
+      "sys_class_name": "cmdb_ci_service_business"
+     },
+     "connection_strength": "Always"
+    }
+   ],
+   "inbound_relations": [],
    "commitments": []
   }
  ]

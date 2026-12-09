@@ -1,5 +1,5 @@
 type Column = { name: string; kind: string; filled: number; distinct: number; max_length: number | null;
-  keys: string[] | null; item_kind: string | null };
+  keys: string[] | null; item_kind: string | null; values: Record<string, number> | null };
 type Table = { name: string; file: string; rows: number; columns_with_values: number; columns: Column[];
   empty_columns: string[]; parent: string | null };
 export type ProfileData = { source: string; dataset: string; snapshot: string; tables: Table[];
@@ -29,7 +29,8 @@ export function Profile({ data }: { data: ProfileData }) {
                   <td className="muted">
                     {c.kind === "object" && c.keys ? `keys: ${c.keys.join(", ")}` : ""}
                     {c.kind === "list" && c.item_kind ? `items: ${c.item_kind}` : ""}
-                    {c.kind === "text" && c.max_length ? `up to ${c.max_length} chars` : ""}
+                    {c.values ? Object.entries(c.values).map(([v, n]) => `${v} (${n})`).join(", ")
+                      : c.kind === "text" && c.max_length ? `up to ${c.max_length} chars` : ""}
                   </td>
                 </tr>
               ))}

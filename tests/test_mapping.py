@@ -49,7 +49,9 @@ def edited(**changes) -> Mapping:
 
 @pytest.mark.parametrize("changes, message", [
     ({"schema_version": 2}, "targets schema version 2"),
-    ({"entities__0__route__values__cmdb_ci_appl": "Gadget/technical"}, "Gadget is not an entity type"),
+    ({"entities__0__route__values__cmdb_ci_appl": "Gadget/technical"},
+     "Gadget is not an entity type; write the entity type and kind written \"Type/kind\""),
+    ({"entities__0__route__values__cmdb_ci_appl": "Service.technical"}, "Service.technical is not an entity type"),
     ({"entities__0__route__values__cmdb_ci_appl": "Service"}, "Service needs a kind"),
     ({"entities__0__route__values__cmdb_ci_appl": "Service/widget"}, "Service has no kind widget"),
     ({"entities__0__fields__0__target": "label"}, "has no field label"),
@@ -70,6 +72,20 @@ def edited(**changes) -> Mapping:
     ({"relationships__0__properties": {"role": "boss"}}, "OWNED_BY.role is one of accountable, support, manager"),
     ({"relationships__0__properties": {"since": "2020"}}, "OWNED_BY carries no property since"),
     ({"relationships__0__from": "parent.sys_id"}, "reaches a parent row, but cmdb is not nested"),
+    ({"entities__0__route__values__cmdb_ci_server": "Service/infrastructure"},
+     "no row has sys_class_name = cmdb_ci_server; the values are cmdb_ci_service_business"),
+    ({"entities__0__route__values__cmdb_ci_linux_server": None},
+     "the route leaves sys_class_name = cmdb_ci_linux_server unmapped (2 rows)"),
+    ({"entities__0__fields__2__lookup": {"1": "operational"}},
+     "the lookup leaves attributes.operational_status = 6 unmapped (1 rows)"),
+    ({"entities__0__fields__3__lookup": {"cmdb_ci_db_postgresql_instance": "database"}},
+     "the lookup leaves sys_class_name = cmdb_ci_kubernetes_cluster unmapped, which the route sends to Service/platform"),
+    ({"relationships__1__type_lookup": {"Hosted on": "DEPENDS_ON"}},
+     "no row has type = Hosted on; the values are"),
+    ({"entities__0__where": {"column": "attributes.install_status", "in": ["1", "9"]}},
+     "no row has attributes.install_status = 9"),
+    ({"relationships__1__from": "cmdb.sys_id"},
+     "cmdb.outbound_relations has no column cmdb.sys_id; parent.sys_id reaches the enclosing cmdb row's sys_id"),
 ])
 def test_each_mistake_is_reported(profile, changes, message):
     problems = validate(edited(**changes), load(), profile)
@@ -97,3 +113,8 @@ def test_a_relationship_needs_one_way_to_name_its_type():
     with pytest.raises(ValidationError, match="go together"):
         Mapping.model_validate({**base, "relationships": [{"table": "t", "from": "a", "to": "b",
                                                             "type_column": "c"}]})
+
+
+def test_a_relationship_end_whose_target_was_wrong_is_not_also_reported_as_a_wrong_direction(profile):
+    problems = validate(edited(entities__2__target="Agreement"), load(), profile)
+    assert len(problems) == 1 and "Agreement needs a kind" in problems[0]

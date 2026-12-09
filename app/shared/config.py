@@ -49,7 +49,7 @@ def assistant_model() -> str:
 
 
 def assistant_max_tokens() -> int:
-    return int(get("LORE_ASSISTANT_MAX_TOKENS", "4096"))
+    return int(get("LORE_ASSISTANT_MAX_TOKENS", "16384"))   # a mapping draft is one large tool call
 
 
 def mcp_url() -> str | None:

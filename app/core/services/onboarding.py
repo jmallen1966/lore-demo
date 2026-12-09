@@ -232,8 +232,10 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
                          "records inside a row becomes a nested table named <parent>.<column>, and nested objects "
                          "become dotted columns. For every table: its row count and its columns, each with the kind "
                          "of value (text, number, boolean, date, object, list), how many rows are filled, how many "
-                         "distinct values, and the columns empty in every row. Counts and kinds only, never cell "
-                         "values. Use before proposing a mapping, and to answer what a source's files contain. "
+                         "distinct values, and the columns empty in every row. A column with few repeating values "
+                         "(codes, classes, statuses, names that recur) lists them with their counts; use those exact "
+                         "values in a mapping's route, lookups and filters. Use before proposing a "
+                         "mapping, and to answer what a source's files contain. "
                          "Takes the newest snapshot unless one is named; a flat dataset profiles its own files."),
             input_model=GetProfileIn,
             output_model=Profile,

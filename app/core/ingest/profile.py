@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?")
 MAX_DISTINCT_TRACKED = 10_000
+MAX_VALUES_KEPT = 20     # a scalar column with at most this many distinct values, at least one repeating, keeps them
 MAX_DEPTH = 4            # how far nested objects are flattened into dotted columns
 
 
@@ -27,6 +28,7 @@ class ColumnProfile(BaseModel):
     max_length: int | None = None   # text: longest value
     keys: list[str] | None = None   # object: the keys seen, most common first
     item_kind: str | None = None    # list: the kind of its items
+    values: dict[str, int] | None = None   # codes and categories: each value and its count, when kept (see above)
 
 
 class TableProfile(BaseModel):
@@ -138,6 +140,7 @@ def profile_rows(rows: list[dict[str, Any]]) -> tuple[list[ColumnProfile], list[
         distinct: set = set()
         keys: Counter = Counter()
         item_kinds: Counter = Counter()
+        counts: Counter = Counter()           # scalar values, while there are few enough to keep
         filled = max_length = 0
         for r in rows:
             v = r.get(name)
@@ -156,6 +159,8 @@ def profile_rows(rows: list[dict[str, Any]]) -> tuple[list[ColumnProfile], list[
                 key = str(v)
                 if k == "text":
                     max_length = max(max_length, len(key))
+                if len(counts) <= MAX_VALUES_KEPT:
+                    counts[key] += 1
             if len(distinct) < MAX_DISTINCT_TRACKED:
                 distinct.add(key)
         if not filled:
@@ -163,11 +168,14 @@ def profile_rows(rows: list[dict[str, Any]]) -> tuple[list[ColumnProfile], list[
                 empty.append(name)
             continue
         kind = kinds.most_common(1)[0][0] if len(kinds) == 1 else "mixed"
+        keep = (kind in ("text", "number", "boolean", "date") and 0 < len(distinct) <= MAX_VALUES_KEPT
+                and len(distinct) < filled)       # few values that repeat: codes and categories, not names
         columns.append(ColumnProfile(
             name=name, kind=kind, filled=filled, distinct=len(distinct),
             max_length=max_length if kind == "text" else None,
             keys=[k for k, _ in keys.most_common()] if kind == "object" else None,
-            item_kind=item_kinds.most_common(1)[0][0] if kind == "list" and item_kinds else None))
+            item_kind=item_kinds.most_common(1)[0][0] if kind == "list" and item_kinds else None,
+            values=dict(counts.most_common()) if keep else None))
     return columns, empty
 
 
