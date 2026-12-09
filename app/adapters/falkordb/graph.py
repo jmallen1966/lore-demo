@@ -7,11 +7,11 @@ import json
 import threading
 from typing import Any
 
-from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields
+from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields, merge_props, split_props
 from app.core.schema import Schema
 
 SYSTEM = ("id", "client_id", "domain", "status", "last_seen_run", "source_keys", "source_names", "field_sources",
-          "name_key")
+          "name_key", "not_this")
 
 
 def _flat(props: dict[str, Any]) -> dict[str, Any]:
@@ -98,7 +98,7 @@ class FalkorGraphStore:
         merged, gave = merge_fields(old.fields if old else None, fields, source)
         props = {**_flat(merged), "id": id, "client_id": scope.client_id, "domain": scope.domain, "status": "active",
                  "last_seen_run": run_id, "source_keys": keys, "source_names": names, "field_sources": gave,
-                 "name_key": fold_name(merged.get("name"))}
+                 "name_key": fold_name(merged.get("name")), "not_this": list(old.fields.get("not_this", [])) if old else []}
         if old is None:
             self._query(f"CREATE (n:{label}) SET n = $p", {"p": props})
             return "created"
@@ -110,12 +110,88 @@ class FalkorGraphStore:
                     {"id": id, "c": scope.client_id, "d": scope.domain, "p": props})
         return "updated"
 
-    def find_by_fields(self, scope: Scope, type: str, fields: dict[str, Any], without_source: str = "") -> list[str]:
-        label = self._label(type)
+    def _fields(self, type: str, fields: list[str]) -> list[str]:
+        """Field names checked against the schema, since they go into query text; "name" becomes name_key."""
         allowed = set(self._schema.entity_types[type].field_names()) | {"name_key"}
         for f in fields:
             if f not in allowed:
-                raise ValueError(f"{type} has no field {f}")         # only schema names reach the query text
+                raise ValueError(f"{type} has no field {f}")
+        return ["name_key" if f == "name" else f for f in fields]
+
+    def duplicates(self, scope: Scope, type: str, fields: list[str]) -> list[list[str]]:
+        label, keys = self._label(type), self._fields(type, fields)
+        where = " AND ".join(f"n.{k} IS NOT NULL AND n.{k} <> ''" for k in keys)
+        by = ", ".join(f"n.{k} AS v{i}" for i, k in enumerate(keys))
+        rows = self._query(f"MATCH (n:{label}) WHERE n.client_id = $c AND n.domain = $d AND n.status = 'active' "
+                           f"AND {where} WITH {by}, collect(n.id) AS ids WHERE size(ids) > 1 RETURN ids",
+                           {"c": scope.client_id, "d": scope.domain})
+        return sorted(sorted(ids) for (ids,) in rows)
+
+    def _props(self, scope: Scope, id: str) -> tuple[str, dict[str, Any]]:
+        e = self.get_entity(scope, id)
+        if e is None:
+            raise KeyError(f"no entity {id} in the scope")
+        return e.type, e.fields
+
+    def _set(self, scope: Scope, label: str, id: str, props: dict[str, Any]) -> None:
+        self._query(f"MATCH (n:{label} {{id: $id, client_id: $c, domain: $d}}) SET n = $p",
+                    {"id": id, "c": scope.client_id, "d": scope.domain,
+                     "p": {**_flat(props), "id": id, "client_id": scope.client_id, "domain": scope.domain}})
+
+    def mark_not_this(self, scope: Scope, a_id: str, b_id: str) -> None:
+        for me, other in ((a_id, b_id), (b_id, a_id)):
+            type, props = self._props(scope, me)
+            props["not_this"] = list(dict.fromkeys(props.get("not_this", []) + [other]))
+            self._set(scope, self._label(type), me, props)
+
+    def _unlink(self, scope: Scope, type: str, from_id: str, to_id: str) -> None:
+        self._query(f"MATCH (a {{id: $f, client_id: $c, domain: $d}})-[r:{self._rel(type)}]->(b {{id: $t, client_id: $c, domain: $d}}) "
+                    "DELETE r", {"f": from_id, "t": to_id, "c": scope.client_id, "d": scope.domain})
+
+    def _relink(self, scope: Scope, l: Link, me: str, to_id: str, props: dict[str, Any]) -> None:
+        a, b = (to_id, l.other.id) if l.direction == "out" else (l.other.id, to_id)
+        self._query(f"MATCH (a {{id: $f, client_id: $c, domain: $d}}), (b {{id: $t, client_id: $c, domain: $d}}) "
+                    f"MERGE (a)-[r:{self._rel(l.type)}]->(b) SET r = $p",
+                    {"f": a, "t": b, "c": scope.client_id, "d": scope.domain, "p": _flat(props)})
+
+    def merge(self, scope: Scope, into_id: str, from_id: str) -> None:
+        type, into = self._props(scope, into_id)
+        _, gone = self._props(scope, from_id)
+        self._set(scope, self._label(type), into_id, merge_props(into, gone, into_id, from_id))
+        have = {(l.type, l.direction, l.other.id): l.properties for l in self.neighbours(scope, into_id)}
+        for l in self.neighbours(scope, from_id):
+            if l.other.id == into_id:
+                continue
+            kept = have.get((l.type, l.direction, l.other.id))
+            props = l.properties if kept is None else {**kept, "sources": list(dict.fromkeys(
+                kept.get("sources", []) + l.properties.get("sources", [])))}
+            self._relink(scope, l, from_id, into_id, props)
+        self._query("MATCH (n {id: $id, client_id: $c, domain: $d}) DETACH DELETE n",
+                    {"id": from_id, "c": scope.client_id, "d": scope.domain})
+
+    def split(self, scope: Scope, id: str, source: str, new_id: str) -> None:
+        type, props = self._props(scope, id)
+        old, new = split_props(props, source, new_id)
+        new["not_this"] = new["not_this"] + [id]
+        label = self._label(type)
+        self._set(scope, label, id, old)
+        self._query(f"CREATE (n:{label}) SET n = $p", {"p": {**_flat(new), "id": new_id, "client_id": scope.client_id,
+                                                              "domain": scope.domain}})
+        for l in self.neighbours(scope, id):
+            sources = list(l.properties.get("sources", []))
+            if source not in sources:
+                continue
+            a, b = (id, l.other.id) if l.direction == "out" else (l.other.id, id)
+            if len(sources) == 1:
+                self._unlink(scope, l.type, a, b)
+                self._relink(scope, l, id, new_id, l.properties)
+            else:
+                self._relink(scope, l, id, id, {**l.properties, "sources": [x for x in sources if x != source]})
+                self._relink(scope, l, id, new_id, {**l.properties, "sources": [source]})
+
+    def find_by_fields(self, scope: Scope, type: str, fields: dict[str, Any], without_source: str = "") -> list[str]:
+        label = self._label(type)
+        self._fields(type, list(fields))
         names = list(fields)
         where = " AND ".join(f"n.{f} = $v{i}" for i, f in enumerate(names))
         params: dict[str, Any] = {"c": scope.client_id, "d": scope.domain, "s": without_source + ":",
@@ -126,12 +202,16 @@ class FalkorGraphStore:
                            + " RETURN n.id ORDER BY n.id", params)
         return [r[0] for r in rows]
 
-    def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str) -> None:
+    def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str,
+             source: str = "") -> None:
         rel = self._rel(type)
+        where = {"f": from_id, "t": to_id, "c": scope.client_id, "d": scope.domain}
+        had = self._query(f"MATCH (a {{id: $f, client_id: $c, domain: $d}})-[r:{rel}]->(b {{id: $t, client_id: $c, domain: $d}}) "
+                          "RETURN r.sources", where)
+        sources = list(dict.fromkeys(list(had[0][0] or []) + ([source] if source else []))) if had else ([source] if source else [])
         rows = self._query(f"MATCH (a {{id: $f, client_id: $c, domain: $d}}), (b {{id: $t, client_id: $c, domain: $d}}) "
                            f"MERGE (a)-[r:{rel}]->(b) SET r = $p RETURN count(r)",
-                           {"f": from_id, "t": to_id, "c": scope.client_id, "d": scope.domain,
-                            "p": {**_flat(properties), "last_seen_run": run_id}})
+                           {**where, "p": {**_flat(properties), "last_seen_run": run_id, "sources": sources}})
         if not rows or not rows[0][0]:
             raise KeyError(f"link {type}: both ends must exist in the scope")
 

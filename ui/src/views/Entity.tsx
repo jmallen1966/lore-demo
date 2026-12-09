@@ -1,10 +1,14 @@
 // One entity as a card: what it is, what it is called, its fields, and its links grouped by relation, each link
 // opening the entity at the far end. The ids, status, run and source keys sit in a closed System section at the end.
+import { useState } from "react";
+import { Decide, Proposal } from "./Matches";
+
 type Relationship = { type: string; direction: string; other_id: string; other_type: string; other_name: string;
-  other_sources: string[]; properties: Record<string, unknown> };
+  other_sources: string[]; sources: string[]; properties: Record<string, unknown> };
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
-  missing: string[]; relationships: Relationship[] };
+  missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[] };
+type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 // each type's label and colour, by type and kind
 const LOOK: Record<string, [string, string]> = {
@@ -39,7 +43,20 @@ function when(run: string): string {
   return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]} ${m[4]}:${m[5]} UTC`;
 }
 
-export function Entity({ data, open }: { data: EntityData; open?: (id: string, name: string) => void }) {
+function SplitOff({ data, source, act }: { data: EntityData; source: string; act: Act }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true); setError(null);
+    try {
+      await act("review_delete_match", { entity_id: data.id, source },
+                `I split the ${source} record out of ${data.name} in the panel.`);
+    } catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
+  };
+  return <span className="action"><button className="quiet" disabled={busy} onClick={go} title="not this: take this source's record out into an entity of its own">split off</button>{error && <span className="error"> {error}</span>}</span>;
+}
+
+export function Entity({ data, open, act }: { data: EntityData; open?: (id: string, name: string) => void; act?: Act }) {
   const [label, colour] = lookOf(data.type, data.kind);
   const sources = Array.from(new Set(data.source_keys.map((k) => k.split(":")[0])));
   const also = data.source_names
@@ -67,14 +84,34 @@ export function Entity({ data, open }: { data: EntityData; open?: (id: string, n
         <div className="card-from">From {sources.map(source).join(", ")} · last seen {when(data.last_seen_run)}</div>
       </div>
 
-      {also.length > 0 && (
+      {(also.length > 0 || data.not_this.length > 0) && (
         <div className="card-section">
           <div className="card-label">Also called</div>
-          <div className="card-aliases">
-            {also.map((a) => <span key={a.name} className="card-alias">{a.name} <span className="card-tag">{source(a.source)}</span></span>)}
-          </div>
+          {also.length > 0 && (
+            <div className="card-aliases">
+              {also.map((a) => <span key={a.name} className="card-alias">{a.name} <span className="card-tag">{source(a.source)}</span></span>)}
+            </div>
+          )}
+          {data.not_this.map((n) => (
+            <div key={n.id} className="card-why">Not this: <span className="card-link-inline" role="button" tabIndex={0}
+              onClick={() => open?.(n.id, n.name)} onKeyDown={(e) => e.key === "Enter" && open?.(n.id, n.name)}>{n.name || n.id}</span></div>
+          ))}
         </div>
       )}
+
+      {act && data.proposals.map((p) => {
+        const other = p.a_id === data.id ? { id: p.b_id, name: p.b_name, sources: p.b_sources } : { id: p.a_id, name: p.a_name, sources: p.a_sources };
+        return (
+          <div key={p.proposal_id} className="card-section card-ask">
+            <div className="card-label warn">Needs you · is this the same as{" "}
+              <span className="card-link-inline" role="button" tabIndex={0} onClick={() => open?.(other.id, other.name)}
+                onKeyDown={(e) => e.key === "Enter" && open?.(other.id, other.name)}>{other.name}</span>{" "}
+              <span className="card-tag">{other.sources.map(source).join(", ")}</span>?</div>
+            <div className="card-why">{p.judged_by} says {p.judgement}: {p.reason}</div>
+            <Decide p={p} act={act} />
+          </div>
+        );
+      })}
 
       <div className="card-section">
         <div className="card-label">Fields</div>
@@ -101,7 +138,7 @@ export function Entity({ data, open }: { data: EntityData; open?: (id: string, n
                    onKeyDown={(e) => e.key === "Enter" && open?.(r.other_id, r.other_name)}>
                 <i className="card-dot" style={{ background: lookOf(r.other_type)[1] }} />
                 <span className="card-linkname">{r.other_name || r.other_id}</span>
-                <span className="card-tag">{r.other_sources.map(source).join(" · ")}</span>
+                <span className="card-tag">{(r.sources.length ? r.sources : r.other_sources).map(source).join(" · ")}</span>
                 <span className="card-chev">›</span>
               </div>
             ))}
@@ -118,6 +155,7 @@ export function Entity({ data, open }: { data: EntityData; open?: (id: string, n
           <div key={k} className="card-row">
             <span className="card-key">{i === 0 ? "sources" : ""}</span>
             <span className="card-val mono">{k}{data.source_names[i] ? <span className="muted"> "{data.source_names[i]}"</span> : null}</span>
+            {act && sources.length > 1 && <SplitOff data={data} source={k.split(":")[0]} act={act} />}
           </div>
         ))}
       </details>

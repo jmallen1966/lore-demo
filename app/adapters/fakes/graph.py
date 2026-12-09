@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields
+from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields, merge_props, split_props
 
 if TYPE_CHECKING:
     from app.core.schema import Schema
@@ -53,16 +53,73 @@ class InMemoryGraphStore:
         merged, gave = merge_fields(old[1] if old else None, fields, source)
         self._nodes[(scope, id)] = (type, {**merged, "status": "active", "last_seen_run": run_id, "source_keys": keys,
                                            "source_names": names, "field_sources": gave,
-                                           "name_key": fold_name(merged.get("name"))})
+                                           "name_key": fold_name(merged.get("name")),
+                                           "not_this": list(old[1].get("not_this", [])) if old else []})
         return "updated" if old else "created"
 
-    def find_by_fields(self, scope: Scope, type: str, fields: dict[str, Any], without_source: str = "") -> list[str]:
-        self._known("entity", type)
+    def _fields(self, type: str, fields: list[str]) -> list[str]:
         if self._schema is not None:
             allowed = set(self._schema.entity_types[type].field_names()) | {"name_key"}
             for f in fields:
                 if f not in allowed:
                     raise ValueError(f"{type} has no field {f}")
+        return ["name_key" if f == "name" else f for f in fields]
+
+    def duplicates(self, scope: Scope, type: str, fields: list[str]) -> list[list[str]]:
+        self._known("entity", type)
+        keys = self._fields(type, fields)
+        groups: dict[tuple, list[str]] = {}
+        for (s, id), (t, props) in self._nodes.items():
+            if s == scope and t == type and props.get("status") == "active":
+                values = tuple(props.get(k) for k in keys)
+                if all(v not in (None, "") for v in values):
+                    groups.setdefault(values, []).append(id)
+        return sorted(sorted(ids) for ids in groups.values() if len(ids) > 1)
+
+    def mark_not_this(self, scope: Scope, a_id: str, b_id: str) -> None:
+        for me, other in ((a_id, b_id), (b_id, a_id)):
+            props = self._nodes[(scope, me)][1]
+            if other not in props.get("not_this", []):
+                props["not_this"] = props.get("not_this", []) + [other]
+
+    def merge(self, scope: Scope, into_id: str, from_id: str) -> None:
+        type, into = self._nodes[(scope, into_id)]
+        gone = self._nodes[(scope, from_id)][1]
+        self._nodes[(scope, into_id)] = (type, merge_props(into, gone, into_id, from_id))
+        for (s, t, f, to), props in list(self._links.items()):
+            if s != scope or from_id not in (f, to):
+                continue
+            del self._links[(s, t, f, to)]
+            nf, nt = (into_id if f == from_id else f), (into_id if to == from_id else to)
+            if nf == nt:
+                continue
+            have = self._links.get((s, t, nf, nt))
+            if have is None:
+                self._links[(s, t, nf, nt)] = props
+            else:
+                have["sources"] = list(dict.fromkeys(have.get("sources", []) + props.get("sources", [])))
+        del self._nodes[(scope, from_id)]
+
+    def split(self, scope: Scope, id: str, source: str, new_id: str) -> None:
+        type, props = self._nodes[(scope, id)]
+        old, new = split_props(props, source, new_id)
+        old["not_this"] = old["not_this"]
+        new["not_this"] = new["not_this"] + [id]
+        self._nodes[(scope, id)], self._nodes[(scope, new_id)] = (type, old), (type, new)
+        for (s, t, f, to), lp in list(self._links.items()):
+            if s != scope or id not in (f, to) or source not in lp.get("sources", []):
+                continue
+            nf, nt = (new_id if f == id else f), (new_id if to == id else to)
+            if len(lp.get("sources", [])) == 1:
+                del self._links[(s, t, f, to)]
+                self._links[(s, t, nf, nt)] = lp
+            else:
+                lp["sources"] = [x for x in lp["sources"] if x != source]
+                self._links[(s, t, nf, nt)] = {**lp, "sources": [source]}
+
+    def find_by_fields(self, scope: Scope, type: str, fields: dict[str, Any], without_source: str = "") -> list[str]:
+        self._known("entity", type)
+        self._fields(type, list(fields))
         out = []
         for (s, id), (t, props) in self._nodes.items():
             if (s == scope and t == type and props.get("status") == "active"
@@ -71,11 +128,14 @@ class InMemoryGraphStore:
                 out.append(id)
         return sorted(out)
 
-    def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str) -> None:
+    def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str,
+             source: str = "") -> None:
         self._known("relationship", type)
         if (scope, from_id) not in self._nodes or (scope, to_id) not in self._nodes:
             raise KeyError(f"link {type}: both ends must exist in the scope")
-        self._links[(scope, type, from_id, to_id)] = {**properties, "last_seen_run": run_id}
+        had = self._links.get((scope, type, from_id, to_id), {}).get("sources", [])
+        sources = list(dict.fromkeys(had + ([source] if source else [])))
+        self._links[(scope, type, from_id, to_id)] = {**properties, "last_seen_run": run_id, "sources": sources}
 
     def retire(self, scope: Scope, source: str, run_id: str) -> int:
         n = 0

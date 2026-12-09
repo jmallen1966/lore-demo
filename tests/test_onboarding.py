@@ -46,6 +46,9 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "ingest_get_batch",
                                                      "ingest_get_load",
                                                      "mapping_get_draft",
+                                                     "review_list_candidates",
+                                                     "review_propose_match",
+                                                     "review_get_matches",
                                                      "admin_get_workspace",
                                                      "admin_delete_mappings",
                                                      "admin_delete_loads",
@@ -440,28 +443,22 @@ def test_draft_errors_name_what_is_wrong():
         d.run(admin(), "mapping_create_draft", malformed)
 
 
-def test_a_record_with_a_new_key_joins_the_entity_the_match_rules_find_and_an_ambiguous_one_starts_its_own():
+def test_a_load_never_joins_two_sources_records():
     from app.adapters.fakes.graph import InMemoryGraphStore
     from app.core.mapping.apply import Entity, Relationship, Result
     from app.core.schema import load
     from app.core.services.onboarding import Run, _apply
     graph, scope = InMemoryGraphStore(load()), Scope("c", "all")
-    graph.upsert_entity(scope, "p", "Service", {"kind": "technical", "name": "payments-api", "tier": "2"}, "servicenow", "1", "r1")
-    graph.upsert_entity(scope, "o1", "Service", {"kind": "technical", "name": "orders"}, "servicenow", "2", "r1")
-    graph.upsert_entity(scope, "o2", "Service", {"kind": "technical", "name": "Orders"}, "jira", "9", "r1")
-    result = Result(rows_in={"services": 3}, rejects=[], unmapped={}, entities=[
-        Entity(target="Service/technical", key="x", fields={"kind": "technical", "name": "Payments API", "description": "Authorizes"}),
-        Entity(target="Service/technical", key="y", fields={"kind": "technical", "name": "ORDERS"}),
+    graph.upsert_entity(scope, "p", "Service", {"kind": "technical", "name": "payments-api"}, "servicenow", "1", "r1")
+    result = Result(rows_in={}, rejects=[], unmapped={}, entities=[
+        Entity(target="Service/technical", key="x", fields={"kind": "technical", "name": "Payments API"}),
         Entity(target="Service/technical", key="z", fields={"kind": "technical", "name": "fraud-scoring"})],
         relationships=[Relationship(type="DEPENDS_ON", from_key="x", to_key="z")])
     summary = Run(run_id="r2", source="itsi", dataset="services", snapshot="", mapping_version="v", started_by="a",
-                  status="loaded", rows_in={}, entities=3, relationships=1, rejected=0, by_target={}, by_type={}, rejects=[])
+                  status="loaded", rows_in={}, entities=2, relationships=1, rejected=0, by_target={}, by_type={}, rejects=[])
     out = _apply(graph, scope, "itsi", "r2", result, summary)
-    assert (out.matched, out.ambiguous, out.created, out.updated, out.linked) == (1, 1, 2, 1, 1)
-    p = graph.get_entity(scope, "p")
-    assert p.fields["source_keys"] == ["servicenow:1", "itsi:x"] and p.fields["source_names"] == ["payments-api", "Payments API"]
-    assert p.fields["tier"] == "2" and p.fields["description"] == "Authorizes"      # servicenow's value stands, itsi fills the gap
-    assert graph.count(scope) == {"Service": 5}                                     # ORDERS could be o1 or o2, so it is its own
-    assert [l.other.fields["name"] for l in graph.neighbours(scope, "p")] == ["fraud-scoring"]
-    again = _apply(graph, scope, "itsi", "r3", result, summary)
-    assert (again.matched, again.ambiguous, again.created, again.updated) == (0, 0, 0, 3)    # keys known now
+    assert (out.created, out.updated, out.linked) == (2, 0, 1)
+    assert graph.count(scope) == {"Service": 3}                        # Payments API is its own entity until reviewed
+    x = graph.find_by_source_key(scope, "itsi", "x")
+    assert graph.duplicates(scope, "Service", ["kind", "name"]) == [sorted(["p", x])]   # found, for review to decide
+    assert graph.neighbours(scope, x)[0].properties["sources"] == ["itsi"]      # a link remembers who gave it

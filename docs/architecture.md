@@ -363,7 +363,7 @@ A group is a label on each tool. It is used for role grants, documentation, and 
 |---|---|---|
 | Explore | Find and understand what is in the graph | explore_search, explore_get_entity, explore_get_neighbors, explore_find_path, explore_list_entities, explore_count, explore_get_history, explore_get_schema |
 | Maintain | Change entities and relationships by hand | maintain_create_entity, maintain_update_entity, maintain_delete_relationship |
-| Review | Decide on proposed changes | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject |
+| Review | Decide on proposed changes; match entities across sources | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject, review_list_candidates, review_propose_match, review_get_matches, review_approve_match, review_reject_match, review_delete_match |
 | Mapping | Connect a source and define how it maps | See section 13 |
 | Ingest | Load a dataset through its active mapping | See section 13 |
 | Data quality | See gaps, duplicates, and stale data | quality_list_duplicates, quality_get_coverage, quality_list_stale |
@@ -374,7 +374,7 @@ A group is a label on each tool. It is used for role grants, documentation, and 
 | Viewer | Explore |
 | Editor | Explore, Maintain, Data quality |
 | Reviewer | Explore, Review, Data quality |
-| Administrator | Explore, Mapping, Ingest, Administration |
+| Administrator | Explore, Mapping, Ingest, Review, Administration |
 
 explore_count and explore_list_entities take a typed filter, so questions such as "how many" and "which have no owner" are answered by the database, not by the model paging and counting.
 

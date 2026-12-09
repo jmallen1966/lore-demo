@@ -198,3 +198,9 @@ body { background: var(--navy); }
 .card-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
 .card-linkname { flex: 1; }
 .card-chev { color: var(--muted); }
+.card-ask { background: rgba(240, 160, 60, .08); }
+.card-label.warn { color: var(--accent); }
+.card-why { font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
+.card-link-inline { text-decoration: underline dotted; cursor: pointer; }
+.action button.quiet { background: none; color: var(--muted); border: 1px solid var(--line); }
+.action button.quiet:hover:not(:disabled) { background: var(--raised); color: var(--text); }

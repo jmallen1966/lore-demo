@@ -36,7 +36,7 @@ def test_duplicate_names_are_refused():
 
 def test_allowed_roles_come_from_the_group_minus_exclusions():
     assert make("explore_get_entity").allowed_roles == {"viewer", "editor", "reviewer", "administrator"}
-    assert make("review_get_proposal", group="Review").allowed_roles == {"reviewer"}
+    assert make("review_get_proposal", group="Review").allowed_roles == {"reviewer", "administrator"}
 
 
 def test_panel_only_operations_are_left_out_of_a_model_tool_list():

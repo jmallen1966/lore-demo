@@ -37,7 +37,7 @@ def test_upsert_find_and_get_within_a_scope(store):
     assert e.id == "id1" and e.type == "Service"
     assert e.fields == {"kind": "technical", "name": "orders-api", "status": "active", "last_seen_run": "r2",
                         "source_keys": ["sn:ci1"], "source_names": ["orders-api"],      # the source's current name
-                        "field_sources": ["kind:sn", "name:sn"], "name_key": "ordersapi"}
+                        "field_sources": ["kind:sn", "name:sn"], "name_key": "ordersapi", "not_this": []}
     store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "Orders API"}, "jira", "ORD", "r3")
     e = store.get_entity(A, "id1")
     assert e.fields["source_keys"] == ["sn:ci1", "jira:ORD"]        # a second source adds its key and its name
@@ -130,7 +130,7 @@ def test_neighbours_lists_both_directions_with_the_far_end(store):
     assert [(l.type, l.direction, l.other.id, l.other.type) for l in links] == [
         ("DEPENDS_ON", "out", "db", "Service"), ("DEPENDS_ON", "in", "web", "Service"),
         ("OWNED_BY", "out", "team", "Contact")]
-    assert links[2].properties == {"role": "accountable", "last_seen_run": "r1"}
+    assert links[2].properties == {"role": "accountable", "last_seen_run": "r1", "sources": []}
     assert links[0].other.fields["name"] == "payments-db" and links[0].other.fields["source_keys"] == ["sn:2"]
     assert store.neighbours(A, "team")[0].direction == "in"
     assert store.neighbours(B, "api") == [] and store.neighbours(A, "nope") == []
@@ -169,3 +169,87 @@ def test_find_by_fields_matches_exact_values_within_a_type_leaving_out_a_source(
     assert store.find_by_fields(A, "Service", {"kind": "technical", "name_key": "paymentsapi"}) == ["p1"]   # active only
     with pytest.raises(ValueError):
         store.find_by_fields(A, "Service", {"sys_id": "1"})
+
+
+def _services(store, scope=A):
+    store.upsert_entity(scope, "p1", "Service", {"kind": "technical", "name": "payments-api", "tier": "2"}, "sn", "1", "r1")
+    store.upsert_entity(scope, "p2", "Service", {"kind": "technical", "name": "Payments API", "description": "Authorizes"}, "itsi", "9", "r2")
+    store.upsert_entity(scope, "db", "Service", {"kind": "technical", "name": "payments-db"}, "sn", "2", "r1")
+    store.upsert_entity(scope, "sig", "Signal", {"kind": "kpi", "name": "Error rate"}, "itsi", "s1", "r2")
+    store.upsert_entity(scope, "team", "Contact", {"kind": "team", "name": "Payments"}, "wd", "t", "r1")
+    store.link(scope, "DEPENDS_ON", "p1", "db", {}, "r1", source="sn")
+    store.link(scope, "HAS", "p2", "sig", {}, "r2", source="itsi")
+    store.link(scope, "OWNED_BY", "p1", "team", {"role": "manager"}, "r1", source="sn")
+    store.link(scope, "OWNED_BY", "p2", "team", {"role": "support"}, "r2", source="itsi")
+
+
+def test_links_remember_their_sources(store):
+    _services(store)
+    store.link(A, "DEPENDS_ON", "p1", "db", {}, "r2", source="itsi")
+    link = next(l for l in store.neighbours(A, "p1") if l.type == "DEPENDS_ON")
+    assert link.properties["sources"] == ["sn", "itsi"] and link.properties["last_seen_run"] == "r2"
+
+
+def test_duplicates_groups_equal_non_empty_values_within_a_type(store):
+    _services(store)
+    store.upsert_entity(A, "p3", "Service", {"kind": "business", "name": "Payments API"}, "sn", "3", "r1")
+    store.upsert_entity(A, "n1", "Service", {"kind": "technical", "name": ""}, "sn", "4", "r1")
+    store.upsert_entity(A, "n2", "Service", {"kind": "technical", "name": ""}, "itsi", "5", "r1")
+    store.upsert_entity(B, "p1", "Service", {"kind": "technical", "name": "payments-api"}, "sn", "1", "r1")
+    assert store.duplicates(A, "Service", ["kind", "name"]) == [["p1", "p2"]]
+    assert store.duplicates(A, "Service", ["name"]) == [["p1", "p2", "p3"]]
+    assert store.duplicates(A, "Service", ["repo"]) == [] and store.duplicates(A, "Contact", ["name"]) == []
+    store.retire(A, "itsi", "r9")
+    assert store.duplicates(A, "Service", ["kind", "name"]) == []
+    with pytest.raises(ValueError):
+        store.duplicates(A, "Service", ["sys_id"])
+
+
+def test_not_this_marks_survive_a_reload(store):
+    _services(store)
+    store.mark_not_this(A, "p1", "p2")
+    store.upsert_entity(A, "p1", "Service", {"kind": "technical", "name": "payments-api", "tier": "1"}, "sn", "1", "r3")
+    assert store.get_entity(A, "p1").fields["not_this"] == ["p2"]
+    assert store.get_entity(A, "p2").fields["not_this"] == ["p1"]
+    store.mark_not_this(A, "p1", "p2")
+    assert store.get_entity(A, "p1").fields["not_this"] == ["p2"]
+
+
+def test_merge_makes_one_entity_with_both_sources_fields_and_links(store):
+    _services(store)
+    store.mark_not_this(A, "p2", "db")
+    store.merge(A, "p1", "p2")
+    e = store.get_entity(A, "p1")
+    assert e.fields["source_keys"] == ["sn:1", "itsi:9"] and e.fields["source_names"] == ["payments-api", "Payments API"]
+    assert e.fields["name"] == "payments-api" and e.fields["tier"] == "2" and e.fields["description"] == "Authorizes"
+    assert sorted(e.fields["field_sources"]) == ["description:itsi", "kind:sn", "name:sn", "tier:sn"]
+    assert e.fields["not_this"] == ["db"] and e.fields["name_key"] == "paymentsapi"
+    assert store.get_entity(A, "p2") is None and store.find_by_source_key(A, "itsi", "9") == "p1"
+    links = {(l.type, l.other.id): l.properties for l in store.neighbours(A, "p1")}
+    assert set(links) == {("DEPENDS_ON", "db"), ("HAS", "sig"), ("OWNED_BY", "team")}
+    assert links[("OWNED_BY", "team")]["role"] == "manager"                         # into's properties stand
+    assert links[("OWNED_BY", "team")]["sources"] == ["sn", "itsi"]                 # and it gains the source
+    assert links[("HAS", "sig")]["sources"] == ["itsi"]
+    assert store.count(A) == {"Contact": 1, "Service": 2, "Signal": 1}
+
+
+def test_split_takes_one_sources_record_out_again(store):
+    _services(store)
+    store.merge(A, "p1", "p2")
+    store.link(A, "DEPENDS_ON", "p1", "db", {}, "r3", source="itsi")              # both sources now give this link
+    with pytest.raises(KeyError):
+        store.split(A, "p1", "wd", "x")
+    store.split(A, "p1", "itsi", "p9")
+    old, new = store.get_entity(A, "p1"), store.get_entity(A, "p9")
+    assert old.fields["source_keys"] == ["sn:1"] and "description" not in old.fields and old.fields["tier"] == "2"
+    assert old.fields["not_this"] == ["p9"]
+    assert new.type == "Service" and new.fields["name"] == "Payments API" and new.fields["kind"] == "technical"
+    assert new.fields["description"] == "Authorizes" and new.fields["source_keys"] == ["itsi:9"]
+    assert new.fields["not_this"] == ["p1"] and new.fields["name_key"] == "paymentsapi"
+    assert store.find_by_source_key(A, "itsi", "9") == "p9"
+    old_links = {(l.type, l.other.id): l.properties["sources"] for l in store.neighbours(A, "p1")}
+    new_links = {(l.type, l.other.id): l.properties["sources"] for l in store.neighbours(A, "p9")}
+    assert old_links == {("DEPENDS_ON", "db"): ["sn"], ("OWNED_BY", "team"): ["sn"]}
+    assert new_links == {("DEPENDS_ON", "db"): ["itsi"], ("HAS", "sig"): ["itsi"], ("OWNED_BY", "team"): ["itsi"]}
+    with pytest.raises(KeyError):
+        store.split(A, "p9", "itsi", "x")                                            # its only source

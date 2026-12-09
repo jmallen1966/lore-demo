@@ -18,7 +18,7 @@ ROLE_GROUPS: dict[str, frozenset[str]] = {
     "viewer": frozenset({"Explore"}),
     "editor": frozenset({"Explore", "Maintain", "Data quality"}),
     "reviewer": frozenset({"Explore", "Review", "Data quality"}),
-    "administrator": frozenset({"Explore", "Mapping", "Ingest", "Administration"}),
+    "administrator": frozenset({"Explore", "Mapping", "Ingest", "Review", "Administration"}),
 }
 
 READ_VERBS = ("get", "list", "search", "find", "count", "preview")

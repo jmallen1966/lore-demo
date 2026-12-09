@@ -1,0 +1,113 @@
+"""Matching across sources is reviewed, never done by a load: candidates found by code, judged by the assistant,
+decided by a person in the panel, and undone by a person."""
+import pytest
+
+from app.adapters.fakes.audit import InMemoryAuditSink
+from app.adapters.fakes.graph import InMemoryGraphStore
+from app.adapters.fakes.objectstore import InMemoryObjectStore
+from app.core.dispatcher import Dispatcher
+from app.core.ports.graph import Scope
+from app.core.schema import load
+from app.shared.context import RequestContext
+from app.shared.errors import LoreError, OperationError
+from app.wiring import build_registry
+
+SCOPE = Scope("c", "all")
+
+
+def person():
+    return RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
+
+
+def assistant():
+    return RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web", calling_agent="assistant")
+
+
+def two_payments():
+    graph = InMemoryGraphStore(load())
+    graph.upsert_entity(SCOPE, "p1", "Service", {"kind": "technical", "name": "payments-api", "tier": "2"}, "servicenow", "1", "r1")
+    graph.upsert_entity(SCOPE, "p2", "Service", {"kind": "technical", "name": "Payments API", "description": "Authorizes"}, "itsi", "9", "r2")
+    graph.upsert_entity(SCOPE, "db", "Service", {"kind": "technical", "name": "payments-db"}, "servicenow", "2", "r1")
+    graph.upsert_entity(SCOPE, "sig", "Signal", {"kind": "kpi", "name": "Error rate"}, "itsi", "s1", "r2")
+    graph.upsert_entity(SCOPE, "o1", "Service", {"kind": "technical", "name": "orders"}, "servicenow", "3", "r1")
+    graph.upsert_entity(SCOPE, "o2", "Service", {"kind": "technical", "name": "Orders"}, "servicenow", "4", "r1")   # one source: never a pair
+    graph.link(SCOPE, "DEPENDS_ON", "p1", "db", {}, "r1", source="servicenow")
+    graph.link(SCOPE, "HAS", "p2", "sig", {}, "r2", source="itsi")
+    work = InMemoryObjectStore()
+    return Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph), InMemoryAuditSink()), graph, work
+
+
+def test_candidates_are_found_by_the_rules_judged_by_the_assistant_and_decided_by_a_person():
+    d, graph, work = two_payments()
+    out = d.run(assistant(), "review_list_candidates", {})
+    assert [(c["type"], c["rule"], c["a"]["id"], c["b"]["id"]) for c in out["candidates"]] == [("Service", ["kind", "name"], "p1", "p2")]
+    assert out["candidates"][0]["a"] == {"id": "p1", "name": "payments-api", "type": "Service", "kind": "technical",
+                                         "sources": ["servicenow"], "fields": {"tier": "2"}}
+    with pytest.raises(LoreError):
+        d.run(assistant(), "review_approve_match", {"a_id": "p1", "b_id": "p2"})          # never a model's
+    p = d.run(assistant(), "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "same",
+                                                      "reason": "same folded name, same kind, ITSI signals fit"})
+    assert (p["status"], p["judgement"], p["judged_by"], p["rule"]) == ("proposed", "same", "dev-admin via assistant", ["kind", "name"])
+    assert d.run(assistant(), "review_list_candidates", {})["candidates"] == []           # proposed pairs drop out
+    assert [x["proposal_id"] for x in d.run(assistant(), "review_get_matches", {})["proposals"]] == [p["proposal_id"]]
+    card = d.run(person(), "explore_get_entity", {"entity_id": "p2"})
+    assert [x["proposal_id"] for x in card["proposals"]] == [p["proposal_id"]]
+    with pytest.raises(OperationError) as e:
+        d.run(assistant(), "review_propose_match", {"a_id": "p2", "b_id": "p1", "judgement": "unsure", "reason": "x"})
+    assert e.value.code == "already_proposed"
+    assert graph.count(SCOPE) == {"Service": 5, "Signal": 1}                              # nothing merged yet
+    done = d.run(person(), "review_approve_match", {"proposal_id": p["proposal_id"]})
+    assert (done["status"], done["decided_by"]) == ("approved", "dev-admin") and done["decided_at"]
+    e = graph.get_entity(SCOPE, "p1")
+    assert e.fields["source_keys"] == ["servicenow:1", "itsi:9"] and e.fields["description"] == "Authorizes"
+    assert graph.get_entity(SCOPE, "p2") is None
+    assert {l.type for l in graph.neighbours(SCOPE, "p1")} == {"DEPENDS_ON", "HAS"}
+    assert d.run(person(), "explore_get_entity", {"entity_id": "p1"})["proposals"] == []
+    assert d.run(person(), "review_get_matches", {"status": "approved"})["proposals"][0]["proposal_id"] == p["proposal_id"]
+    with pytest.raises(OperationError) as e:
+        d.run(person(), "review_approve_match", {"proposal_id": p["proposal_id"]})
+    assert e.value.code == "already_decided"
+
+
+def test_a_rejection_marks_both_not_this_and_the_pair_is_never_asked_again():
+    d, graph, work = two_payments()
+    p = d.run(assistant(), "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "unsure", "reason": "names only"})
+    out = d.run(person(), "review_reject_match", {"proposal_id": p["proposal_id"]})
+    assert out["status"] == "rejected"
+    assert graph.get_entity(SCOPE, "p1").fields["not_this"] == ["p2"] and graph.get_entity(SCOPE, "p2").fields["not_this"] == ["p1"]
+    assert d.run(assistant(), "review_list_candidates", {})["candidates"] == []
+    with pytest.raises(OperationError) as e:
+        d.run(assistant(), "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "same", "reason": "x"})
+    assert e.value.code == "not_this"
+    card = d.run(person(), "explore_get_entity", {"entity_id": "p1"})
+    assert card["not_this"] == [{"id": "p2", "name": "Payments API"}]
+
+
+def test_a_person_matches_by_hand_and_splits_again():
+    d, graph, work = two_payments()
+    with pytest.raises(OperationError) as e:
+        d.run(person(), "review_approve_match", {"a_id": "p1", "b_id": "sig"})
+    assert e.value.code == "different_types"
+    done = d.run(person(), "review_approve_match", {"a_id": "p1", "b_id": "p2", "reason": "I know these are one"})
+    assert (done["status"], done["judgement"], done["judged_by"], done["reason"]) == ("approved", "same", "dev-admin", "I know these are one")
+    assert graph.get_entity(SCOPE, "p1").fields["source_keys"] == ["servicenow:1", "itsi:9"]
+    with pytest.raises(OperationError) as e:
+        d.run(person(), "review_delete_match", {"entity_id": "p1", "source": "workday"})
+    assert e.value.code == "not_merged"
+    split = d.run(person(), "review_delete_match", {"entity_id": "p1", "source": "itsi"})
+    assert (split["status"], split["judgement"], split["a_id"], split["b_name"], split["b_sources"]) == ("rejected", "different", "p1", "Payments API", ["itsi"])
+    new = graph.get_entity(SCOPE, split["b_id"])
+    assert new.fields["source_keys"] == ["itsi:9"] and new.fields["description"] == "Authorizes"
+    assert graph.get_entity(SCOPE, "p1").fields["source_keys"] == ["servicenow:1"]
+    assert [l.type for l in graph.neighbours(SCOPE, split["b_id"])] == ["HAS"]
+    assert d.run(assistant(), "review_list_candidates", {})["candidates"] == []           # not this, both ways
+    assert d.run(person(), "review_get_matches", {"status": "", "entity_id": "p1"})["proposals"][-1]["proposal_id"] == split["proposal_id"]
+
+
+def test_a_viewer_or_editor_sees_none_of_the_review_tools():
+    d, _, _ = two_payments()
+    for roles in (("viewer",), ("editor",)):
+        assert not any(op.name.startswith("review_") for op in d.registry.for_roles(roles))
+    assert {op.name for op in d.registry.for_roles(("reviewer",)) if op.name.startswith("review_")} == {
+        "review_list_candidates", "review_propose_match", "review_get_matches", "review_approve_match",
+        "review_reject_match", "review_delete_match"}

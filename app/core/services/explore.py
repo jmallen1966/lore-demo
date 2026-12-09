@@ -17,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import GraphStore, Scope
+from ..ports.objectstore import ObjectStore
+from .review import Proposal, open_proposals
 from ..registry import NamedError, Operation
 from ..schema import Schema
 
@@ -73,7 +75,13 @@ class Relationship(BaseModel):
     other_type: str
     other_name: str
     other_sources: list[str]        # the sources the far end was loaded from, in the order its keys were added
+    sources: list[str]              # the sources that gave this relationship
     properties: dict[str, Any]      # the relationship's own properties
+
+
+class NotThis(BaseModel):
+    id: str
+    name: str
 
 
 class EntityOut(Entity):
@@ -82,12 +90,15 @@ class EntityOut(Entity):
     field_sources: dict[str, str]   # which source gave each field, name and kind included
     missing: list[str]              # the schema's fields for this type and kind that no source has given
     relationships: list[Relationship]
+    proposals: list[Proposal]       # match proposals touching this entity that a person has not decided
+    not_this: list[NotThis]         # entities a person has said are not this one
 
 
-SYSTEM = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "kind", "name")
+SYSTEM = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "not_this", "kind",
+          "name")
 
 
-def get_entity(graph: GraphStore, schema: Schema):
+def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: GetEntityIn) -> EntityOut:
         scope = Scope(ctx.client_id, ctx.scope)
         e = graph.get_entity(scope, inp.entity_id)
@@ -96,7 +107,8 @@ def get_entity(graph: GraphStore, schema: Schema):
         links = [Relationship(type=l.type, direction=l.direction, other_id=l.other.id, other_type=l.other.type,
                               other_name=str(l.other.fields.get("name", "")),
                               other_sources=list(dict.fromkeys(k.split(":")[0] for k in l.other.fields.get("source_keys", []))),
-                              properties={k: v for k, v in l.properties.items() if k != "last_seen_run"})
+                              sources=list(l.properties.get("sources", [])),
+                              properties={k: v for k, v in l.properties.items() if k not in ("last_seen_run", "sources")})
                  for l in graph.neighbours(scope, inp.entity_id)]
         kind = str(e.fields.get("kind", ""))
         known = schema.entity_types[e.type].field_names(kind or None) if e.type in schema.entity_types else []
@@ -107,19 +119,23 @@ def get_entity(graph: GraphStore, schema: Schema):
                          source_names=list(e.fields.get("source_names", [])),
                          fields={k: v for k, v in e.fields.items() if k not in SYSTEM},
                          field_sources={k: s for k, s in gave.items() if k in e.fields},
-                         missing=[f for f in known if f not in e.fields], relationships=links)
+                         missing=[f for f in known if f not in e.fields], relationships=links,
+                         proposals=open_proposals(workspace, e.id),
+                         not_this=[NotThis(id=i, name=str((o.fields.get("name", "") if (o := graph.get_entity(scope, i)) else "")))
+                                   for i in e.fields.get("not_this", [])])
     return run
 
 
-def explore_get_entity(graph: GraphStore, schema: Schema) -> Operation:
+def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore) -> Operation:
     return Operation(
         name="explore_get_entity",
         version=1,
         group="Explore",
         description=("Returns everything the graph holds about one entity: its type, kind, name, status, when it "
                      "was last seen, the source keys and names it was loaded under, every field it carries with "
-                     "the source that gave it, the schema's fields no source has given, and every relationship in "
-                     "both directions with the entity at the far end. Use after a search, "
+                     "the source that gave it, the schema's fields no source has given, every relationship in "
+                     "both directions with the entity at the far end, the match proposals waiting on it and the "
+                     "entities a person has said it is not. Use after a search, "
                      "whenever the user asks about one thing in particular: what it is, what it depends on, who "
                      "owns it, what is connected to it. Reads the graph."),
         input_model=GetEntityIn,
@@ -129,7 +145,7 @@ def explore_get_entity(graph: GraphStore, schema: Schema) -> Operation:
         audit_event="entity_read",
         display_hint="entity",
         errors=(NamedError("no_such_entity", "No entity has that id; search for it first."),),
-        handler=get_entity(graph, schema),
+        handler=get_entity(graph, schema, workspace),
     )
 
 

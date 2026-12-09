@@ -53,9 +53,9 @@ def test_get_entity_returns_every_field_and_both_directions_of_relationships():
     assert out["missing"] == ["lifecycle_state", "tier", "last_deployed_at", "repo"]      # the schema's technical service
     assert out["relationships"] == [
         {"type": "DEPENDS_ON", "direction": "out", "other_id": "db", "other_type": "Service", "other_name": "payments-db",
-         "other_sources": ["servicenow"], "properties": {}},
+         "other_sources": ["servicenow"], "sources": [], "properties": {}},
         {"type": "OWNED_BY", "direction": "out", "other_id": "team", "other_type": "Contact", "other_name": "Payments Team",
-         "other_sources": ["workday"], "properties": {"role": "accountable"}}]
+         "other_sources": ["workday"], "sources": [], "properties": {"role": "accountable"}}]
     team = d.run(viewer(), "explore_get_entity", {"entity_id": "team"})
     assert [(r["direction"], r["other_name"]) for r in team["relationships"]] == [("in", "payments-api"), ("in", "payments-db")]
     with pytest.raises(OperationError) as e:

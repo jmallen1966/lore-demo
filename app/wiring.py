@@ -8,7 +8,7 @@ from app.adapters.identity.stub import DevIdentity
 from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
-from app.core.services import admin, onboarding
+from app.core.services import admin, onboarding, review
 from app.core.services.explore import explore_get_entity, explore_search_entities
 from app.core.services.schema import explore_get_schema
 from app.adapters.fakes.graph import InMemoryGraphStore
@@ -40,8 +40,10 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r.register(explore_get_status(graph, r))
     r.register(explore_get_schema)
     r.register(explore_search_entities(graph, load_schema()))
-    r.register(explore_get_entity(graph, load_schema()))
+    r.register(explore_get_entity(graph, load_schema(), workspace))
     for op in onboarding.operations(sources, workspace, graph):
+        r.register(op)
+    for op in review.operations(graph, workspace, load_schema()):
         r.register(op)
     for op in admin.operations(workspace, graph):
         r.register(op)

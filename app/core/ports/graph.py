@@ -9,6 +9,9 @@ An entity's fields are shared between its sources under one rule, merge_fields b
 a source overwrites a field it gave before, fills one nobody gave, withdraws one it gave and no longer gives, and
 leaves alone one another source gave. Which source gave each field is kept as field_sources, "<field>:<source>".
 Every entity with a name also carries name_key, the name folded by fold_name, which match rules on the name use.
+Matching across sources is never done here: the store finds duplicates by equal fields, and merges or splits
+entities only when told to; the decisions and who made them belong to the core. A rejected match is kept on both
+entities as not_this, so it is not asked again.
 """
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-SYSTEM_FIELDS = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key")
+SYSTEM_FIELDS = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "not_this")
 
 
 def fold_name(name: Any) -> str:
@@ -41,6 +44,56 @@ def merge_fields(old: dict[str, Any] | None, fields: dict[str, Any], source: str
     for k in [k for k, s in gave.items() if s == source and k not in fields]:
         del gave[k]                                   # withdrawn by the source that gave it
     return out, [f"{k}:{gave[k]}" for k in out if k in gave]
+
+
+def _gave(props: dict[str, Any]) -> dict[str, str]:
+    return dict(e.rpartition(":")[::2] for e in props.get("field_sources", []))
+
+
+def merge_props(into: dict[str, Any], gone: dict[str, Any], into_id: str, from_id: str) -> dict[str, Any]:
+    """`into`'s properties after `gone` joins it: gone's fields fill gaps keeping their givers, its source pairs
+    and not_this marks are added, and the two ids drop out of not_this."""
+    out = dict(into)
+    gave = _gave(into)
+    for f, src in _gave(gone).items():
+        if f not in out and f in gone:
+            out[f], gave[f] = gone[f], src
+    out["field_sources"] = [f"{f}:{src}" for f, src in gave.items() if f in out]
+    keys, names = list(into.get("source_keys", [])), list(into.get("source_names", []))
+    for k, n in zip(gone.get("source_keys", []), gone.get("source_names", [])):
+        if k not in keys:
+            keys.append(k)
+            names.append(n)
+    out["source_keys"], out["source_names"] = keys, names
+    out["not_this"] = [x for x in dict.fromkeys(into.get("not_this", []) + gone.get("not_this", []))
+                       if x not in (into_id, from_id)]
+    out["name_key"] = fold_name(out.get("name"))
+    return out
+
+
+def split_props(props: dict[str, Any], source: str, new_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(the entity's properties without the source, the new entity's properties) for a split. Raises KeyError when
+    the source is not on the entity or is its only source. `props` carries id-free properties."""
+    keys, names = list(props.get("source_keys", [])), list(props.get("source_names", []))
+    mine = [i for i, k in enumerate(keys) if k.startswith(source + ":")]
+    if not mine or len(mine) == len(keys):
+        raise KeyError(f"split: {source} is not one of several sources of the entity")
+    gave = _gave(props)
+    fields = {f: props[f] for f, src in gave.items() if src == source and f in props}
+    if "kind" in props:
+        fields.setdefault("kind", props["kind"])
+    fields["name"] = names[mine[0]] or fields.get("name") or props.get("name", "")
+    old = {k: v for k, v in props.items() if gave.get(k) != source}
+    old["field_sources"] = [f"{f}:{src}" for f, src in gave.items() if src != source and f in old]
+    old["source_keys"] = [k for i, k in enumerate(keys) if i not in mine]
+    old["source_names"] = [n for i, n in enumerate(names) if i not in mine]
+    old["not_this"] = list(dict.fromkeys(props.get("not_this", []) + [new_id]))
+    old["name_key"] = fold_name(old.get("name"))
+    new = {**fields, "status": "active", "last_seen_run": props.get("last_seen_run", ""),
+           "source_keys": [keys[i] for i in mine], "source_names": [names[i] for i in mine],
+           "field_sources": [f"{f}:{source}" for f in fields], "name_key": fold_name(fields["name"]),
+           "not_this": [x for x in props.get("not_this", [])] }
+    return old, new
 
 
 @dataclass(frozen=True)
@@ -83,9 +136,34 @@ class GraphStore(Protocol):
         leaving out those already loaded from `without_source`. Raises ValueError for a field the type lacks."""
         ...
 
-    def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str) -> None:
+    def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str,
+             source: str = "") -> None:
         """One relationship of this type between the two entities, with exactly these properties, last seen in
-        `run_id`. A second call for the same ends and type updates it rather than adding another."""
+        `run_id`, and `source` among its sources. A second call for the same ends and type updates it rather than
+        adding another."""
+        ...
+
+    def duplicates(self, scope: Scope, type: str, fields: list[str]) -> list[list[str]]:
+        """Groups of active entities of the type that hold equal, non-empty values for every field ("name" is
+        compared as name_key), each group with more than one member, ids sorted within and across groups.
+        Raises ValueError for a field the type lacks."""
+        ...
+
+    def mark_not_this(self, scope: Scope, a_id: str, b_id: str) -> None:
+        """Each entity lists the other in not_this, so no store or core step pairs them again."""
+        ...
+
+    def merge(self, scope: Scope, into_id: str, from_id: str) -> None:
+        """One entity out of two: `from`'s source pairs join `into`'s, its fields fill the gaps in `into` keeping
+        their givers, its relationships move to `into` (one that `into` already has keeps `into`'s properties and
+        gains the sources), its not_this marks carry over, and `from` is gone. Raises KeyError when either is missing."""
+        ...
+
+    def split(self, scope: Scope, id: str, source: str, new_id: str) -> None:
+        """The source's record out of the entity into a new one, `new_id`: its pair, the fields it gave (with the
+        kind, and its own name), and the relationships it gave; a relationship other sources also gave stays on the
+        old entity without this source. The two then list each other in not_this. Raises KeyError when the source
+        is not on the entity, or is its only source."""
         ...
 
     def retire(self, scope: Scope, source: str, run_id: str) -> int:
