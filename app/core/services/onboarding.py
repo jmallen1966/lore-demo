@@ -1,27 +1,27 @@
-"""Data onboarding: connect a source and define how it maps to the standard schema (architecture.md, section 13).
+"""Mapping and ingest: connect a source and define how it maps to the standard schema (architecture.md, section 13).
 
-onboarding_list_sources: what is in the lake to onboard. The lake's source area is laid out as
+mapping_list_sources: what is in the lake to onboard. The lake's source area is laid out as
 sources/<source>/<dataset>/<snapshot>/<file>, or sources/<source>/<dataset>/<file> for a dataset pulled without
 snapshots; the tool mirrors that and reads nothing inside the files.
 
-onboarding_get_source_profile: what one snapshot's files contain, as counts and kinds, computed by code and kept
+mapping_get_source_profile: what one snapshot's files contain, as counts and kinds, computed by code and kept
 in the workspace under profiles/<source>/<dataset>/<snapshot>.json so it is computed once.
 
-onboarding_create_mapping_draft, onboarding_update_mapping_draft and onboarding_get_mapping_draft: one mapping
+mapping_create_draft, mapping_update_draft and mapping_get_draft: one mapping
 (app/core/mapping) per dataset, versioned, validated by code against the standard schema and the dataset's newest
 profile. Create starts the first version and refuses when one exists; an update resubmits the whole mapping as a
 new version, checked again. Every version is kept under drafts/<source>/<dataset>/<UTC time>.json; the newest file
 is the current one. Drafts live in the lake's workspace until the operational store exists.
 
-onboarding_preview_mapping: a dry run of a draft's current version over the dataset's newest snapshot, by code
+mapping_preview_draft: a dry run of a draft's current version over the dataset's newest snapshot, by code
 (app/core/mapping/apply): counts and samples of what it produces, rejects grouped by reason, relationship ends that
 match no entity, and the columns it leaves unread. The result is kept under previews/<source>/<dataset>/<version>.json, and
 a version with a preview reports status tested; an update starts a new version, back at draft.
 
-onboarding_get_source_template: the starter mapping shipped for a source system (app/core/mapping/templates),
+mapping_get_source_template: the starter mapping shipped for a source system (app/core/mapping/templates),
 checked against the dataset's newest profile so the notes say what this instance lacks or adds.
 
-onboarding_run_ingest and onboarding_get_run_status: a run executes the dataset's active mapping over its newest
+ingest_run_load and ingest_get_load: a run executes the dataset's active mapping over its newest
 snapshot and writes the full result as a load, the staging copy of what the graph will hold, under
 loads/<source>/<dataset>/<run id>/ as entities.jsonl, relationships.jsonl, rejects.jsonl and run.json; the run id
 is the UTC time it started. A load never changes once written. The run then applies the load to the graph through
@@ -29,7 +29,7 @@ the GraphStore port: each entity is found by its source key or given a new core 
 is linked between resolved ends, and entities of the source the run did not see are retired. A failed apply leaves
 the run at status loaded with the error's kind, so it can be rerun from the file.
 
-onboarding_approve_mapping: a person, in the web panel, makes a tested version the dataset's active mapping after
+mapping_approve_draft: a person, in the web panel, makes a tested version the dataset's active mapping after
 looking at its preview. Never offered to a model. The approval is kept under approvals/<source>/<dataset>/<version>.json and the
 dataset's active version under active/<source>/<dataset>.json; a version approved earlier and no longer active
 reports superseded.
@@ -116,7 +116,7 @@ def list_sources(store: ObjectStore):
 
 class GetProfileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    source: str = Field(description="The source name, as onboarding_list_sources reports it.")
+    source: str = Field(description="The source name, as mapping_list_sources reports it.")
     dataset: str = Field(description="The dataset name within the source.")
     snapshot: str = Field(default="", description="A snapshot name; empty means the newest, or the dataset's "
                                                   "own files when it is flat.")
@@ -128,7 +128,7 @@ def _snapshot_files(store: ObjectStore, inp: GetProfileIn) -> tuple[str, list[st
     keys = [o.key for o in store.list(f"{inp.source}/{inp.dataset}/")]
     if not keys:
         raise OperationError("no_such_dataset", f"No dataset {inp.dataset} in source {inp.source}. Use "
-                                                "onboarding_list_sources to see what exists.")
+                                                "mapping_list_sources to see what exists.")
     depth = {len(k.split("/")) for k in keys}
     snapshots = sorted({k.split("/")[2] for k in keys if len(k.split("/")) == 4}, reverse=True)
     if inp.snapshot:
@@ -184,7 +184,7 @@ class UpdateDraftIn(Mapping):
 
 class DatasetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    source: str = Field(description="The source the mapping is for, as listed by onboarding_list_sources.")
+    source: str = Field(description="The source the mapping is for, as listed by mapping_list_sources.")
     dataset: str = Field(description="The dataset within the source.")
 
 
@@ -278,7 +278,7 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
         mapping = Mapping.model_validate(inp.model_dump())
         if _versions(workspace, mapping.source, mapping.dataset):
             raise OperationError("draft_exists", f"{mapping.source}/{mapping.dataset} already has a mapping draft; "
-                                                 "read it with onboarding_get_mapping_draft and update it.")
+                                                 "read it with mapping_get_draft and update it.")
         snapshot, problems, notes = _check(sources, workspace, mapping)
         draft = Draft(source=mapping.source, dataset=mapping.dataset, status="draft", version=_now(),
                       created_by=ctx.user_id, checked_against=snapshot, problems=problems, notes=notes,
@@ -400,7 +400,7 @@ def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
         if draft.problems:
             raise OperationError("draft_has_problems", f"The {draft.source}/{draft.dataset} mapping has "
                                                        f"{len(draft.problems)} problems; fix them with "
-                                                       "onboarding_update_mapping_draft first.")
+                                                       "mapping_update_draft first.")
         where = GetProfileIn(source=draft.source, dataset=draft.dataset)
         profile = _profile(sources, workspace, where)
         snapshot, keys = _snapshot_files(sources, where)
@@ -555,14 +555,15 @@ def approve_mapping(workspace: ObjectStore):
 def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
     return [
         Operation(
-            name="onboarding_list_sources",
+            name="mapping_list_sources",
             version=1,
-            group="Data onboarding",
+            group="Mapping",
             description=("Lists the data sources in the lake that can be onboarded: each source, its datasets, "
                          "the snapshots taken of each dataset (newest first) and the files in the newest one. A "
                          "dataset with layout 'flat' was pulled without snapshots and lists its files directly. "
                          "Use first, before creating a mapping draft, or when asked what sources or snapshots "
-                         "exist. Reads nothing inside the files; use the source profile for that."),
+                         "exist. Reads nothing inside the files; use the source profile for that. Reads the lake's "
+                         "sources/<source>/<dataset>/ folders."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
@@ -572,9 +573,9 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=list_sources(sources),
         ),
         Operation(
-            name="onboarding_get_source_profile",
+            name="mapping_get_source_profile",
             version=1,
-            group="Data onboarding",
+            group="Mapping",
             description=("Profiles one snapshot of a dataset, by code. Each file is read as a table; a list of "
                          "records inside a row becomes a nested table named <parent>.<column>, and nested objects "
                          "become dotted columns. For every table: its row count and its columns, each with the kind "
@@ -583,7 +584,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                          "(codes, classes, statuses, names that recur) lists them with their counts; use those exact "
                          "values in a mapping's route, lookups and filters. Use before proposing a "
                          "mapping, and to answer what a source's files contain. "
-                         "Takes the newest snapshot unless one is named; a flat dataset profiles its own files."),
+                         "Takes the newest snapshot unless one is named; a flat dataset profiles its own files. "
+                         "Reads the files under sources/<source>/<dataset>/<snapshot>/ in the lake."),
             input_model=GetProfileIn,
             output_model=Profile,
             kind="read",
@@ -595,15 +597,16 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=get_source_profile(sources, workspace),
         ),
         Operation(
-            name="onboarding_get_source_template",
+            name="mapping_get_source_template",
             version=1,
-            group="Data onboarding",
+            group="Mapping",
             description=("Returns the starter mapping shipped for a source system's dataset, such as the standard "
                          "ServiceNow CMDB, checked against the dataset's newest profile: its problems, and notes "
                          "on what the template lists that this snapshot does not show. Use it, after the profile "
                          "and the schema, as the base of the dataset's mapping draft: keep it whole and add what "
                          "this instance has of its own (its own classes and choice values, columns it names "
-                         "differently). A note needs no change; a problem does."),
+                         "differently). A note needs no change; a problem does. Reads the template shipped with "
+                         "Lore, not the lake."),
             input_model=DatasetIn,
             output_model=Draft,
             kind="read",
@@ -616,15 +619,16 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=get_source_template(sources, workspace),
         ),
         Operation(
-            name="onboarding_create_mapping_draft",
+            name="mapping_create_draft",
             version=1,
-            group="Data onboarding",
+            group="Mapping",
             description=("Saves the dataset's first mapping draft and checks it, by code, against the standard "
                          "schema and the dataset's newest profile. Returns the draft with a list of problems; an "
                          "empty list means the mapping is consistent. A draft with problems is still saved: fix "
                          "them and update it. A dataset has one mapping; when one exists, read and update it "
                          "instead. Read the schema, the source profile and the source template first, and start "
-                         "from the template when there is one."),
+                         "from the template when there is one. Writes workspace/drafts/<source>/<dataset>/<version>.json "
+                         "in the lake."),
             input_model=CreateDraftIn,
             output_model=Draft,
             kind="write",
@@ -636,13 +640,14 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=create_mapping_draft(sources, workspace),
         ),
         Operation(
-            name="onboarding_update_mapping_draft",
+            name="mapping_update_draft",
             version=1,
-            group="Data onboarding",
+            group="Mapping",
             description=("Replaces the dataset's mapping with the whole mapping given, checks it again against "
                          "the standard schema and the dataset's newest profile, and saves it as the next version; "
                          "earlier versions are kept. Returns the draft with its problems; an empty list means the "
-                         "mapping is consistent. Use to fix the problems a draft reports or to change it as asked."),
+                         "mapping is consistent. Use to fix the problems a draft reports or to change it as asked. "
+                         "Writes workspace/drafts/<source>/<dataset>/<version>.json in the lake."),
             input_model=UpdateDraftIn,
             output_model=Draft,
             kind="write",
@@ -654,15 +659,16 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=update_mapping_draft(sources, workspace),
         ),
         Operation(
-            name="onboarding_preview_mapping",
+            name="mapping_preview_draft",
             version=1,
-            group="Data onboarding",
+            group="Mapping",
             description=("Dry-runs the current version of the dataset's mapping over its newest snapshot, by code, and "
                          "writes nothing to the graph: how many entities of each type and kind and relationships "
                          "of each type it produces, with a few samples; rows rejected, grouped by reason; "
                          "relationship ends that match no entity; and the columns the mapping leaves unread. The "
                          "draft becomes tested. Use once a draft has no problems, to show what the mapping would "
-                         "load before it is submitted; after changing the draft, preview again."),
+                         "load before it is approved; after changing the draft, preview again. Writes "
+                         "workspace/previews/<source>/<dataset>/<version>.json in the lake."),
             input_model=DatasetIn,
             output_model=PreviewOut,
             kind="read",
@@ -675,11 +681,13 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=preview_mapping(sources, workspace),
         ),
         Operation(
-            name="onboarding_approve_mapping",
+            name="mapping_approve_draft",
             version=1,
-            group="Data onboarding",
+            group="Mapping",
             description=("Makes the tested current version of the dataset's mapping its active one, replacing any "
-                         "earlier one. Done by a person in the web panel after looking at the preview."),
+                         "earlier one. Done by a person in the web panel after looking at the preview. Writes "
+                         "workspace/approvals/<source>/<dataset>/<version>.json and the pointer "
+                         "workspace/active/<source>/<dataset>.json in the lake."),
             input_model=DatasetIn,
             output_model=Draft,
             kind="write",
@@ -692,15 +700,16 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=approve_mapping(workspace),
         ),
         Operation(
-            name="onboarding_run_ingest",
+            name="ingest_run_load",
             version=1,
-            group="Data onboarding",
+            group="Ingest",
             description=("Runs the dataset's approved mapping over its newest snapshot, writes the full result "
                          "as a load in the lake (every entity, relationship and rejected row, with a summary), and "
                          "applies the load to the graph: entities are created or updated by their source key, "
                          "relationships linked, and entities the run no longer sees retired. Refuses while the "
                          "mapping is not active. Only when the user asks for a run; the preview is for seeing what "
-                         "a mapping would do."),
+                         "a mapping would do. Writes workspace/loads/<source>/<dataset>/<run id>/ in the lake, with "
+                         "entities.jsonl, relationships.jsonl, rejects.jsonl and run.json, then loads the graph."),
             input_model=DatasetIn,
             output_model=Run,
             kind="write",
@@ -714,11 +723,12 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=run_ingest(sources, workspace, graph),
         ),
         Operation(
-            name="onboarding_get_run_status",
+            name="ingest_get_load",
             version=1,
-            group="Data onboarding",
+            group="Ingest",
             description=("The outcome of an ingest run: what it loaded, by entity type and relationship type, and "
-                         "what it rejected and why. The newest run of the dataset unless a run id is given."),
+                         "what it rejected and why. The newest run of the dataset unless a run id is given. Reads "
+                         "workspace/loads/<source>/<dataset>/<run id>/run.json in the lake."),
             input_model=GetRunIn,
             output_model=Run,
             kind="read",
@@ -729,11 +739,12 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             handler=get_run_status(workspace),
         ),
         Operation(
-            name="onboarding_get_mapping_draft",
+            name="mapping_get_draft",
             version=1,
-            group="Data onboarding",
+            group="Mapping",
             description=("Returns the current version of the dataset's mapping draft: its status, the problems "
-                         "found when it was last checked, and the mapping itself."),
+                         "found when it was last checked, and the mapping itself. Reads the newest of "
+                         "workspace/drafts/<source>/<dataset>/ in the lake, with its preview and approval."),
             input_model=DatasetIn,
             output_model=Draft,
             kind="read",

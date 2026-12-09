@@ -36,7 +36,7 @@ function Approve({ data, act }: { data: PreviewData; act: Act }) {
   const approve = async () => {
     setBusy(true);
     setProblem(null);
-    try { await act("onboarding_approve_mapping", { source: data.source, dataset: data.dataset }); }
+    try { await act("mapping_approve_draft", { source: data.source, dataset: data.dataset }); }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(false); }
   };

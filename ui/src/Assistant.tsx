@@ -3,7 +3,7 @@ import { sendMessage, Step, ViewRef } from "./api";
 
 type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[] };
 
-// "onboarding_get_source_profile" -> "reading the source profile" / "read the source profile"
+// "mapping_get_source_profile" -> "reading the source profile" / "read the source profile"
 const VERBS: Record<string, [string, string]> = {
   get: ["reading", "read"], list: ["listing", "listed"], search: ["searching", "searched"],
   find: ["finding", "found"], count: ["counting", "counted"], preview: ["previewing", "previewed"],

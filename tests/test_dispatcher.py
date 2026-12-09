@@ -71,9 +71,10 @@ def test_the_dev_user_is_a_viewer_and_can_read_status():
 def test_status_lists_an_administrators_onboarding_tools_too():
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("administrator"), "explore_get_status", {})
-    assert [g["group"] for g in out["tools"]] == ["Explore", "Data onboarding"]
+    assert [g["group"] for g in out["tools"]] == ["Explore", "Mapping", "Ingest"]
     names = [t["name"] for t in out["tools"][1]["tools"]]
-    assert names[0] == "onboarding_list_sources" and "onboarding_approve_mapping" in names
+    assert names[0] == "mapping_list_sources" and "mapping_approve_draft" in names
+    assert [t["name"] for t in out["tools"][2]["tools"]] == ["ingest_run_load", "ingest_get_load"]
     assert all(t["description"] and not t["description"].endswith(".") for g in out["tools"] for t in g["tools"])
 
 
@@ -143,11 +144,11 @@ def test_static_tool_list_per_role():
 def test_a_panel_only_operation_runs_for_a_person_but_not_for_an_agent():
     from dataclasses import replace
     reg = Registry()
-    reg.register(op("onboarding_approve_mapping", group="Data onboarding", kind="write", exposure="panel",
+    reg.register(op("mapping_approve_draft", group="Mapping", kind="write", exposure="panel",
                     input_model=Out))
     d = Dispatcher(reg, InMemoryAuditSink())
     person = replace(ctx("administrator"), channel="web", calling_agent="")
-    assert d.run(person, "onboarding_approve_mapping", {}) == {"ok": True}
+    assert d.run(person, "mapping_approve_draft", {}) == {"ok": True}
     with pytest.raises(NotAuthorized) as e:
-        d.run(ctx("administrator"), "onboarding_approve_mapping", {})
+        d.run(ctx("administrator"), "mapping_approve_draft", {})
     assert "web panel" in str(e.value)

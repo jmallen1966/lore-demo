@@ -43,7 +43,7 @@ def test_panel_only_operations_are_left_out_of_a_model_tool_list():
     from app.core.registry import Registry
     r = Registry()
     r.register(make("explore_get_entity"))
-    r.register(make("onboarding_approve_mapping", group="Data onboarding", kind="write", exposure="panel"))
+    r.register(make("mapping_approve_draft", group="Mapping", kind="write", exposure="panel"))
     assert make("explore_get_entity").exposure == "model"
-    assert [o.name for o in r.for_roles(("administrator",))] == ["explore_get_entity", "onboarding_approve_mapping"]
+    assert [o.name for o in r.for_roles(("administrator",))] == ["explore_get_entity", "mapping_approve_draft"]
     assert [o.name for o in r.for_model(("administrator",))] == ["explore_get_entity"]

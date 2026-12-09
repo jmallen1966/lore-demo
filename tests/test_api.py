@@ -28,9 +28,9 @@ def test_the_bearer_header_works_for_api_clients():
 
 def test_no_token_is_401_and_the_role_matters():
     assert run("explore_get_status").status_code == 401
-    r = run("onboarding_list_sources", "dev-viewer")
+    r = run("mapping_list_sources", "dev-viewer")
     assert r.status_code == 403 and r.json()["error"] == "not_authorized"
-    assert run("onboarding_list_sources", "dev-admin").status_code == 200
+    assert run("mapping_list_sources", "dev-admin").status_code == 200
 
 
 def test_unknown_operation_and_invalid_input():

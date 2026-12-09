@@ -100,7 +100,7 @@ explore_get_history waits for phase 3, since it reads assertions.
 ## Phase 5: Assistant-driven onboarding
 
 - [ ] Source profiler and field classification.
-- [ ] Mapping drafts and the Data onboarding tools.
+- [ ] Mapping drafts and the Mapping and Ingest tools.
 - [ ] Mapping editor, test report, and version comparison views in the web panel.
 - [ ] ServiceNow source template.
 - [ ] Secure connection settings form backed by the SecretStore port.
@@ -134,5 +134,5 @@ Every file outside app/adapters/ that still contains query language. Entries are
 
 Bugs found during moves, differences between the architecture doc and the code, and anything out of scope for the current slice.
 
-- 2026-12-09: onboarding_run_ingest runs at direct tier; the architecture lists it as confirm tier. Pending actions are not built, so a run is a direct write the model makes only when the user asks for it. Move it to confirm when pending actions exist.
+- 2026-12-09: ingest_run_load runs at direct tier; the architecture lists it as confirm tier. Pending actions are not built, so a run is a direct write the model makes only when the user asks for it. Move it to confirm when pending actions exist.
 - 2026-12-09: a run applies its load straight to the graph; the architecture has it pass through staging and review by exception first. The load in the lake is the staging copy; the review step is still to build.

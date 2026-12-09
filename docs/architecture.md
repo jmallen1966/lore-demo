@@ -364,7 +364,8 @@ A group is a label on each tool. It is used for role grants, documentation, and 
 | Explore | Find and understand what is in the graph | explore_search, explore_get_entity, explore_get_neighbors, explore_find_path, explore_list_entities, explore_count, explore_get_history, explore_get_schema |
 | Maintain | Change entities and relationships by hand | maintain_create_entity, maintain_update_entity, maintain_delete_relationship |
 | Review | Decide on proposed changes | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject |
-| Data onboarding | Connect a source and define how it maps | See section 13 |
+| Mapping | Connect a source and define how it maps | See section 13 |
+| Ingest | Load a dataset through its active mapping | See section 13 |
 | Data quality | See gaps, duplicates, and stale data | quality_list_duplicates, quality_get_coverage, quality_list_stale |
 | Administration | Schema changes, roles, audit, exports | admin_propose_schema_change, admin_search_audit_log, admin_export |
 
@@ -373,7 +374,7 @@ A group is a label on each tool. It is used for role grants, documentation, and 
 | Viewer | Explore |
 | Editor | Explore, Maintain, Data quality |
 | Reviewer | Explore, Review, Data quality |
-| Administrator | Explore, Data onboarding, Administration |
+| Administrator | Explore, Mapping, Ingest, Administration |
 
 explore_count and explore_list_entities take a typed filter, so questions such as "how many" and "which have no owner" are answered by the database, not by the model paging and counting.
 
@@ -413,16 +414,16 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 
 | Tool | Kind | What it does |
 |---|---|---|
-| onboarding_list_mapping_drafts | Read | Lists drafts and their statuses, so work can resume |
-| onboarding_get_mapping_draft | Read | Returns one draft |
-| onboarding_get_source_profile | Read | Returns the code-generated profile of a source sample |
-| onboarding_get_source_template | Read | Returns the starter mapping shipped for a source system, checked against the sample; the base of the instance's draft |
-| onboarding_create_mapping_draft | Write | Starts a draft for a source and scope |
-| onboarding_update_mapping_draft | Write | Applies edits to a draft |
-| onboarding_preview_mapping | Read | Dry run against the sample; writes nothing to the graph |
-| onboarding_approve_mapping | Write, panel only | Makes a tested version the dataset's active mapping; a person's act after seeing the preview |
-| onboarding_run_ingest | Write, confirm tier | Starts a sync using the active mapping; returns a run ID |
-| onboarding_get_run_status | Read | Progress and outcome of a run |
+| mapping_list_drafts | Read | Lists drafts and their statuses, so work can resume |
+| mapping_get_draft | Read | Returns one draft |
+| mapping_get_source_profile | Read | Returns the code-generated profile of a source sample |
+| mapping_get_source_template | Read | Returns the starter mapping shipped for a source system, checked against the sample; the base of the instance's draft |
+| mapping_create_draft | Write | Starts a draft for a source and scope |
+| mapping_update_draft | Write | Applies edits to a draft |
+| mapping_preview_draft | Read | Dry run against the sample; writes nothing to the graph |
+| mapping_approve_draft | Write, panel only | Makes a tested version the dataset's active mapping; a person's act after seeing the preview |
+| ingest_run_load | Write, confirm tier | Starts a sync using the active mapping; returns a run ID |
+| ingest_get_load | Read | Progress and outcome of a run |
 
 ### Flow
 
