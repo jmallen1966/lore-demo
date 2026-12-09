@@ -36,6 +36,9 @@ class Dispatcher:
         if not op.allowed_roles & set(ctx.roles):
             self._audit(ctx, name, "denied", op.audit_event, targets)
             raise NotAuthorized(f"{name} is not available to your role")
+        if op.exposure == "panel" and ctx.calling_agent:
+            self._audit(ctx, name, "denied", op.audit_event, targets)
+            raise NotAuthorized(f"{name} is only available to a person in the web panel")
         # 3. validate
         try:
             inp = op.input_model.model_validate(arguments)

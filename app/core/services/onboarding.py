@@ -17,6 +17,11 @@ onboarding_preview_mapping: a dry run of a draft's current version over the data
 (app/core/mapping/apply): counts and samples of what it produces, rejects grouped by reason, relationship ends that
 match no entity, and the columns it leaves unread. The result is kept under previews/<source>/<dataset>/<draft id>/
 <version>.json, and a version with a preview reports status tested; an update starts a new version, back at draft.
+
+onboarding_approve_mapping: a person, in the web panel, makes a tested version the dataset's active mapping after
+looking at its preview. Never offered to a model. The approval is kept under approvals/<source>/<dataset>/<draft id>/
+<version>.json and the dataset's active version under active/<source>/<dataset>.json; a version approved earlier
+and no longer active reports superseded.
 """
 from __future__ import annotations
 
@@ -174,9 +179,10 @@ class Draft(BaseModel):
     draft_id: str
     source: str
     dataset: str
-    status: str                 # draft; later tested, submitted, active (architecture.md, section 13)
+    status: str                 # draft, tested, active, superseded (architecture.md, section 13); derived, never stored
     version: str                # the UTC time this version was saved
     created_by: str
+    approved_by: str = ""
     checked_against: str        # the snapshot whose profile the mapping was validated against; "" when flat
     problems: list[str]         # what the validator found; empty means the mapping is consistent
     mapping: Mapping
@@ -195,9 +201,32 @@ def _preview_key(draft: Draft) -> str:
     return f"previews/{draft.source}/{draft.dataset}/{draft.draft_id}/{draft.version}.json"
 
 
+class Approval(BaseModel):
+    draft_id: str
+    version: str
+    approved_by: str
+    approved_at: str
+
+
+def _approval_key(draft: Draft) -> str:
+    return f"approvals/{draft.source}/{draft.dataset}/{draft.draft_id}/{draft.version}.json"
+
+
+def _active_key(draft: Draft) -> str:
+    return f"active/{draft.source}/{draft.dataset}.json"
+
+
 def _with_status(workspace: ObjectStore, draft: Draft) -> Draft:
-    """A version that has been dry-run is tested; the status is derived, never stored."""
-    if draft.status == "draft" and workspace.get(_preview_key(draft)):
+    """The status is derived from what the workspace holds for the version, never stored: a preview makes it tested,
+    an approval makes it active while the dataset points at it, and superseded once the dataset points elsewhere."""
+    approved = workspace.get(_approval_key(draft))
+    if approved:
+        a = Approval.model_validate_json(approved)
+        active = workspace.get(_active_key(draft))
+        current = Approval.model_validate_json(active) if active else None
+        live = current is not None and (current.draft_id, current.version) == (draft.draft_id, draft.version)
+        return draft.model_copy(update={"status": "active" if live else "superseded", "approved_by": a.approved_by})
+    if workspace.get(_preview_key(draft)):
         return draft.model_copy(update={"status": "tested"})
     return draft
 
@@ -346,7 +375,23 @@ def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
         result = apply(draft.mapping, load_schema(), tables_from_files(files), columns)
         out = _summary(draft, snapshot, result)
         workspace.put(_preview_key(draft), out.model_dump_json().encode())
-        return out
+        return out.model_copy(update={"status": _with_status(workspace, draft).status})
+    return run
+
+
+def approve_mapping(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: GetDraftIn) -> Draft:
+        draft = _with_status(workspace, _current(workspace, inp.draft_id))
+        if draft.status == "draft":
+            raise OperationError("not_tested", f"Draft {draft.draft_id} version {draft.version} has not been "
+                                               "previewed; preview it and look at the result first.")
+        if draft.status == "active":
+            return draft
+        approval = Approval(draft_id=draft.draft_id, version=draft.version, approved_by=ctx.user_id,
+                            approved_at=_now())
+        workspace.put(_approval_key(draft), approval.model_dump_json().encode())
+        workspace.put(_active_key(draft), approval.model_dump_json().encode())
+        return _with_status(workspace, draft)
     return run
 
 
@@ -449,6 +494,23 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
                     NamedError("draft_has_problems", "The draft still has problems; update it until it has none."),
                     NamedError("no_such_dataset", "The draft's dataset no longer exists in the lake.")),
             handler=preview_mapping(sources, workspace),
+        ),
+        Operation(
+            name="onboarding_approve_mapping",
+            version=1,
+            group="Data onboarding",
+            description=("Makes a tested version of a draft the dataset's active mapping, replacing any earlier "
+                         "one. Done by a person in the web panel after looking at the preview."),
+            input_model=GetDraftIn,
+            output_model=Draft,
+            kind="write",
+            risk_tier="direct",
+            audit_event="mapping_approved",
+            display_hint="mapping",
+            exposure="panel",
+            errors=(NamedError("no_such_draft", "No draft has that id."),
+                    NamedError("not_tested", "The current version has not been previewed.")),
+            handler=approve_mapping(workspace),
         ),
         Operation(
             name="onboarding_get_mapping_draft",

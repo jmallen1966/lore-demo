@@ -131,6 +131,7 @@ Each function is defined once and used three ways: the core implements it, the A
 | Errors | Named failure cases with messages the model can act on |
 | Audit event | What is recorded when it runs |
 | Display hint | How a channel should render the result |
+| Exposure | Model, the default, or panel: an operation a model is never shown and can never call, only a person in the web panel, such as approving a mapping. The dispatcher refuses it to any call made for an agent |
 
 ### 5.2 Request context
 
@@ -272,7 +273,9 @@ A property graph keeps one value per property and no history beneath it. To supp
 
 ### Separation of duties
 
-Enforced in the core: the person who proposes is never the person who approves. This applies to data proposals, mappings, schema changes, auto-approval rules, and the role map. An administrator can build a mapping but cannot approve their own.
+Enforced in the core: the person who proposes is never the person who approves. This applies to data proposals, schema changes, auto-approval rules, and the role map.
+
+A mapping is the exception: onboarding is done by one administrator, a few times. They build it, look at the preview, and approve it themselves. The safeguard there is that the approval is a person's own act in the web panel, through an operation the assistant is never shown and cannot call.
 
 ### Risk tiers
 
@@ -392,8 +395,9 @@ A client administrator connects a data source and defines how it maps to the sta
 
 ### Mapping draft
 
-- Statuses: draft, tested, submitted, active, paused.
+- Statuses: draft, tested, active, superseded, paused.
 - The engine marks a draft tested when a dry run of its current version completes with no validation errors. Any edit returns it to draft.
+- A person approves a tested version in the web panel after looking at its preview; it becomes the dataset's active mapping and the one before it is superseded.
 - Versioned. Editing an active mapping creates a new version that starts at draft.
 - Records the schema version it targets.
 
@@ -415,7 +419,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | onboarding_create_mapping_draft | Write | Starts a draft for a source and scope |
 | onboarding_update_mapping_draft | Write | Applies edits to a draft |
 | onboarding_preview_mapping | Read | Dry run against the sample; writes nothing to the graph |
-| onboarding_submit_mapping | Write, review tier | Submits a tested version for approval by a second person |
+| onboarding_approve_mapping | Write, panel only | Makes a tested version the dataset's active mapping; a person's act after seeing the preview |
 | onboarding_run_ingest | Write, confirm tier | Starts a sync using the active mapping; returns a run ID |
 | onboarding_get_run_status | Read | Progress and outcome of a run |
 

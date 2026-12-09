@@ -12,16 +12,24 @@ type State = { status: "empty" } | { status: "loading" } | { status: "error"; me
 
 export function Canvas({ view, token }: { view: ViewRef | null; token: string }) {
   const [state, setState] = useState<State>({ status: "empty" });
+  const [fetched, setFetched] = useState(0);         // bumped after a panel action, to fetch the view again
 
   useEffect(() => {
     if (!view) return;
     let cancelled = false;
-    setState({ status: "loading" });
+    if (fetched === 0) setState({ status: "loading" });
     runOperation(view, token)
       .then((data) => !cancelled && setState({ status: "ready", view, data }))
       .catch((e) => !cancelled && setState({ status: "error", message: String(e.message ?? e) }));
     return () => { cancelled = true; };
-  }, [view, token]);
+  }, [view, token, fetched]);
+
+  // An action a person takes on the canvas, as themselves: the operation runs through the API with their token,
+  // never through the assistant. The view is then fetched again so it shows the outcome.
+  const act = async (operation: string, args: Record<string, unknown>) => {
+    await runOperation({ kind: "", operation, arguments: args }, token);
+    setFetched((n) => n + 1);
+  };
 
   return (
     <main className="canvas">
@@ -30,7 +38,7 @@ export function Canvas({ view, token }: { view: ViewRef | null; token: string })
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act)}</Guard>}
       </div>
     </main>
   );
@@ -45,13 +53,15 @@ class Guard extends Component<{ children: ReactNode }, { message: string | null 
   }
 }
 
-function render(kind: string, data: unknown) {
+type Act = (operation: string, args: Record<string, unknown>) => Promise<void>;
+
+function render(kind: string, data: unknown, act: Act) {
   switch (kind) {
     case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
     case "mapping": return <MappingDraft data={data as DraftData} />;
-    case "preview": return <Preview data={data as PreviewData} />;
+    case "preview": return <Preview data={data as PreviewData} act={act} />;
     default: return <Generic data={data} />;
   }
 }

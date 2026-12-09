@@ -24,8 +24,12 @@ class Registry:
         return list(self._ops.values())
 
     def for_roles(self, roles: tuple[str, ...] | frozenset[str]) -> list[Operation]:
-        """The static tool list for a caller with these roles."""
+        """The operations a caller with these roles may run."""
         return [op for op in self._ops.values() if op.allowed_roles & set(roles)]
+
+    def for_model(self, roles: tuple[str, ...] | frozenset[str]) -> list[Operation]:
+        """The static tool list for a model acting for a caller with these roles: panel-only operations left out."""
+        return [op for op in self.for_roles(roles) if op.exposure == "model"]
 
     def __len__(self) -> int:
         return len(self._ops)

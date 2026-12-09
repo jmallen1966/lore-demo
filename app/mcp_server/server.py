@@ -17,7 +17,7 @@ async def on_list_tools(ctx, params) -> ListToolsResult:
     who = context_from(ctx)
     tools = [Tool(name=op.name, description=op.description, input_schema=op.input_schema(),
                   meta={"kind": op.kind, "display_hint": op.display_hint})
-             for op in registry.for_roles(who.roles)]
+             for op in registry.for_model(who.roles)]
     return ListToolsResult(tools=tools)
 
 

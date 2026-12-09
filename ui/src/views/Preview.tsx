@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 type EntityCount = { target: string; count: number; sample: Record<string, unknown>[] };
 type RelationshipSample = { from_key: string; to_key: string; from_name: string | null; to_name: string | null;
   properties: Record<string, string> };
@@ -23,16 +25,42 @@ function Samples({ rows }: { rows: Record<string, unknown>[] }) {
   );
 }
 
-export function Preview({ data }: { data: PreviewData }) {
+type Act = (operation: string, args: Record<string, unknown>) => Promise<void>;
+
+/** Approving is the person's own act, in their session, after looking at this preview. The assistant has no such tool. */
+function Approve({ data, act }: { data: PreviewData; act: Act }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (data.status === "active") return <span className="ok">active mapping for this dataset</span>;
+  if (data.status !== "tested") return null;
+  const approve = async () => {
+    setBusy(true);
+    setProblem(null);
+    try { await act("onboarding_approve_mapping", { draft_id: data.draft_id }); }
+    catch (e) { setProblem(String((e as Error).message ?? e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <span className="action">
+      <button type="button" onClick={approve} disabled={busy}>{busy ? "Approving…" : "Approve this mapping"}</button>
+      {problem && <span className="error"> {problem}</span>}
+    </span>
+  );
+}
+
+export function Preview({ data, act }: { data: PreviewData; act: Act }) {
   const rows = Object.entries(data.rows_in).map(([t, n]) => `${t} ${n}`).join(", ");
   return (
     <div className="profile preview">
       <p className="hint">
         {data.draft_id} · version {data.version} · {data.status} · snapshot {data.snapshot || "flat"} · rows in: {rows}
       </p>
-      <p>
-        <b>{data.entities}</b> entities · <b>{data.relationships}</b> relationships ·{" "}
-        <b className={data.rejected ? "warn" : ""}>{data.rejected}</b> rejected
+      <p className="summary-line">
+        <span>
+          <b>{data.entities}</b> entities · <b>{data.relationships}</b> relationships ·{" "}
+          <b className={data.rejected ? "warn" : ""}>{data.rejected}</b> rejected
+        </span>
+        <Approve data={data} act={act} />
       </p>
       {data.by_target.map((t) => (
         <details key={t.target} open>

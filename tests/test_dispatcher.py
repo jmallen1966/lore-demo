@@ -25,10 +25,10 @@ class Out(BaseModel):
     ok: bool = True
 
 
-def op(name, group="Explore", kind="read", tier="direct", handler=None, input_model=EntityIn):
+def op(name, group="Explore", kind="read", tier="direct", handler=None, input_model=EntityIn, **more):
     return Operation(name=name, version=1, group=group, description="d", input_model=input_model,
                      output_model=Out, kind=kind, risk_tier=tier, audit_event="e", display_hint="h",
-                     handler=handler or (lambda c, i: Out()))
+                     handler=handler or (lambda c, i: Out()), **more)
 
 
 def test_role_matrix_every_role_against_every_operation():
@@ -39,7 +39,11 @@ def test_role_matrix_every_role_against_every_operation():
         for operation in registry.all():
             audit = InMemoryAuditSink()
             d = Dispatcher(registry, audit)
-            if role in operation.allowed_roles:
+            if role in operation.allowed_roles and operation.exposure == "panel":
+                with pytest.raises(NotAuthorized):          # the test context carries a calling agent
+                    d.run(ctx(role), operation.name, {})
+                assert audit.records[-1].outcome == "denied"
+            elif role in operation.allowed_roles:
                 try:
                     d.run(ctx(role), operation.name, {})
                 except InvalidInput:
@@ -119,3 +123,16 @@ def test_static_tool_list_per_role():
     r.register(op("maintain_update_entity", group="Maintain", kind="write", tier="confirm"))
     assert [o.name for o in r.for_roles(("viewer",))] == ["explore_get_entity"]
     assert [o.name for o in r.for_roles(("editor",))] == ["explore_get_entity", "maintain_update_entity"]
+
+
+def test_a_panel_only_operation_runs_for_a_person_but_not_for_an_agent():
+    from dataclasses import replace
+    reg = Registry()
+    reg.register(op("onboarding_approve_mapping", group="Data onboarding", kind="write", exposure="panel",
+                    input_model=Out))
+    d = Dispatcher(reg, InMemoryAuditSink())
+    person = replace(ctx("administrator"), channel="web", calling_agent="")
+    assert d.run(person, "onboarding_approve_mapping", {}) == {"ok": True}
+    with pytest.raises(NotAuthorized) as e:
+        d.run(ctx("administrator"), "onboarding_approve_mapping", {})
+    assert "web panel" in str(e.value)

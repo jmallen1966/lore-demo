@@ -3,6 +3,7 @@ from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.assistant.mcp_tools import MCPTools, http_connect
 from app.assistant.provider import ToolCall
 from app.core.dispatcher import Dispatcher
+from app.core.services.onboarding import Draft, _with_status
 from app.shared.context import RequestContext
 from app.wiring import build_registry
 
@@ -32,7 +33,7 @@ def test_list_sources_mirrors_the_lake_layout():
     assert slack == {"name": "channels", "layout": "flat", "snapshots": [], "latest_files": ["C1.json", "C2.json"]}
 
 
-def test_only_administrators_see_the_onboarding_tool(mcp_url):
+def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(mcp_url):
     explore = ["explore_get_status", "explore_get_schema"]
     for token, expected in [("dev-admin", explore + ["onboarding_list_sources", "onboarding_get_source_profile",
                                                      "onboarding_create_mapping_draft",
@@ -210,6 +211,38 @@ def test_a_preview_dry_runs_the_draft_and_marks_the_version_tested_until_the_nex
     again = d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": draft["draft_id"], **cmdb_mapping()})
     assert again["status"] == "draft"
     assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]})["status"] == "draft"
+
+
+def test_a_person_approves_a_tested_version_which_is_active_until_another_is_approved():
+    import pytest
+
+    from app.shared.errors import NotAuthorized, OperationError
+    work = InMemoryObjectStore()
+    d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
+    person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c1", channel="web")
+    first = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    with pytest.raises(OperationError) as e:
+        d.run(person, "onboarding_approve_mapping", {"draft_id": first["draft_id"]})
+    assert e.value.code == "not_tested"
+    d.run(admin(), "onboarding_preview_mapping", {"draft_id": first["draft_id"]})
+    agent = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c1", channel="mcp",
+                           calling_agent="assistant")
+    with pytest.raises(NotAuthorized):                 # an agent acting for the administrator cannot approve
+        d.run(agent, "onboarding_approve_mapping", {"draft_id": first["draft_id"]})
+    approved = d.run(person, "onboarding_approve_mapping", {"draft_id": first["draft_id"]})
+    assert (approved["status"], approved["approved_by"], approved["version"]) == ("active", "dev-admin", first["version"])
+    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": first["draft_id"]})["status"] == "active"
+    assert d.run(admin(), "onboarding_preview_mapping", {"draft_id": first["draft_id"]})["status"] == "active"
+    assert sorted(i.key for i in work.list("active/")) == ["active/servicenow/cmdb.json"]
+    # an edit starts a new version at draft; the approved version stays the dataset's active mapping meanwhile
+    edited = d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": first["draft_id"], **cmdb_mapping()})
+    assert edited["status"] == "draft"
+    # another draft approved for the same dataset takes over
+    second = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    d.run(admin(), "onboarding_preview_mapping", {"draft_id": second["draft_id"]})
+    assert d.run(person, "onboarding_approve_mapping", {"draft_id": second["draft_id"]})["status"] == "active"
+    old = Draft.model_validate_json(work.get(f"drafts/servicenow/cmdb/{first['draft_id']}/{first['version']}.json"))
+    assert _with_status(work, old).status == "superseded"
 
 
 def test_a_preview_refuses_a_draft_that_still_has_problems():
