@@ -44,7 +44,7 @@ One read-only function working end to end. This phase builds most of the spine, 
 - [ ] AuditSink port with a fake and a minimal append-only adapter. The hash chain comes in phase 3.
 - [ ] Registry format, and the dispatcher: verify context, authorize (deny by default), validate, enforce tier, execute, audit.
 - [ ] A role-matrix test: every role against every registered operation, proving nothing runs without a grant.
-- [ ] GraphStore port (read operations), the FalkorDB adapter, the in-memory fake, and the conformance suite including scope isolation.
+- [ ] GraphStore port (read operations), the FalkorDB adapter, the in-memory fake, and the conformance suite including scope isolation. Done 2026-12-09 for the write side (find by source key, upsert, link, retire, get, count) with the FalkorDB adapter, the fake and the conformance suite; the Explore reads are still to add.
 - [ ] One API route generated from the registry.
 - [ ] MCP server: one endpoint, token verification, a static tool list filtered by role.
 - [ ] ModelProvider port, the Claude adapter, and a scripted fake model for tests.
@@ -133,3 +133,6 @@ Every file outside app/adapters/ that still contains query language. Entries are
 ## Notes
 
 Bugs found during moves, differences between the architecture doc and the code, and anything out of scope for the current slice.
+
+- 2026-12-09: onboarding_run_ingest runs at direct tier; the architecture lists it as confirm tier. Pending actions are not built, so a run is a direct write the model makes only when the user asks for it. Move it to confirm when pending actions exist.
+- 2026-12-09: a run applies its load straight to the graph; the architecture has it pass through staging and review by exception first. The load in the lake is the staging copy; the review step is still to build.

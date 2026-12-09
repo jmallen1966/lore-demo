@@ -21,6 +21,14 @@ a version with a preview reports status tested; an update starts a new version, 
 onboarding_get_source_template: the starter mapping shipped for a source system (app/core/mapping/templates),
 checked against the dataset's newest profile so the notes say what this instance lacks or adds.
 
+onboarding_run_ingest and onboarding_get_run_status: a run executes the dataset's active mapping over its newest
+snapshot and writes the full result as a load, the staging copy of what the graph will hold, under
+loads/<source>/<dataset>/<run id>/ as entities.jsonl, relationships.jsonl, rejects.jsonl and run.json; the run id
+is the UTC time it started. A load never changes once written. The run then applies the load to the graph through
+the GraphStore port: each entity is found by its source key or given a new core id and upserted, each relationship
+is linked between resolved ends, and entities of the source the run did not see are retired. A failed apply leaves
+the run at status loaded with the error's kind, so it can be rerun from the file.
+
 onboarding_approve_mapping: a person, in the web panel, makes a tested version the dataset's active mapping after
 looking at its preview. Never offered to a model. The approval is kept under approvals/<source>/<dataset>/<version>.json and the
 dataset's active version under active/<source>/<dataset>.json; a version approved earlier and no longer active
@@ -28,6 +36,7 @@ reports superseded.
 """
 from __future__ import annotations
 
+import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -36,9 +45,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ingest.profile import Profile, profile_files
-from ..mapping import Mapping, check
+from ..mapping import Mapping, check, split_target
 from ..mapping.templates import load_template
 from ..mapping.apply import Result, apply, tables_from_files
+from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import load as load_schema
@@ -247,7 +257,7 @@ def _current(workspace: ObjectStore, source: str, dataset: str) -> Draft:
 
 
 def _later_than(version: str) -> str:
-    """A version stamp for now that sorts after the given one, even within the same second."""
+    """A stamp for now that sorts after the given one, even within the same second; "" means none before."""
     now = _now()
     if now > version:
         return now
@@ -403,6 +413,130 @@ def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
     return run
 
 
+class Run(BaseModel):
+    run_id: str                 # the UTC time the run started
+    source: str
+    dataset: str
+    snapshot: str
+    mapping_version: str
+    started_by: str
+    status: str                 # loaded: the load is written; applied comes with the graph step
+    rows_in: dict[str, int]
+    entities: int
+    relationships: int
+    rejected: int
+    by_target: dict[str, int]
+    by_type: dict[str, int]
+    rejects: list[RejectCount]
+    created: int = 0            # the apply, once status is applied
+    updated: int = 0
+    linked: int = 0
+    unresolved_ends: int = 0    # relationships skipped because an end matched no entity
+    retired: int = 0
+    error: str = ""             # the kind of failure when the apply did not complete
+
+
+class GetRunIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(description="The source the run was for.")
+    dataset: str = Field(description="The dataset within the source.")
+    run_id: str = Field(default="", description="A run's id as returned when it started; the newest run when blank.")
+
+
+def _run_key(source: str, dataset: str, run_id: str, name: str) -> str:
+    return f"loads/{source}/{dataset}/{run_id}/{name}"
+
+
+def _run_summary(ctx: RequestContext, draft: Draft, snapshot: str, run_id: str, r: Result) -> Run:
+    by_target: dict[str, int] = {}
+    for e in r.entities:
+        by_target[e.target] = by_target.get(e.target, 0) + 1
+    by_type: dict[str, int] = {}
+    for x in r.relationships:
+        by_type[x.type] = by_type.get(x.type, 0) + 1
+    rejects: dict[str, RejectCount] = {}
+    for j in r.rejects:
+        c = rejects.setdefault(j.reason, RejectCount(reason=j.reason, count=0, examples=[]))
+        c.count += 1
+        if len(c.examples) < SAMPLE:
+            c.examples.append(f"{j.table} {j.key}".strip())
+    return Run(run_id=run_id, source=draft.source, dataset=draft.dataset, snapshot=snapshot,
+               mapping_version=draft.version, started_by=ctx.user_id, status="loaded", rows_in=r.rows_in,
+               entities=len(r.entities), relationships=len(r.relationships), rejected=len(r.rejects),
+               by_target=by_target, by_type=by_type, rejects=list(rejects.values()))
+
+
+def _apply(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Result, summary: Run) -> Run:
+    """The load into the graph. Ids are the core's own; a source key seen before finds its entity again."""
+    ids: dict[str, str] = {}
+    created = updated = 0
+    for e in result.entities:
+        id = graph.find_by_source_key(scope, source, e.key) or uuid.uuid4().hex
+        outcome = graph.upsert_entity(scope, id, split_target(e.target)[0], e.fields, source, e.key, run_id)
+        ids[e.key] = id
+        created += outcome == "created"
+        updated += outcome == "updated"
+    linked = unresolved = 0
+    for x in result.relationships:
+        a, b = ids.get(x.from_key), ids.get(x.to_key)
+        if a is None or b is None:
+            unresolved += 1
+            continue
+        graph.link(scope, x.type, a, b, x.properties, run_id)
+        linked += 1
+    retired = graph.retire(scope, source, run_id)
+    return summary.model_copy(update={"status": "applied", "created": created, "updated": updated, "linked": linked,
+                                      "unresolved_ends": unresolved, "retired": retired})
+
+
+def run_ingest(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore):
+    def run(ctx: RequestContext, inp: DatasetIn) -> Run:
+        draft = _with_status(workspace, _current(workspace, inp.source, inp.dataset))
+        if draft.status != "active":
+            raise OperationError("no_active_mapping", f"The {inp.source}/{inp.dataset} mapping is {draft.status}; "
+                                                      "only an approved mapping loads data. Preview it and approve "
+                                                      "it in the web panel first.")
+        where = GetProfileIn(source=draft.source, dataset=draft.dataset)
+        snapshot, keys = _snapshot_files(sources, where)
+        files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
+        result = apply(draft.mapping, load_schema(), tables_from_files(files))
+        run_id = _later_than(max(_run_ids(workspace, draft.source, draft.dataset), default=""))
+        lines = lambda rows: "".join(x.model_dump_json() + "\n" for x in rows).encode()  # noqa: E731
+        workspace.put(_run_key(draft.source, draft.dataset, run_id, "entities.jsonl"), lines(result.entities))
+        workspace.put(_run_key(draft.source, draft.dataset, run_id, "relationships.jsonl"), lines(result.relationships))
+        workspace.put(_run_key(draft.source, draft.dataset, run_id, "rejects.jsonl"), lines(result.rejects))
+        summary = _run_summary(ctx, draft, snapshot, run_id, result)
+        workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
+        try:
+            summary = _apply(graph, Scope(ctx.client_id, ctx.scope), draft.source, run_id, result, summary)
+        except Exception as e:
+            failed = summary.model_copy(update={"error": type(e).__name__})
+            workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), failed.model_dump_json().encode())
+            raise OperationError("apply_failed", f"Run {run_id} wrote its load but the graph refused it "
+                                                 f"({type(e).__name__}); the run can be repeated.") from e
+        workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
+        return summary
+    return run
+
+
+def _run_ids(workspace: ObjectStore, source: str, dataset: str) -> list[str]:
+    prefix = f"loads/{source}/{dataset}/"
+    return sorted({o.key[len(prefix):].split("/")[0] for o in workspace.list(prefix) if o.key.endswith("/run.json")})
+
+
+def get_run_status(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: GetRunIn) -> Run:
+        runs = _run_ids(workspace, inp.source, inp.dataset)
+        if not runs:
+            raise OperationError("no_such_run", f"No runs for {inp.source}/{inp.dataset}.")
+        run_id = inp.run_id or runs[-1]
+        if run_id not in runs:
+            raise OperationError("no_such_run", f"No run {run_id} for {inp.source}/{inp.dataset}; the runs are "
+                                                f"{', '.join(runs)}.")
+        return Run.model_validate_json(workspace.get(_run_key(inp.source, inp.dataset, run_id, "run.json")) or b"")
+    return run
+
+
 def approve_mapping(workspace: ObjectStore):
     def run(ctx: RequestContext, inp: DatasetIn) -> Draft:
         draft = _with_status(workspace, _current(workspace, inp.source, inp.dataset))
@@ -418,7 +552,7 @@ def approve_mapping(workspace: ObjectStore):
     return run
 
 
-def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
+def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
     return [
         Operation(
             name="onboarding_list_sources",
@@ -556,6 +690,43 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet."),
                     NamedError("not_tested", "The current version has not been previewed.")),
             handler=approve_mapping(workspace),
+        ),
+        Operation(
+            name="onboarding_run_ingest",
+            version=1,
+            group="Data onboarding",
+            description=("Runs the dataset's approved mapping over its newest snapshot, writes the full result "
+                         "as a load in the lake (every entity, relationship and rejected row, with a summary), and "
+                         "applies the load to the graph: entities are created or updated by their source key, "
+                         "relationships linked, and entities the run no longer sees retired. Refuses while the "
+                         "mapping is not active. Only when the user asks for a run; the preview is for seeing what "
+                         "a mapping would do."),
+            input_model=DatasetIn,
+            output_model=Run,
+            kind="write",
+            risk_tier="direct",
+            audit_event="ingest_run",
+            display_hint="run",
+            errors=(NamedError("no_such_draft", "The dataset has no mapping."),
+                    NamedError("no_active_mapping", "The mapping has not been approved; preview and approve first."),
+                    NamedError("no_such_dataset", "The dataset no longer exists in the lake."),
+                    NamedError("apply_failed", "The load was written but the graph refused it; repeat the run.")),
+            handler=run_ingest(sources, workspace, graph),
+        ),
+        Operation(
+            name="onboarding_get_run_status",
+            version=1,
+            group="Data onboarding",
+            description=("The outcome of an ingest run: what it loaded, by entity type and relationship type, and "
+                         "what it rejected and why. The newest run of the dataset unless a run id is given."),
+            input_model=GetRunIn,
+            output_model=Run,
+            kind="read",
+            risk_tier="direct",
+            audit_event="run_status_read",
+            display_hint="run",
+            errors=(NamedError("no_such_run", "The dataset has no run with that id, or no runs at all."),),
+            handler=get_run_status(workspace),
         ),
         Operation(
             name="onboarding_get_mapping_draft",

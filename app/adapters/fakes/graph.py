@@ -1,0 +1,71 @@
+"""The in-memory GraphStore: the behaviour the conformance suite pins, with nothing persisted."""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from app.core.ports.graph import EntityRecord, Scope
+
+if TYPE_CHECKING:
+    from app.core.schema import Schema
+
+
+class InMemoryGraphStore:
+    def __init__(self, schema: "Schema | None" = None) -> None:
+        """With a schema, a type it does not have is refused, as the real adapters refuse it."""
+        self._schema = schema
+        self._nodes: dict[tuple[Scope, str], tuple[str, dict[str, Any]]] = {}
+        self._links: dict[tuple[Scope, str, str, str], dict[str, Any]] = {}
+
+    def _known(self, kind: str, type: str) -> None:
+        if self._schema is None:
+            return
+        have = self._schema.entity_types if kind == "entity" else self._schema.relationship_types
+        if type not in have:
+            raise ValueError(f"{type} is not {'an entity' if kind == 'entity' else 'a relationship'} type of the schema")
+
+    def find_by_source_key(self, scope: Scope, source: str, key: str) -> str | None:
+        wanted = f"{source}:{key}"
+        for (s, id), (_, props) in self._nodes.items():
+            if s == scope and wanted in props.get("source_keys", []):
+                return id
+        return None
+
+    def upsert_entity(self, scope: Scope, id: str, type: str, fields: dict[str, Any], source: str, key: str,
+                      run_id: str) -> str:
+        self._known("entity", type)
+        old = self._nodes.get((scope, id))
+        keys = list(old[1].get("source_keys", [])) if old else []
+        if f"{source}:{key}" not in keys:
+            keys.append(f"{source}:{key}")
+        self._nodes[(scope, id)] = (type, {**fields, "status": "active", "last_seen_run": run_id, "source_keys": keys})
+        return "updated" if old else "created"
+
+    def link(self, scope: Scope, type: str, from_id: str, to_id: str, properties: dict[str, Any], run_id: str) -> None:
+        self._known("relationship", type)
+        if (scope, from_id) not in self._nodes or (scope, to_id) not in self._nodes:
+            raise KeyError(f"link {type}: both ends must exist in the scope")
+        self._links[(scope, type, from_id, to_id)] = {**properties, "last_seen_run": run_id}
+
+    def retire(self, scope: Scope, source: str, run_id: str) -> int:
+        n = 0
+        for (s, _), (_, props) in self._nodes.items():
+            if (s == scope and props.get("status") == "active" and props.get("last_seen_run") != run_id
+                    and any(k.startswith(source + ":") for k in props.get("source_keys", []))):
+                props["status"] = "retired"
+                n += 1
+        return n
+
+    def get_entity(self, scope: Scope, id: str) -> EntityRecord | None:
+        node = self._nodes.get((scope, id))
+        return EntityRecord(id=id, type=node[0], fields=dict(node[1])) if node else None
+
+    def count(self, scope: Scope) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for (s, _), (type, props) in self._nodes.items():
+            if s == scope and props.get("status") == "active":
+                out[type] = out.get(type, 0) + 1
+        return dict(sorted(out.items()))
+
+    # for tests
+    def links(self, scope: Scope) -> list[tuple[str, str, str, dict[str, Any]]]:
+        return [(t, f, to, dict(p)) for (s, t, f, to), p in self._links.items() if s == scope]

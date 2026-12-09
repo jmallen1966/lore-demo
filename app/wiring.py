@@ -10,6 +10,9 @@ from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
 from app.core.services import onboarding
 from app.core.services.schema import explore_get_schema
+from app.adapters.fakes.graph import InMemoryGraphStore
+from app.core.ports.graph import GraphStore
+from app.core.schema import load as load_schema
 from app.core.services.status import explore_get_status
 from app.shared import config
 
@@ -23,17 +26,26 @@ def build_object_stores() -> tuple[ObjectStore, ObjectStore]:
     return InMemoryObjectStore(read_only=True), InMemoryObjectStore()
 
 
-def build_registry(sources: ObjectStore, workspace: ObjectStore) -> Registry:
+def build_graph_store() -> GraphStore:
+    if config.graph_store() == "falkordb":
+        from app.adapters.falkordb.graph import FalkorGraphStore
+        return FalkorGraphStore(**config.falkordb(), schema=load_schema())
+    return InMemoryGraphStore(load_schema())
+
+
+def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None) -> Registry:
+    graph = graph if graph is not None else InMemoryGraphStore(load_schema())
     r = Registry()
-    r.register(explore_get_status)
+    r.register(explore_get_status(graph))
     r.register(explore_get_schema)
-    for op in onboarding.operations(sources, workspace):
+    for op in onboarding.operations(sources, workspace, graph):
         r.register(op)
     return r
 
 
 sources, workspace = build_object_stores()
-registry = build_registry(sources, workspace)
+graph = build_graph_store()
+registry = build_registry(sources, workspace, graph)
 audit = InMemoryAuditSink()
 identity = DevIdentity()
 dispatcher = Dispatcher(registry, audit)

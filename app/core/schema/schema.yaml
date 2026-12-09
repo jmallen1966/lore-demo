@@ -14,6 +14,7 @@ system_fields:
   domain: The domain within the client.
   status: active or retired. Entities are retired, never deleted.
   last_seen_run: The sync run that last confirmed the record.
+  source_keys: The source ids the node was loaded from, as source:key (servicenow:<sys_id>). How a later run finds it again.
 
 entity_types:
 

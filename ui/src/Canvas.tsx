@@ -5,6 +5,7 @@ import { Profile, ProfileData } from "./views/Profile";
 import { Schema, SchemaData } from "./views/Schema";
 import { MappingDraft, DraftData } from "./views/MappingDraft";
 import { Preview, PreviewData } from "./views/Preview";
+import { Run, RunData } from "./views/Run";
 import { Generic } from "./views/Generic";
 
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
@@ -62,6 +63,7 @@ function render(kind: string, data: unknown, act: Act) {
     case "schema": return <Schema data={data as SchemaData} />;
     case "mapping": return <MappingDraft data={data as DraftData} />;
     case "preview": return <Preview data={data as PreviewData} act={act} />;
+    case "run": return <Run data={data as RunData} />;
     default: return <Generic data={data} />;
   }
 }

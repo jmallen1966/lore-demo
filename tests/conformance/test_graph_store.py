@@ -1,0 +1,78 @@
+"""One suite for every GraphStore adapter. The fake always runs; FalkorDB runs with LORE_LIVE_TESTS=1 against a
+throwaway graph on the configured server, deleted afterwards, never the app's own graph."""
+import os
+import uuid
+
+import pytest
+
+from app.adapters.fakes.graph import InMemoryGraphStore
+from app.core.ports.graph import Scope
+
+A = Scope("client-a", "all")
+B = Scope("client-b", "all")
+
+
+@pytest.fixture(params=["fake", "falkordb"])
+def store(request):
+    if request.param == "fake":
+        from app.core.schema import load
+        yield InMemoryGraphStore(load())
+        return
+    from app.shared import config
+    if os.environ.get("LORE_LIVE_TESTS") != "1":
+        pytest.skip("live FalkorDB test: set LORE_LIVE_TESTS=1")
+    from app.adapters.falkordb.graph import FalkorGraphStore
+    from app.core.schema import load
+    s = FalkorGraphStore(**{**config.falkordb(), "graph": f"lore-test-{uuid.uuid4().hex[:8]}"}, schema=load())
+    yield s
+    s.delete_graph()
+
+
+def test_upsert_find_and_get_within_a_scope(store):
+    assert store.find_by_source_key(A, "sn", "ci1") is None and store.count(A) == {}
+    assert store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "orders"}, "sn", "ci1", "r1") == "created"
+    assert store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "orders-api"}, "sn", "ci1", "r2") == "updated"
+    assert store.find_by_source_key(A, "sn", "ci1") == "id1"
+    e = store.get_entity(A, "id1")
+    assert e.id == "id1" and e.type == "Service"
+    assert e.fields == {"kind": "technical", "name": "orders-api", "status": "active", "last_seen_run": "r2",
+                        "source_keys": ["sn:ci1"]}
+    store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "orders-api"}, "jira", "ORD", "r3")
+    assert store.get_entity(A, "id1").fields["source_keys"] == ["sn:ci1", "jira:ORD"]   # a second source adds a key
+    assert store.find_by_source_key(A, "jira", "ORD") == "id1"
+    assert store.count(A) == {"Service": 1}
+
+
+def test_a_scope_never_sees_another_scopes_entities(store):
+    store.upsert_entity(A, "id1", "Service", {"kind": "technical", "name": "a"}, "sn", "ci1", "r1")
+    assert store.find_by_source_key(B, "sn", "ci1") is None and store.get_entity(B, "id1") is None
+    assert store.count(B) == {}
+    store.upsert_entity(B, "id1", "Contact", {"kind": "team", "name": "b"}, "sn", "g1", "r1")
+    assert store.get_entity(A, "id1").type == "Service" and store.get_entity(B, "id1").type == "Contact"
+    assert store.count(A) == {"Service": 1} and store.count(B) == {"Contact": 1}
+
+
+def test_link_needs_both_ends_and_updates_in_place(store):
+    store.upsert_entity(A, "s1", "Service", {"kind": "technical", "name": "a"}, "sn", "ci1", "r1")
+    store.upsert_entity(A, "t1", "Contact", {"kind": "team", "name": "t"}, "sn", "g1", "r1")
+    store.link(A, "OWNED_BY", "s1", "t1", {"role": "support"}, "r1")
+    store.link(A, "OWNED_BY", "s1", "t1", {"role": "accountable"}, "r2")    # the same link, not a second one
+    with pytest.raises(KeyError):
+        store.link(A, "OWNED_BY", "s1", "missing", {}, "r2")
+    with pytest.raises(ValueError):
+        store.link(A, "BLAMES", "s1", "t1", {}, "r2")
+    with pytest.raises(ValueError):
+        store.upsert_entity(A, "x", "Gadget", {"name": "g"}, "sn", "g", "r1")
+
+
+def test_retire_touches_only_the_sources_entities_the_run_did_not_see(store):
+    store.upsert_entity(A, "s1", "Service", {"kind": "technical", "name": "a"}, "sn", "ci1", "r1")
+    store.upsert_entity(A, "s2", "Service", {"kind": "technical", "name": "b"}, "sn", "ci2", "r1")
+    store.upsert_entity(A, "j1", "Service", {"kind": "technical", "name": "c"}, "jira", "J1", "r1")
+    store.upsert_entity(B, "s1", "Service", {"kind": "technical", "name": "d"}, "sn", "ci1", "r1")
+    store.upsert_entity(A, "s1", "Service", {"kind": "technical", "name": "a"}, "sn", "ci1", "r2")
+    assert store.retire(A, "sn", "r2") == 1
+    assert store.get_entity(A, "s2").fields["status"] == "retired"
+    assert store.get_entity(A, "s1").fields["status"] == "active" and store.get_entity(A, "j1").fields["status"] == "active"
+    assert store.get_entity(B, "s1").fields["status"] == "active"
+    assert store.count(A) == {"Service": 2} and store.retire(A, "sn", "r2") == 0

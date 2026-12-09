@@ -18,7 +18,7 @@ def test_health_counts_the_registry():
 
 def test_a_viewer_runs_a_read_through_the_dispatcher():
     r = run("explore_get_status", "dev-viewer")
-    assert r.status_code == 200 and r.json() == {"connected": True, "graph": "no graph attached yet"}
+    assert r.status_code == 200 and r.json() == {"connected": True, "graph": "empty", "entities": {}}
 
 
 def test_the_bearer_header_works_for_api_clients():

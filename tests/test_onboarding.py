@@ -40,6 +40,8 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "onboarding_create_mapping_draft",
                                                      "onboarding_update_mapping_draft",
                                                      "onboarding_preview_mapping",
+                                                     "onboarding_run_ingest",
+                                                     "onboarding_get_run_status",
                                                      "onboarding_get_mapping_draft"]),
                             ("dev-viewer", explore), ("dev-editor", explore)]:
         runner = MCPTools(http_connect(mcp_url, token=token))
@@ -280,6 +282,83 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
     d.run(admin(), "onboarding_preview_mapping", CMDB)
     assert d.run(person, "onboarding_approve_mapping", CMDB)["status"] == "active"
     assert _with_status(work, old).status == "superseded"
+
+
+def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
+    import pytest
+
+    from app.shared.errors import OperationError
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.core.ports.graph import Scope
+    work, graph = InMemoryObjectStore(), InMemoryGraphStore()
+    d = Dispatcher(build_registry(nested_lake(), work, graph), InMemoryAuditSink())
+    person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
+    draft = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_run_ingest", CMDB)
+    assert e.value.code == "no_active_mapping" and "draft" in str(e.value)
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_get_run_status", CMDB)
+    assert e.value.code == "no_such_run"
+    d.run(admin(), "onboarding_preview_mapping", CMDB)
+    d.run(person, "onboarding_approve_mapping", CMDB)
+    run = d.run(admin(), "onboarding_run_ingest", CMDB)
+    assert (run["status"], run["snapshot"], run["mapping_version"], run["started_by"]) == (
+        "applied", "cmdb-20261208T000000Z", draft["version"], admin().user_id)
+    assert (run["created"], run["updated"], run["linked"], run["unresolved_ends"], run["retired"]) == (24, 0, 27, 3, 0)
+    scope = Scope(admin().client_id, admin().scope)
+    assert graph.count(scope) == {"Agreement": 2, "Contact": 3, "Service": 19}
+    ci07 = graph.get_entity(scope, graph.find_by_source_key(scope, "servicenow", "ci07"))
+    assert ci07.type == "Service" and ci07.fields["kind"] == "platform" and ci07.fields["name"] == "thing-07"
+    assert ci07.fields["source_keys"] == ["servicenow:ci07"] and ci07.fields["last_seen_run"] == run["run_id"]
+    assert len(ci07.id) == 32 and ci07.id != "ci07"                 # the core's id, never the source's
+    owned = [l for l in graph.links(scope) if l[0] == "OWNED_BY"]
+    assert len(owned) == 14 and owned[0][3]["role"] == "support"    # ci19's link had no entity at its from end
+    again = d.run(admin(), "onboarding_run_ingest", CMDB)           # a second run finds everything by source key
+    assert (again["created"], again["updated"], again["retired"]) == (0, 24, 0) and again["run_id"] > run["run_id"]
+    assert graph.find_by_source_key(scope, "servicenow", "ci07") == ci07.id
+    assert sorted(i.key for i in work.list("loads/servicenow/cmdb/")) == sorted(
+        f"loads/servicenow/cmdb/{r}/{f}" for r in (run["run_id"], again["run_id"])
+        for f in ("entities.jsonl", "rejects.jsonl", "relationships.jsonl", "run.json"))
+    assert d.run(admin(), "onboarding_get_run_status", {**CMDB, "run_id": run["run_id"]})["status"] == "applied"
+    status = d.run(admin(), "explore_get_status", {})
+    assert status["graph"] == "24 entities: 2 Agreement, 3 Contact, 19 Service"
+    run = again
+    assert (run["entities"], run["relationships"], run["rejected"]) == (24, 30, 3)
+    assert run["by_target"]["Service/technical"] == 10 and run["by_type"]["OWNED_BY"] == 15
+    assert run["rejects"][0]["count"] == 2
+    folder = f"loads/servicenow/cmdb/{run['run_id']}/"
+    entities = (work.get(folder + "entities.jsonl") or b"").decode().splitlines()
+    assert len(entities) == 24 and '"key":"ci00"' in entities[0] and '"target":"Service/business"' in entities[0]
+    assert len((work.get(folder + "relationships.jsonl") or b"").decode().splitlines()) == 30
+    assert len((work.get(folder + "rejects.jsonl") or b"").decode().splitlines()) == 3
+    assert d.run(admin(), "onboarding_get_run_status", CMDB) == run
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_get_run_status", {**CMDB, "run_id": "nope"})
+    assert e.value.code == "no_such_run"
+
+
+def test_a_run_whose_apply_fails_keeps_its_load_and_says_so():
+    import pytest
+
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.shared.errors import OperationError
+
+    class Refusing(InMemoryGraphStore):
+        def upsert_entity(self, *a, **k):
+            raise RuntimeError("down")
+
+    work = InMemoryObjectStore()
+    d = Dispatcher(build_registry(nested_lake(), work, Refusing()), InMemoryAuditSink())
+    person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
+    d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    d.run(admin(), "onboarding_preview_mapping", CMDB)
+    d.run(person, "onboarding_approve_mapping", CMDB)
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_run_ingest", CMDB)
+    assert e.value.code == "apply_failed" and "RuntimeError" in str(e.value) and "down" not in str(e.value)
+    run = d.run(admin(), "onboarding_get_run_status", CMDB)
+    assert (run["status"], run["error"], run["entities"]) == ("loaded", "RuntimeError", 24)
 
 
 def test_a_preview_refuses_a_draft_that_still_has_problems():

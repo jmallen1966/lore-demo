@@ -59,7 +59,7 @@ def test_role_matrix_every_role_against_every_operation():
 def test_the_dev_user_is_a_viewer_and_can_read_status():
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("viewer"), "explore_get_status", {})
-    assert out == {"connected": True, "graph": "no graph attached yet"}
+    assert out == {"connected": True, "graph": "empty", "entities": {}}
 
 
 def test_incomplete_context_is_refused_before_authorization():
