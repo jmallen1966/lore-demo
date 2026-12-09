@@ -1,5 +1,5 @@
 """Every shipped source template parses, is consistent with the standard schema on its own, and is clean against
-the synthetic nested CMDB sample apart from notes."""
+its synthetic sample apart from notes: the nested CMDB sample for ServiceNow, the services pull for ITSI."""
 from pathlib import Path
 
 import pytest
@@ -11,7 +11,7 @@ from app.core.schema import load
 
 
 def test_templates_are_listed_and_loaded_by_name_only():
-    assert available() == [("servicenow", "cmdb")]
+    assert available() == [("itsi", "services"), ("servicenow", "cmdb")]
     assert load_template("servicenow", "cmdb") is not None
     assert load_template("servicenow", "../cmdb") is None and load_template("nope", "cmdb") is None
 
@@ -27,3 +27,27 @@ def test_the_servicenow_cmdb_template_fits_the_sample_with_notes_only():
     report = check(load_template("servicenow", "cmdb"), load(), profile)
     assert report.problems == []
     assert any("cmdb_ci_win_server" in n for n in report.notes)      # standard classes the sample lacks
+
+
+def test_the_itsi_services_template_fits_the_sample_and_produces_services_with_their_kpis():
+    from collections import Counter
+
+    from app.core.mapping.apply import apply, tables_from_files
+    body = (Path(__file__).with_name("fixtures") / "itsi_services_sample.json").read_bytes()
+    profile = profile_files("itsi", "services", "s", [("service.json", body)])
+    template = load_template("itsi", "services")
+    report = check(template, load(), profile)
+    assert report.problems == []
+    assert any("services_depends_on" in n for n in report.notes)        # no dependencies in the sample: a note
+    columns = {t.name: [c.name for c in t.columns] for t in profile.tables}
+    result = apply(template, load(), tables_from_files([("service.json", body)]), columns)
+    assert Counter(e.target for e in result.entities) == {"Service/technical": 9, "Signal/kpi": 27}
+    assert Counter(r.type for r in result.relationships) == {"HAS": 27} and result.rejects == []
+    service = next(e for e in result.entities if e.fields["name"] == "Payments API")
+    assert service.key == "e6edd927-ef37-533a-adf9-672b33ba6cf7" and service.fields["lifecycle_state"] == "operational"
+    kpis = [e for e in result.entities if e.target == "Signal/kpi" and any(
+        r.from_key == service.key and r.to_key == e.key for r in result.relationships)]
+    assert sorted(k.fields["name"] for k in kpis) == ["Connection pool in use", "Connections held to a database",
+                                                       "Error rate", "Latency p99", "Request rate"]
+    assert all(k.fields["monitor_id"] == k.key for k in kpis)
+    assert not any(e.key.startswith("SHKPI-") for e in result.entities)   # the health score is not a signal

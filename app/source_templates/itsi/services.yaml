@@ -1,0 +1,53 @@
+# The Splunk ITSI services source template: a starter mapping of ITSI's service object onto the standard schema,
+# written at build time from the ITSI REST API schema (help.splunk.com, "ITSI REST API schema", the Service,
+# Service KPI, KPI Threshold Settings and Entity Rules sections), for the pull format itoa_interface/service
+# returns: one record per service with its KPIs, entity rules and dependencies inline.
+#
+# What ITSI holds and where it goes:
+#   service                      -> Service/technical; title is the name, enabled (1) is the lifecycle state
+#   service.kpis (kpi_primary)   -> Signal/kpi; the KPI's own _key is the monitor id a fired alert carries
+#   service.kpis -> parent       -> HAS, the service's signals
+#   service.services_depends_on  -> DEPENDS_ON, service to service
+#
+# Left out on purpose:
+#   the Service Health KPI (SHKPI-<service key>, type service_health): ITSI's roll-up of the other KPIs, a live
+#     score rather than a measurement, so not a Signal of its own
+#   entity_rules: they say which ITSI entities (hosts, instances) feed a service; entities are a separate ITSI
+#     object and dataset, so the rules become links only when that dataset is onboarded
+#   sec_grp: ITSI's security group ("The team the object belongs to"), a permission set, not an owning team
+#   service_tags.tags: free text; an instance that tags services with team names maps them to Contact/team itself
+#   thresholds: ITSI gives thresholdLevels as a list of {severityLabel, thresholdValue}; the mapping format cannot
+#     reshape a list into the schema's {level, from}, so the levels stay in the lake until it can
+#
+# The checker reports a table or value a snapshot lacks (a dependency list with no entries, say) as a note.
+source: itsi
+dataset: services
+schema_version: 1
+
+entities:
+  - table: service
+    key: _key
+    target: Service/technical
+    fields:
+      - {target: name, source: title}
+      - {target: description, source: description}
+      # "If set to 1, service is enabled. If value is absent or not set to 1, service is disabled."
+      - {target: lifecycle_state, source: enabled, lookup: {"1": operational, "0": non-operational}}
+
+  - table: service.kpis
+    key: _key
+    target: Signal/kpi
+    where: {column: type, equals: kpi_primary}            # the service health KPI is left out, see above
+    fields:
+      - {target: name, source: title}
+      - {target: description, source: description}
+      - {target: unit, source: unit}                      # "User-defined units for the values in threshold field"
+      - {target: monitor_id, source: _key}
+
+relationships:
+  # a service has its KPIs; the KPI row carries its service as parent._key
+  - {table: service.kpis, type: HAS, from: parent._key, to: _key, where: {column: type, equals: kpi_primary}}
+  # "Array of service descriptions with KPIs in those services that this service depends on"; the item names the
+  # other service as serviceid in pulled data (the schema page writes it service_id once): the instance's profile
+  # shows which, and the checker says so
+  - {table: service.services_depends_on, type: DEPENDS_ON, from: parent._key, to: serviceid}

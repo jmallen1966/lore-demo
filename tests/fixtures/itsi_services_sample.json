@@ -1,0 +1,5005 @@
+[
+ {
+  "_key": "e6edd927-ef37-533a-adf9-672b33ba6cf7",
+  "object_type": "service",
+  "title": "Payments API",
+  "description": "Authorizes card payments. Holds the connection pool to payments-db and ledger-db-2.",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [
+    "Payments SRE"
+   ],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "payments-api",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-e6edd927-ef37-533a-adf9-672b33ba6cf7",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "e6edd927-ef37-533a-adf9-672b33ba6cf7",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "85beb00f3474208d56f5fc8e",
+    "title": "Error rate",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "e6edd927-ef37-533a-adf9-672b33ba6cf7",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(error_rate_pct) AS error_rate_pct WHERE index=kestrel_metrics AND service=\"payments-api\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "error_rate_pct",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "%",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "error_rate_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 1,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 2,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 5,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "error_rate_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "error_rate_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 1,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 2,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 5,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "error_rate_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "fc4c8b2659461825fe48679c",
+    "title": "Latency p99",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "e6edd927-ef37-533a-adf9-672b33ba6cf7",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(latency_p99_ms) AS latency_p99_ms WHERE index=kestrel_metrics AND service=\"payments-api\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "latency_p99_ms",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "ms",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "latency_p99_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 2250.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 2250.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 800,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 1500,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "latency_p99_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 2250.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 2250.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "latency_p99_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 2250.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 2250.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 800,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 1500,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "latency_p99_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 2250.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 2250.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "5f648748bc777b9c6988a91c",
+    "title": "Connection pool in use",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "e6edd927-ef37-533a-adf9-672b33ba6cf7",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(pool_in_use_pct) AS pool_in_use_pct WHERE index=kestrel_metrics AND service=\"payments-api\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "pool_in_use_pct",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "%",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "pool_in_use_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 80,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 90,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 95,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "pool_in_use_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "pool_in_use_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 80,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 90,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 95,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "pool_in_use_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "fac0795914eecc98a5e6240a",
+    "title": "Request rate",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "e6edd927-ef37-533a-adf9-672b33ba6cf7",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(request_rate_rps) AS request_rate_rps WHERE index=kestrel_metrics AND service=\"payments-api\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "request_rate_rps",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "/s",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "request_rate_rps",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "request_rate_rps",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "request_rate_rps",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "request_rate_rps",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "bd933b463f7ce0f4a4a991db",
+    "title": "Connections held to a database",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "e6edd927-ef37-533a-adf9-672b33ba6cf7",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(client_db_connections) AS client_db_connections WHERE index=kestrel_metrics AND service=\"payments-api\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "client_db_connections",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "client_db_connections",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "client_db_connections",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "client_db_connections",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "client_db_connections",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-10-29 04:19:20.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-11-30 02:38:21.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ },
+ {
+  "_key": "815f6820-0f5b-59bf-99a4-93f4790cd9e4",
+  "object_type": "service",
+  "title": "payments-db (Postgres)",
+  "description": "Payments primary database, with a synchronous standby.",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [
+    "DBA"
+   ],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "payments-db",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-815f6820-0f5b-59bf-99a4-93f4790cd9e4",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "815f6820-0f5b-59bf-99a4-93f4790cd9e4",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "cb79a1330e6d57e4a801dda6",
+    "title": "Database connections (% of max_connections)",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "815f6820-0f5b-59bf-99a4-93f4790cd9e4",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(db_connections_pct) AS db_connections_pct WHERE index=kestrel_metrics AND service=\"payments-db\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "db_connections_pct",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "%",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "db_connections_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 80,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 90,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 95,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "db_connections_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "db_connections_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 80,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 90,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 95,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "db_connections_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "77ce5a7a4fb554f5dd78c6f1",
+    "title": "Storage latency",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "815f6820-0f5b-59bf-99a4-93f4790cd9e4",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(storage_latency_ms) AS storage_latency_ms WHERE index=kestrel_metrics AND service=\"payments-db\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "storage_latency_ms",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "ms",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "storage_latency_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 270.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 270.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 20,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 100,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 180,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "storage_latency_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 270.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 270.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "storage_latency_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 270.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 270.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 20,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 100,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 180,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "storage_latency_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 270.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 270.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "829729e7e46bb74eea73471b",
+    "title": "Replication lag",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "815f6820-0f5b-59bf-99a4-93f4790cd9e4",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(replication_lag_s) AS replication_lag_s WHERE index=kestrel_metrics AND service=\"payments-db\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "replication_lag_s",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "s",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "replication_lag_s",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 10,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 30,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 60,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "replication_lag_s",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "replication_lag_s",
+        "gaugeMin": 0,
+        "gaugeMax": 90.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 90.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 10,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 30,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 60,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "replication_lag_s",
+        "gaugeMin": 0,
+        "gaugeMax": 90.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 90.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "9ac6ff9ce1084ba4e25c9669",
+    "title": "Standby sync state",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "815f6820-0f5b-59bf-99a4-93f4790cd9e4",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(standby_in_sync) AS standby_in_sync WHERE index=kestrel_metrics AND service=\"payments-db\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "standby_in_sync",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "standby_in_sync",
+     "gaugeMin": 0,
+     "gaugeMax": 1,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 1,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 0.5,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "standby_in_sync",
+     "gaugeMin": 0,
+     "gaugeMax": 1,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 1,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "critical",
+        "baseSeverityValue": 6,
+        "baseSeverityColor": "#B50101",
+        "baseSeverityColorLight": "#E5A6A6",
+        "metricField": "standby_in_sync",
+        "gaugeMin": 0,
+        "gaugeMax": 1,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 1,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "normal",
+          "severityValue": 2,
+          "thresholdValue": 0.5,
+          "severityColor": "#99D18B",
+          "severityColorLight": "#DCEFD7",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "critical",
+        "baseSeverityValue": 6,
+        "baseSeverityColor": "#B50101",
+        "baseSeverityColorLight": "#E5A6A6",
+        "metricField": "standby_in_sync",
+        "gaugeMin": 0,
+        "gaugeMax": 1,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 1,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-09-29 02:49:50.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-11-25 04:03:16.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ },
+ {
+  "_key": "e6f19c70-4d7a-54fc-8383-3a98490e248b",
+  "object_type": "service",
+  "title": "payments-db-ro-1",
+  "description": "Read replica of payments-db for analytics and read-only queries.",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [
+    "DBA"
+   ],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "payments-db-ro-1",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-e6f19c70-4d7a-54fc-8383-3a98490e248b",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "e6f19c70-4d7a-54fc-8383-3a98490e248b",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "0abdcd1ca4619639253dbeb7",
+    "title": "Database connections (% of max_connections)",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "e6f19c70-4d7a-54fc-8383-3a98490e248b",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(db_connections_pct) AS db_connections_pct WHERE index=kestrel_metrics AND service=\"payments-db-ro-1\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "db_connections_pct",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "%",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "db_connections_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 80,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 90,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 95,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "db_connections_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "db_connections_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 80,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 90,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 95,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "db_connections_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "24229441c6d52f9e0f264863",
+    "title": "Storage latency",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "e6f19c70-4d7a-54fc-8383-3a98490e248b",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(storage_latency_ms) AS storage_latency_ms WHERE index=kestrel_metrics AND service=\"payments-db-ro-1\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "storage_latency_ms",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "ms",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "storage_latency_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 270.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 270.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 20,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 100,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 180,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "storage_latency_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 270.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 270.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "storage_latency_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 270.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 270.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 20,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 100,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 180,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "storage_latency_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 270.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 270.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "3bb3f93b5659f87bd7e0897a",
+    "title": "Replication lag",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "e6f19c70-4d7a-54fc-8383-3a98490e248b",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(replication_lag_s) AS replication_lag_s WHERE index=kestrel_metrics AND service=\"payments-db-ro-1\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "replication_lag_s",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "s",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "replication_lag_s",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 10,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 30,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 60,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "replication_lag_s",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "replication_lag_s",
+        "gaugeMin": 0,
+        "gaugeMax": 90.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 90.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 10,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 30,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 60,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "replication_lag_s",
+        "gaugeMin": 0,
+        "gaugeMax": 90.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 90.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-08-30 00:19:20.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-11-19 23:28:11.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ },
+ {
+  "_key": "0640fdd2-1641-5638-a43f-2ae37b97ebf9",
+  "object_type": "service",
+  "title": "Fraud Scoring",
+  "description": "Scores payments for fraud before authorization. Calls payments-db.",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [
+    "Fraud & Risk Engineering"
+   ],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "fraud-scoring",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-0640fdd2-1641-5638-a43f-2ae37b97ebf9",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "0640fdd2-1641-5638-a43f-2ae37b97ebf9",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "c49dca22154448c2c159f2c9",
+    "title": "Scoring latency p95",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "0640fdd2-1641-5638-a43f-2ae37b97ebf9",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(latency_p95_ms) AS latency_p95_ms WHERE index=kestrel_metrics AND service=\"fraud-scoring\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "latency_p95_ms",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "ms",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "latency_p95_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 450.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 450.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 150,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 300,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "latency_p95_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 450.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 450.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "latency_p95_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 450.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 450.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 150,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 300,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "latency_p95_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 450.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 450.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "03274ab1812ffa8e1696ca5a",
+    "title": "Error rate",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "0640fdd2-1641-5638-a43f-2ae37b97ebf9",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(error_rate_pct) AS error_rate_pct WHERE index=kestrel_metrics AND service=\"fraud-scoring\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "error_rate_pct",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "%",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "error_rate_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 1,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 3,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "error_rate_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "error_rate_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 1,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 3,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "error_rate_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "671b4f293292c116101d7ffd",
+    "title": "Request rate",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "0640fdd2-1641-5638-a43f-2ae37b97ebf9",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(request_rate_rps) AS request_rate_rps WHERE index=kestrel_metrics AND service=\"fraud-scoring\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "request_rate_rps",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "/s",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "request_rate_rps",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "request_rate_rps",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "request_rate_rps",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "request_rate_rps",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "d3eb837f35ea4a8df452e765",
+    "title": "Connections held to a database",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "0640fdd2-1641-5638-a43f-2ae37b97ebf9",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(client_db_connections) AS client_db_connections WHERE index=kestrel_metrics AND service=\"fraud-scoring\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "client_db_connections",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "client_db_connections",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "client_db_connections",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "client_db_connections",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "client_db_connections",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-07-31 05:49:50.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-11-15 01:53:06.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ },
+ {
+  "_key": "994d5aa4-f4a4-539a-acdf-45f1bcd674ff",
+  "object_type": "service",
+  "title": "Recon Batch",
+  "description": "Nightly reconciliation batch. Scheduled at 02:00 US Eastern.",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [
+    "Payments Platform"
+   ],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "recon-batch",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-994d5aa4-f4a4-539a-acdf-45f1bcd674ff",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "994d5aa4-f4a4-539a-acdf-45f1bcd674ff",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "f92901b02721c58abbddc53d",
+    "title": "Job duration",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "994d5aa4-f4a4-539a-acdf-45f1bcd674ff",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(duration_min) AS duration_min WHERE index=kestrel_metrics AND service=\"recon-batch\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "duration_min",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "min",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "duration_min",
+     "gaugeMin": 0,
+     "gaugeMax": 135.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 135.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 60,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 90,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "duration_min",
+     "gaugeMin": 0,
+     "gaugeMax": 135.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 135.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "duration_min",
+        "gaugeMin": 0,
+        "gaugeMax": 135.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 135.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 60,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 90,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "duration_min",
+        "gaugeMin": 0,
+        "gaugeMax": 135.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 135.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "7aae0bec5e9943c7fc11b96b",
+    "title": "Job status",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "994d5aa4-f4a4-539a-acdf-45f1bcd674ff",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(job_failed) AS job_failed WHERE index=kestrel_metrics AND service=\"recon-batch\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "job_failed",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "job_failed",
+     "gaugeMin": 0,
+     "gaugeMax": 1,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 1,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 0.5,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "job_failed",
+     "gaugeMin": 0,
+     "gaugeMax": 1,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 1,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "job_failed",
+        "gaugeMin": 0,
+        "gaugeMax": 1,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 1,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 0.5,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "job_failed",
+        "gaugeMin": 0,
+        "gaugeMax": 1,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 1,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-07-01 03:19:20.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-11-10 03:18:01.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ },
+ {
+  "_key": "97dc3941-ebb1-558d-8e45-de0e72ca1fed",
+  "object_type": "service",
+  "title": "Reporting Job",
+  "description": "Scheduled reporting extracts. Runs as database user reporting_job.",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [
+    "Data & Reporting"
+   ],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "reporting-job",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-97dc3941-ebb1-558d-8e45-de0e72ca1fed",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "97dc3941-ebb1-558d-8e45-de0e72ca1fed",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "69de100d31f70dbdb619ef2b",
+    "title": "Active DB sessions",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "97dc3941-ebb1-558d-8e45-de0e72ca1fed",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(db_sessions) AS db_sessions WHERE index=kestrel_metrics AND service=\"reporting-job\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "db_sessions",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "sessions",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "db_sessions",
+     "gaugeMin": 0,
+     "gaugeMax": 120.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 120.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 50,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 80,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "db_sessions",
+     "gaugeMin": 0,
+     "gaugeMax": 120.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 120.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "db_sessions",
+        "gaugeMin": 0,
+        "gaugeMax": 120.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 120.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 50,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 80,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "db_sessions",
+        "gaugeMin": 0,
+        "gaugeMax": 120.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 120.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "d727720fbf93e4165975b55b",
+    "title": "Run duration",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "97dc3941-ebb1-558d-8e45-de0e72ca1fed",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(duration_min) AS duration_min WHERE index=kestrel_metrics AND service=\"reporting-job\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "duration_min",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "min",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "duration_min",
+     "gaugeMin": 0,
+     "gaugeMax": 180.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 180.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 45,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 120,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "duration_min",
+     "gaugeMin": 0,
+     "gaugeMax": 180.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 180.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "duration_min",
+        "gaugeMin": 0,
+        "gaugeMax": 180.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 180.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 45,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 120,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "duration_min",
+        "gaugeMin": 0,
+        "gaugeMax": 180.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 180.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "ef61e0d03fec01d9d3a33fd9",
+    "title": "Connections held to a database",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "97dc3941-ebb1-558d-8e45-de0e72ca1fed",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(client_db_connections) AS client_db_connections WHERE index=kestrel_metrics AND service=\"reporting-job\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "client_db_connections",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "client_db_connections",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "client_db_connections",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "client_db_connections",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "client_db_connections",
+        "gaugeMin": 0,
+        "gaugeMax": 150.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 150.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-06-01 01:49:50.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-11-05 05:43:56.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ },
+ {
+  "_key": "74feaabf-23b7-5ab0-ae03-84a6d0ef2cee",
+  "object_type": "service",
+  "title": "Ledger DB",
+  "description": "Ledger database read replica.",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [
+    "DBA"
+   ],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "ledger-db-2",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-74feaabf-23b7-5ab0-ae03-84a6d0ef2cee",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "74feaabf-23b7-5ab0-ae03-84a6d0ef2cee",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "7bf41dad26ad997408b9351f",
+    "title": "Database connections (% of max_connections)",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "74feaabf-23b7-5ab0-ae03-84a6d0ef2cee",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(db_connections_pct) AS db_connections_pct WHERE index=kestrel_metrics AND service=\"ledger-db-2\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "db_connections_pct",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "%",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "db_connections_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 80,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 90,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 95,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "db_connections_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "db_connections_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 80,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 90,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 95,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "db_connections_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "175acba4ee2afcb9a0384990",
+    "title": "Storage latency",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "74feaabf-23b7-5ab0-ae03-84a6d0ef2cee",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(storage_latency_ms) AS storage_latency_ms WHERE index=kestrel_metrics AND service=\"ledger-db-2\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "storage_latency_ms",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "ms",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "storage_latency_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 270.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 270.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 20,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 100,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 180,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "storage_latency_ms",
+     "gaugeMin": 0,
+     "gaugeMax": 270.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 270.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "storage_latency_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 270.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 270.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 20,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 100,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 180,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "storage_latency_ms",
+        "gaugeMin": 0,
+        "gaugeMax": 270.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 270.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "a78b2b733b9c44333b4c5f7a",
+    "title": "Replication lag",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "74feaabf-23b7-5ab0-ae03-84a6d0ef2cee",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(replication_lag_s) AS replication_lag_s WHERE index=kestrel_metrics AND service=\"ledger-db-2\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "replication_lag_s",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "s",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "replication_lag_s",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "medium",
+       "severityValue": 4,
+       "thresholdValue": 10,
+       "severityColor": "#FCB64E",
+       "severityColorLight": "#FEE6C1",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 30,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 60,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "replication_lag_s",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "replication_lag_s",
+        "gaugeMin": 0,
+        "gaugeMax": 90.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 90.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "medium",
+          "severityValue": 4,
+          "thresholdValue": 10,
+          "severityColor": "#FCB64E",
+          "severityColorLight": "#FEE6C1",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 30,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 60,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "replication_lag_s",
+        "gaugeMin": 0,
+        "gaugeMax": 90.0,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 90.0,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   },
+   {
+    "_key": "21ddab8ae00b4bf1bb0cedb7",
+    "title": "Disk used",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "74feaabf-23b7-5ab0-ae03-84a6d0ef2cee",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(disk_used_pct) AS disk_used_pct WHERE index=kestrel_metrics AND service=\"ledger-db-2\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "disk_used_pct",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "%",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "disk_used_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 80,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "critical",
+       "severityValue": 6,
+       "thresholdValue": 90,
+       "severityColor": "#B50101",
+       "severityColorLight": "#E5A6A6",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "disk_used_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "disk_used_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 80,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "critical",
+          "severityValue": 6,
+          "thresholdValue": 90,
+          "severityColor": "#B50101",
+          "severityColorLight": "#E5A6A6",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "normal",
+        "baseSeverityValue": 2,
+        "baseSeverityColor": "#99D18B",
+        "baseSeverityColorLight": "#DCEFD7",
+        "metricField": "disk_used_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-05-01 23:19:20.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-10-31 00:08:51.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ },
+ {
+  "_key": "7fc18ee9-033b-59ca-b360-7d585cd06d14",
+  "object_type": "service",
+  "title": "Card Acceptance",
+  "description": "",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "Card Acceptance",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-7fc18ee9-033b-59ca-b360-7d585cd06d14",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "7fc18ee9-033b-59ca-b360-7d585cd06d14",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "d96d091087dd506e3be81245",
+    "title": "Authorization success rate",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "7fc18ee9-033b-59ca-b360-7d585cd06d14",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(auth_success_pct) AS auth_success_pct WHERE index=kestrel_metrics AND service=\"Card Acceptance\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "auth_success_pct",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "%",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "auth_success_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 99.0,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 99.5,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "auth_success_pct",
+     "gaugeMin": 0,
+     "gaugeMax": 100,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 100,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "critical",
+        "baseSeverityValue": 6,
+        "baseSeverityColor": "#B50101",
+        "baseSeverityColorLight": "#E5A6A6",
+        "metricField": "auth_success_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "high",
+          "severityValue": 5,
+          "thresholdValue": 99.0,
+          "severityColor": "#F26A35",
+          "severityColorLight": "#FBCBB9",
+          "dynamicParam": 0
+         },
+         {
+          "severityLabel": "normal",
+          "severityValue": 2,
+          "thresholdValue": 99.5,
+          "severityColor": "#99D18B",
+          "severityColorLight": "#DCEFD7",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "critical",
+        "baseSeverityValue": 6,
+        "baseSeverityColor": "#B50101",
+        "baseSeverityColorLight": "#E5A6A6",
+        "metricField": "auth_success_pct",
+        "gaugeMin": 0,
+        "gaugeMax": 100,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 100,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-04-02 04:49:50.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-10-26 02:33:46.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ },
+ {
+  "_key": "a3fd98a8-799f-5988-a66b-c9ea89987f1e",
+  "object_type": "service",
+  "title": "Settlement & Recon",
+  "description": "",
+  "enabled": 1,
+  "sec_grp": "default_itsi_security_group",
+  "base_service_template_id": "",
+  "service_tags": {
+   "tags": [],
+   "template_tags": []
+  },
+  "entity_rules": [
+   {
+    "rule_condition": "AND",
+    "rule_items": [
+     {
+      "field": "service",
+      "rule_type": "matches",
+      "value": "Settlement and Reconciliation",
+      "field_type": "info"
+     }
+    ]
+   }
+  ],
+  "services_depends_on": [],
+  "services_depending_on_me": [],
+  "kpis": [
+   {
+    "_key": "SHKPI-a3fd98a8-799f-5988-a66b-c9ea89987f1e",
+    "title": "ServiceHealthScore",
+    "type": "service_health",
+    "service_id": "a3fd98a8-799f-5988-a66b-c9ea89987f1e",
+    "unit": "",
+    "urgency": "11",
+    "search_type": "service_health",
+    "threshold_field": "aggregate",
+    "aggregate_statop": "avg",
+    "entity_statop": "avg",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "15",
+    "alert_lag": "30",
+    "enabled": 1,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 90.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 90.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "high",
+       "severityValue": 5,
+       "thresholdValue": 40,
+       "severityColor": "#F26A35",
+       "severityColorLight": "#FBCBB9",
+       "dynamicParam": 0
+      },
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 60,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "normal",
+     "baseSeverityValue": 2,
+     "baseSeverityColor": "#99D18B",
+     "baseSeverityColorLight": "#DCEFD7",
+     "metricField": "aggregate",
+     "gaugeMin": 0,
+     "gaugeMax": 150.0,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 150.0,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false
+   },
+   {
+    "_key": "5331bc2129d07c30ba49cfd5",
+    "title": "Settlement file delivered on time",
+    "description": "",
+    "type": "kpi_primary",
+    "service_id": "a3fd98a8-799f-5988-a66b-c9ea89987f1e",
+    "search_type": "adhoc",
+    "base_search": "| mstats avg(delivered_on_time) AS delivered_on_time WHERE index=kestrel_metrics AND service=\"Settlement and Reconciliation\" BY host span=1m",
+    "kpi_base_search": "",
+    "threshold_field": "delivered_on_time",
+    "entity_statop": "avg",
+    "aggregate_statop": "avg",
+    "unit": "",
+    "urgency": "8",
+    "alert_on": "aggregate",
+    "alert_period": "1",
+    "search_alert_earliest": "5",
+    "alert_lag": "30",
+    "cron_schedule": "* * * * *",
+    "is_entity_breakdown": false,
+    "is_service_entity_filter": true,
+    "entity_id_fields": "host",
+    "entity_breakdown_id_field": "host",
+    "entity_alias_filtering_fields": null,
+    "datamodel": {
+     "object": "",
+     "datamodel": "",
+     "field": "",
+     "owner_field": ""
+    },
+    "datamodel_filter": [],
+    "tz_offset": null,
+    "enabled": 1,
+    "target": "",
+    "gap_severity": "unknown",
+    "gap_severity_value": "-1",
+    "gap_severity_color": "#CCCCCC",
+    "gap_severity_color_light": "#EEEEEE",
+    "backfill_enabled": false,
+    "backfill_earliest_time": "-7d",
+    "adaptive_thresholds_is_enabled": false,
+    "adaptive_thresholding_training_window": "-7d",
+    "anomaly_detection_is_enabled": false,
+    "cohesive_anomaly_detection_is_enabled": false,
+    "anomaly_detection_alerting_enabled": false,
+    "anomaly_detection_training_window": "-7d",
+    "aggregate_outlier_detection_enabled": false,
+    "aggregate_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "delivered_on_time",
+     "gaugeMin": 0,
+     "gaugeMax": 1,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 1,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": [
+      {
+       "severityLabel": "normal",
+       "severityValue": 2,
+       "thresholdValue": 0.5,
+       "severityColor": "#99D18B",
+       "severityColorLight": "#DCEFD7",
+       "dynamicParam": 0
+      }
+     ]
+    },
+    "entity_thresholds": {
+     "baseSeverityLabel": "critical",
+     "baseSeverityValue": 6,
+     "baseSeverityColor": "#B50101",
+     "baseSeverityColorLight": "#E5A6A6",
+     "metricField": "delivered_on_time",
+     "gaugeMin": 0,
+     "gaugeMax": 1,
+     "renderBoundaryMin": 0,
+     "renderBoundaryMax": 1,
+     "isMinStatic": true,
+     "isMaxStatic": false,
+     "search": "",
+     "thresholdLevels": []
+    },
+    "time_variate_thresholds": false,
+    "time_variate_thresholds_specification": {
+     "policies": {
+      "default_policy": {
+       "title": "Default",
+       "policy_type": "static",
+       "aggregate_thresholds": {
+        "baseSeverityLabel": "critical",
+        "baseSeverityValue": 6,
+        "baseSeverityColor": "#B50101",
+        "baseSeverityColorLight": "#E5A6A6",
+        "metricField": "delivered_on_time",
+        "gaugeMin": 0,
+        "gaugeMax": 1,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 1,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": [
+         {
+          "severityLabel": "normal",
+          "severityValue": 2,
+          "thresholdValue": 0.5,
+          "severityColor": "#99D18B",
+          "severityColorLight": "#DCEFD7",
+          "dynamicParam": 0
+         }
+        ]
+       },
+       "entity_thresholds": {
+        "baseSeverityLabel": "critical",
+        "baseSeverityValue": 6,
+        "baseSeverityColor": "#B50101",
+        "baseSeverityColorLight": "#E5A6A6",
+        "metricField": "delivered_on_time",
+        "gaugeMin": 0,
+        "gaugeMax": 1,
+        "renderBoundaryMin": 0,
+        "renderBoundaryMax": 1,
+        "isMinStatic": true,
+        "isMaxStatic": false,
+        "search": "",
+        "thresholdLevels": []
+       },
+       "time_blocks": []
+      }
+     }
+    }
+   }
+  ],
+  "create_by": "admin",
+  "create_source": "manual",
+  "create_time": "2025-03-03 02:19:20.000000",
+  "mod_source": "manual",
+  "mod_time": "2026-10-21 04:58:41.000000",
+  "_owner": "nobody",
+  "_user": "nobody",
+  "_version": "5.0.0"
+ }
+]
