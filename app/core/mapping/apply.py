@@ -9,13 +9,15 @@ the first by filling fields it left empty.
 """
 from __future__ import annotations
 
+import re
+
 from typing import Any
 
 from pydantic import BaseModel
 
 from ..ingest.profile import ISO_DATE, MAX_DEPTH, flatten, read_rows
 from ..schema import Schema
-from . import PARENT, EntityMap, Mapping, RelationshipMap, split_target
+from . import join_columns, PARENT, EntityMap, Mapping, RelationshipMap, split_target
 
 
 class Entity(BaseModel):
@@ -73,6 +75,29 @@ def tables_from_files(files: list[tuple[str, bytes]], depth: int = MAX_DEPTH) ->
 
 def _text(v: Any) -> str:
     return "" if v is None else str(v)
+
+
+def _join(fmt: str, row: dict[str, Any]) -> str:
+    """The format with each {column} replaced by the row's value; blank when every column is blank."""
+    values = {c: _text(row.get(c)).strip() for c in join_columns(fmt)}
+    if not any(values.values()):
+        return ""
+    return re.sub(r"\{([^{}]+)\}", lambda m: values.get(m.group(1), ""), fmt).strip()
+
+
+def _pick(v: Any, pick: dict[str, str]) -> list[dict[str, Any]]:
+    """The list of records reduced to the picked columns; a record with none of them is dropped."""
+    if not isinstance(v, list):
+        return []
+    out = []
+    for item in v:
+        if not isinstance(item, dict):
+            continue
+        flat = flatten(item)
+        entry = {name: flat.get(col) for name, col in pick.items() if not _blank(flat.get(col))}
+        if entry:
+            out.append(entry)
+    return out
 
 
 def _blank(v: Any) -> bool:
@@ -149,10 +174,17 @@ def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dic
         for f in m.fields:
             if f.only and f.only != target:
                 continue
-            v: Any = f.value if f.source is None else row.get(f.source)
+            if f.join is not None:
+                v: Any = _join(f.join, row)
+            else:
+                v = f.value if f.source is None else row.get(f.source)
             if _blank(v):
                 continue
-            if f.lookup is not None:
+            if f.pick is not None:
+                v = _pick(v, f.pick)
+                if not v:
+                    continue
+            elif f.lookup is not None:
                 v = f.lookup.get(_text(v).strip())
                 if v is None:
                     continue
@@ -226,6 +258,12 @@ def _reads(mapping: Mapping) -> dict[str, set[str]]:
         for f in e.fields:
             if f.source:
                 use(e.table, f.source)
+            if f.join:
+                for c in join_columns(f.join):
+                    use(e.table, c)
+            if f.pick and f.source:
+                for c in f.pick.values():
+                    use(f"{e.table}.{f.source}", c)          # the list's records are the nested table
     for r in mapping.relationships:
         use(r.table, r.from_key)
         use(r.table, r.to_key)

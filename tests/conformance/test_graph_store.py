@@ -283,3 +283,16 @@ def test_a_trust_order_decides_which_source_gives_a_field_at_loads_and_merges(st
     assert e.fields["source_keys"] == ["sn:7", "itsi:f"] and e.fields["source_names"] == ["fraud-scoring", "Fraud Scoring"]
     assert sorted(e.fields["field_sources"]) == ["description:itsi", "kind:sn", "name:sn", "tier:sn"]
     assert e.fields["name_key"] == "fraudscoring"
+
+
+def test_a_field_holding_a_list_of_records_comes_back_as_it_went_in(store):
+    levels = [{"level": "medium", "from": 1}, {"level": "high", "from": 2.5}, {"level": "critical"}]
+    store.upsert_entity(A, "s1", "Signal", {"kind": "kpi", "name": "Error rate", "thresholds": levels, "unit": "%"}, "itsi", "k1", "r1")
+    e = store.get_entity(A, "s1")
+    assert e.fields["thresholds"] == levels and e.fields["unit"] == "%"
+    store.upsert_entity(A, "p1", "Service", {"kind": "technical", "name": "payments"}, "itsi", "9", "r1")
+    store.link(A, "HAS", "p1", "s1", {}, "r1", source="itsi")
+    assert store.neighbours(A, "p1")[0].other.fields["thresholds"] == levels
+    assert store.search(A, "error")[1][0].fields["thresholds"] == levels
+    store.upsert_entity(A, "s1", "Signal", {"kind": "kpi", "name": "Error rate", "unit": "%"}, "itsi", "k1", "r2")
+    assert "thresholds" not in store.get_entity(A, "s1").fields                   # withdrawn like any field

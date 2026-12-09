@@ -251,6 +251,12 @@ entity_types:
         description: The monitoring tool's id, to match the alert that fired.
       checks:
         description: The order of checks when it breaches, as text.
+      measures:
+        description: "What is measured, in the source's terms: the statistic, the field and how often (avg of error_rate_pct every 1 min)."
+      importance:
+        description: How much the source says the signal matters, as the source gives it (ITSI's urgency, 0 to 11).
+      query:
+        description: The source's own search or query for the measure, verbatim.
     match:
       - fields: [monitor_id]
         description: The monitoring tool's id names it exactly.

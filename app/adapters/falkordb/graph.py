@@ -15,18 +15,33 @@ SYSTEM = ("id", "client_id", "domain", "status", "last_seen_run", "source_keys",
           "name_key", "not_this")
 
 
+JSON_MARK = "json_fields"       # names the properties held as JSON text, so a read gives back what was written
+
+
 def _flat(props: dict[str, Any]) -> dict[str, Any]:
-    """Properties as FalkorDB holds them: text, numbers, booleans and lists of those; anything else as JSON text."""
+    """Properties as FalkorDB holds them: text, numbers, booleans and lists of those; anything else as JSON text,
+    named in json_fields so _fields() decodes it on the way back."""
     out: dict[str, Any] = {}
+    encoded: list[str] = []
     for k, v in props.items():
-        if v is None:
+        if v is None or k == JSON_MARK:
             continue
         if isinstance(v, (str, int, float, bool)) or (isinstance(v, list)
                                                        and all(isinstance(x, (str, int, float, bool)) for x in v)):
             out[k] = v
         else:
             out[k] = json.dumps(v)
+            encoded.append(k)
+    if encoded:
+        out[JSON_MARK] = encoded
     return out
+
+
+def _fields(props: dict[str, Any], drop: tuple[str, ...] = ("id", "client_id", "domain")) -> dict[str, Any]:
+    """Properties as the core gave them: JSON text back to its value, the ids and the marker left out."""
+    encoded = set(props.get(JSON_MARK) or [])
+    return {k: (json.loads(v) if k in encoded and isinstance(v, str) else v)
+            for k, v in props.items() if k not in drop and k != JSON_MARK}
 
 
 def _sources(old: dict[str, Any] | None, source: str, key: str, name: Any) -> tuple[list[str], list[str]]:
@@ -229,8 +244,7 @@ class FalkorGraphStore:
         if not rows:
             return None
         type, props = rows[0]
-        return EntityRecord(id=id, type=type, fields={k: v for k, v in props.items()
-                                                      if k not in ("id", "client_id", "domain")})
+        return EntityRecord(id=id, type=type, fields=_fields(props))
 
     def neighbours(self, scope: Scope, id: str) -> list[Link]:
         params = {"id": id, "c": scope.client_id, "d": scope.domain}
@@ -240,9 +254,8 @@ class FalkorGraphStore:
                                "WHERE m.client_id = $c AND m.domain = $d "
                                "RETURN type(r), labels(m)[0], properties(m), properties(r)", params)
             for rel, t, props, rprops in rows:
-                other = EntityRecord(id=props["id"], type=t, fields={k: v for k, v in props.items()
-                                                                     if k not in ("id", "client_id", "domain")})
-                out.append(Link(type=rel, direction=direction, other=other, properties=dict(rprops)))
+                other = EntityRecord(id=props["id"], type=t, fields=_fields(props))
+                out.append(Link(type=rel, direction=direction, other=other, properties=_fields(rprops, drop=())))
         return sorted(out, key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
 
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
@@ -266,8 +279,7 @@ class FalkorGraphStore:
         rows = self._query(f"MATCH (n{label}) WHERE {where} RETURN labels(n)[0], properties(n) "
                            "ORDER BY n.last_seen_run DESC, n.name LIMIT $l", params)
         return (int(total[0][0]) if total else 0,
-                [EntityRecord(id=props["id"], type=t, fields={k: v for k, v in props.items()
-                                                              if k not in ("id", "client_id", "domain")})
+                [EntityRecord(id=props["id"], type=t, fields=_fields(props))
                  for t, props in rows])
 
     def count(self, scope: Scope) -> dict[str, int]:

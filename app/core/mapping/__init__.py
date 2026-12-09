@@ -7,6 +7,8 @@ The closed set of operations and where each lives:
   cast                FieldMap.cast
   value lookup        FieldMap.lookup, RelationshipMap.type_lookup
   split               FieldMap.split
+  join                FieldMap.join: text from several columns of the row
+  pick                FieldMap.pick: a column holding a list of records becomes a list field of picked columns
   row filter          EntityMap.where, RelationshipMap.where
   match identifier    EntityMap.key (the source record key, kept in the cross-reference) plus the schema's match rules
   reference to relationship, with direction      RelationshipMap.from / .to
@@ -16,6 +18,8 @@ The closed set of operations and where each lives:
 problem it finds so the author can fix them in one go.
 """
 from __future__ import annotations
+
+import re
 
 from typing import Literal
 
@@ -28,6 +32,11 @@ from ..schema import Schema
 FLAT = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True, serialize_by_alias=True)
 
 PARENT = "parent."       # in a nested table, parent.<column> reaches the enclosing row
+
+
+def join_columns(fmt: str) -> list[str]:
+    """The columns a join names in braces, in order, once each."""
+    return list(dict.fromkeys(re.findall(r"\{([^{}]+)\}", fmt)))
 
 
 TARGET_HOW = ('the entity type and kind written "Type/kind", for example Service/technical or Contact/team; a type '
@@ -60,19 +69,35 @@ class Where(BaseModel):
 class FieldMap(BaseModel):
     model_config = FLAT
     target: str
-    source: str | None = None       # a column of the table, or a constant value
+    source: str | None = None       # a column of the table, or a constant value, or text joined from columns
     value: str | None = None
+    join: str | None = Field(default=None, description='Text made from several columns of the row, each named '
+                                                       'in braces: "{aggregate_statop} of {threshold_field} every '
+                                                       '{alert_period} min". A blank column reads as blank; when '
+                                                       'every column is blank the field is left out.')
     cast: Literal["number", "boolean", "date"] | None = None
     lookup: dict[str, str] | None = None    # source value -> stored value; unlisted values are left blank
     split: str | None = None                # a delimiter: the column holds several values
+    pick: dict[str, str] | None = Field(default=None, description="For a source column that holds a list of "
+                                                                  "records: the field becomes a list with one entry "
+                                                                  "per record, each reduced to these names, written "
+                                                                  "stored name -> record column; {level: "
+                                                                  "severityLabel, from: thresholdValue}. Records "
+                                                                  "with none of the columns are dropped.")
     only: str | None = Field(default=None, description=f"Limits the field to rows routed to one target: {TARGET_HOW}.")
 
     @model_validator(mode="after")
     def _one_source_one_transform(self):
-        if (self.source is None) == (self.value is None):
-            raise ValueError(f"field {self.target}: exactly one of source, value")
-        if sum(x is not None for x in (self.cast, self.lookup, self.split)) > 1:
-            raise ValueError(f"field {self.target}: at most one of cast, lookup, split")
+        if sum(x is not None for x in (self.source, self.value, self.join)) != 1:
+            raise ValueError(f"field {self.target}: exactly one of source, value, join")
+        if sum(x is not None for x in (self.cast, self.lookup, self.split, self.pick)) > 1:
+            raise ValueError(f"field {self.target}: at most one of cast, lookup, split, pick")
+        if self.pick is not None and self.source is None:
+            raise ValueError(f"field {self.target}: pick needs a source column holding a list of records")
+        if self.join is not None and any(x is not None for x in (self.cast, self.lookup, self.split, self.pick)):
+            raise ValueError(f"field {self.target}: join takes no transform")
+        if self.join is not None and not join_columns(self.join):
+            raise ValueError(f"field {self.target}: join names no column in braces")
         return self
 
 

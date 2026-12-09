@@ -33,7 +33,13 @@ const SOURCE: Record<string, string> = { servicenow: "ServiceNow", itsi: "ITSI",
   slack: "Slack" };
 const source = (s: string) => SOURCE[s] || s;
 
-const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+// a list of records reads as one phrase per record: [{level: high, from: 2}] → "high from 2"
+const phrase = (o: Record<string, unknown>) => Object.entries(o).map(([k, v]) => (k === "level" ? String(v) : `${k} ${v}`)).join(" ");
+const show = (v: unknown): string => {
+  if (typeof v === "string") return v;
+  if (Array.isArray(v)) return v.map((x) => (x && typeof x === "object" ? phrase(x as Record<string, unknown>) : String(x))).join(" · ");
+  return JSON.stringify(v);
+};
 const words = (k: string) => k.replace(/_/g, " ");
 
 /** A run id as a time to read: 20261209T153005Z → 9 Dec 2026 15:30 UTC. */

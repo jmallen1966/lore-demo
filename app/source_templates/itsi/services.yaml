@@ -5,7 +5,9 @@
 #
 # What ITSI holds and where it goes:
 #   service                      -> Service/technical; title is the name, enabled (1) is the lifecycle state
-#   service.kpis (kpi_primary)   -> Signal/kpi; the KPI's own _key is the monitor id a fired alert carries
+#   service.kpis (kpi_primary)   -> Signal/kpi; the KPI's own _key is the monitor id a fired alert carries; its
+#                                   aggregate threshold levels, what it measures (statistic, field, interval),
+#                                   its urgency as importance, and its base search as the query
 #   service.kpis -> parent       -> HAS, the service's signals
 #   service.services_depends_on  -> DEPENDS_ON, service to service
 #
@@ -16,8 +18,8 @@
 #     object and dataset, so the rules become links only when that dataset is onboarded
 #   sec_grp: ITSI's security group ("The team the object belongs to"), a permission set, not an owning team
 #   service_tags.tags: free text; an instance that tags services with team names maps them to Contact/team itself
-#   thresholds: ITSI gives thresholdLevels as a list of {severityLabel, thresholdValue}; the mapping format cannot
-#     reshape a list into the schema's {level, from}, so the levels stay in the lake until it can
+#   the base severity (baseSeverityLabel, the level below the lowest threshold), the per-entity thresholds and the
+#     time-variate policies: the aggregate levels are what a person reads as "the thresholds"
 #
 # The checker reports a table or value a snapshot lacks (a dependency list with no entries, say) as a note.
 source: itsi
@@ -43,6 +45,12 @@ entities:
       - {target: description, source: description}
       - {target: unit, source: unit}                      # "User-defined units for the values in threshold field"
       - {target: monitor_id, source: _key}
+      # "User-defined thresholding levels for Aggregate threshold type": one entry per level, lowest first
+      - {target: thresholds, source: aggregate_thresholds.thresholdLevels, pick: {level: severityLabel, from: thresholdValue}}
+      # the statistic over the threshold field ("whose value determines KPI health") every alert_period minutes
+      - {target: measures, join: "{aggregate_statop} of {threshold_field} every {alert_period} min"}
+      - {target: importance, source: urgency}             # "User-assigned importance value for this KPI"
+      - {target: query, source: base_search}              # "KPI search defined by user for this KPI"
 
 relationships:
   # a service has its KPIs; the KPI row carries its service as parent._key

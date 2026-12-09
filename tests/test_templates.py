@@ -50,4 +50,8 @@ def test_the_itsi_services_template_fits_the_sample_and_produces_services_with_t
     assert sorted(k.fields["name"] for k in kpis) == ["Connection pool in use", "Connections held to a database",
                                                        "Error rate", "Latency p99", "Request rate"]
     assert all(k.fields["monitor_id"] == k.key for k in kpis)
+    error_rate = next(k for k in kpis if k.fields["name"] == "Error rate")
+    assert error_rate.fields["thresholds"] == [{"level": "medium", "from": 1}, {"level": "high", "from": 2}, {"level": "critical", "from": 5}]
+    assert error_rate.fields["measures"] == "avg of error_rate_pct every 1 min" and error_rate.fields["importance"] == "8"
+    assert error_rate.fields["query"].startswith("| mstats avg(error_rate_pct)")
     assert not any(e.key.startswith("SHKPI-") for e in result.entities)   # the health score is not a signal

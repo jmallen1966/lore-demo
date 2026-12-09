@@ -107,3 +107,22 @@ def test_split_makes_a_list_and_a_lookup_miss_leaves_the_field_out():
     by_key = {e.key: e for e in r.entities}
     assert by_key["c1"].fields["tags"] == ["Time", "iness"]
     assert "lifecycle_state" not in by_key["ci00"].fields and not any(j.key == "ci00" for j in r.rejects)
+
+
+def test_join_makes_text_from_columns_and_pick_folds_a_list_of_records_into_a_list_field():
+    import json
+    rows = [{"_key": "k1", "title": "Error rate", "statop": "avg", "field": "error_rate_pct", "period": "1",
+             "levels": [{"label": "medium", "value": 1, "color": "#fff"}, {"label": "high", "value": 2}, {"label": ""}]},
+            {"_key": "k2", "title": "Latency", "statop": "", "field": "", "period": "", "levels": []}]
+    fs = [("kpi.json", json.dumps(rows).encode())]
+    m = Mapping.model_validate({"source": "s", "dataset": "d", "schema_version": 1, "relationships": [], "entities": [
+        {"table": "kpi", "key": "_key", "target": "Signal/kpi", "fields": [
+            {"target": "name", "source": "title"},
+            {"target": "measures", "join": "{statop} of {field} every {period} min"},
+            {"target": "thresholds", "source": "levels", "pick": {"level": "label", "from": "value"}}]}]})
+    out = run(m, fs)
+    k1, k2 = sorted(out.entities, key=lambda e: e.key)
+    assert k1.fields["measures"] == "avg of error_rate_pct every 1 min"
+    assert k1.fields["thresholds"] == [{"level": "medium", "from": 1}, {"level": "high", "from": 2}]   # the blank record is dropped
+    assert "measures" not in k2.fields and "thresholds" not in k2.fields           # all blank: left out
+    assert out.unmapped.get("kpi.levels") == ["color"]                              # the picked columns count as read
