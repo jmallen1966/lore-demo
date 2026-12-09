@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, ReactNode, useEffect, useState } from "react";
 import { runOperation, ViewRef } from "./api";
 import { Sources } from "./views/Sources";
 import { Profile, ProfileData } from "./views/Profile";
@@ -7,7 +7,7 @@ import { MappingDraft, DraftData } from "./views/MappingDraft";
 import { Generic } from "./views/Generic";
 
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
-  | { status: "ready"; data: unknown };
+  | { status: "ready"; view: ViewRef; data: unknown };   // the data is kept with the view it answers
 
 export function Canvas({ view, token }: { view: ViewRef | null; token: string }) {
   const [state, setState] = useState<State>({ status: "empty" });
@@ -17,7 +17,7 @@ export function Canvas({ view, token }: { view: ViewRef | null; token: string })
     let cancelled = false;
     setState({ status: "loading" });
     runOperation(view, token)
-      .then((data) => !cancelled && setState({ status: "ready", data }))
+      .then((data) => !cancelled && setState({ status: "ready", view, data }))
       .catch((e) => !cancelled && setState({ status: "error", message: String(e.message ?? e) }));
     return () => { cancelled = true; };
   }, [view, token]);
@@ -29,10 +29,19 @@ export function Canvas({ view, token }: { view: ViewRef | null; token: string })
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && view && render(view.kind, state.data)}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data)}</Guard>}
       </div>
     </main>
   );
+}
+
+/** A view that throws shows a message in the canvas instead of taking the whole page down. */
+class Guard extends Component<{ children: ReactNode }, { message: string | null }> {
+  state = { message: null };
+  static getDerivedStateFromError(e: unknown) { return { message: String((e as Error)?.message ?? e) }; }
+  render() {
+    return this.state.message ? <p className="hint error">This view could not be shown: {this.state.message}</p> : this.props.children;
+  }
 }
 
 function render(kind: string, data: unknown) {
