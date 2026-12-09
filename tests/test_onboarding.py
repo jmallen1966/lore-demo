@@ -38,6 +38,7 @@ def test_list_sources_mirrors_the_lake_layout():
 def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(mcp_url):
     explore = ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity"]
     for token, expected in [("dev-admin", explore + ["mapping_list_sources", "mapping_get_source_profile",
+                                                     "mapping_list_templates",
                                                      "mapping_get_source_template",
                                                      "mapping_create_draft",
                                                      "mapping_update_draft",
@@ -161,6 +162,15 @@ def test_a_mapping_draft_is_checked_saved_and_read_back():
     keys = [i.key for i in work.list("drafts/")]
     assert keys == [f"drafts/servicenow/cmdb/{draft['version']}.json"]
     assert d.run(admin(), "mapping_get_draft", CMDB) == draft
+
+
+def test_the_shipped_templates_are_listed_with_what_each_produces():
+    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    out = d.run(admin(), "mapping_list_templates", {})
+    assert [(t["source"], t["dataset"], t["relationships"]) for t in out["templates"]] == [("itsi", "services", 2), ("servicenow", "cmdb", 10)]
+    itsi, cmdb = out["templates"]
+    assert itsi["targets"] == ["Service/technical", "Signal/kpi"] and itsi["description"].startswith("The Splunk ITSI services source template")
+    assert cmdb["targets"][:3] == ["Service/business", "Service/offering", "Service/technical"] and "Agreement/sla" in cmdb["targets"]
 
 
 def test_the_source_template_is_read_checked_against_the_snapshot_and_shown_as_a_mapping():

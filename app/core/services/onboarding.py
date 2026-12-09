@@ -47,7 +47,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ingest.profile import Profile, profile_files
 from ..mapping import Mapping, check, split_target
-from ..mapping.templates import available, load_template
+from ..mapping.templates import available, describe, load_template
 from ..mapping.apply import Result, apply, tables_from_files
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
@@ -305,6 +305,36 @@ def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
         _save(workspace, draft)
         return draft
     return run
+
+
+class TemplateSummary(BaseModel):
+    source: str
+    dataset: str
+    description: str                # the template's own words, from the top of its file
+    targets: list[str]              # the entity targets it produces, in the template's order
+    relationships: int
+
+
+class ListTemplatesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ListTemplatesOut(BaseModel):
+    templates: list[TemplateSummary]
+
+
+def list_templates(ctx: RequestContext, inp: ListTemplatesIn) -> ListTemplatesOut:
+    out = []
+    for source, dataset in available():
+        m = load_template(source, dataset)
+        targets = []
+        for e in m.entities:
+            for t in ([e.target] if e.target else list(e.route.values.values())):
+                if t not in targets:
+                    targets.append(t)
+        out.append(TemplateSummary(source=source, dataset=dataset, description=describe(source, dataset),
+                                   targets=targets, relationships=len(m.relationships)))
+    return ListTemplatesOut(templates=out)
 
 
 def get_source_template(sources: ObjectStore, workspace: ObjectStore):
@@ -701,6 +731,23 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
                     NamedError("no_such_snapshot", "The snapshot does not exist; the message lists those that do.")),
             handler=get_source_profile(sources, workspace),
+        ),
+        Operation(
+            name="mapping_list_templates",
+            version=1,
+            group="Mapping",
+            description=("Lists the source templates shipped with Lore: for each, the source system and dataset, "
+                         "what it says about itself, the entity targets it produces and how many relationship "
+                         "rules it has. Use when the user asks to see the templates, the standard templates, or "
+                         "which source systems are supported out of the box; the canvas shows the list and opens "
+                         "each template in full. Reads the templates shipped with Lore, not the lake."),
+            input_model=ListTemplatesIn,
+            output_model=ListTemplatesOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="templates_listed",
+            display_hint="templates",
+            handler=list_templates,
         ),
         Operation(
             name="mapping_get_source_template",

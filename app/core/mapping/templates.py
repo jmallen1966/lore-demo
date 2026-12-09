@@ -20,3 +20,19 @@ def load_template(source: str, dataset: str) -> Mapping | None:
     if not path.is_file() or (source, dataset) not in available():      # the listing bounds what a name can reach
         return None
     return parse(path.read_text())
+
+
+def describe(source: str, dataset: str) -> str:
+    """The template's own words: the first paragraph of the comment at the top of the file."""
+    path = ROOT / source / f"{dataset}.yaml"
+    if (source, dataset) not in available():
+        return ""
+    lines = []
+    for line in path.read_text().splitlines():
+        if not line.startswith("#"):
+            break
+        text = line.lstrip("#").strip()
+        if not text:
+            break
+        lines.append(text)
+    return " ".join(lines)

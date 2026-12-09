@@ -420,6 +420,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | mapping_list_drafts | Read | Lists drafts and their statuses, so work can resume |
 | mapping_get_draft | Read | Returns one draft |
 | mapping_get_source_profile | Read | Returns the code-generated profile of a source sample |
+| mapping_list_templates | Read | Lists the source templates shipped with the product: source, dataset, what each says of itself, the targets it produces |
 | mapping_get_source_template | Read | Returns the starter mapping shipped for a source system, checked against the sample; the base of the instance's draft |
 | mapping_create_draft | Write | Starts a draft for a source and scope |
 | mapping_update_draft | Write | Applies edits to a draft |
