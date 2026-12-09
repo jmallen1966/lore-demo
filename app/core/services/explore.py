@@ -1,9 +1,16 @@
 """Explore: read the organisation graph (architecture.md, section 9).
 
 explore_search_entities: find entities by name, by the name a source gives them, or by a source's own id, narrowed
-by type and source. Reads the graph through the GraphStore port; nothing else.
+by type and source.
+
+explore_get_entity: everything one entity carries, with every relationship in both directions and the entity at
+the far end of each.
+
+Both read the graph through the GraphStore port; nothing else.
 """
 from __future__ import annotations
+
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -52,6 +59,68 @@ def search_entities(graph: GraphStore, schema: Schema):
                    status=str(e.fields.get("status", "")), source_keys=list(e.fields.get("source_keys", [])),
                    source_names=list(e.fields.get("source_names", []))) for e in hits])
     return run
+
+
+class GetEntityIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    entity_id: str = Field(min_length=1, description="The entity's id, as a search result gives it.")
+
+
+class Relationship(BaseModel):
+    type: str
+    direction: str                  # "out": this entity is the from end; "in": it is the to end
+    other_id: str
+    other_type: str
+    other_name: str
+    properties: dict[str, Any]      # the relationship's own properties
+
+
+class EntityOut(Entity):
+    last_seen_run: str
+    fields: dict[str, Any]          # every schema field the entity carries, beyond kind and name
+    relationships: list[Relationship]
+
+
+SYSTEM = ("status", "last_seen_run", "source_keys", "source_names", "kind", "name")
+
+
+def get_entity(graph: GraphStore):
+    def run(ctx: RequestContext, inp: GetEntityIn) -> EntityOut:
+        scope = Scope(ctx.client_id, ctx.scope)
+        e = graph.get_entity(scope, inp.entity_id)
+        if e is None:
+            raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
+        links = [Relationship(type=l.type, direction=l.direction, other_id=l.other.id, other_type=l.other.type,
+                              other_name=str(l.other.fields.get("name", "")),
+                              properties={k: v for k, v in l.properties.items() if k != "last_seen_run"})
+                 for l in graph.neighbours(scope, inp.entity_id)]
+        return EntityOut(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")), name=str(e.fields.get("name", "")),
+                         status=str(e.fields.get("status", "")), last_seen_run=str(e.fields.get("last_seen_run", "")),
+                         source_keys=list(e.fields.get("source_keys", [])),
+                         source_names=list(e.fields.get("source_names", [])),
+                         fields={k: v for k, v in e.fields.items() if k not in SYSTEM}, relationships=links)
+    return run
+
+
+def explore_get_entity(graph: GraphStore) -> Operation:
+    return Operation(
+        name="explore_get_entity",
+        version=1,
+        group="Explore",
+        description=("Returns everything the graph holds about one entity: its type, kind, name, status, when it "
+                     "was last seen, the source keys and names it was loaded under, every field it carries, and "
+                     "every relationship in both directions with the entity at the far end. Use after a search, "
+                     "whenever the user asks about one thing in particular: what it is, what it depends on, who "
+                     "owns it, what is connected to it. Reads the graph."),
+        input_model=GetEntityIn,
+        output_model=EntityOut,
+        kind="read",
+        risk_tier="direct",
+        audit_event="entity_read",
+        display_hint="entity",
+        errors=(NamedError("no_such_entity", "No entity has that id; search for it first."),),
+        handler=get_entity(graph),
+    )
 
 
 def explore_search_entities(graph: GraphStore, schema: Schema) -> Operation:

@@ -65,6 +65,7 @@ One read-only function working end to end. This phase builds most of the spine, 
 
 - [x] explore_search_entities (2026-12-09): by name, source name or source id, narrowed by type and source; GraphStore gained search(); entities view on the canvas.
 - [ ] explore_search (vector search returning entity IDs, expanded through the graph).
+- [x] explore_get_entity (2026-12-09): every field, the paired sources and every relationship in both directions with the far end; GraphStore gained neighbours(); entity view on the canvas.
 - [ ] explore_get_neighbors
 - [ ] explore_find_path
 - [ ] explore_list_entities and explore_count, with the typed filter.

@@ -25,6 +25,14 @@ class EntityRecord:
                                     # source_keys and source_names
 
 
+@dataclass(frozen=True)
+class Link:
+    type: str
+    direction: str                  # "out": the entity is the from end; "in": it is the to end
+    other: EntityRecord             # the entity at the far end
+    properties: dict[str, Any]      # the relationship's properties, last_seen_run included
+
+
 class GraphStore(Protocol):
     def find_by_source_key(self, scope: Scope, source: str, key: str) -> str | None:
         """The core id of the entity loaded from this source record, or None."""
@@ -47,6 +55,11 @@ class GraphStore(Protocol):
         ...
 
     def get_entity(self, scope: Scope, id: str) -> EntityRecord | None: ...
+
+    def neighbours(self, scope: Scope, id: str) -> list[Link]:
+        """Every relationship of the entity, in both directions, with the entity at the far end; by type,
+        direction (out first) and the far end's name. Empty when the entity does not exist."""
+        ...
 
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
                limit: int = 20) -> tuple[int, list[EntityRecord]]:

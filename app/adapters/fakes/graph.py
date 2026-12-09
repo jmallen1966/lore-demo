@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from app.core.ports.graph import EntityRecord, Scope
+from app.core.ports.graph import EntityRecord, Link, Scope
 
 if TYPE_CHECKING:
     from app.core.schema import Schema
@@ -72,6 +72,17 @@ class InMemoryGraphStore:
     def get_entity(self, scope: Scope, id: str) -> EntityRecord | None:
         node = self._nodes.get((scope, id))
         return EntityRecord(id=id, type=node[0], fields=dict(node[1])) if node else None
+
+    def neighbours(self, scope: Scope, id: str) -> list[Link]:
+        out = []
+        for (s, t, f, to), props in self._links.items():
+            if s != scope or id not in (f, to):
+                continue
+            direction, other_id = ("out", to) if f == id else ("in", f)
+            other = self.get_entity(scope, other_id)
+            if other is not None:
+                out.append(Link(type=t, direction=direction, other=other, properties=dict(props)))
+        return sorted(out, key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
 
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
                limit: int = 20) -> tuple[int, list[EntityRecord]]:

@@ -7,7 +7,7 @@ import json
 import threading
 from typing import Any
 
-from app.core.ports.graph import EntityRecord, Scope
+from app.core.ports.graph import EntityRecord, Link, Scope
 from app.core.schema import Schema
 
 SYSTEM = ("id", "client_id", "domain", "status", "last_seen_run", "source_keys", "source_names")
@@ -131,6 +131,19 @@ class FalkorGraphStore:
         type, props = rows[0]
         return EntityRecord(id=id, type=type, fields={k: v for k, v in props.items()
                                                       if k not in ("id", "client_id", "domain")})
+
+    def neighbours(self, scope: Scope, id: str) -> list[Link]:
+        params = {"id": id, "c": scope.client_id, "d": scope.domain}
+        out = []
+        for direction, pattern in (("out", "(n)-[r]->(m)"), ("in", "(n)<-[r]-(m)")):
+            rows = self._query(f"MATCH (n {{id: $id, client_id: $c, domain: $d}}) MATCH {pattern} "
+                               "WHERE m.client_id = $c AND m.domain = $d "
+                               "RETURN type(r), labels(m)[0], properties(m), properties(r)", params)
+            for rel, t, props, rprops in rows:
+                other = EntityRecord(id=props["id"], type=t, fields={k: v for k, v in props.items()
+                                                                     if k not in ("id", "client_id", "domain")})
+                out.append(Link(type=rel, direction=direction, other=other, properties=dict(rprops)))
+        return sorted(out, key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
 
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
                limit: int = 20) -> tuple[int, list[EntityRecord]]:

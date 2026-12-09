@@ -114,3 +114,22 @@ def test_search_matches_name_source_name_or_source_id_and_narrows_by_type_source
     assert [e.id for e in store.search(A, "pay", type="Service", source="itsi")[1]] == ["p1"]
     assert store.search(A, "pay", source="wd")[0] == 0 and store.search(A, "pay", source="wd", include_retired=True)[0] == 1
     assert store.search(B, "pay") == (1, store.search(B, "pay")[1]) and store.search(B, "pay")[1][0].id == "x1"
+
+
+def test_neighbours_lists_both_directions_with_the_far_end(store):
+    store.upsert_entity(A, "api", "Service", {"kind": "technical", "name": "payments-api"}, "sn", "1", "r1")
+    store.upsert_entity(A, "db", "Service", {"kind": "technical", "name": "payments-db"}, "sn", "2", "r1")
+    store.upsert_entity(A, "web", "Service", {"kind": "technical", "name": "checkout-web"}, "sn", "3", "r1")
+    store.upsert_entity(A, "team", "Contact", {"kind": "team", "name": "Payments Team"}, "wd", "t1", "r1")
+    store.upsert_entity(B, "api", "Service", {"kind": "technical", "name": "other"}, "sn", "1", "r1")
+    store.link(A, "DEPENDS_ON", "api", "db", {}, "r1")
+    store.link(A, "DEPENDS_ON", "web", "api", {}, "r1")
+    store.link(A, "OWNED_BY", "api", "team", {"role": "accountable"}, "r1")
+    links = store.neighbours(A, "api")
+    assert [(l.type, l.direction, l.other.id, l.other.type) for l in links] == [
+        ("DEPENDS_ON", "out", "db", "Service"), ("DEPENDS_ON", "in", "web", "Service"),
+        ("OWNED_BY", "out", "team", "Contact")]
+    assert links[2].properties == {"role": "accountable", "last_seen_run": "r1"}
+    assert links[0].other.fields["name"] == "payments-db" and links[0].other.fields["source_keys"] == ["sn:2"]
+    assert store.neighbours(A, "team")[0].direction == "in"
+    assert store.neighbours(B, "api") == [] and store.neighbours(A, "nope") == []
