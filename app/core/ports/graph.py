@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from collections.abc import Sequence
 from typing import Any, Protocol
 
 SYSTEM_FIELDS = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "not_this")
@@ -27,14 +28,23 @@ def fold_name(name: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
 
 
-def merge_fields(old: dict[str, Any] | None, fields: dict[str, Any], source: str) -> tuple[dict[str, Any], list[str]]:
-    """The entity's fields after this source's record, and the field_sources list that says who gave each."""
+def rank(trust: Sequence[str], source: str) -> int:
+    """A source's place in a type's trust order; sources the order does not name come after all it does, equal."""
+    return trust.index(source) if source in trust else len(trust)
+
+
+def merge_fields(old: dict[str, Any] | None, fields: dict[str, Any], source: str,
+                 trust: Sequence[str] = ()) -> tuple[dict[str, Any], list[str]]:
+    """The entity's fields after this source's record, and the field_sources list that says who gave each. A field
+    another source gave stands unless this source is more trusted for the type; without a trust order the first
+    giver wins."""
     gave: dict[str, str] = {}
     if old:
         for entry in old.get("field_sources", []):
             f, _, s = entry.rpartition(":")
             gave[f] = s
-    kept = {k: v for k, v in (old or {}).items() if k not in SYSTEM_FIELDS and k in gave and gave[k] != source}
+    kept = {k: v for k, v in (old or {}).items() if k not in SYSTEM_FIELDS and k in gave and gave[k] != source
+            and not (k in fields and rank(trust, source) < rank(trust, gave[k]))}
     out = dict(kept)
     for k, v in fields.items():
         if k in kept:
@@ -50,13 +60,15 @@ def _gave(props: dict[str, Any]) -> dict[str, str]:
     return dict(e.rpartition(":")[::2] for e in props.get("field_sources", []))
 
 
-def merge_props(into: dict[str, Any], gone: dict[str, Any], into_id: str, from_id: str) -> dict[str, Any]:
-    """`into`'s properties after `gone` joins it: gone's fields fill gaps keeping their givers, its source pairs
-    and not_this marks are added, and the two ids drop out of not_this."""
+def merge_props(into: dict[str, Any], gone: dict[str, Any], into_id: str, from_id: str,
+                trust: Sequence[str] = ()) -> dict[str, Any]:
+    """`into`'s properties after `gone` joins it: each field, the name included, comes from the most trusted source
+    that gave it, `into`'s standing on a tie; gone's source pairs and not_this marks are added, the source pairs are
+    put in trust order, and the two ids drop out of not_this."""
     out = dict(into)
     gave = _gave(into)
     for f, src in _gave(gone).items():
-        if f not in out and f in gone:
+        if f in gone and (f not in out or rank(trust, src) < rank(trust, gave.get(f, ""))):
             out[f], gave[f] = gone[f], src
     out["field_sources"] = [f"{f}:{src}" for f, src in gave.items() if f in out]
     keys, names = list(into.get("source_keys", [])), list(into.get("source_names", []))
@@ -64,7 +76,8 @@ def merge_props(into: dict[str, Any], gone: dict[str, Any], into_id: str, from_i
         if k not in keys:
             keys.append(k)
             names.append(n)
-    out["source_keys"], out["source_names"] = keys, names
+    pairs = sorted(zip(keys, names), key=lambda kn: rank(trust, kn[0].split(":")[0]))
+    out["source_keys"], out["source_names"] = [k for k, _ in pairs], [n for _, n in pairs]
     out["not_this"] = [x for x in dict.fromkeys(into.get("not_this", []) + gone.get("not_this", []))
                        if x not in (into_id, from_id)]
     out["name_key"] = fold_name(out.get("name"))
@@ -124,7 +137,7 @@ class GraphStore(Protocol):
         ...
 
     def upsert_entity(self, scope: Scope, id: str, type: str, fields: dict[str, Any], source: str, key: str,
-                      run_id: str) -> str:
+                      run_id: str, trust: Sequence[str] = ()) -> str:
         """Create or update the entity: its fields become exactly `fields`, it is active, it was last seen in
         `run_id`, and "<source>:<key>" is among its source keys, paired with the name this source gives it (the
         name field, or "" when the fields have none). The fields are merged under merge_fields, so `fields` is
@@ -153,7 +166,7 @@ class GraphStore(Protocol):
         """Each entity lists the other in not_this, so no store or core step pairs them again."""
         ...
 
-    def merge(self, scope: Scope, into_id: str, from_id: str) -> None:
+    def merge(self, scope: Scope, into_id: str, from_id: str, trust: Sequence[str] = ()) -> None:
         """One entity out of two: `from`'s source pairs join `into`'s, its fields fill the gaps in `into` keeping
         their givers, its relationships move to `into` (one that `into` already has keeps `into`'s properties and
         gains the sources), its not_this marks carry over, and `from` is gone. Raises KeyError when either is missing."""

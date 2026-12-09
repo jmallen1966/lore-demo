@@ -7,7 +7,8 @@ type Relationship = { type: string; direction: string; other_id: string; other_t
   other_sources: string[]; sources: string[]; properties: Record<string, unknown> };
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
-  missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[] };
+  missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[];
+  trust: string[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 // each type's label and colour, by type and kind
@@ -58,7 +59,9 @@ function SplitOff({ data, source, act }: { data: EntityData; source: string; act
 
 export function Entity({ data, open, act }: { data: EntityData; open?: (id: string, name: string) => void; act?: Act }) {
   const [label, colour] = lookOf(data.type, data.kind);
-  const sources = Array.from(new Set(data.source_keys.map((k) => k.split(":")[0])));
+  const rank = (x: string) => { const i = (data.trust ?? []).indexOf(x); return i < 0 ? (data.trust ?? []).length : i; };
+  const sources = Array.from(new Set(data.source_keys.map((k) => k.split(":")[0]))).sort((a, b) => rank(a) - rank(b));
+  const trusted = sources.length > 1 && (data.trust ?? []).length > 0;
   const also = data.source_names
     .map((n, i) => ({ name: n, source: data.source_keys[i]?.split(":")[0] ?? "" }))
     .filter((a, i, all) => a.name && a.name !== data.name && all.findIndex((b) => b.name === a.name) === i);
@@ -81,7 +84,7 @@ export function Entity({ data, open, act }: { data: EntityData; open?: (id: stri
         <div className="card-type" style={{ color: colour }}>{label}{data.status !== "active" ? ` · ${data.status}` : ""}</div>
         <div className="card-name">{data.name}</div>
         {description && <div className="card-desc">{description}</div>}
-        <div className="card-from">From {sources.map(source).join(", ")} · last seen {when(data.last_seen_run)}</div>
+        <div className="card-from">From {sources.map(source).join(", ")}{trusted ? " (most trusted first)" : ""} · last seen {when(data.last_seen_run)}</div>
       </div>
 
       {(also.length > 0 || data.not_this.length > 0) && (

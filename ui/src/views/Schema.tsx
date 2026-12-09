@@ -7,7 +7,8 @@ type Connects = { from_type: string; to: string; from_kind: string | null; to_ki
   description: string };
 type RelationshipType = { description: string; connects: Connects[]; properties: Record<string, FieldDef> };
 export type SchemaData = { version: number; system_fields: Record<string, string>;
-  entity_types: Record<string, EntityType>; relationship_types: Record<string, RelationshipType> };
+  entity_types: Record<string, EntityType>; relationship_types: Record<string, RelationshipType>;
+  trust: Record<string, string[]> };
 
 const end = (type: string, kind: string | null) => (kind ? `${type} (${kind})` : type);
 
@@ -57,6 +58,7 @@ export function Schema({ data }: { data: SchemaData }) {
           </table>
           <p className="muted small">
             Matched by: {["source key", ...t.match.map((m) => m.fields.join(" + "))].join(", then ")}
+            <br />Trusted sources: {(data.trust?.[name] ?? []).length ? data.trust[name].join(", then ") : "none set, the first source to give a field keeps it"}
           </p>
         </details>
       ))}

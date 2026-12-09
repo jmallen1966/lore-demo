@@ -13,6 +13,7 @@ import { Entities, EntitiesData } from "./views/Entities";
 import { Entity, EntityData } from "./views/Entity";
 import { Matches, MatchesData } from "./views/Matches";
 import { Candidates, CandidatesData } from "./views/Candidates";
+import { Trust, TrustData } from "./views/Trust";
 import { Generic } from "./views/Generic";
 
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
@@ -99,7 +100,8 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "entities": return <Entities data={data as EntitiesData} act={act} open={open} load={load} />;
     case "entity": return <Entity data={data as EntityData} act={act} open={open} />;
     case "matches": return <Matches data={data as MatchesData} act={act} />;
-    case "candidates": return <Candidates data={data as CandidatesData} />;
+    case "candidates": return <Candidates data={data as CandidatesData} act={act} />;
+    case "trust": return <Trust data={data as TrustData} />;
     default: return <Generic data={data} />;
   }
 }

@@ -367,7 +367,7 @@ A group is a label on each tool. It is used for role grants, documentation, and 
 | Mapping | Connect a source and define how it maps | See section 13 |
 | Ingest | Load a dataset through its active mapping | See section 13 |
 | Data quality | See gaps, duplicates, and stale data | quality_list_duplicates, quality_get_coverage, quality_list_stale |
-| Administration | Schema changes, roles, audit, exports; reset the workspace and graph, whole or in part | admin_propose_schema_change, admin_search_audit_log, admin_export, admin_get_workspace, admin_delete_mappings, admin_delete_loads, admin_delete_graph |
+| Administration | Schema changes, roles, audit, exports; reset the workspace and graph, whole or in part; the trust order per entity type | admin_propose_schema_change, admin_search_audit_log, admin_export, admin_get_workspace, admin_delete_mappings, admin_delete_loads, admin_delete_graph, admin_get_trust, admin_update_trust |
 
 | Role | Groups |
 |---|---|

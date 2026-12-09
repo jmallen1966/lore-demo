@@ -53,6 +53,7 @@ from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import load as load_schema
+from .trust import trust_table
 
 
 class ListSourcesIn(BaseModel):
@@ -467,14 +468,17 @@ def _run_summary(ctx: RequestContext, draft: Draft, snapshot: str, run_id: str, 
                by_target=by_target, by_type=by_type, rejects=list(rejects.values()))
 
 
-def _apply(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Result, summary: Run) -> Run:
+def _apply(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Result, summary: Run,
+           trust: dict[str, list[str]] | None = None) -> Run:
     """The load into the graph. Ids are the core's own; a source key seen before finds its entity again, and a new
-    one starts its own entity: two sources' records meet only through a reviewed match, never here."""
+    one starts its own entity: two sources' records meet only through a reviewed match, never here. On an entity
+    with several sources, the type's trust order says whose field stands."""
     ids: dict[str, str] = {}
     created = updated = 0
     for e in result.entities:
         id = graph.find_by_source_key(scope, source, e.key) or uuid.uuid4().hex
-        outcome = graph.upsert_entity(scope, id, split_target(e.target)[0], e.fields, source, e.key, run_id)
+        type = split_target(e.target)[0]
+        outcome = graph.upsert_entity(scope, id, type, e.fields, source, e.key, run_id, (trust or {}).get(type, []))
         ids[e.key] = id
         created += outcome == "created"
         updated += outcome == "updated"
@@ -519,7 +523,8 @@ def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, 
     summary = _run_summary(ctx, draft, snapshot, run_id, result)
     workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
     try:
-        summary = _apply(graph, Scope(ctx.client_id, ctx.scope), draft.source, run_id, result, summary)
+        summary = _apply(graph, Scope(ctx.client_id, ctx.scope), draft.source, run_id, result, summary,
+                         trust_table(workspace))
     except Exception as e:
         failed = summary.model_copy(update={"error": type(e).__name__})
         workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), failed.model_dump_json().encode())

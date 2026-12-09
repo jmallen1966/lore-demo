@@ -48,7 +48,8 @@ def test_candidates_are_found_by_the_rules_judged_by_the_assistant_and_decided_b
     p = d.run(assistant(), "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "same",
                                                       "reason": "same folded name, same kind, ITSI signals fit"})
     assert (p["status"], p["judgement"], p["judged_by"], p["rule"]) == ("proposed", "same", "dev-admin via assistant", ["kind", "name"])
-    assert d.run(assistant(), "review_list_candidates", {})["candidates"] == []           # proposed pairs drop out
+    again = d.run(assistant(), "review_list_candidates", {})["candidates"]
+    assert [c["proposal"]["proposal_id"] for c in again] == [p["proposal_id"]]              # the pair now carries its proposal
     assert [x["proposal_id"] for x in d.run(assistant(), "review_get_matches", {})["proposals"]] == [p["proposal_id"]]
     card = d.run(person(), "explore_get_entity", {"entity_id": "p2"})
     assert [x["proposal_id"] for x in card["proposals"]] == [p["proposal_id"]]

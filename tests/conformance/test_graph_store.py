@@ -261,3 +261,25 @@ def test_link_counts_count_both_directions_within_the_scope(store):
     _services(store)
     assert store.link_counts(A, ["p1", "p2", "db", "team", "nope"]) == {"p1": 2, "p2": 2, "db": 1, "team": 2}
     assert store.link_counts(B, ["p1"]) == {} and store.link_counts(A, []) == {}
+
+
+def test_a_trust_order_decides_which_source_gives_a_field_at_loads_and_merges(store):
+    trust = ["sn", "itsi"]
+    store.upsert_entity(A, "p1", "Service", {"kind": "technical", "name": "Payments API", "tier": "3"}, "itsi", "9", "r1", trust)
+    store.upsert_entity(A, "p1", "Service", {"kind": "technical", "name": "payments-api", "tier": "2"}, "sn", "1", "r2", trust)
+    e = store.get_entity(A, "p1")
+    assert e.fields["name"] == "payments-api" and e.fields["tier"] == "2"             # the trusted source overwrites
+    assert sorted(e.fields["field_sources"]) == ["kind:sn", "name:sn", "tier:sn"]
+    store.upsert_entity(A, "p1", "Service", {"kind": "technical", "name": "Payments API", "tier": "3", "repo": "git"}, "itsi", "9", "r3", trust)
+    e = store.get_entity(A, "p1")
+    assert e.fields["name"] == "payments-api" and e.fields["tier"] == "2" and e.fields["repo"] == "git"   # fills gaps only
+    assert e.fields["source_names"] == ["Payments API", "payments-api"]                 # a load adds pairs in load order
+
+    store.upsert_entity(A, "a", "Service", {"kind": "technical", "name": "Fraud Scoring", "description": "Scores"}, "itsi", "f", "r4", trust)
+    store.upsert_entity(A, "b", "Service", {"kind": "technical", "name": "fraud-scoring", "tier": "1"}, "sn", "7", "r4", trust)
+    store.merge(A, "a", "b", trust)                                                     # the less trusted survives as the node
+    e = store.get_entity(A, "a")
+    assert e.fields["name"] == "fraud-scoring" and e.fields["tier"] == "1" and e.fields["description"] == "Scores"
+    assert e.fields["source_keys"] == ["sn:7", "itsi:f"] and e.fields["source_names"] == ["fraud-scoring", "Fraud Scoring"]
+    assert sorted(e.fields["field_sources"]) == ["description:itsi", "kind:sn", "name:sn", "tier:sn"]
+    assert e.fields["name_key"] == "fraudscoring"

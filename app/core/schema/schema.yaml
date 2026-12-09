@@ -18,6 +18,7 @@ system_fields:
   source_names: The name each source gives the node, paired with source_keys by position.
   field_sources: Which source gave each field, as field:source. A source overwrites only what it gave.
   name_key: The name folded to lower-case letters and digits, so sources that spell it differently still meet.
+  not_this: Entities a person has said are not this one, by id; never proposed as a match again.
 
 entity_types:
 

@@ -33,6 +33,7 @@ from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, fold_n
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import Schema
+from .trust import trust_table
 
 JUDGEMENTS = ("same", "different", "unsure")
 
@@ -51,6 +52,7 @@ class Candidate(BaseModel):
     rule: list[str]                 # the fields the schema rule compares
     a: Side
     b: Side
+    proposal: Proposal | None = None    # the assistant's judgement, when it has given one; a person decides it
 
 
 class CandidatesIn(BaseModel):
@@ -80,6 +82,10 @@ class Proposal(BaseModel):
     decided_by: str = ""
     decided_at: str = ""
     created: str
+
+
+Candidate.model_rebuild()
+CandidatesOut.model_rebuild()
 
 
 class ProposeIn(BaseModel):
@@ -213,7 +219,8 @@ def list_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema):
             raise OperationError("no_such_type", f"{inp.type} is not an entity type; the types are "
                                                  f"{', '.join(schema.entity_types)}.")
         scope = Scope(ctx.client_id, ctx.scope)
-        taken = {frozenset((p.a_id, p.b_id)) for p in _all(workspace) if p.status != "rejected"}
+        taken = {frozenset((p.a_id, p.b_id)) for p in _all(workspace) if p.status == "approved"}
+        proposed = {frozenset((p.a_id, p.b_id)): p for p in _all(workspace) if p.status == "proposed"}
         out, seen, cache = [], set(), {}
 
         def entity(id: str) -> EntityRecord:
@@ -236,7 +243,8 @@ def list_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema):
                                     or a_id in b.fields.get("not_this", [])):
                                 continue
                             seen.add(pair)
-                            out.append(Candidate(type=type, rule=list(rule.fields), a=_side(a), b=_side(b)))
+                            out.append(Candidate(type=type, rule=list(rule.fields), a=_side(a), b=_side(b),
+                                                 proposal=proposed.get(pair)))
         return CandidatesOut(type=inp.type, candidates=out)
     return run
 
@@ -302,7 +310,7 @@ def _to_decide(graph: GraphStore, workspace: ObjectStore, schema: Schema, ctx: R
 def approve_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     def run(ctx: RequestContext, inp: DecideIn) -> Proposal:
         p = _to_decide(graph, workspace, schema, ctx, inp, "same")
-        graph.merge(Scope(ctx.client_id, ctx.scope), p.a_id, p.b_id)
+        graph.merge(Scope(ctx.client_id, ctx.scope), p.a_id, p.b_id, trust_table(workspace).get(p.type, []))
         return _save(workspace, p.model_copy(update={"status": "approved", "decided_by": ctx.user_id,
                                                      "decided_at": _now()}))
     return run
@@ -349,9 +357,10 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             group="Review",
             description=("Lists pairs of entities that may be one thing loaded from two sources: of one type, "
                          "equal under one of the schema's match rules (names compared ignoring case and "
-                         "punctuation), from different sources, not already proposed, and not marked as not the "
-                         "same by a person. Each side comes with its name, sources and fields. Use when asked to "
-                         "match, reconcile or de-duplicate entities across sources; judge each pair yourself and "
+                         "punctuation), from different sources, not yet decided by a person and not marked as "
+                         "not the same. Each side comes with its name, sources and fields; a pair already judged "
+                         "carries the proposal waiting on the person. Use when asked to match, reconcile or "
+                         "de-duplicate entities across sources; judge each pair without a proposal yourself and "
                          "propose the judgement. Reads the graph and workspace/matches/ in the lake."),
             input_model=CandidatesIn,
             output_model=CandidatesOut,
@@ -369,14 +378,15 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             description=("Records your judgement on whether two entities are one thing: same, different or "
                          "unsure, with a one-line reason drawn from their names, fields and links. Nothing is "
                          "merged: a person decides each proposal in the panel. Refused when the pair is already "
-                         "proposed or a person has said they are not the same. Writes "
+                         "proposed or a person has said they are not the same. The canvas keeps what you were "
+                         "looking at, the search or the candidates, with the proposal under it. Writes "
                          "workspace/matches/<proposal id>.json in the lake."),
             input_model=ProposeIn,
             output_model=Proposal,
             kind="write",
             risk_tier="direct",
             audit_event="match_proposed",
-            display_hint="matches",
+            display_hint="",
             errors=pair_errors + (NamedError("already_proposed", "A proposal already pairs them."),
                                   NamedError("not_this", "A person has said these are not one thing."),
                                   NamedError("invalid_input", "The judgement is not same, different or unsure.")),

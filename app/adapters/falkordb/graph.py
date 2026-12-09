@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Sequence
 from typing import Any
 
 from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields, merge_props, split_props
@@ -90,12 +91,12 @@ class FalkorGraphStore:
         return rows[0][0] if rows else None
 
     def upsert_entity(self, scope: Scope, id: str, type: str, fields: dict[str, Any], source: str, key: str,
-                      run_id: str) -> str:
+                      run_id: str, trust: Sequence[str] = ()) -> str:
         label = self._label(type)
         self._ensure_indexes()
         old = self.get_entity(scope, id)
         keys, names = _sources(old.fields if old else None, source, key, fields.get("name"))
-        merged, gave = merge_fields(old.fields if old else None, fields, source)
+        merged, gave = merge_fields(old.fields if old else None, fields, source, trust)
         props = {**_flat(merged), "id": id, "client_id": scope.client_id, "domain": scope.domain, "status": "active",
                  "last_seen_run": run_id, "source_keys": keys, "source_names": names, "field_sources": gave,
                  "name_key": fold_name(merged.get("name")), "not_this": list(old.fields.get("not_this", [])) if old else []}
@@ -154,10 +155,10 @@ class FalkorGraphStore:
                     f"MERGE (a)-[r:{self._rel(l.type)}]->(b) SET r = $p",
                     {"f": a, "t": b, "c": scope.client_id, "d": scope.domain, "p": _flat(props)})
 
-    def merge(self, scope: Scope, into_id: str, from_id: str) -> None:
+    def merge(self, scope: Scope, into_id: str, from_id: str, trust: Sequence[str] = ()) -> None:
         type, into = self._props(scope, into_id)
         _, gone = self._props(scope, from_id)
-        self._set(scope, self._label(type), into_id, merge_props(into, gone, into_id, from_id))
+        self._set(scope, self._label(type), into_id, merge_props(into, gone, into_id, from_id, trust))
         have = {(l.type, l.direction, l.other.id): l.properties for l in self.neighbours(scope, into_id)}
         for l in self.neighbours(scope, from_id):
             if l.other.id == into_id:

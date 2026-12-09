@@ -1,6 +1,7 @@
 """The in-memory GraphStore: the behaviour the conformance suite pins, with nothing persisted."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields, merge_props, split_props
@@ -46,11 +47,11 @@ class InMemoryGraphStore:
         return None
 
     def upsert_entity(self, scope: Scope, id: str, type: str, fields: dict[str, Any], source: str, key: str,
-                      run_id: str) -> str:
+                      run_id: str, trust: Sequence[str] = ()) -> str:
         self._known("entity", type)
         old = self._nodes.get((scope, id))
         keys, names = _sources(old[1] if old else None, source, key, fields.get("name"))
-        merged, gave = merge_fields(old[1] if old else None, fields, source)
+        merged, gave = merge_fields(old[1] if old else None, fields, source, trust)
         self._nodes[(scope, id)] = (type, {**merged, "status": "active", "last_seen_run": run_id, "source_keys": keys,
                                            "source_names": names, "field_sources": gave,
                                            "name_key": fold_name(merged.get("name")),
@@ -82,10 +83,10 @@ class InMemoryGraphStore:
             if other not in props.get("not_this", []):
                 props["not_this"] = props.get("not_this", []) + [other]
 
-    def merge(self, scope: Scope, into_id: str, from_id: str) -> None:
+    def merge(self, scope: Scope, into_id: str, from_id: str, trust: Sequence[str] = ()) -> None:
         type, into = self._nodes[(scope, into_id)]
         gone = self._nodes[(scope, from_id)][1]
-        self._nodes[(scope, into_id)] = (type, merge_props(into, gone, into_id, from_id))
+        self._nodes[(scope, into_id)] = (type, merge_props(into, gone, into_id, from_id, trust))
         for (s, t, f, to), props in list(self._links.items()):
             if s != scope or from_id not in (f, to):
                 continue

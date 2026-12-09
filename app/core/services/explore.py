@@ -19,6 +19,7 @@ from ...shared.errors import OperationError
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from .review import Proposal, open_proposals, open_proposals_among, unjudged_pairs
+from .trust import trust_table
 from ..registry import NamedError, Operation
 from ..schema import Schema
 
@@ -104,6 +105,7 @@ class EntityOut(Entity):
     relationships: list[Relationship]
     proposals: list[Proposal]       # match proposals touching this entity that a person has not decided
     not_this: list[NotThis]         # entities a person has said are not this one
+    trust: list[str]                # the type's sources in order of trust; empty when none is set
 
 
 SYSTEM = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "not_this", "kind",
@@ -132,7 +134,7 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
                          fields={k: v for k, v in e.fields.items() if k not in SYSTEM},
                          field_sources={k: s for k, s in gave.items() if k in e.fields},
                          missing=[f for f in known if f not in e.fields], relationships=links,
-                         proposals=open_proposals(workspace, e.id),
+                         proposals=open_proposals(workspace, e.id), trust=trust_table(workspace).get(e.type, []),
                          not_this=[NotThis(id=i, name=str((o.fields.get("name", "") if (o := graph.get_entity(scope, i)) else "")))
                                    for i in e.fields.get("not_this", [])])
     return run
