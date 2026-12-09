@@ -33,7 +33,7 @@ from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, fold_n
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import Schema
-from .trust import trust_table
+from .trust import order, trust_table
 
 JUDGEMENTS = ("same", "different", "unsure")
 
@@ -310,7 +310,7 @@ def _to_decide(graph: GraphStore, workspace: ObjectStore, schema: Schema, ctx: R
 def approve_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     def run(ctx: RequestContext, inp: DecideIn) -> Proposal:
         p = _to_decide(graph, workspace, schema, ctx, inp, "same")
-        graph.merge(Scope(ctx.client_id, ctx.scope), p.a_id, p.b_id, trust_table(workspace).get(p.type, []))
+        graph.merge(Scope(ctx.client_id, ctx.scope), p.a_id, p.b_id, order(trust_table(workspace), p.type))
         return _save(workspace, p.model_copy(update={"status": "approved", "decided_by": ctx.user_id,
                                                      "decided_at": _now()}))
     return run

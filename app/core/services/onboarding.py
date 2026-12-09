@@ -53,7 +53,7 @@ from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import load as load_schema
-from .trust import TrustRow, join_trust, placement, trust_table
+from .trust import TrustRow, join_trust, order, placement, trust_table
 
 
 class ListSourcesIn(BaseModel):
@@ -547,7 +547,7 @@ def _apply(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Re
     for e in result.entities:
         id = graph.find_by_source_key(scope, source, e.key) or uuid.uuid4().hex
         type = split_target(e.target)[0]
-        outcome = graph.upsert_entity(scope, id, type, e.fields, source, e.key, run_id, (trust or {}).get(type, []))
+        outcome = graph.upsert_entity(scope, id, type, e.fields, source, e.key, run_id, order(trust or {}, type))
         ids[e.key] = id
         created += outcome == "created"
         updated += outcome == "updated"

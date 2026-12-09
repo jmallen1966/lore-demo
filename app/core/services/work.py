@@ -1,0 +1,306 @@
+"""What waits on a person: one list across kinds, computed from where each thing already lives.
+
+A merge to decide is an open match proposal (workspace/matches/). A conflict is a field two sources give an entity
+different values for, where the trust order picked one silently: computed from the graph's entities with several
+sources and the per-source values in the newest load of each dataset (workspace/loads/). Rows a load keeps rejecting
+are the newest run's rejects by reason. Nothing is copied into a queue: the list is recomputed on every read, and
+the only state of its own is the dismissals, workspace/work/dismissed.json, keyed by item id. An item's id is made
+from its kind, its subject and its cause, so a conflict whose values change comes back after a dismissal.
+
+A conflict is settled by a person's correction, review_update_field: the value is recorded under the source
+"human", which heads every type's trust order (trust.order), so it stands through later loads until the person
+changes it. Deciding, dismissing and correcting are a person's acts in the panel; the assistant lists.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ...shared.context import RequestContext
+from ...shared.errors import OperationError
+from ..ports.graph import EntityRecord, GraphStore, Scope
+from ..ports.objectstore import ObjectStore
+from ..registry import NamedError, Operation
+from ..schema import Schema
+from .review import _all as all_proposals
+from .trust import HUMAN, order, trust_table
+
+DISMISSED = "work/dismissed.json"
+KINDS = ("merge", "conflict", "rejects")
+SCAN = 100_000          # entities looked at for conflicts; a named port method replaces this when graphs grow
+
+
+class SourceValue(BaseModel):
+    source: str
+    value: str
+
+
+class Conflict(BaseModel):
+    field: str
+    values: list[SourceValue]       # one per source that gives the field, in the order the entity's keys were added
+    current: str                    # the source whose value the entity carries
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _text(v: Any) -> str:
+    return "" if v is None else v if isinstance(v, str) else json.dumps(v, sort_keys=True)
+
+
+def latest_records(workspace: ObjectStore) -> dict[tuple[str, str], dict[str, Any]]:
+    """What each source last said about each of its records: (source, key) -> fields, from the newest run of every
+    dataset under loads/."""
+    newest: dict[tuple[str, str], str] = {}
+    for o in workspace.list("loads/"):
+        parts = o.key[len("loads/"):].split("/")
+        if len(parts) == 4 and parts[3] == "entities.jsonl":
+            source, dataset, run = parts[0], parts[1], parts[2]
+            if run > newest.get((source, dataset), ""):
+                newest[(source, dataset)] = run
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for (source, dataset), run in newest.items():
+        raw = (workspace.get(f"loads/{source}/{dataset}/{run}/entities.jsonl") or b"").decode("utf-8")
+        for line in raw.splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                out[(source, str(rec["key"]))] = dict(rec.get("fields", {}))
+    return out
+
+
+def conflicts(e: EntityRecord, records: dict[tuple[str, str], dict[str, Any]]) -> list[Conflict]:
+    """The fields two of the entity's sources disagree on, leaving out a field a person has settled."""
+    gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+    given: dict[str, list[SourceValue]] = {}
+    for key in e.fields.get("source_keys", []):
+        source, _, record_key = key.partition(":")
+        if source == HUMAN:
+            continue
+        for field, value in records.get((source, record_key), {}).items():
+            if field in ("kind",):
+                continue
+            given.setdefault(field, []).append(SourceValue(source=source, value=_text(value)))
+    out = []
+    for field, values in given.items():
+        if gave.get(field) == HUMAN or len({v.value for v in values}) < 2:
+            continue
+        out.append(Conflict(field=field, values=values, current=gave.get(field, "")))
+    return out
+
+
+# ---------- the list
+
+class WorkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: str = Field(default="", description="One kind only: merge, conflict or rejects; every kind when blank.")
+    limit: int = Field(default=100, ge=1, le=1000, description="At most this many items.")
+
+
+class WorkItem(BaseModel):
+    item_id: str
+    kind: str                       # merge, conflict or rejects
+    subject_id: str                 # the entity's id, or source/dataset for rejects
+    subject_name: str
+    type: str                       # the entity type, blank for rejects
+    title: str
+    detail: str
+    since: str                      # when it arose: the proposal's time, the run's id
+    tier: int                       # the entity's tier when it has one, 9 otherwise; lower first
+    field: str = ""                 # the field, for a conflict
+    reason: str = ""                # the reason, for rejects
+    source: str = ""                # the source, for rejects
+    dataset: str = ""
+
+
+class WorkOut(BaseModel):
+    kind: str
+    total: int                      # items of the kinds asked for, before the limit
+    counts: dict[str, int]          # open items by kind, every kind
+    items: list[WorkItem]
+
+
+def _tier(fields: dict[str, Any]) -> int:
+    t = str(fields.get("tier", "")).strip()
+    return int(t[0]) if t and t[0].isdigit() else 9
+
+
+def _dismissed(workspace: ObjectStore) -> dict[str, dict[str, str]]:
+    raw = workspace.get(DISMISSED)
+    return json.loads(raw) if raw else {}
+
+
+def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope) -> list[WorkItem]:
+    items: list[WorkItem] = []
+    _, entities = graph.search(scope, "", limit=SCAN)
+    by_id = {e.id: e for e in entities}
+    for p in all_proposals(workspace):
+        if p.status != "proposed":
+            continue
+        a = by_id.get(p.a_id)
+        items.append(WorkItem(item_id=f"merge:{p.proposal_id}", kind="merge", subject_id=p.a_id, subject_name=p.a_name,
+                              type=p.type, title=f"Are {p.a_name} and {p.b_name} the same {p.type.lower()}?",
+                              detail=p.reason, since=p.created, tier=_tier(a.fields) if a else 9))
+    records = latest_records(workspace)
+    for e in entities:
+        if len({k.split(":")[0] for k in e.fields.get("source_keys", [])} - {HUMAN}) < 2:
+            continue
+        for c in conflicts(e, records):
+            cause = hashlib.sha1("|".join(f"{v.source}={v.value}" for v in c.values).encode()).hexdigest()[:8]
+            says = " · ".join(f"{v.source} says {v.value or '(empty)'}" for v in c.values)
+            items.append(WorkItem(item_id=f"conflict:{e.id}:{c.field}:{cause}", kind="conflict", subject_id=e.id,
+                                  subject_name=str(e.fields.get("name", "")), type=e.type,
+                                  title=f"{str(e.fields.get('name', ''))}: sources disagree on {c.field.replace('_', ' ')}",
+                                  detail=f"{says}; {c.current} stands by trust", since=str(e.fields.get("last_seen_run", "")),
+                                  tier=_tier(e.fields), field=c.field))
+    newest: dict[tuple[str, str], str] = {}
+    for o in workspace.list("loads/"):
+        parts = o.key[len("loads/"):].split("/")
+        if len(parts) == 4 and parts[3] == "run.json" and parts[2] > newest.get((parts[0], parts[1]), ""):
+            newest[(parts[0], parts[1])] = parts[2]
+    for (source, dataset), run in sorted(newest.items()):
+        summary = json.loads(workspace.get(f"loads/{source}/{dataset}/{run}/run.json") or b"{}")
+        for r in summary.get("rejects", []):
+            items.append(WorkItem(item_id=f"rejects:{source}/{dataset}:{r['reason']}", kind="rejects",
+                                  subject_id=f"{source}/{dataset}", subject_name=f"{source}/{dataset}", type="",
+                                  title=f"{r['count']} row{'s' if r['count'] != 1 else ''} of {source}/{dataset} rejected: {r['reason']}",
+                                  detail="still rejected by the newest run; the mapping or the source needs a change",
+                                  since=run, tier=9, reason=r["reason"], source=source, dataset=dataset))
+    gone = _dismissed(workspace)
+    return [i for i in items if i.item_id not in gone]
+
+
+def list_work(graph: GraphStore, workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: WorkIn) -> WorkOut:
+        if inp.kind and inp.kind not in KINDS:
+            raise OperationError("invalid_input", f"The kind is one of {', '.join(KINDS)}.")
+        items = _items(graph, workspace, Scope(ctx.client_id, ctx.scope))
+        counts = {k: sum(1 for i in items if i.kind == k) for k in KINDS}
+        chosen = sorted((i for i in items if not inp.kind or i.kind == inp.kind),
+                        key=lambda i: (KINDS.index(i.kind), i.tier, i.since, i.item_id))
+        return WorkOut(kind=inp.kind, total=len(chosen), counts=counts, items=chosen[:inp.limit])
+    return run
+
+
+# ---------- a person's acts
+
+class DismissIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_id: str = Field(min_length=1, description="The item's id, as the work list gives it.")
+
+
+class Dismissed(BaseModel):
+    item_id: str
+    by: str
+    at: str
+
+
+def dismiss_work(graph: GraphStore, workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: DismissIn) -> Dismissed:
+        if inp.item_id not in {i.item_id for i in _items(graph, workspace, Scope(ctx.client_id, ctx.scope))}:
+            raise OperationError("no_such_item", "No open item has that id; list the work first.")
+        gone = _dismissed(workspace)
+        gone[inp.item_id] = {"by": ctx.user_id, "at": _now()}
+        workspace.put(DISMISSED, json.dumps(gone, indent=1).encode())
+        return Dismissed(item_id=inp.item_id, by=ctx.user_id, at=gone[inp.item_id]["at"])
+    return run
+
+
+class CorrectIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    entity_id: str = Field(min_length=1, description="The entity's id.")
+    field: str = Field(min_length=1, description="A field of the entity's type, as the schema names it.")
+    value: str = Field(description="The value the person says is right.")
+
+
+class Corrected(BaseModel):
+    entity_id: str
+    field: str
+    value: str
+    source: str                     # human
+    fields: dict[str, str]          # every field the person has set on this entity, this one included
+
+
+def update_field(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+    """A person's correction: recorded under the source "human", which every trust order puts first."""
+    def run(ctx: RequestContext, inp: CorrectIn) -> Corrected:
+        scope = Scope(ctx.client_id, ctx.scope)
+        e = graph.get_entity(scope, inp.entity_id)
+        if e is None:
+            raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
+        kind = str(e.fields.get("kind", "")) or None
+        known = schema.entity_types[e.type].field_names(kind) if e.type in schema.entity_types else []
+        if inp.field not in known or inp.field == "kind":
+            raise OperationError("no_such_field", f"{e.type} has no field {inp.field}; its fields are {', '.join(known)}.")
+        gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+        mine = {k: _text(e.fields[k]) for k, s in gave.items() if s == HUMAN and k in e.fields}
+        mine[inp.field] = inp.value
+        if "kind" in e.fields:
+            mine["kind"] = str(e.fields["kind"])
+        graph.upsert_entity(scope, e.id, e.type, mine, HUMAN, e.id, _now(), order(trust_table(workspace), e.type))
+        return Corrected(entity_id=e.id, field=inp.field, value=inp.value, source=HUMAN,
+                         fields={k: v for k, v in mine.items() if k != "kind"})
+    return run
+
+
+def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> list[Operation]:
+    return [
+        Operation(
+            name="review_list_work",
+            version=1,
+            group="Review",
+            description=("What waits on a person, as one list: match proposals to decide (merge), fields two "
+                         "sources give different values for, where trust picked one (conflict), and rows the newest "
+                         "load of a dataset rejected, by reason (rejects). Each item names its subject and why it is "
+                         "there, most critical first. Use when the user asks what needs them, what is waiting, or "
+                         "what to work on; the canvas shows the list and each row opens where the decision is "
+                         "made. Deciding, dismissing and correcting are the person's acts in the panel. Reads the "
+                         "graph and workspace/matches/, workspace/loads/ and workspace/work/dismissed.json."),
+            input_model=WorkIn,
+            output_model=WorkOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="work_listed",
+            display_hint="work",
+            errors=(NamedError("invalid_input", "The kind is not merge, conflict or rejects."),),
+            handler=list_work(graph, workspace),
+        ),
+        Operation(
+            name="review_delete_work",
+            version=1,
+            group="Review",
+            description=("A person dismisses a work item: it leaves the list until its cause changes. Writes "
+                         "workspace/work/dismissed.json."),
+            input_model=DismissIn,
+            output_model=Dismissed,
+            kind="write",
+            risk_tier="direct",
+            audit_event="work_dismissed",
+            display_hint="work",
+            exposure="panel",
+            errors=(NamedError("no_such_item", "No open item has that id."),),
+            handler=dismiss_work(graph, workspace),
+        ),
+        Operation(
+            name="review_update_field",
+            version=1,
+            group="Review",
+            description=("A person sets a field's value on an entity: recorded under the source \"human\", which "
+                         "heads every trust order, so it stands through later loads until the person changes it. "
+                         "Settles a conflict. Writes the graph."),
+            input_model=CorrectIn,
+            output_model=Corrected,
+            kind="write",
+            risk_tier="direct",
+            audit_event="field_corrected",
+            display_hint="entity",
+            exposure="panel",
+            errors=(NamedError("no_such_entity", "No entity has that id."),
+                    NamedError("no_such_field", "The entity's type has no such field.")),
+            handler=update_field(graph, workspace, schema),
+        ),
+    ]

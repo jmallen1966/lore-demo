@@ -365,7 +365,7 @@ A group is a label on each tool. It is used for role grants, documentation, and 
 |---|---|---|
 | Explore | Find and understand what is in the graph | explore_search, explore_get_entity, explore_get_neighbors, explore_find_path, explore_list_entities, explore_count, explore_get_history, explore_get_schema |
 | Maintain | Change entities and relationships by hand | maintain_create_entity, maintain_update_entity, maintain_delete_relationship |
-| Review | Decide on proposed changes; match entities across sources | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject, review_list_candidates, review_propose_match, review_get_matches, review_approve_match, review_reject_match, review_delete_match |
+| Review | Decide on proposed changes; match entities across sources | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject, review_list_candidates, review_propose_match, review_get_matches, review_approve_match, review_reject_match, review_delete_match, review_list_work, review_delete_work, review_update_field |
 | Mapping | Connect a source and define how it maps | See section 13 |
 | Ingest | Load a dataset through its active mapping | See section 13 |
 | Data quality | See gaps, duplicates, and stale data | quality_list_duplicates, quality_get_coverage, quality_list_stale |
@@ -429,6 +429,9 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | ingest_run_load | Write, confirm tier | Starts a sync using the active mapping; returns a run ID |
 | ingest_get_load | Read | Progress and outcome of a run |
 | ingest_list_rejects | Read | The rows a run rejected, with the values the reason names |
+| review_list_work | Read | What waits on a person: merges to decide, fields sources disagree on, rows a load keeps rejecting; computed, with dismissals as its only state |
+| review_delete_work | Write | A person dismisses a work item until its cause changes |
+| review_update_field | Write | A person's correction of a field, recorded under the source human, which heads every trust order |
 
 ### Flow
 

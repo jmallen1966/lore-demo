@@ -8,7 +8,7 @@ type Relationship = { type: string; direction: string; other_id: string; other_t
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
   missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[];
-  trust: string[] };
+  trust: string[]; conflicts: { field: string; values: { source: string; value: string }[]; current: string }[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 // each type's label and colour, by type and kind
@@ -30,7 +30,7 @@ const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "dep
   EXPOSES: "exposes", HEADED_BY: "headed by", MEASURED_BY: "measured by", FILLED_BY: "filled by", LIMITS: "limits",
   APPROVED_BY: "approved by", ACTS_ON: "acts on", IF: "leads to" };
 const SOURCE: Record<string, string> = { servicenow: "ServiceNow", itsi: "ITSI", workday: "Workday", pagerduty: "PagerDuty",
-  slack: "Slack" };
+  slack: "Slack", human: "a person" };
 const source = (s: string) => SOURCE[s] || s;
 
 // a list of records reads as one phrase per record: [{level: high, from: 2}] → "high from 2"
@@ -61,6 +61,38 @@ function SplitOff({ data, source, act }: { data: EntityData; source: string; act
     } catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
   return <span className="action"><button className="quiet" disabled={busy} onClick={go} title="not this: take this source's record out into an entity of its own">split off</button>{error && <span className="error"> {error}</span>}</span>;
+}
+
+/** Two sources disagree on a field: each value with its source, and a pick that records the person's value. */
+function Conflicts({ data, act }: { data: EntityData; act: Act }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const use = async (field: string, value: string) => {
+    setBusy(field); setError(null);
+    try { await act("review_update_field", { entity_id: data.id, field, value }, `I set ${words(field)} of ${data.name} to "${value}" in the panel.`); }
+    catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(null); }
+  };
+  return (
+    <div className="card-section card-ask">
+      <div className="card-question">The sources disagree. Which value is right?</div>
+      {data.conflicts.map((c) => (
+        <div key={c.field} className="card-row conflict">
+          <span className="card-key">{words(c.field)}</span>
+          <span className="card-val">
+            {c.values.map((v) => (
+              <span key={v.source} className="conflict-value">
+                {v.value || <i className="muted">(empty)</i>} <span className="card-tag">{source(v.source)}</span>
+                {v.source === c.current ? <span className="muted small"> · in use</span>
+                  : <button type="button" className="link" disabled={busy === c.field} onClick={() => use(c.field, v.value)}>use this</button>}
+              </span>
+            ))}
+          </span>
+        </div>
+      ))}
+      <div className="card-why">The value you pick is recorded as yours and stands through later loads.</div>
+      {error && <div className="error">{error}</div>}
+    </div>
+  );
 }
 
 export function Entity({ data, open, act }: { data: EntityData; open?: (id: string, name: string) => void; act?: Act }) {
@@ -122,6 +154,8 @@ export function Entity({ data, open, act }: { data: EntityData; open?: (id: stri
           </div>
         );
       })}
+
+      {act && (data.conflicts ?? []).length > 0 && <Conflicts data={data} act={act} />}
 
       <div className="card-section">
         <div className="card-label">Fields</div>

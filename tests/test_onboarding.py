@@ -52,6 +52,7 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "review_list_candidates",
                                                      "review_propose_match",
                                                      "review_get_matches",
+                                                     "review_list_work",
                                                      "admin_get_workspace",
                                                      "admin_delete_mappings",
                                                      "admin_delete_loads",

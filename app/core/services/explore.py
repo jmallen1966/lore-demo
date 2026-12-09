@@ -20,6 +20,7 @@ from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from .review import Proposal, open_proposals, open_proposals_among, unjudged_pairs
 from .trust import trust_table
+from .work import Conflict, conflicts, latest_records
 from ..registry import NamedError, Operation
 from ..schema import Schema
 
@@ -106,6 +107,7 @@ class EntityOut(Entity):
     proposals: list[Proposal]       # match proposals touching this entity that a person has not decided
     not_this: list[NotThis]         # entities a person has said are not this one
     trust: list[str]                # the type's sources in order of trust; empty when none is set
+    conflicts: list[Conflict] = []  # fields two sources disagree on, with every source's value
 
 
 SYSTEM = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "not_this", "kind",
@@ -135,6 +137,7 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
                          field_sources={k: s for k, s in gave.items() if k in e.fields},
                          missing=[f for f in known if f not in e.fields], relationships=links,
                          proposals=open_proposals(workspace, e.id), trust=trust_table(workspace).get(e.type, []),
+                         conflicts=conflicts(e, latest_records(workspace)) if len(set(k.split(":")[0] for k in e.fields.get("source_keys", []))) > 1 else [],
                          not_this=[NotThis(id=i, name=str((o.fields.get("name", "") if (o := graph.get_entity(scope, i)) else "")))
                                    for i in e.fields.get("not_this", [])])
     return run
@@ -148,8 +151,9 @@ def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore
         description=("Returns everything the graph holds about one entity: its type, kind, name, status, when it "
                      "was last seen, the source keys and names it was loaded under, every field it carries with "
                      "the source that gave it, the schema's fields no source has given, every relationship in "
-                     "both directions with the entity at the far end, the match proposals waiting on it and the "
-                     "entities a person has said it is not. Use after a search, "
+                     "both directions with the entity at the far end, the match proposals waiting on it, the "
+                     "entities a person has said it is not, and the fields its sources disagree on with each "
+                     "source's value. Use after a search, "
                      "whenever the user asks about one thing in particular: what it is, what it depends on, who "
                      "owns it, what is connected to it. Reads the graph."),
         input_model=GetEntityIn,

@@ -1,0 +1,127 @@
+"""The work list: what waits on a person across kinds, computed from where each thing lives, with dismissals as its
+only state; and a person's correction, which settles a conflict and stands through later loads."""
+import json
+
+import pytest
+
+from app.adapters.fakes.audit import InMemoryAuditSink
+from app.adapters.fakes.graph import InMemoryGraphStore
+from app.adapters.fakes.objectstore import InMemoryObjectStore
+from app.core.dispatcher import Dispatcher
+from app.core.ports.graph import Scope
+from app.core.schema import load
+from app.core.services.review import Proposal, _save
+from app.shared.context import RequestContext
+from app.shared.errors import NotAuthorized, OperationError
+from app.wiring import build_registry
+
+SCOPE = Scope("c", "all")
+
+
+def ctx(role="administrator", agent=""):
+    return RequestContext(user_id=f"dev-{role}", roles=(role,), client_id="c", channel="web", calling_agent=agent)
+
+
+def stack():
+    graph, work = InMemoryGraphStore(load()), InMemoryObjectStore()
+    return Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph), InMemoryAuditSink()), graph, work
+
+
+def load_of(work, source, dataset, run, entities, rejects=()):
+    """A load as a run writes it: the records each source gave, and the run summary with its rejects by reason."""
+    work.put(f"loads/{source}/{dataset}/{run}/entities.jsonl",
+             "\n".join(json.dumps({"target": t, "key": k, "fields": f}) for t, k, f in entities).encode())
+    work.put(f"loads/{source}/{dataset}/{run}/run.json", json.dumps({"rejects": [
+        {"reason": r, "count": n, "examples": []} for r, n in rejects]}).encode())
+
+
+def two_sources(graph, work):
+    """One Service loaded from ServiceNow and ITSI, as an approved match leaves it: both give tier, they differ."""
+    sn = {"kind": "technical", "name": "payments-api", "tier": "2 - somewhat critical", "lifecycle_state": "operational"}
+    it = {"kind": "technical", "name": "Payments API", "tier": "1 - critical", "lifecycle_state": "operational"}
+    graph.upsert_entity(SCOPE, "e1", "Service", sn, "servicenow", "ci1", "r1", ["servicenow", "itsi"])
+    graph.upsert_entity(SCOPE, "e1", "Service", it, "itsi", "k1", "r2", ["servicenow", "itsi"])
+    load_of(work, "servicenow", "cmdb", "r1", [("Service/technical", "ci1", sn)])
+    load_of(work, "itsi", "services", "r2", [("Service/technical", "k1", it)], rejects=[("x = 9 is not routed", 2)])
+    return sn, it
+
+
+def test_the_list_holds_merges_conflicts_and_rejects_most_critical_first_and_a_dismissal_hides_one():
+    d, graph, work = stack()
+    two_sources(graph, work)
+    graph.upsert_entity(SCOPE, "e2", "Service", {"kind": "technical", "name": "auth"}, "servicenow", "ci2", "r1")
+    graph.upsert_entity(SCOPE, "e3", "Service", {"kind": "technical", "name": "Auth"}, "itsi", "k3", "r2")
+    _save(work, Proposal(proposal_id="p1", type="Service", a_id="e2", a_name="auth", a_sources=["servicenow"], b_id="e3",
+                         b_name="Auth", b_sources=["itsi"], rule=["name"], judgement="same", reason="same name",
+                         judged_by="dev-administrator via assistant", status="proposed", created="20261209T100000Z"))
+    out = d.run(ctx("reviewer"), "review_list_work", {})
+    assert out["counts"] == {"merge": 1, "conflict": 2, "rejects": 1} and out["total"] == 4
+    kinds = [(i["kind"], i["subject_name"]) for i in out["items"]]
+    assert kinds == [("merge", "auth"), ("conflict", "payments-api"), ("conflict", "payments-api"), ("rejects", "itsi/services")]
+    merge, name, tier, rejects = out["items"]
+    assert merge["title"] == "Are auth and Auth the same service?" and merge["item_id"] == "merge:p1"
+    assert {name["field"], tier["field"]} == {"name", "tier"}
+    tier = next(i for i in out["items"] if i["field"] == "tier")
+    assert tier["detail"] == "servicenow says 2 - somewhat critical · itsi says 1 - critical; servicenow stands by trust"
+    assert (tier["tier"], tier["type"]) == (2, "Service")
+    assert rejects["title"] == "2 rows of itsi/services rejected: x = 9 is not routed" and rejects["reason"] == "x = 9 is not routed"
+    assert [i["kind"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "rejects"})["items"]] == ["rejects"]
+    with pytest.raises(OperationError) as e:
+        d.run(ctx("reviewer"), "review_list_work", {"kind": "gaps"})
+    assert e.value.code == "invalid_input"
+    # a person dismisses the tier conflict; it stays out until the values change
+    gone = d.run(ctx(), "review_delete_work", {"item_id": tier["item_id"]})
+    assert gone["by"] == "dev-administrator" and work.get("work/dismissed.json")
+    assert [i["field"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})["items"]] == ["name"]
+    graph.upsert_entity(SCOPE, "e1", "Service", {"kind": "technical", "name": "Payments API", "tier": "3 - low"}, "itsi", "k1", "r3",
+                        ["servicenow", "itsi"])
+    load_of(work, "itsi", "services", "r3", [("Service/technical", "k1", {"kind": "technical", "name": "Payments API", "tier": "3 - low"})])
+    assert {i["field"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})["items"]} == {"name", "tier"}
+    assert d.run(ctx("reviewer"), "review_list_work", {})["counts"]["rejects"] == 0     # the newest run rejected nothing
+    with pytest.raises(OperationError) as e:
+        d.run(ctx(), "review_delete_work", {"item_id": "merge:nope"})
+    assert e.value.code == "no_such_item"
+    with pytest.raises(NotAuthorized):                            # dismissing is a person's act, not an agent's
+        d.run(ctx(agent="assistant"), "review_delete_work", {"item_id": "merge:p1"})
+
+
+def test_a_persons_correction_settles_a_conflict_and_stands_through_later_loads():
+    d, graph, work = stack()
+    sn, it = two_sources(graph, work)
+    entity = d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})
+    assert {c["field"]: [(v["source"], v["value"]) for v in c["values"]] for c in entity["conflicts"]} == {
+        "name": [("servicenow", "payments-api"), ("itsi", "Payments API")],
+        "tier": [("servicenow", "2 - somewhat critical"), ("itsi", "1 - critical")]}
+    assert all(c["current"] == "servicenow" for c in entity["conflicts"])
+    done = d.run(ctx(), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "1 - critical"})
+    assert (done["source"], done["fields"]) == ("human", {"tier": "1 - critical"})
+    entity = d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})
+    assert entity["fields"]["tier"] == "1 - critical" and entity["field_sources"]["tier"] == "human"
+    assert [c["field"] for c in entity["conflicts"]] == ["name"]           # settled; the name still differs
+    assert "human:e1" in entity["source_keys"]
+    # a later load from the most trusted source does not take the field back; a second correction keeps the first
+    graph.upsert_entity(SCOPE, "e1", "Service", sn, "servicenow", "ci1", "r9", ["human", "servicenow", "itsi"])
+    assert graph.get_entity(SCOPE, "e1").fields["tier"] == "1 - critical"
+    d.run(ctx(), "review_update_field", {"entity_id": "e1", "field": "name", "value": "Payments API"})
+    e = graph.get_entity(SCOPE, "e1")
+    assert (e.fields["name"], e.fields["tier"]) == ("Payments API", "1 - critical")
+    assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["conflicts"] == []
+    assert d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})["total"] == 0
+    for bad, code in (({"entity_id": "nope", "field": "tier", "value": "1"}, "no_such_entity"),
+                      ({"entity_id": "e1", "field": "colour", "value": "red"}, "no_such_field"),
+                      ({"entity_id": "e1", "field": "kind", "value": "business"}, "no_such_field")):
+        with pytest.raises(OperationError) as err:
+            d.run(ctx(), "review_update_field", bad)
+        assert err.value.code == code
+    with pytest.raises(NotAuthorized):                            # correcting is a person's act, not an agent's
+        d.run(ctx(agent="assistant"), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "3"})
+    for role in ("viewer", "editor"):
+        with pytest.raises(NotAuthorized):
+            d.run(ctx(role), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "3"})
+
+
+def test_a_load_through_the_dispatcher_keeps_a_persons_value():
+    """The order applied at a load puts human first even when the type has a trust row that names other sources."""
+    from app.core.services.trust import order
+    assert order({"Service": ["servicenow", "itsi"]}, "Service") == ["human", "servicenow", "itsi"]
+    assert order({}, "Signal") == ["human"]

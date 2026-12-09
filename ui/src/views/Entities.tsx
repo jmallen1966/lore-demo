@@ -12,7 +12,7 @@ export type EntitiesData = { query: string; total: number; entities: Hit[]; prop
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
-const SOURCE: Record<string, string> = { servicenow: "ServiceNow", itsi: "ITSI", workday: "Workday", pagerduty: "PagerDuty", slack: "Slack" };
+const SOURCE: Record<string, string> = { servicenow: "ServiceNow", itsi: "ITSI", workday: "Workday", pagerduty: "PagerDuty", slack: "Slack", human: "a person" };
 const source = (s: string) => SOURCE[s] || s;
 const sourcesOf = (h: Hit) => Array.from(new Set(h.source_keys.map((k) => k.split(":")[0]))).map(source).join(", ");
 

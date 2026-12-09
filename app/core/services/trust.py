@@ -23,6 +23,12 @@ from ..registry import NamedError, Operation
 from ..schema import Schema
 
 KEY = "trust.json"
+HUMAN = "human"                 # the source a person's correction is recorded under; it heads every type's order
+
+
+def order(table: dict[str, list[str]], type: str) -> list[str]:
+    """The trust order applied at a load or an approved match: a person's correction first, then the type's row."""
+    return [HUMAN] + [s for s in table.get(type, []) if s != HUMAN]
 
 
 class TrustIn(BaseModel):

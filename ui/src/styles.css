@@ -250,3 +250,11 @@ body.dragging { user-select: none; cursor: col-resize; }
 /* a text-only button that reads as a link, in a table cell */
 button.link { background: none; border: none; color: var(--accent, #6ec1e4); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
 button.link:hover { color: var(--text); }
+
+/* the work list: one row per thing waiting on a person */
+.work-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.work-row:last-child { border-bottom: none; }
+.work-main { min-width: 0; }
+.work-row .card-why { margin-bottom: 0; }
+.conflict-value { display: inline-block; margin-right: 16px; }
+.conflict-value button.link { margin-left: 6px; }
