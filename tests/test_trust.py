@@ -73,3 +73,17 @@ def test_a_load_overwrites_only_from_a_more_trusted_source():
     e = graph.get_entity(SCOPE, "p")
     assert e.fields["name"] == "payments-api" and e.fields["tier"] == "1" and e.fields["repo"] == "git"
     assert sorted(e.fields["field_sources"]) == ["kind:servicenow", "name:servicenow", "repo:itsi", "tier:servicenow"]
+
+
+def test_a_later_source_joins_a_types_row_after_the_earlier_ones_and_keeps_its_place_on_a_reapproval():
+    from app.core.services.trust import join_trust, placement
+    work = InMemoryObjectStore()
+    assert [r.sources for r in placement({}, ["Service", "Signal"], "servicenow")] == [["servicenow"], ["servicenow"]]
+    join_trust(work, ["Service", "Contact"], "servicenow")
+    rows = placement({"Service": ["servicenow"]}, ["Service", "Signal"], "itsi")
+    assert [(r.type, r.sources) for r in rows] == [("Service", ["servicenow", "itsi"]), ("Signal", ["itsi"])]
+    join_trust(work, ["Service", "Signal"], "itsi")
+    join_trust(work, ["Service"], "servicenow")                                    # a new version changes nothing
+    d, graph, _ = stack()
+    d.run(ctx(), "admin_update_trust", {"type": "Service", "sources": ["itsi", "servicenow"]})   # a person reorders
+    assert [r.sources for r in join_trust(work, ["Service"], "itsi")] == [["servicenow", "itsi"]]

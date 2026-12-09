@@ -53,7 +53,7 @@ from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import load as load_schema
-from .trust import trust_table
+from .trust import TrustRow, join_trust, placement, trust_table
 
 
 class ListSourcesIn(BaseModel):
@@ -365,6 +365,11 @@ class PreviewOut(BaseModel):
     by_type: list[RelationshipCount]
     rejects: list[RejectCount]
     unmapped: dict[str, list[str]]
+    trust: list[TrustRow] = []      # per type produced, the trust row as it stands once this mapping is approved
+
+
+def _types_of(out: PreviewOut) -> list[str]:
+    return list(dict.fromkeys(split_target(c.target)[0] for c in out.by_target))
 
 
 def _summary(draft: Draft, snapshot: str, r: Result) -> PreviewOut:
@@ -410,6 +415,7 @@ def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
         columns = {t.name: [c.name for c in t.columns] for t in profile.tables}
         result = apply(draft.mapping, load_schema(), tables_from_files(files), columns)
         out = _summary(draft, snapshot, result)
+        out.trust = placement(trust_table(workspace), _types_of(out), draft.source)
         workspace.put(_preview_key(draft), out.model_dump_json().encode())
         return out.model_copy(update={"status": _with_status(workspace, draft).status})
     return run
@@ -640,6 +646,8 @@ def approve_mapping(workspace: ObjectStore):
         approval = Approval(version=draft.version, approved_by=ctx.user_id, approved_at=_now())
         workspace.put(_approval_key(draft), approval.model_dump_json().encode())
         workspace.put(_active_key(draft), approval.model_dump_json().encode())
+        preview = PreviewOut.model_validate_json(workspace.get(_preview_key(draft)) or b"")
+        join_trust(workspace, _types_of(preview), draft.source)      # the source joins the trust rows of its types
         return _with_status(workspace, draft)
     return run
 
@@ -757,10 +765,12 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             description=("Dry-runs the current version of the dataset's mapping over its newest snapshot, by code, and "
                          "writes nothing to the graph: how many entities of each type and kind and relationships "
                          "of each type it produces, with a few samples; rows rejected, grouped by reason; "
-                         "relationship ends that match no entity; and the columns the mapping leaves unread. The "
-                         "draft becomes tested. Use once a draft has no problems, to show what the mapping would "
-                         "load before it is approved; after changing the draft, preview again. Writes "
-                         "workspace/previews/<source>/<dataset>/<version>.json in the lake."),
+                         "relationship ends that match no entity; the columns the mapping leaves unread; and per "
+                         "type produced, the trust row as it will stand once approved, this source after those "
+                         "that mapped the type before it. The draft becomes tested. Use once a draft has no "
+                         "problems, to show what the mapping would load before it is approved; after changing the "
+                         "draft, preview again. Writes workspace/previews/<source>/<dataset>/<version>.json in the "
+                         "lake."),
             input_model=DatasetIn,
             output_model=PreviewOut,
             kind="read",
@@ -777,9 +787,10 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             version=1,
             group="Mapping",
             description=("Makes the tested current version of the dataset's mapping its active one, replacing any "
-                         "earlier one. Done by a person in the web panel after looking at the preview. Writes "
-                         "workspace/approvals/<source>/<dataset>/<version>.json and the pointer "
-                         "workspace/active/<source>/<dataset>.json in the lake."),
+                         "earlier one, and puts the source into the trust row of every type the preview produced, "
+                         "after the sources that mapped the type before it. Done by a person in the web panel "
+                         "after looking at the preview. Writes workspace/approvals/<source>/<dataset>/<version>.json, "
+                         "the pointer workspace/active/<source>/<dataset>.json and workspace/trust.json in the lake."),
             input_model=DatasetIn,
             output_model=Draft,
             kind="write",

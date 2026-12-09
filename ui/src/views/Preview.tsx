@@ -8,7 +8,7 @@ type RejectCount = { reason: string; count: number; examples: string[] };
 export type PreviewData = { source: string; dataset: string; version: string; status: string; snapshot: string;
   rows_in: Record<string, number>; entities: number; relationships: number; rejected: number;
   by_target: EntityCount[]; by_type: RelationshipCount[]; rejects: RejectCount[];
-  unmapped: Record<string, string[]> };
+  unmapped: Record<string, string[]>; trust: { type: string; sources: string[] }[] };
 
 const show = (v: unknown) => Array.isArray(v) ? v.join(", ") : String(v ?? "");
 const end = (key: string, name: string | null) => name ? `${name}` : <span className="muted">{key} (no entity)</span>;
@@ -65,6 +65,12 @@ export function Preview({ data, act }: { data: PreviewData; act: Act }) {
         </span>
         <Approve data={data} act={act} />
       </p>
+      {(data.trust ?? []).length > 0 && (
+        <p className="muted small">
+          Trust once approved: {data.trust.map((r) => `${r.type}: ${r.sources.join(", then ")}`).join(" · ")}
+          {data.trust.some((r) => r.sources.length > 1) ? " · a later source fills gaps and never overwrites an earlier one; reorder with the trust tool" : ""}
+        </p>
+      )}
       {data.by_target.map((t) => (
         <details key={t.target}>
           <summary><b>{t.target}</b> · {t.count}</summary>

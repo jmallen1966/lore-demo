@@ -280,8 +280,13 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
                            calling_agent="assistant")
     with pytest.raises(NotAuthorized):                 # an agent acting for the administrator cannot approve
         d.run(agent, "mapping_approve_draft", CMDB)
+    preview = d.run(admin(), "mapping_preview_draft", CMDB)
+    assert [(r["type"], r["sources"]) for r in preview["trust"]] == [("Service", ["servicenow"]), ("Contact", ["servicenow"]), ("Agreement", ["servicenow"])]
+    assert all(r["sources"] == [] for r in d.run(admin(), "admin_get_trust", {})["rows"])     # nothing until approved
     approved = d.run(person, "mapping_approve_draft", CMDB)
     assert (approved["status"], approved["approved_by"], approved["version"]) == ("active", "dev-admin", first["version"])
+    trust = {r["type"]: r["sources"] for r in d.run(admin(), "admin_get_trust", {})["rows"]}
+    assert trust["Service"] == ["servicenow"] and trust["Contact"] == ["servicenow"] and trust["Signal"] == []
     assert d.run(admin(), "mapping_get_draft", CMDB)["status"] == "active"
     assert d.run(admin(), "mapping_preview_draft", CMDB)["status"] == "active"
     assert sorted(i.key for i in work.list("active/")) == ["active/servicenow/cmdb.json"]
