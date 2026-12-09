@@ -1,48 +1,119 @@
+// One entity as a card: what it is, what it is called, its fields, and its links grouped by relation, each link
+// opening the entity at the far end. The ids, status, run and source keys sit in a closed System section at the end.
 type Relationship = { type: string; direction: string; other_id: string; other_type: string; other_name: string;
-  properties: Record<string, unknown> };
+  other_sources: string[]; properties: Record<string, unknown> };
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; relationships: Relationship[] };
 
-const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+// each type's label and colour, by type and kind
+const LOOK: Record<string, [string, string]> = {
+  LineOfBusiness: ["Line of business", "#f59e0b"],
+  "Service:business": ["Business service", "#A100FF"], "Service:technical": ["Technical service", "#3b82f6"],
+  "Service:platform": ["Platform", "#0d9488"], "Service:infrastructure": ["Infrastructure", "#059669"],
+  "Service:api": ["API", "#65a30d"], Service: ["Service", "#3b82f6"],
+  "Contact:team": ["Team", "#6366f1"], "Contact:person": ["Person", "#ec4899"], "Contact:rota": ["On-call rota", "#c2410c"],
+  Contact: ["Contact", "#6366f1"], Role: ["Role", "#7c3aed"],
+  "Rule:notify": ["Notify rule", "#ea580c"], "Rule:limit": ["Limit rule", "#b91c1c"], Rule: ["Rule", "#ea580c"],
+  Agreement: ["Agreement", "#d97706"], Signal: ["Signal", "#0891b2"], Action: ["Action", "#16a34a"],
+};
+const lookOf = (type: string, kind?: string): [string, string] => LOOK[`${type}:${kind}`] || LOOK[type] || [type, "#94a3b8"];
 
-export function Entity({ data }: { data: EntityData }) {
-  const fields = Object.entries(data.fields);
+// how a relation reads on the card, from the entity's side
+const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by",
+  HAS: "signals", NOTIFIES_VIA: "notifies via", NOTIFIES: "notifies", GOVERNED_BY: "governed by", ON_ROTA: "on rota",
+  EXPOSES: "exposes", HEADED_BY: "headed by", MEASURED_BY: "measured by", FILLED_BY: "filled by", LIMITS: "limits",
+  APPROVED_BY: "approved by", ACTS_ON: "acts on", IF: "leads to" };
+const SOURCE: Record<string, string> = { servicenow: "ServiceNow", itsi: "ITSI", workday: "Workday", pagerduty: "PagerDuty",
+  slack: "Slack" };
+const source = (s: string) => SOURCE[s] || s;
+
+const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+const words = (k: string) => k.replace(/_/g, " ");
+
+/** A run id as a time to read: 20261209T153005Z → 9 Dec 2026 15:30 UTC. */
+function when(run: string): string {
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/.exec(run);
+  if (!m) return run;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]} ${m[4]}:${m[5]} UTC`;
+}
+
+export function Entity({ data, open }: { data: EntityData; open?: (id: string, name: string) => void }) {
+  const [label, colour] = lookOf(data.type, data.kind);
+  const sources = Array.from(new Set(data.source_keys.map((k) => k.split(":")[0])));
+  const also = data.source_names
+    .map((n, i) => ({ name: n, source: data.source_keys[i]?.split(":")[0] ?? "" }))
+    .filter((a, i, all) => a.name && a.name !== data.name && all.findIndex((b) => b.name === a.name) === i);
+  const description = typeof data.fields.description === "string" ? data.fields.description : "";
+  const fields = Object.entries(data.fields).filter(([k]) => k !== "description");
+
+  // links grouped as "<far end's type> · <relation>", with the link's properties in brackets and "(from)" when
+  // the entity is the far end
+  const groups: Record<string, Relationship[]> = {};
+  for (const r of data.relationships) {
+    const props = Object.values(r.properties).map(show).filter(Boolean).join(", ");
+    const phrase = `${REL[r.type] || r.type.toLowerCase().replace(/_/g, " ")}${props ? ` (${props})` : ""}`;
+    const key = `${lookOf(r.other_type)[0]} · ${phrase}${r.direction === "in" ? " (from)" : ""}`;
+    (groups[key] = groups[key] || []).push(r);
+  }
+
   return (
-    <div className="profile entity">
-      <p className="hint">entity · {data.name} · {data.type} · {data.kind} · {data.status} · last seen {data.last_seen_run}</p>
-      <table className="grid">
-        <thead><tr><th>Field</th><th>Value</th></tr></thead>
-        <tbody>
-          {fields.map(([k, v]) => <tr key={k}><td>{k}</td><td>{show(v)}</td></tr>)}
-          <tr>
-            <td>sources</td>
-            <td className="muted">
-              {data.source_keys.map((k, i) => (
-                <span key={k}>{i > 0 && " · "}{k}{data.source_names[i] ? ` "${data.source_names[i]}"` : ""}</span>
-              ))}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <details>
-        <summary><b>Relationships</b> · {data.relationships.length}</summary>
-        {data.relationships.length === 0 && <p className="hint">None.</p>}
-        {data.relationships.length > 0 && (
-          <table className="grid">
-            <thead><tr><th>Type</th><th></th><th>Entity</th><th>Type</th><th>Properties</th></tr></thead>
-            <tbody>
-              {data.relationships.map((r, i) => (
-                <tr key={i}>
-                  <td>{r.type}</td>
-                  <td className="muted">{r.direction === "out" ? "→" : "←"}</td>
-                  <td>{r.other_name}</td>
-                  <td className="muted">{r.other_type}</td>
-                  <td className="muted">{Object.entries(r.properties).map(([k, v]) => `${k}: ${show(v)}`).join(" · ")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+    <div className="card">
+      <div className="card-identity" style={{ borderLeftColor: colour }}>
+        <div className="card-type" style={{ color: colour }}>{label}{data.status !== "active" ? ` · ${data.status}` : ""}</div>
+        <div className="card-name">{data.name}</div>
+        {description && <div className="card-desc">{description}</div>}
+        <div className="card-from">From {sources.map(source).join(", ")} · last seen {when(data.last_seen_run)}</div>
+      </div>
+
+      {also.length > 0 && (
+        <div className="card-section">
+          <div className="card-label">Also called</div>
+          <div className="card-aliases">
+            {also.map((a) => <span key={a.name} className="card-alias">{a.name} <span className="card-tag">{source(a.source)}</span></span>)}
+          </div>
+        </div>
+      )}
+
+      <div className="card-section">
+        <div className="card-label">Fields</div>
+        {fields.length === 0 && <div className="card-missing">none beyond the name</div>}
+        {fields.map(([k, v]) => (
+          <div key={k} className="card-row"><span className="card-key">{words(k)}</span><span className="card-val">{show(v)}</span></div>
+        ))}
+      </div>
+
+      <div className="card-section">
+        <div className="card-label">Links</div>
+        {data.relationships.length === 0 && <div className="card-missing">none</div>}
+        {Object.entries(groups).map(([g, rs]) => (
+          <div key={g}>
+            <div className="card-slot">{g}</div>
+            {rs.map((r) => (
+              <div key={r.type + r.direction + r.other_id} className="card-row card-link" role="button" tabIndex={0}
+                   onClick={() => open?.(r.other_id, r.other_name)}
+                   onKeyDown={(e) => e.key === "Enter" && open?.(r.other_id, r.other_name)}>
+                <i className="card-dot" style={{ background: lookOf(r.other_type)[1] }} />
+                <span className="card-linkname">{r.other_name || r.other_id}</span>
+                <span className="card-tag">{r.other_sources.map(source).join(" · ")}</span>
+                <span className="card-chev">›</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <details className="card-section card-system">
+        <summary className="card-label">System</summary>
+        <div className="card-row"><span className="card-key">Lore id</span><span className="card-val mono">{data.id}</span></div>
+        <div className="card-row"><span className="card-key">status</span><span className="card-val">{data.status}</span></div>
+        <div className="card-row"><span className="card-key">last seen</span><span className="card-val mono">run {data.last_seen_run}</span></div>
+        {data.source_keys.map((k, i) => (
+          <div key={k} className="card-row">
+            <span className="card-key">{i === 0 ? "sources" : ""}</span>
+            <span className="card-val mono">{k}{data.source_names[i] ? <span className="muted"> "{data.source_names[i]}"</span> : null}</span>
+          </div>
+        ))}
       </details>
     </div>
   );

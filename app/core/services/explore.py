@@ -72,6 +72,7 @@ class Relationship(BaseModel):
     other_id: str
     other_type: str
     other_name: str
+    other_sources: list[str]        # the sources the far end was loaded from, in the order its keys were added
     properties: dict[str, Any]      # the relationship's own properties
 
 
@@ -92,6 +93,7 @@ def get_entity(graph: GraphStore):
             raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
         links = [Relationship(type=l.type, direction=l.direction, other_id=l.other.id, other_type=l.other.type,
                               other_name=str(l.other.fields.get("name", "")),
+                              other_sources=list(dict.fromkeys(k.split(":")[0] for k in l.other.fields.get("source_keys", []))),
                               properties={k: v for k, v in l.properties.items() if k != "last_seen_run"})
                  for l in graph.neighbours(scope, inp.entity_id)]
         return EntityOut(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")), name=str(e.fields.get("name", "")),

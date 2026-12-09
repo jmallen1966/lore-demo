@@ -170,3 +170,31 @@ body { background: var(--navy); }
 .thinking span:nth-child(2) { animation-delay: 0.2s; }
 .thinking span:nth-child(3) { animation-delay: 0.4s; margin-right: 4px; }
 @keyframes pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+/* an entity as a card */
+.card { max-width: 720px; }
+.card-identity { padding: 14px 16px; border-left: 3px solid; border-bottom: 1px solid var(--line); }
+.card-type { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+.card-name { font-size: 18px; font-weight: 700; margin-top: 2px; }
+.card-desc { margin-top: 6px; color: var(--text); opacity: .85; }
+.card-from { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.card-section { padding: 8px 16px 10px; border-bottom: 1px solid var(--line); }
+.card-section:last-child { border-bottom: 0; }
+.card-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 4px 0 6px; }
+.card-system summary.card-label { cursor: pointer; list-style: none; }
+.card-system summary.card-label::before { content: "▸ "; }
+.card-system[open] summary.card-label::before { content: "▾ "; }
+.card-row { display: flex; align-items: baseline; gap: 12px; padding: 3px 0; }
+.card-key { flex: 0 0 160px; color: var(--muted); font-size: 13px; }
+.card-val { flex: 1; font-size: 14px; overflow-wrap: anywhere; }
+.card-val.mono, .card-val .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.card-missing { color: var(--muted); font-size: 13px; font-style: italic; }
+.card-aliases { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-alias { background: var(--raised); border-radius: 6px; padding: 3px 8px; font-size: 13px; }
+.card-tag { font-size: 11px; color: var(--muted); }
+.card-slot { font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
+.card-link { align-items: center; cursor: pointer; border-radius: 6px; padding: 5px 6px; margin: 0 -6px; }
+.card-link:hover { background: var(--raised); }
+.card-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
+.card-linkname { flex: 1; }
+.card-chev { color: var(--muted); }

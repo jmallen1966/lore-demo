@@ -50,8 +50,10 @@ def test_get_entity_returns_every_field_and_both_directions_of_relationships():
     assert (out["name"], out["type"], out["kind"], out["status"], out["last_seen_run"]) == ("payments-api", "Service", "technical", "active", "r1")
     assert out["source_keys"] == ["servicenow:1"] and out["fields"] == {"description": "Public API"}
     assert out["relationships"] == [
-        {"type": "DEPENDS_ON", "direction": "out", "other_id": "db", "other_type": "Service", "other_name": "payments-db", "properties": {}},
-        {"type": "OWNED_BY", "direction": "out", "other_id": "team", "other_type": "Contact", "other_name": "Payments Team", "properties": {"role": "accountable"}}]
+        {"type": "DEPENDS_ON", "direction": "out", "other_id": "db", "other_type": "Service", "other_name": "payments-db",
+         "other_sources": ["servicenow"], "properties": {}},
+        {"type": "OWNED_BY", "direction": "out", "other_id": "team", "other_type": "Contact", "other_name": "Payments Team",
+         "other_sources": ["workday"], "properties": {"role": "accountable"}}]
     team = d.run(viewer(), "explore_get_entity", {"entity_id": "team"})
     assert [(r["direction"], r["other_name"]) for r in team["relationships"]] == [("in", "payments-api"), ("in", "payments-db")]
     with pytest.raises(OperationError) as e:

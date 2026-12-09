@@ -16,8 +16,8 @@ import { Generic } from "./views/Generic";
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
   | { status: "ready"; view: ViewRef; data: unknown };   // the data is kept with the view it answers
 
-export function Canvas({ view, token, onSaid, onClear }: { view: ViewRef | null; token: string;
-  onSaid?: (text: string) => void; onClear?: () => void }) {
+export function Canvas({ view, token, onSaid, onClear, onView }: { view: ViewRef | null; token: string;
+  onSaid?: (text: string) => void; onClear?: () => void; onView?: (view: ViewRef, said: string) => void }) {
   const [state, setState] = useState<State>({ status: "empty" });
   const [fetched, setFetched] = useState(0);         // bumped after a panel action, to fetch the view again
 
@@ -43,23 +43,27 @@ export function Canvas({ view, token, onSaid, onClear }: { view: ViewRef | null;
   return (
     <main className="canvas">
       <header className="panel-head">
-        <span>{view ? title(view) : "Canvas"}</span>
+        <span>{view ? title(view, state.status === "ready" ? state.data : undefined) : "Canvas"}</span>
         {view && <button type="button" className="clear" onClick={onClear}>Clear</button>}
       </header>
       <div className={`canvas-body ${state.status === "ready" ? "filled" : ""}`}>
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView)}</Guard>}
       </div>
     </main>
   );
 }
 
-/** The view's kind and what it is of, from the arguments that name it: "preview · servicenow/cmdb". */
-function title(view: ViewRef): string {
+/** The view's kind and what it is of: the shown thing's name when the data has one, else the arguments that name
+ * it: "entity · Payments API", "preview · servicenow/cmdb". */
+function title(view: ViewRef, data?: unknown): string {
+  const name = data && typeof data === "object" && typeof (data as { name?: unknown }).name === "string"
+    ? (data as { name: string }).name : "";
   const named = Object.values(view.arguments).filter((v): v is string => typeof v === "string" && v !== "");
-  return named.length ? `${view.kind} · ${named.join("/")}` : view.kind;
+  const of = name || named.join("/");
+  return of ? `${view.kind} · ${of}` : view.kind;
 }
 
 /** A view that throws shows a message in the canvas instead of taking the whole page down. */
@@ -73,7 +77,7 @@ class Guard extends Component<{ children: ReactNode }, { message: string | null 
 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
-function render(kind: string, data: unknown, act: Act) {
+function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void) {
   switch (kind) {
     case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
     case "profile": return <Profile data={data as ProfileData} />;
@@ -85,7 +89,8 @@ function render(kind: string, data: unknown, act: Act) {
     case "batch": return <Batch data={data as BatchData} />;
     case "workspace": return <Workspace data={data as WorkspaceData} />;
     case "entities": return <Entities data={data as EntitiesData} />;
-    case "entity": return <Entity data={data as EntityData} />;
+    case "entity": return <Entity data={data as EntityData} open={(id, name) => onView?.(
+      { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`)} />;
     default: return <Generic data={data} />;
   }
 }
