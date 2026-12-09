@@ -54,7 +54,7 @@ def test_deleting_a_datasets_mappings_leaves_its_profiles_loads_and_neighbours()
     d, work, graph = loaded()
     out = d.run(admin(), "admin_delete_mappings", ITSI)
     assert out == {**ITSI, "deleted": 5, "profiles": 0, "drafts": 2, "previews": 1, "approvals": 1, "active": 1,
-                   "loads": 0, "batches": 0, "matches": 0, "entities": 0}
+                   "loads": 0, "batches": 0, "matches": 0, "entities": 0, "confirmations": 0}
     keys = {o.key for o in work.list("")}
     assert not any(k.startswith(("drafts/itsi/services/", "previews/itsi/", "approvals/itsi/")) for k in keys)
     assert "active/itsi/services.json" not in keys and "active/itsi/episodes.json" in keys   # the one file, not the folder

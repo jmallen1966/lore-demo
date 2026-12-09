@@ -7,6 +7,10 @@ are the newest run's rejects by reason. Nothing is copied into a queue: the list
 the only state of its own is the dismissals, workspace/work/dismissed.json, keyed by item id. An item's id is made
 from its kind, its subject and its cause, so a conflict whose values change comes back after a dismissal.
 
+A person's confirmation, review_approve_entity, says an entity is right as it stands, under their name and the
+time, with what they saw; a later change lapses it, and the entity comes back to the list to be confirmed again.
+Critical services nobody has confirmed are on the list too.
+
 A conflict is settled by a person's correction, review_update_field: the value is recorded under the source
 "human", which heads every type's trust order (trust.order), so it stands through later loads until the person
 changes it. Deciding, dismissing and correcting are a person's acts in the panel; the assistant lists.
@@ -22,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ..ports.graph import EntityRecord, GraphStore, Scope
+from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import Schema
@@ -30,7 +34,9 @@ from .review import _all as all_proposals
 from .trust import HUMAN, order, trust_table
 
 DISMISSED = "work/dismissed.json"
-KINDS = ("merge", "conflict", "rejects")
+CONFIRMATIONS = "confirmations/"    # one record per confirmed entity, by id
+KINDS = ("merge", "conflict", "confirm", "rejects")
+CRITICAL = 2                        # a service of this tier or above is asked for a confirmation
 SCAN = 100_000          # entities looked at for conflicts; a named port method replaces this when graphs grow
 
 
@@ -91,6 +97,68 @@ def conflicts(e: EntityRecord, records: dict[tuple[str, str], dict[str, Any]]) -
             continue
         out.append(Conflict(field=field, values=values, current=gave.get(field, "")))
     return out
+
+
+# ---------- a person's confirmation: this entity is right, as of what they saw
+
+class Confirmation(BaseModel):
+    entity_id: str
+    by: str
+    at: str
+    fields: dict[str, str]          # every field as it was, as text
+    links: int                      # how many relationships it had
+
+
+class ConfirmationOut(BaseModel):
+    by: str
+    at: str
+    changed: list[str]              # the fields that moved since, and "links" when relationships did; empty: current
+
+
+def _snapshot(e: EntityRecord) -> dict[str, str]:
+    return {k: _text(v) for k, v in e.fields.items() if k not in SYSTEM_FIELDS}
+
+
+def _confirmations(workspace: ObjectStore) -> dict[str, Confirmation]:
+    out = {}
+    for o in workspace.list(CONFIRMATIONS):
+        if o.key.endswith(".json"):
+            c = Confirmation.model_validate_json(workspace.get(o.key) or b"")
+            out[c.entity_id] = c
+    return out
+
+
+def _state(c: Confirmation, e: EntityRecord, links: int) -> ConfirmationOut:
+    now = _snapshot(e)
+    changed = sorted(k for k in set(c.fields) | set(now) if c.fields.get(k) != now.get(k))
+    if links != c.links:
+        changed.append("links")
+    return ConfirmationOut(by=c.by, at=c.at, changed=changed)
+
+
+def confirmation_of(workspace: ObjectStore, e: EntityRecord, links: int) -> ConfirmationOut | None:
+    """The entity's confirmation as it stands now: who gave it, when, and what has moved since."""
+    raw = workspace.get(f"{CONFIRMATIONS}{e.id}.json")
+    return _state(Confirmation.model_validate_json(raw), e, links) if raw else None
+
+
+class ConfirmIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    entity_id: str = Field(min_length=1, description="The entity's id.")
+
+
+def approve_entity(graph: GraphStore, workspace: ObjectStore):
+    """A person confirms the entity as it is now: its fields and its links. A later change lapses it."""
+    def run(ctx: RequestContext, inp: ConfirmIn) -> ConfirmationOut:
+        scope = Scope(ctx.client_id, ctx.scope)
+        e = graph.get_entity(scope, inp.entity_id)
+        if e is None:
+            raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
+        links = graph.link_counts(scope, [e.id]).get(e.id, 0)
+        c = Confirmation(entity_id=e.id, by=ctx.user_id, at=_now(), fields=_snapshot(e), links=links)
+        workspace.put(f"{CONFIRMATIONS}{e.id}.json", c.model_dump_json().encode())
+        return _state(c, e, links)
+    return run
 
 
 # ---------- the list
@@ -157,6 +225,29 @@ def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope) -> list[Work
                                   title=f"{str(e.fields.get('name', ''))}: sources disagree on {c.field.replace('_', ' ')}",
                                   detail=f"{says}; {c.current} stands by trust", since=str(e.fields.get("last_seen_run", "")),
                                   tier=_tier(e.fields), field=c.field))
+    confirmed = _confirmations(workspace)
+    counts = graph.link_counts(scope, [i for i in confirmed if i in by_id]) if confirmed else {}
+    for id, c in confirmed.items():
+        e = by_id.get(id)
+        if e is None:
+            continue
+        state = _state(c, e, counts.get(id, 0))
+        if not state.changed:
+            continue
+        name = str(e.fields.get("name", ""))
+        moved = ", ".join(k.replace("_", " ") for k in state.changed)
+        cause = hashlib.sha1("|".join(state.changed).encode()).hexdigest()[:8]
+        items.append(WorkItem(item_id=f"confirm:{id}:{cause}", kind="confirm", subject_id=id, subject_name=name,
+                              type=e.type, title=f"{name}: changed since {c.by} confirmed it: {moved}",
+                              detail=f"confirmed {c.at}; confirm it again, or correct what moved",
+                              since=str(e.fields.get("last_seen_run", "")), tier=_tier(e.fields)))
+    for e in entities:
+        if e.type == "Service" and e.id not in confirmed and _tier(e.fields) <= CRITICAL:
+            name = str(e.fields.get("name", ""))
+            items.append(WorkItem(item_id=f"confirm:{e.id}:new", kind="confirm", subject_id=e.id, subject_name=name,
+                                  type=e.type, title=f"{name} has not been confirmed",
+                                  detail=f"tier {_tier(e.fields)} service; nobody has said it is right yet",
+                                  since=str(e.fields.get("last_seen_run", "")), tier=_tier(e.fields)))
     newest: dict[tuple[str, str], str] = {}
     for o in workspace.list("loads/"):
         parts = o.key[len("loads/"):].split("/")
@@ -254,8 +345,10 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Review",
             description=("What waits on a person, as one list: match proposals to decide (merge), fields two "
-                         "sources give different values for, where trust picked one (conflict), and rows the newest "
-                         "load of a dataset rejected, by reason (rejects). Each item names its subject and why it is "
+                         "sources give different values for, where trust picked one (conflict), entities to confirm, "
+                         "a critical service nobody has confirmed or one that changed since a person confirmed it "
+                         "(confirm), and rows the newest load of a dataset rejected, by reason (rejects). Each item "
+                         "names its subject and why it is "
                          "there, most critical first. Use when the user asks what needs them, what is waiting, or "
                          "what to work on; the canvas shows the list and each row opens where the decision is "
                          "made. Deciding, dismissing and correcting are the person's acts in the panel. Reads the "
@@ -266,7 +359,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             risk_tier="direct",
             audit_event="work_listed",
             display_hint="work",
-            errors=(NamedError("invalid_input", "The kind is not merge, conflict or rejects."),),
+            errors=(NamedError("invalid_input", "The kind is not merge, conflict, confirm or rejects."),),
             handler=list_work(graph, workspace),
         ),
         Operation(
@@ -302,5 +395,23 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             errors=(NamedError("no_such_entity", "No entity has that id."),
                     NamedError("no_such_field", "The entity's type has no such field.")),
             handler=update_field(graph, workspace, schema),
+        ),
+        Operation(
+            name="review_approve_entity",
+            version=1,
+            group="Review",
+            description=("A person confirms an entity is right as it stands: its fields and its links, under their "
+                         "name and the time. The entity shows it until a load changes a field or a link, when the "
+                         "confirmation lapses and the entity returns to the work list. Writes "
+                         "workspace/confirmations/<entity id>.json."),
+            input_model=ConfirmIn,
+            output_model=ConfirmationOut,
+            kind="write",
+            risk_tier="direct",
+            audit_event="entity_confirmed",
+            display_hint="entity",
+            exposure="panel",
+            errors=(NamedError("no_such_entity", "No entity has that id."),),
+            handler=approve_entity(graph, workspace),
         ),
     ]

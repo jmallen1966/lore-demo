@@ -9,7 +9,7 @@ export type WorkData = { kind: string; total: number; counts: Record<string, num
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 const HEADING: Record<string, string> = { merge: "Merges to decide", conflict: "Fields the sources disagree on",
-  rejects: "Rows a load keeps rejecting" };
+  confirm: "Entities to confirm", rejects: "Rows a load keeps rejecting" };
 
 /** The view a row opens: the entity card for a merge or a conflict, the rejected rows for rejects. */
 function target(i: WorkItem): ViewRef {

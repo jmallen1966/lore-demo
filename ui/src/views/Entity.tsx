@@ -8,7 +8,8 @@ type Relationship = { type: string; direction: string; other_id: string; other_t
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
   missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[];
-  trust: string[]; conflicts: { field: string; values: { source: string; value: string }[]; current: string }[] };
+  trust: string[]; conflicts: { field: string; values: { source: string; value: string }[]; current: string }[];
+  confirmation: { by: string; at: string; changed: string[] } | null };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 // each type's label and colour, by type and kind
@@ -61,6 +62,23 @@ function SplitOff({ data, source, act }: { data: EntityData; source: string; act
     } catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
   return <span className="action"><button className="quiet" disabled={busy} onClick={go} title="not this: take this source's record out into an entity of its own">split off</button>{error && <span className="error"> {error}</span>}</span>;
+}
+
+/** A person's confirmation that the entity is right, and the button that gives or renews it. */
+function Confirmed({ data, act }: { data: EntityData; act?: Act }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const c = data.confirmation;
+  const confirm = async () => {
+    if (!act) return;
+    setBusy(true); setError(null);
+    try { await act("review_approve_entity", { entity_id: data.id }, `I confirmed ${data.name} in the panel.`); }
+    catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
+  };
+  const button = act && <span className="action"><button className="quiet" disabled={busy} onClick={confirm}>{c ? "Confirm again" : "Confirm"}</button>{error && <span className="error"> {error}</span>}</span>;
+  if (!c) return <div className="card-from">Nobody has confirmed this yet {button}</div>;
+  if (c.changed.length === 0) return <div className="card-from">Confirmed by {c.by}, {when(c.at)} {button}</div>;
+  return <div className="card-from warn">Changed since {c.by} confirmed it on {when(c.at)}: {c.changed.map(words).join(", ")} {button}</div>;
 }
 
 /** Two sources disagree on a field: each value with its source, and a pick that records the person's value. */
@@ -123,6 +141,7 @@ export function Entity({ data, open, act }: { data: EntityData; open?: (id: stri
         <div className="card-name">{data.name}</div>
         {description && <div className="card-desc">{description}</div>}
         <div className="card-from">From {sources.map(source).join(", ")}{trusted ? " (most trusted first)" : ""} · last seen {when(data.last_seen_run)}</div>
+        <Confirmed data={data} act={act} />
       </div>
 
       {(also.length > 0 || data.not_this.length > 0) && (

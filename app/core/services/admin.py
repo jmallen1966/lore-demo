@@ -77,6 +77,7 @@ class Deleted(BaseModel):
     loads: int = 0                      # runs, not files
     batches: int = 0
     matches: int = 0
+    confirmations: int = 0
     entities: int = 0
 
 
@@ -165,7 +166,9 @@ def delete_graph(workspace: ObjectStore, graph: GraphStore):
     def run(ctx: RequestContext, inp: NoArgs) -> Deleted:
         n = graph.clear(Scope(ctx.client_id, ctx.scope))
         matches = _delete_all(workspace, [o.key for o in workspace.list("matches/")])
-        return Deleted(source="", dataset="", deleted=n + matches, entities=n, matches=matches)
+        confirmations = _delete_all(workspace, [o.key for o in workspace.list("confirmations/")])
+        return Deleted(source="", dataset="", deleted=n + matches + confirmations, entities=n, matches=matches,
+                       confirmations=confirmations)
     return run
 
 
@@ -235,7 +238,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
                          "them the match proposals, which are about those entities. Mappings, loads and the lake's "
                          "sources stay, so a batch run rebuilds the graph from the active mappings. Only when the "
                          "user asks to clear the graph or reset everything, and after they have confirmed with the "
-                         "workspace shown. Deletes workspace/matches/ in the lake."),
+                         "workspace shown. Deletes workspace/matches/ and workspace/confirmations/ in the lake."),
             input_model=NoArgs,
             output_model=Deleted,
             kind="write",

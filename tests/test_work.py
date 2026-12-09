@@ -55,10 +55,11 @@ def test_the_list_holds_merges_conflicts_and_rejects_most_critical_first_and_a_d
                          b_name="Auth", b_sources=["itsi"], rule=["name"], judgement="same", reason="same name",
                          judged_by="dev-administrator via assistant", status="proposed", created="20261209T100000Z"))
     out = d.run(ctx("reviewer"), "review_list_work", {})
-    assert out["counts"] == {"merge": 1, "conflict": 2, "rejects": 1} and out["total"] == 4
+    assert out["counts"] == {"merge": 1, "conflict": 2, "confirm": 1, "rejects": 1} and out["total"] == 5
     kinds = [(i["kind"], i["subject_name"]) for i in out["items"]]
-    assert kinds == [("merge", "auth"), ("conflict", "payments-api"), ("conflict", "payments-api"), ("rejects", "itsi/services")]
-    merge, name, tier, rejects = out["items"]
+    assert kinds == [("merge", "auth"), ("conflict", "payments-api"), ("conflict", "payments-api"), ("confirm", "payments-api"),
+                     ("rejects", "itsi/services")]              # the tier 2 service nobody has confirmed asks for it
+    merge, name, tier, _, rejects = out["items"]
     assert merge["title"] == "Are auth and Auth the same service?" and merge["item_id"] == "merge:p1"
     assert {name["field"], tier["field"]} == {"name", "tier"}
     tier = next(i for i in out["items"] if i["field"] == "tier")
@@ -125,3 +126,44 @@ def test_a_load_through_the_dispatcher_keeps_a_persons_value():
     from app.core.services.trust import order
     assert order({"Service": ["servicenow", "itsi"]}, "Service") == ["human", "servicenow", "itsi"]
     assert order({}, "Signal") == ["human"]
+
+
+def test_a_person_confirms_an_entity_and_the_confirmation_lapses_when_it_changes():
+    d, graph, work = stack()
+    graph.upsert_entity(SCOPE, "e1", "Service", {"kind": "technical", "name": "payments-api", "tier": "1 - critical", "owner": "dan"},
+                        "servicenow", "ci1", "r1")
+    graph.upsert_entity(SCOPE, "e2", "Service", {"kind": "technical", "name": "batch-job", "tier": "4 - low"}, "servicenow", "ci2", "r1")
+    graph.upsert_entity(SCOPE, "t", "Contact", {"kind": "team", "name": "Payments"}, "servicenow", "g", "r1")
+    graph.link(SCOPE, "OWNED_BY", "e1", "t", {}, "r1", source="servicenow")
+    assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["confirmation"] is None
+    # a critical service nobody has confirmed is on the list; a low one is not
+    items = d.run(ctx("reviewer"), "review_list_work", {"kind": "confirm"})["items"]
+    assert [(i["subject_name"], i["title"]) for i in items] == [("payments-api", "payments-api has not been confirmed")]
+    done = d.run(ctx("reviewer"), "review_approve_entity", {"entity_id": "e1"})
+    assert (done["by"], done["changed"]) == ("dev-reviewer", []) and work.get("confirmations/e1.json")
+    e = d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})
+    assert e["confirmation"]["by"] == "dev-reviewer" and e["confirmation"]["changed"] == []
+    assert d.run(ctx("reviewer"), "review_list_work", {"kind": "confirm"})["items"] == []
+    # a run that changes nothing keeps it; one that moves a field or a link lapses it, naming what moved
+    graph.upsert_entity(SCOPE, "e1", "Service", {"kind": "technical", "name": "payments-api", "tier": "1 - critical", "owner": "dan"},
+                        "servicenow", "ci1", "r2")
+    assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["confirmation"]["changed"] == []
+    graph.upsert_entity(SCOPE, "e1", "Service", {"kind": "technical", "name": "payments-api", "tier": "2 - somewhat critical"},
+                        "servicenow", "ci1", "r3")
+    graph.link(SCOPE, "DEPENDS_ON", "e1", "e2", {}, "r3", source="servicenow")
+    e = d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})
+    assert e["confirmation"]["changed"] == ["owner", "tier", "links"]
+    items = d.run(ctx("reviewer"), "review_list_work", {"kind": "confirm"})["items"]
+    assert [i["title"] for i in items] == ["payments-api: changed since dev-reviewer confirmed it: owner, tier, links"]
+    assert items[0]["item_id"].startswith("confirm:e1:") and not items[0]["item_id"].endswith(":new")
+    d.run(ctx(), "review_approve_entity", {"entity_id": "e1"})                 # confirmed again, as it is now
+    assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["confirmation"]["changed"] == []
+    assert d.run(ctx("reviewer"), "review_list_work", {})["counts"]["confirm"] == 0
+    with pytest.raises(OperationError) as err:
+        d.run(ctx(), "review_approve_entity", {"entity_id": "nope"})
+    assert err.value.code == "no_such_entity"
+    with pytest.raises(NotAuthorized):                            # confirming is a person's act, not an agent's
+        d.run(ctx(agent="assistant"), "review_approve_entity", {"entity_id": "e1"})
+    with pytest.raises(NotAuthorized):
+        d.run(ctx("viewer"), "review_approve_entity", {"entity_id": "e1"})
+    assert d.run(ctx(), "admin_delete_graph", {})["confirmations"] == 1 and not work.get("confirmations/e1.json")
