@@ -37,6 +37,7 @@ def test_only_administrators_see_the_onboarding_tool(mcp_url):
     for token, expected in [("dev-admin", explore + ["onboarding_list_sources", "onboarding_get_source_profile",
                                                      "onboarding_create_mapping_draft",
                                                      "onboarding_update_mapping_draft",
+                                                     "onboarding_preview_mapping",
                                                      "onboarding_get_mapping_draft"]),
                             ("dev-viewer", explore), ("dev-editor", explore)]:
         runner = MCPTools(http_connect(mcp_url, token=token))
@@ -181,6 +182,49 @@ def test_an_update_cannot_move_a_draft_to_another_dataset_or_an_unknown_draft():
     assert e.value.code == "wrong_dataset"
     with pytest.raises(OperationError) as e:
         d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": "draft-x", **cmdb_mapping()})
+    assert e.value.code == "no_such_draft"
+
+
+def test_a_preview_dry_runs_the_draft_and_marks_the_version_tested_until_the_next_update():
+    work = InMemoryObjectStore()
+    d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
+    draft = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    out = d.run(admin(), "onboarding_preview_mapping", {"draft_id": draft["draft_id"]})
+    assert (out["draft_id"], out["version"], out["status"], out["snapshot"]) == (
+        draft["draft_id"], draft["version"], "tested", "cmdb-20261208T000000Z")
+    assert (out["entities"], out["relationships"], out["rejected"]) == (24, 30, 3)
+    assert out["rows_in"]["cmdb"] == 20
+    business = next(t for t in out["by_target"] if t["target"] == "Service/business")
+    assert business["count"] == 4 and business["sample"][0] == {"key": "ci00", "kind": "business", "name": "thing-00",
+                                                                "lifecycle_state": "operational"}
+    owned = next(t for t in out["by_type"] if t["type"] == "OWNED_BY")
+    assert (owned["count"], owned["unresolved_ends"], len(owned["sample"])) == (15, 1, 3)
+    assert owned["sample"][0] == {"from_key": "ci01", "to_key": "g1", "from_name": "thing-01", "to_name": "Team 1",
+                                  "properties": {"role": "support"}}
+    assert out["rejects"][0]["count"] == 2 and out["rejects"][0]["examples"] == ["cmdb.outbound_relations ci03",
+                                                                                 "cmdb.outbound_relations ci15"]
+    assert "cmdb.commitments" in out["unmapped"]
+    assert [i.key for i in work.list("previews/")] == [
+        f"previews/servicenow/cmdb/{draft['draft_id']}/{draft['version']}.json"]
+    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]})["status"] == "tested"
+    again = d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": draft["draft_id"], **cmdb_mapping()})
+    assert again["status"] == "draft"
+    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]})["status"] == "draft"
+
+
+def test_a_preview_refuses_a_draft_that_still_has_problems():
+    import pytest
+
+    from app.shared.errors import OperationError
+    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    broken = cmdb_mapping()
+    broken["entities"][0]["fields"][0]["source"] = "title"
+    draft = d.run(admin(), "onboarding_create_mapping_draft", broken)
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_preview_mapping", {"draft_id": draft["draft_id"]})
+    assert e.value.code == "draft_has_problems"
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_preview_mapping", {"draft_id": "draft-x"})
     assert e.value.code == "no_such_draft"
 
 

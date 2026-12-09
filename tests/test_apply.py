@@ -1,0 +1,109 @@
+"""The mapping executor over the synthetic nested CMDB sample with its hand-written mapping. Expected numbers are
+derived from the sample's records: 20 items, ci19 retired (install_status 7), groups g0..g2, two commitments."""
+from collections import Counter
+from pathlib import Path
+
+import pytest
+import yaml
+
+from app.core.ingest.profile import profile_files
+from app.core.mapping import Mapping
+from app.core.mapping.apply import apply, tables_from_files
+from app.core.schema import load
+
+FIXTURES = Path(__file__).with_name("fixtures")
+
+
+def mapping() -> Mapping:
+    return Mapping.model_validate(yaml.safe_load((FIXTURES / "servicenow_cmdb_mapping.yaml").read_text()))
+
+
+def files():
+    return [("cmdb.json", (FIXTURES / "servicenow_cmdb_sample.json").read_bytes())]
+
+
+def run(m: Mapping | None = None, fs=None):
+    fs = fs or files()
+    profile = profile_files("servicenow", "cmdb", "s", fs)
+    columns = {t.name: [c.name for c in t.columns] for t in profile.tables}
+    return apply(m or mapping(), load(), tables_from_files(fs), columns)
+
+
+def test_nested_tables_carry_the_parent_row_and_match_the_profile_names():
+    tables = tables_from_files(files())
+    assert {t: len(r) for t, r in tables.items()} == {"cmdb": 20, "cmdb.outbound_relations": 16,
+                                                      "cmdb.inbound_relations": 4, "cmdb.commitments": 2}
+    first = tables["cmdb.outbound_relations"][0]
+    assert first["type"] == "Runs on" and first["target.sys_id"] == "ci02" and first["parent.sys_id"] == "ci01"
+    assert "parent.outbound_relations" not in first           # lists are not carried down
+
+
+def test_entities_are_routed_filtered_keyed_and_folded():
+    r = run()
+    assert Counter(e.target for e in r.entities) == {"Service/technical": 10, "Service/business": 4,
+                                                     "Service/platform": 4, "Contact/team": 3, "Agreement/sla": 2,
+                                                     "Service/infrastructure": 1}
+    assert "ci19" not in {e.key for e in r.entities}         # retired: filtered by where, not rejected
+    by_key = {e.key: e for e in r.entities}
+    assert by_key["ci07"].fields == {"kind": "platform", "name": "thing-07", "description": "Synthetic item 7",
+                                     "lifecycle_state": "operational", "category": "database", "version": "2.1"}
+    assert by_key["ci09"].fields["provider"] == "on-prem" and "version" not in by_key["ci08"].fields
+    assert by_key["g1"].fields == {"kind": "team", "name": "Team 1"}  # one team for the many rows naming it
+    assert by_key["c1"].fields["target"] == 99.9 and by_key["c1"].fields["unit"] == "%"
+    assert r.rows_in["cmdb"] == 20
+
+
+def test_relationships_resolve_their_ends_and_the_schema_rejects_what_it_does_not_connect():
+    r = run()
+    assert Counter(x.type for x in r.relationships) == {"OWNED_BY": 15, "DEPENDS_ON": 12, "GOVERNED_BY": 2,
+                                                        "BELONGS_TO": 1}
+    unresolved = [(x.type, x.from_key) for x in r.relationships if x.from_target is None or x.to_target is None]
+    assert unresolved == [("OWNED_BY", "ci19"), ("DEPENDS_ON", "ci19"), ("BELONGS_TO", "ci19")]
+    assert [(j.key, j.reason) for j in r.rejects] == [
+        ("ci03", "BELONGS_TO does not connect Service/technical -> Service/technical"),
+        ("ci07", "BELONGS_TO does not connect Service/platform -> Service/technical"),
+        ("ci15", "BELONGS_TO does not connect Service/technical -> Service/technical")]
+    owned = next(x for x in r.relationships if x.type == "OWNED_BY")
+    assert owned.properties == {"role": "support"} and owned.to_target == "Contact/team"
+
+
+def test_unmapped_columns_are_reported_by_table_without_the_nested_tables_themselves():
+    r = run()
+    assert r.unmapped == {"cmdb.outbound_relations": ["target.name", "target.sys_class_name", "connection_strength"],
+                          "cmdb.inbound_relations": ["type", "source.sys_id", "source.name", "source.sys_class_name",
+                                                     "connection_strength"],
+                          "cmdb.commitments": ["active"]}
+
+
+def test_a_row_is_rejected_for_an_unrouted_value_a_bad_cast_or_an_empty_required_field_and_skipped_without_a_key():
+    import json
+    items = json.loads(files()[0][1])
+    items["result"][0]["sys_class_name"] = "cmdb_ci_printer"
+    items["result"][1]["name"] = ""
+    items["result"][2]["sys_id"] = ""
+    items["result"][11]["commitments"][0]["sla_percent"] = "high"
+    r = run(fs=[("cmdb.json", json.dumps(items).encode())])
+    reasons = {(j.table, j.key): j.reason for j in r.rejects}
+    assert reasons[("cmdb", "ci00")] == "sys_class_name = cmdb_ci_printer is not routed"
+    assert reasons[("cmdb", "ci01")] == "Service/business: name required and empty"
+    assert not any(j.key == "" for j in r.rejects) and "" not in {e.key for e in r.entities}   # no key: nothing to map
+    assert reasons[("cmdb.commitments", "c11")] == "Agreement/sla: sla_percent = high is not a number"
+
+
+@pytest.mark.parametrize("value,cast,expected", [("12", "number", 12), ("99.9", "number", 99.9), (3, "number", 3),
+                                                 ("true", "boolean", True), ("0", "boolean", False),
+                                                 ("2026-01-02T03:04", "date", "2026-01-02T03:04")])
+def test_casts(value, cast, expected):
+    from app.core.mapping.apply import _cast
+    assert _cast(value, cast) == expected
+
+
+def test_split_makes_a_list_and_a_lookup_miss_leaves_the_field_out():
+    m = mapping()
+    m.entities[2].fields.append(type(m.entities[2].fields[0]).model_validate({"target": "tags", "source": "type",
+                                                                              "split": "l"}))   # "Timeliness"
+    m.entities[0].fields[2].lookup = {"9": "retired"}        # operational_status 1 is unlisted now
+    r = run(m)
+    by_key = {e.key: e for e in r.entities}
+    assert by_key["c1"].fields["tags"] == ["Time", "iness"]
+    assert "lifecycle_state" not in by_key["ci00"].fields and not any(j.key == "ci00" for j in r.rejects)

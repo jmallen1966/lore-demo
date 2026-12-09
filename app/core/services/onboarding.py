@@ -12,6 +12,11 @@ onboarding_create_mapping_draft, onboarding_update_mapping_draft and onboarding_
 An update resubmits the whole mapping and saves a new version under the same id, checked again. Every version of a
 draft is kept under drafts/<source>/<dataset>/<draft id>/<UTC time>.json; the newest file is the current one. Drafts
 live in the lake's workspace until the operational store exists.
+
+onboarding_preview_mapping: a dry run of a draft's current version over the dataset's newest snapshot, by code
+(app/core/mapping/apply): counts and samples of what it produces, rejects grouped by reason, relationship ends that
+match no entity, and the columns it leaves unread. The result is kept under previews/<source>/<dataset>/<draft id>/
+<version>.json, and a version with a preview reports status tested; an update starts a new version, back at draft.
 """
 from __future__ import annotations
 
@@ -25,6 +30,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ingest.profile import Profile, profile_files
 from ..mapping import Mapping, validate
+from ..mapping.apply import Result, apply, tables_from_files
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import load as load_schema
@@ -185,6 +191,17 @@ def _save(workspace: ObjectStore, draft: Draft) -> None:
                   draft.model_dump_json().encode())
 
 
+def _preview_key(draft: Draft) -> str:
+    return f"previews/{draft.source}/{draft.dataset}/{draft.draft_id}/{draft.version}.json"
+
+
+def _with_status(workspace: ObjectStore, draft: Draft) -> Draft:
+    """A version that has been dry-run is tested; the status is derived, never stored."""
+    if draft.status == "draft" and workspace.get(_preview_key(draft)):
+        return draft.model_copy(update={"status": "tested"})
+    return draft
+
+
 def _current(workspace: ObjectStore, draft_id: str) -> Draft:
     """The newest version of a draft. Raises no_such_draft."""
     versions = sorted(o.key for o in workspace.list("drafts/") if f"/{draft_id}/" in o.key)
@@ -238,7 +255,98 @@ def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
 
 def get_mapping_draft(workspace: ObjectStore):
     def run(ctx: RequestContext, inp: GetDraftIn) -> Draft:
-        return _current(workspace, inp.draft_id)
+        return _with_status(workspace, _current(workspace, inp.draft_id))
+    return run
+
+
+SAMPLE = 3          # records shown per target, relationship type and reject reason
+
+
+class EntityCount(BaseModel):
+    target: str
+    count: int
+    sample: list[dict]          # key and fields of the first few
+
+
+class RelationshipSample(BaseModel):
+    from_key: str
+    to_key: str
+    from_name: str | None = None        # the entity's name when the key matched one produced by the mapping
+    to_name: str | None = None
+    properties: dict[str, str] = {}
+
+
+class RelationshipCount(BaseModel):
+    type: str
+    count: int
+    unresolved_ends: int        # ends whose key matches no entity the mapping produces
+    sample: list[RelationshipSample]
+
+
+class RejectCount(BaseModel):
+    reason: str
+    count: int
+    examples: list[str]         # table and key of the first few
+
+
+class PreviewOut(BaseModel):
+    draft_id: str
+    version: str
+    status: str
+    snapshot: str
+    rows_in: dict[str, int]
+    entities: int
+    relationships: int
+    rejected: int
+    by_target: list[EntityCount]
+    by_type: list[RelationshipCount]
+    rejects: list[RejectCount]
+    unmapped: dict[str, list[str]]
+
+
+def _summary(draft: Draft, snapshot: str, r: Result) -> PreviewOut:
+    names = {e.key: str(e.fields.get("name", "")) for e in r.entities}
+    by_target: dict[str, EntityCount] = {}
+    for e in r.entities:
+        c = by_target.setdefault(e.target, EntityCount(target=e.target, count=0, sample=[]))
+        c.count += 1
+        if len(c.sample) < SAMPLE:
+            c.sample.append({"key": e.key, **e.fields})
+    by_type: dict[str, RelationshipCount] = {}
+    for x in r.relationships:
+        c = by_type.setdefault(x.type, RelationshipCount(type=x.type, count=0, unresolved_ends=0, sample=[]))
+        c.count += 1
+        c.unresolved_ends += (x.from_target is None) + (x.to_target is None)
+        if len(c.sample) < SAMPLE:
+            c.sample.append(RelationshipSample(from_key=x.from_key, to_key=x.to_key, from_name=names.get(x.from_key),
+                                               to_name=names.get(x.to_key), properties=x.properties))
+    rejects: dict[str, RejectCount] = {}
+    for j in r.rejects:
+        c = rejects.setdefault(j.reason, RejectCount(reason=j.reason, count=0, examples=[]))
+        c.count += 1
+        if len(c.examples) < SAMPLE:
+            c.examples.append(f"{j.table} {j.key}".strip())
+    return PreviewOut(draft_id=draft.draft_id, version=draft.version, status="tested", snapshot=snapshot,
+                      rows_in=r.rows_in, entities=len(r.entities), relationships=len(r.relationships),
+                      rejected=len(r.rejects), by_target=list(by_target.values()), by_type=list(by_type.values()),
+                      rejects=list(rejects.values()), unmapped=r.unmapped)
+
+
+def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: GetDraftIn) -> PreviewOut:
+        draft = _current(workspace, inp.draft_id)
+        if draft.problems:
+            raise OperationError("draft_has_problems", f"Draft {draft.draft_id} has {len(draft.problems)} problems; "
+                                                       "fix them with onboarding_update_mapping_draft first.")
+        where = GetProfileIn(source=draft.source, dataset=draft.dataset)
+        profile = _profile(sources, workspace, where)
+        snapshot, keys = _snapshot_files(sources, where)
+        files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
+        columns = {t.name: [c.name for c in t.columns] for t in profile.tables}
+        result = apply(draft.mapping, load_schema(), tables_from_files(files), columns)
+        out = _summary(draft, snapshot, result)
+        workspace.put(_preview_key(draft), out.model_dump_json().encode())
+        return out
     return run
 
 
@@ -320,6 +428,27 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
                     NamedError("wrong_dataset", "The mapping names another source or dataset than the draft."),
                     NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first.")),
             handler=update_mapping_draft(sources, workspace),
+        ),
+        Operation(
+            name="onboarding_preview_mapping",
+            version=1,
+            group="Data onboarding",
+            description=("Dry-runs a draft's current version over the dataset's newest snapshot, by code, and "
+                         "writes nothing to the graph: how many entities of each type and kind and relationships "
+                         "of each type it produces, with a few samples; rows rejected, grouped by reason; "
+                         "relationship ends that match no entity; and the columns the mapping leaves unread. The "
+                         "draft becomes tested. Use once a draft has no problems, to show what the mapping would "
+                         "load before it is submitted; after changing the draft, preview again."),
+            input_model=GetDraftIn,
+            output_model=PreviewOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="mapping_previewed",
+            display_hint="preview",
+            errors=(NamedError("no_such_draft", "No draft has that id."),
+                    NamedError("draft_has_problems", "The draft still has problems; update it until it has none."),
+                    NamedError("no_such_dataset", "The draft's dataset no longer exists in the lake.")),
+            handler=preview_mapping(sources, workspace),
         ),
         Operation(
             name="onboarding_get_mapping_draft",
