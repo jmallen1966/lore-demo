@@ -4,7 +4,7 @@ import { Assistant } from "./Assistant";
 import { Canvas } from "./Canvas";
 
 export function App() {
-  const [user, setUser] = useState<DevUser>("dev-viewer");
+  const [user, setUser] = useState<DevUser>("dev-admin");
   const [view, setView] = useState<ViewRef | null>(null);
   return (
     <div className="app">
