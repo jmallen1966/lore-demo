@@ -1,7 +1,7 @@
 // One entity as a card: what it is, what it is called, its fields, and its links grouped by relation, each link
 // opening the entity at the far end. The ids, status, run and source keys sit in a closed System section at the end.
 import { useState } from "react";
-import { Decide, Proposal } from "./Matches";
+import { Decide, MergeNote, Proposal, Verdict } from "./Matches";
 
 type Relationship = { type: string; direction: string; other_id: string; other_type: string; other_name: string;
   other_sources: string[]; sources: string[]; properties: Record<string, unknown> };
@@ -112,12 +112,13 @@ export function Entity({ data, open, act }: { data: EntityData; open?: (id: stri
         const other = p.a_id === data.id ? { id: p.b_id, name: p.b_name, sources: p.b_sources } : { id: p.a_id, name: p.a_name, sources: p.a_sources };
         return (
           <div key={p.proposal_id} className="card-section card-ask">
-            <div className="card-label warn">Needs you · is this the same as{" "}
+            <div className="card-question">Is this the same {p.type.toLowerCase()} as{" "}
               <span className="card-link-inline" role="button" tabIndex={0} onClick={() => open?.(other.id, other.name)}
-                onKeyDown={(e) => e.key === "Enter" && open?.(other.id, other.name)}>{other.name}</span>{" "}
-              <span className="card-tag">{other.sources.map(source).join(", ")}</span>?</div>
-            <div className="card-why">{p.judged_by} says {p.judgement}: {p.reason}</div>
+                onKeyDown={(e) => e.key === "Enter" && open?.(other.id, other.name)}>{other.name}</span>, from{" "}
+              {other.sources.map(source).join(" and ")}?</div>
+            <Verdict p={p} />
             <Decide p={p} act={act} />
+            <MergeNote p={p} />
           </div>
         );
       })}

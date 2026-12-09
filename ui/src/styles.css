@@ -226,6 +226,8 @@ body.dragging { user-select: none; cursor: col-resize; }
 .card-linkname { flex: 1; }
 .card-chev { color: var(--muted); }
 .card-ask { background: rgba(240, 160, 60, .08); }
+.card-question { font-size: 15px; font-weight: 500; color: var(--text); margin: 2px 0 6px; }
+.card-ask .action { display: inline-block; margin: 2px 0 8px; }
 .card-label.warn { color: var(--accent); }
 .card-why { font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
 .card-link-inline { text-decoration: underline dotted; cursor: pointer; }

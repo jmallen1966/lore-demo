@@ -2,7 +2,7 @@
 // pairs that look alike across sources: proposed ones with the person's decision, unjudged ones named as such.
 import { useState } from "react";
 import { Entity, EntityData } from "./Entity";
-import { Decide, Proposal } from "./Matches";
+import { Decide, MergeNote, Proposal, Verdict } from "./Matches";
 
 type Hit = { id: string; type: string; kind: string; name: string; status: string;
   source_keys: string[]; source_names: string[]; links: number };
@@ -48,10 +48,11 @@ export function Entities({ data, act, open, load }: { data: EntitiesData; act: A
       {data.entities.map((h) => <Folded key={h.id} hit={h} act={act} open={open} load={load} />)}
       {data.proposals.map((p) => (
         <div key={p.proposal_id} className="card-section card-ask">
-          <div className="card-label warn">Needs you · are {name(p.a_id)} <span className="card-tag">{p.a_sources.map(source).join(", ")}</span> and{" "}
-            {name(p.b_id)} <span className="card-tag">{p.b_sources.map(source).join(", ")}</span> one thing?</div>
-          <div className="card-why">{p.judged_by} says {p.judgement}: {p.reason}</div>
+          <div className="card-question">Are {name(p.a_id)}, from {p.a_sources.map(source).join(" and ")}, and{" "}
+            {name(p.b_id)}, from {p.b_sources.map(source).join(" and ")}, the same {p.type.toLowerCase()}?</div>
+          <Verdict p={p} />
           <Decide p={p} act={act} />
+          <MergeNote p={p} />
         </div>
       ))}
       {data.pairs.map((q) => (

@@ -8,6 +8,18 @@ export type MatchesData = { status: string; entity_id: string; proposals: Propos
 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
+/** What the assistant concluded, in a sentence: "The assistant thinks so: <reason>". */
+export function Verdict({ p }: { p: Proposal }) {
+  const lead = p.judgement === "same" ? "The assistant thinks so" : p.judgement === "different" ? "The assistant thinks not"
+    : "The assistant is unsure";
+  return <div className="card-why">{lead}: {p.reason}</div>;
+}
+
+/** What a merge does, for the type in question. */
+export function MergeNote({ p }: { p: Proposal }) {
+  return <div className="card-why">Merged, it becomes one entity with both sources; name and fields come from the most trusted source for {p.type}s.</div>;
+}
+
 export function Decide({ p, act }: { p: Proposal; act: Act }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,8 +31,8 @@ export function Decide({ p, act }: { p: Proposal; act: Act }) {
   };
   return (
     <span className="action">
-      <button disabled={busy} onClick={() => go("review_approve_match", "approved")}>Same thing</button>{" "}
-      <button className="quiet" disabled={busy} onClick={() => go("review_reject_match", "rejected")}>Different</button>
+      <button disabled={busy} onClick={() => go("review_approve_match", "approved")}>Yes, merge them</button>{" "}
+      <button className="quiet" disabled={busy} onClick={() => go("review_reject_match", "rejected")}>No, keep them apart</button>
       {error && <span className="error"> {error}</span>}
     </span>
   );
