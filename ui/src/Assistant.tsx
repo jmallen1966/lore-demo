@@ -22,7 +22,7 @@ function Steps({ steps }: { steps: Step[] }) {
     <ul className="steps">
       {steps.map((s, i) => (
         <li key={i} className={s.error ? "error" : s.status}>
-          {s.status === "done" ? (s.error ? "✗" : "✓") : "…"} {describe(s)}
+          {s.status === "done" ? (s.error ? "✗" : "✓") : <span className="pulse" aria-hidden="true">◌</span>} {describe(s)}
           {s.status === "done" && s.ms !== undefined && <span className="muted"> · {(s.ms / 1000).toFixed(1)}s</span>}
         </li>
       ))}
@@ -76,7 +76,14 @@ export function Assistant({ token, onViews }: { token: string; onViews: (views: 
             {t.steps && t.steps.length > 0 && <Steps steps={t.steps} />}
           </div>
         ))}
-        {busy && <div className="turn assistant hint">{steps.length > 0 ? <Steps steps={steps} /> : "…"}</div>}
+        {busy && (
+          <div className="turn assistant hint" aria-live="polite">
+            {!steps.some((s) => s.status === "started") && (
+              <div className="thinking"><span /><span /><span /> thinking</div>
+            )}
+            {steps.length > 0 && <Steps steps={steps} />}
+          </div>
+        )}
         <div ref={end} />
       </div>
       <form className="composer" onSubmit={send}>
@@ -86,7 +93,7 @@ export function Assistant({ token, onViews }: { token: string; onViews: (views: 
           placeholder="Message"
           autoFocus
         />
-        <button type="submit" disabled={!draft.trim() || busy}>Send</button>
+        <button type="submit" disabled={!draft.trim() || busy}>{busy ? "Sending…" : "Send"}</button>
       </form>
     </aside>
   );
