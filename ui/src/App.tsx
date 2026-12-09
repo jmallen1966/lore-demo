@@ -36,11 +36,11 @@ export function App() {
   useEffect(() => remember("lore.split", split), [split]);
   useEffect(() => remember("lore.folded", folded), [folded]);
 
-  // folding one pane while the other is folded unfolds the other: one is always open
+  // a pane folds to its strip and the strip brings it back; the only open pane has no chevron, so one is always
+  // open and nothing moves on its own
   const fold = (pane: keyof Folded) => setFolded((f) => {
     const next = { ...f, [pane]: !f[pane] };
-    if (next.assistant && next.canvas) next[pane === "assistant" ? "canvas" : "assistant"] = false;
-    return next;
+    return next.assistant && next.canvas ? f : next;
   });
 
   const drag = (e: React.MouseEvent) => {
@@ -73,11 +73,12 @@ export function App() {
         </label>
       </header>
       <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say}
-        folded={folded.assistant} onFold={() => fold("assistant")} />
+        folded={folded.assistant} onFold={folded.canvas && !folded.assistant ? undefined : () => fold("assistant")} />
       <div className={`handle${folded.assistant || folded.canvas ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
       <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas."); }}
-        onView={(v, said) => { setView(v); say.current?.(said); }} folded={folded.canvas} onFold={() => fold("canvas")}
+        onView={(v, said) => { setView(v); say.current?.(said); }} folded={folded.canvas}
+        onFold={folded.assistant && !folded.canvas ? undefined : () => fold("canvas")}
         onBack={back} onForward={forward} />
     </div>
   );

@@ -233,12 +233,12 @@ body.dragging { user-select: none; cursor: col-resize; }
 .card-link-inline { text-decoration: underline dotted; cursor: pointer; }
 .action button.quiet { background: none; color: var(--muted); border: 1px solid var(--line); }
 .action button.quiet:hover:not(:disabled) { background: var(--raised); color: var(--text); }
-.fold { border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
-.fold > summary.fold-line { cursor: pointer; padding: 10px 14px; list-style: none; }
-.fold > summary.fold-line::before { content: "▸ "; color: var(--muted); }
-.fold[open] > summary.fold-line::before { content: "▾ "; }
-.fold[open] > summary.fold-line { border-bottom: 1px solid var(--line); }
-.fold .card { margin: 0; }
+.fold-card { border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+.fold-card > summary.fold-line { cursor: pointer; padding: 10px 14px; list-style: none; }
+.fold-card > summary.fold-line::before { content: "▸ "; color: var(--muted); }
+.fold-card[open] > summary.fold-line::before { content: "▾ "; }
+.fold-card[open] > summary.fold-line { border-bottom: 1px solid var(--line); }
+.fold-card .card { margin: 0; }
 
 /* the preview's trust rows: one per type, a choice where another source already gives the type */
 .trust-rows { margin: 4px 0 10px; }

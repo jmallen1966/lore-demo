@@ -16,7 +16,7 @@ function Folded({ t, load }: { t: Summary; load?: Load }) {
     catch (x) { setError(String((x as Error).message ?? x)); }
   };
   return (
-    <details className="fold" onToggle={toggle}>
+    <details className="fold-card" onToggle={toggle}>
       <summary className="fold-line">
         <b>{t.source} / {t.dataset}</b>
         <span className="muted"> · {t.targets.join(", ")} · {t.relationships} relationship rule{t.relationships === 1 ? "" : "s"}</span>

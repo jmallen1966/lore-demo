@@ -25,7 +25,7 @@ function Folded({ hit, act, open, load }: { hit: Hit; act: Act; open: (id: strin
     catch (x) { setError(String((x as Error).message ?? x)); }
   };
   return (
-    <details className="fold" onToggle={toggle}>
+    <details className="fold-card" onToggle={toggle}>
       <summary className="fold-line">
         <b>{hit.name}</b>
         <span className="muted"> · {hit.type}{hit.kind ? ` · ${hit.kind}` : ""} · {sourcesOf(hit)} · {hit.links} link{hit.links === 1 ? "" : "s"}
