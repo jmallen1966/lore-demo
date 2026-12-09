@@ -22,9 +22,9 @@ import { Generic } from "./views/Generic";
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
   | { status: "ready"; view: ViewRef; data: unknown };   // the data is kept with the view it answers
 
-export function Canvas({ view, token, onSaid, onClear, onView, folded, onFold, onBack, onForward }: { view: ViewRef | null; token: string;
+export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward }: { view: ViewRef | null; token: string;
   onSaid?: (text: string) => void; onClear?: () => void; onView?: (view: ViewRef, said: string) => void;
-  folded?: boolean; onFold?: () => void; onBack?: () => void; onForward?: () => void }) {
+  onBack?: () => void; onForward?: () => void }) {
   const [state, setState] = useState<State>({ status: "empty" });
   const [fetched, setFetched] = useState(0);         // bumped after a panel action, to fetch the view again
 
@@ -51,7 +51,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, folded, onFold, o
   };
 
   return (
-    <main className={`canvas${folded ? " folded" : ""}`}>
+    <main className="canvas">
       <header className="panel-head">
         <span className="head-title">
           <span className="nav">
@@ -62,10 +62,8 @@ export function Canvas({ view, token, onSaid, onClear, onView, folded, onFold, o
         </span>
         <span className="head-actions">
           {view && <button type="button" className="clear" onClick={onClear}>Clear</button>}
-          {onFold && <button type="button" className="fold" onClick={onFold} title="Collapse the canvas">▸</button>}
         </span>
       </header>
-      <button type="button" className="strip" onClick={onFold} title="Expand the canvas">◂ Canvas</button>
       <div className={`canvas-body ${state.status === "ready" ? "filled" : ""}`}>
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
