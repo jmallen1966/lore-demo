@@ -429,6 +429,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | ingest_run_load | Write, confirm tier | Starts a sync using the active mapping; returns a run ID |
 | ingest_get_load | Read | Progress and outcome of a run |
 | ingest_list_rejects | Read | The rows a run rejected, with the values the reason names |
+| explore_count_entities | Read | What the graph holds by type, kind and source, and the last load |
 | review_list_work | Read | What waits on a person: merges to decide, fields sources disagree on, rows a load keeps rejecting; computed, with dismissals as its only state |
 | review_delete_work | Write | A person dismisses a work item until its cause changes |
 | review_update_field | Write | A person's correction of a field, recorded under the source human, which heads every trust order |

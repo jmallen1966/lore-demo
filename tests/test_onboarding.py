@@ -36,7 +36,8 @@ def test_list_sources_mirrors_the_lake_layout():
 
 
 def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(mcp_url):
-    explore = ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity"]
+    explore = ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity",
+               "explore_count_entities"]
     for token, expected in [("dev-admin", explore + ["mapping_list_sources", "mapping_get_source_profile",
                                                      "mapping_list_templates",
                                                      "mapping_get_source_template",

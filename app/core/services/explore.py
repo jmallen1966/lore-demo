@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
@@ -27,12 +27,20 @@ from ..schema import Schema
 
 class SearchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    query: str = Field(min_length=1, description="Text to find: part of a name, part of the name a source gives "
-                                                 "the entity, or a source's own id for it. Case does not matter.")
-    type: str = Field(default="", description="One entity type of the schema, to search that type only.")
+    query: str = Field(default="", description="Text to find: part of a name, part of the name a source gives "
+                                               "the entity, or a source's own id for it. Case does not matter. "
+                                               "Blank with a type lists that type.")
+    type: str = Field(default="", description="One entity type of the schema, to search that type only, or to "
+                                              "list it when the query is blank.")
     source: str = Field(default="", description="A source, to find only entities it loaded.")
     include_retired: bool = Field(default=False, description="Also return entities no longer seen by their source.")
     limit: int = Field(default=20, ge=1, le=200, description="How many to return; the total found is reported.")
+
+    @model_validator(mode="after")
+    def _text_or_type(self):
+        if not self.query.strip() and not self.type:
+            raise ValueError("give text to find, or a type to list")
+        return self
 
 
 class Entity(BaseModel):

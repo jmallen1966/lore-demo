@@ -43,7 +43,7 @@ export function Entities({ data, act, open, load }: { data: EntitiesData; act: A
   const name = (id: string) => byId[id]?.name ?? id;
   return (
     <div className="profile entities">
-      <p className="hint">entities · "{data.query}" · {data.entities.length} of {data.total}</p>
+      <p className="hint">entities{data.query ? ` · "${data.query}"` : ""} · {data.entities.length} of {data.total}</p>
       {data.total === 0 && <p className="hint">Nothing in the graph matches.</p>}
       {data.entities.map((h) => <Folded key={h.id} hit={h} act={act} open={open} load={load} />)}
       {data.proposals.map((p) => (

@@ -84,3 +84,24 @@ def test_a_search_names_the_look_alikes_nobody_has_judged_and_the_proposals_wait
     p = d.run(admin, "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "same", "reason": "same name and kind"})
     out = d.run(viewer(), "explore_search_entities", {"query": "payments"})
     assert out["pairs"] == [] and [x["proposal_id"] for x in out["proposals"]] == [p["proposal_id"]]
+
+
+def test_the_graph_is_counted_by_type_kind_and_source_and_a_type_can_be_listed_without_a_query():
+    graph, work, scope = InMemoryGraphStore(load()), InMemoryObjectStore(), Scope("c", "all")
+    graph.upsert_entity(scope, "a", "Service", {"kind": "technical", "name": "api"}, "servicenow", "1", "r1")
+    graph.upsert_entity(scope, "a", "Service", {"kind": "technical", "name": "API"}, "itsi", "k1", "r2")
+    graph.upsert_entity(scope, "b", "Service", {"kind": "platform", "name": "db"}, "servicenow", "2", "r1")
+    graph.upsert_entity(scope, "t", "Contact", {"kind": "team", "name": "Team"}, "servicenow", "g", "r1")
+    work.put("loads/servicenow/cmdb/r1/run.json", b"{}")
+    work.put("loads/itsi/services/r2/run.json", b"{}")
+    d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph), InMemoryAuditSink())
+    out = d.run(viewer(), "explore_count_entities", {})
+    assert (out["entities"], out["last_load"]) == (3, "r2")
+    assert [(t["type"], t["count"], t["kinds"], t["sources"]) for t in out["types"]] == [
+        ("Service", 2, [{"kind": "technical", "count": 1}, {"kind": "platform", "count": 1}], ["servicenow", "itsi"]),
+        ("Contact", 1, [{"kind": "team", "count": 1}], ["servicenow"])]
+    listed = d.run(viewer(), "explore_search_entities", {"query": "", "type": "Contact"})
+    assert [e["name"] for e in listed["entities"]] == ["Team"]
+    from app.shared.errors import InvalidInput
+    with pytest.raises(InvalidInput):                           # neither text nor a type is not a search
+        d.run(viewer(), "explore_search_entities", {"query": " "})
