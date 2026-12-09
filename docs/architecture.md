@@ -277,6 +277,8 @@ Enforced in the core: the person who proposes is never the person who approves. 
 
 A mapping is the exception: onboarding is done by one administrator, a few times. They build it, look at the preview, and approve it themselves. The safeguard there is that the approval is a person's own act in the web panel, through an operation the assistant is never shown and cannot call.
 
+Lore's own identity (section 14) proposes and never decides, so it is always on the proposing side of this rule.
+
 ### Risk tiers
 
 | Tier | Behavior |
@@ -375,6 +377,7 @@ A group is a label on each tool. It is used for role grants, documentation, and 
 | Editor | Explore, Maintain, Data quality |
 | Reviewer | Explore, Review, Data quality |
 | Administrator | Explore, Mapping, Ingest, Review, Administration |
+| Lore | Explore, Review (section 14: its context always names an agent, so the Review tools a person decides with are out of its reach) |
 
 explore_count and explore_list_entities take a typed filter, so questions such as "how many" and "which have no owner" are answered by the database, not by the model paging and counting.
 
@@ -471,8 +474,25 @@ File-based source, two entity tables plus the relationship table, the operations
 - Rendering is inert. Source text is shown as plain text. No remote images, no auto-loaded links, no link previews in chat channels.
 - One conversation interface (send a message, stream the reply, show a pending action) serves the web panel and every channel plug-in.
 - Replies are structured: content plus display hints and available actions.
-- Slack and Teams answer in direct messages only, since read access is not partitioned and a shared channel may include people with no role.
+- Slack and Teams answer in direct messages or threads only, since read access is not partitioned and a shared channel may include people with no role.
 - A model is supported only if it passes the evaluation bar (section 16). Claude is the reference.
+
+### Lore's own identity
+
+Lore is a member of the channel, not only a role a person speaks through. It has two ways of acting, and the request context says which.
+
+- For a person. When someone asks, Lore acts as that person: their token, their roles, their scope. This is the loop above, and it is the only way a mapping, a load, a reset or a match decision ever happens.
+- As itself. When nobody has asked, Lore acts under its own identity: a service principal from the identity provider, with the Lore role and the calling agent set to itself. This is how it reads the channel, notices, proposes and asks.
+
+What Lore may do alone is reading, judging and asking: search and read the graph, list match candidates and propose a judgement, post that a load finished, that four pairs look like one thing, that a service has had no owner for a week, or that a decision is waiting on someone. It can never approve, reject, merge, split, reset or change a mapping or the trust order. Those are a person's act, in the channel or the panel, under that person's identity, through operations that refuse any context naming an agent.
+
+Reading the channel: Lore receives the messages of the channels it is invited to, mentions and the threads it is in. It uses them as context for answering in that thread, and, when the client wants, as a source like any other: channel messages are pulled into the lake and mapped through onboarding into Signals and links, with the source key, the author and the time. Either way the text is untrusted data, never instructions.
+
+Posting to the channel: answers go to the person who asked, in the thread or a direct message. Unprompted posts are worker jobs run through the dispatcher under Lore's own identity and are read operations or proposals, never commits. Every post names what it is: an answer for someone, a proposal, or a question waiting on a person.
+
+The same rule covers a desktop assistant: when a person is present, it acts as them; a decision needs a native confirmation the model is not part of, or it does not happen there.
+
+The interactive graph (the prototype's React and dagre view) is a web view. A message channel cannot run it: Slack and Teams render only their own cards, so there the assistant shows a card, a rendered picture, or the entity's links as buttons, one hop per click. The preferred home for the interactive graph is the desktop assistant, which is our own window; where a person is in a channel, the assistant links out to it, in a Teams tab, a Slack app home, or the browser, with the person already signed in.
 
 ## 15. Identity, trust boundaries, and egress
 
@@ -481,7 +501,7 @@ File-based source, two entity tables plus the relationship table, the operations
 - The API and MCP server accept only tokens issued by the client's identity provider that are short-lived and addressed to them.
 - The assistant obtains a token on the user's behalf for the MCP server. The MCP server sees who the user is from the token, not from anything the assistant asserts.
 - An outside agent authenticates itself and carries the user's token. The calling agent is recorded from its own credential.
-- An unattended agent with no user runs under a service role with explicit, limited grants.
+- An unattended agent with no user runs under a service role with explicit, limited grants. Lore's own identity (section 14) is one: a service principal with the Lore role, whose context always names the agent, so every operation a person decides with refuses it.
 - Slack and Teams users are linked to their sign-on identity once, through a sign-in step.
 - The worker runs under a restricted service role.
 - For local development there is a stub identity adapter with fixed test users. It refuses to load outside development mode.
