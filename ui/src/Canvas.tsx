@@ -13,7 +13,7 @@ import { Generic } from "./views/Generic";
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
   | { status: "ready"; view: ViewRef; data: unknown };   // the data is kept with the view it answers
 
-export function Canvas({ view, token }: { view: ViewRef | null; token: string }) {
+export function Canvas({ view, token, onSaid }: { view: ViewRef | null; token: string; onSaid?: (text: string) => void }) {
   const [state, setState] = useState<State>({ status: "empty" });
   const [fetched, setFetched] = useState(0);         // bumped after a panel action, to fetch the view again
 
@@ -28,10 +28,12 @@ export function Canvas({ view, token }: { view: ViewRef | null; token: string })
   }, [view, token, fetched]);
 
   // An action a person takes on the canvas, as themselves: the operation runs through the API with their token,
-  // never through the assistant. The view is then fetched again so it shows the outcome.
-  const act = async (operation: string, args: Record<string, unknown>) => {
+  // never through the assistant. The view is then fetched again so it shows the outcome, and what they did goes
+  // into the conversation in their own words, so the assistant can carry on with what they asked for.
+  const act = async (operation: string, args: Record<string, unknown>, said?: string) => {
     await runOperation({ kind: "", operation, arguments: args }, token);
     setFetched((n) => n + 1);
+    if (said) onSaid?.(said);
   };
 
   return (
@@ -56,7 +58,7 @@ class Guard extends Component<{ children: ReactNode }, { message: string | null 
   }
 }
 
-type Act = (operation: string, args: Record<string, unknown>) => Promise<void>;
+type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 function render(kind: string, data: unknown, act: Act) {
   switch (kind) {

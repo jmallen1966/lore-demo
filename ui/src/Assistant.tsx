@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, MutableRefObject, useEffect, useRef, useState } from "react";
 import { sendMessage, Step, ViewRef } from "./api";
 
 type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[] };
@@ -30,21 +30,33 @@ function Steps({ steps }: { steps: Step[] }) {
   );
 }
 
-export function Assistant({ token, onViews }: { token: string; onViews: (views: ViewRef[]) => void }) {
+/** The assistant panel. `say` lets the rest of the page put a message into the conversation as the signed-in
+ *  user: what they did on the canvas reaches the assistant as their own words, so it can carry on. */
+export function Assistant({ token, onViews, say }: { token: string; onViews: (views: ViewRef[]) => void;
+  say?: MutableRefObject<((text: string) => void) | null> }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [steps, setSteps] = useState<Step[]>([]);
   const conversationId = useRef(crypto.randomUUID());
   const end = useRef<HTMLDivElement>(null);
+  const waiting = useRef<string[]>([]);          // messages that arrived while a turn was running
+  const running = useRef(false);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy, steps]);   // keep the newest turn in view
+  useEffect(() => { if (say) say.current = (text) => void submit(text); });
 
-  async function send(e: FormEvent) {
+  function send(e: FormEvent) {
     e.preventDefault();
     const text = draft.trim();
     if (!text || busy) return;
-    setTurns((t) => [...t, { role: "user", text }]);
     setDraft("");
+    void submit(text);
+  }
+
+  async function submit(text: string) {
+    if (running.current) { waiting.current.push(text); return; }
+    running.current = true;
+    setTurns((t) => [...t, { role: "user", text }]);
     setBusy(true);
     const seen: Step[] = [];
     const onStep = (s: Step) => {
@@ -62,6 +74,9 @@ export function Assistant({ token, onViews }: { token: string; onViews: (views: 
     } finally {
       setBusy(false);
       setSteps([]);
+      running.current = false;
+      const next = waiting.current.shift();
+      if (next) void submit(next);
     }
   }
 

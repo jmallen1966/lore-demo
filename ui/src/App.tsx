@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DEV_USERS, DevUser, ViewRef } from "./api";
 import { Assistant } from "./Assistant";
 import { Canvas } from "./Canvas";
@@ -6,6 +6,7 @@ import { Canvas } from "./Canvas";
 export function App() {
   const [user, setUser] = useState<DevUser>("dev-admin");
   const [view, setView] = useState<ViewRef | null>(null);
+  const say = useRef<((text: string) => void) | null>(null);
   return (
     <div className="app">
       <header className="brand">
@@ -17,8 +18,8 @@ export function App() {
           </select>
         </label>
       </header>
-      <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} />
-      <Canvas view={view} token={user} />
+      <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say} />
+      <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} />
     </div>
   );
 }

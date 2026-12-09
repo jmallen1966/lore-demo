@@ -25,7 +25,7 @@ function Samples({ rows }: { rows: Record<string, unknown>[] }) {
   );
 }
 
-type Act = (operation: string, args: Record<string, unknown>) => Promise<void>;
+type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 /** Approving is the person's own act, in their session, after looking at this preview. The assistant has no such tool. */
 function Approve({ data, act }: { data: PreviewData; act: Act }) {
@@ -36,7 +36,10 @@ function Approve({ data, act }: { data: PreviewData; act: Act }) {
   const approve = async () => {
     setBusy(true);
     setProblem(null);
-    try { await act("mapping_approve_draft", { source: data.source, dataset: data.dataset }); }
+    try {
+      await act("mapping_approve_draft", { source: data.source, dataset: data.dataset },
+                `I approved the ${data.source}/${data.dataset} mapping in the panel.`);
+    }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(false); }
   };
