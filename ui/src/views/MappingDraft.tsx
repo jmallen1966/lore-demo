@@ -8,7 +8,7 @@ type RelationshipMap = { table: string; type: string | null; type_column: string
   properties: Record<string, string> };
 type Mapping = { source: string; dataset: string; schema_version: number; entities: EntityMap[];
   relationships: RelationshipMap[] };
-export type DraftData = { draft_id: string; source: string; dataset: string; status: string; version: string;
+export type DraftData = { source: string; dataset: string; status: string; version: string;
   created_by: string; checked_against: string; problems: string[]; mapping: Mapping };
 
 const pairs = (m: Record<string, string>) => Object.entries(m).map(([k, v]) => `${k} → ${v}`).join(", ");
@@ -27,7 +27,7 @@ export function MappingDraft({ data }: { data: DraftData }) {
   return (
     <div className="profile mapping">
       <p className="hint">
-        {data.draft_id} · {data.status} · {m.source} / {m.dataset} · checked against {data.checked_against || "flat"} ·
+        {m.source} / {m.dataset} · version {data.version} · {data.status} · checked against {data.checked_against || "flat"} ·
         {" "}schema v{m.schema_version}
       </p>
       {data.problems.length > 0 ? (

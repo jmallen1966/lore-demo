@@ -5,7 +5,7 @@ type RelationshipSample = { from_key: string; to_key: string; from_name: string 
   properties: Record<string, string> };
 type RelationshipCount = { type: string; count: number; unresolved_ends: number; sample: RelationshipSample[] };
 type RejectCount = { reason: string; count: number; examples: string[] };
-export type PreviewData = { draft_id: string; version: string; status: string; snapshot: string;
+export type PreviewData = { source: string; dataset: string; version: string; status: string; snapshot: string;
   rows_in: Record<string, number>; entities: number; relationships: number; rejected: number;
   by_target: EntityCount[]; by_type: RelationshipCount[]; rejects: RejectCount[];
   unmapped: Record<string, string[]> };
@@ -36,7 +36,7 @@ function Approve({ data, act }: { data: PreviewData; act: Act }) {
   const approve = async () => {
     setBusy(true);
     setProblem(null);
-    try { await act("onboarding_approve_mapping", { draft_id: data.draft_id }); }
+    try { await act("onboarding_approve_mapping", { source: data.source, dataset: data.dataset }); }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(false); }
   };
@@ -53,7 +53,7 @@ export function Preview({ data, act }: { data: PreviewData; act: Act }) {
   return (
     <div className="profile preview">
       <p className="hint">
-        {data.draft_id} · version {data.version} · {data.status} · snapshot {data.snapshot || "flat"} · rows in: {rows}
+        {data.source} / {data.dataset} · version {data.version} · {data.status} · snapshot {data.snapshot || "flat"} · rows in: {rows}
       </p>
       <p className="summary-line">
         <span>

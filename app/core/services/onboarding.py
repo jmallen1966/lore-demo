@@ -7,25 +7,24 @@ snapshots; the tool mirrors that and reads nothing inside the files.
 onboarding_get_source_profile: what one snapshot's files contain, as counts and kinds, computed by code and kept
 in the workspace under profiles/<source>/<dataset>/<snapshot>.json so it is computed once.
 
-onboarding_create_mapping_draft, onboarding_update_mapping_draft and onboarding_get_mapping_draft: a mapping
-(app/core/mapping) saved as a draft, validated by code against the standard schema and the dataset's newest profile.
-An update resubmits the whole mapping and saves a new version under the same id, checked again. Every version of a
-draft is kept under drafts/<source>/<dataset>/<draft id>/<UTC time>.json; the newest file is the current one. Drafts
-live in the lake's workspace until the operational store exists.
+onboarding_create_mapping_draft, onboarding_update_mapping_draft and onboarding_get_mapping_draft: one mapping
+(app/core/mapping) per dataset, versioned, validated by code against the standard schema and the dataset's newest
+profile. Create starts the first version and refuses when one exists; an update resubmits the whole mapping as a
+new version, checked again. Every version is kept under drafts/<source>/<dataset>/<UTC time>.json; the newest file
+is the current one. Drafts live in the lake's workspace until the operational store exists.
 
 onboarding_preview_mapping: a dry run of a draft's current version over the dataset's newest snapshot, by code
 (app/core/mapping/apply): counts and samples of what it produces, rejects grouped by reason, relationship ends that
-match no entity, and the columns it leaves unread. The result is kept under previews/<source>/<dataset>/<draft id>/
-<version>.json, and a version with a preview reports status tested; an update starts a new version, back at draft.
+match no entity, and the columns it leaves unread. The result is kept under previews/<source>/<dataset>/<version>.json, and
+a version with a preview reports status tested; an update starts a new version, back at draft.
 
 onboarding_approve_mapping: a person, in the web panel, makes a tested version the dataset's active mapping after
-looking at its preview. Never offered to a model. The approval is kept under approvals/<source>/<dataset>/<draft id>/
-<version>.json and the dataset's active version under active/<source>/<dataset>.json; a version approved earlier
-and no longer active reports superseded.
+looking at its preview. Never offered to a model. The approval is kept under approvals/<source>/<dataset>/<version>.json and the
+dataset's active version under active/<source>/<dataset>.json; a version approved earlier and no longer active
+reports superseded.
 """
 from __future__ import annotations
 
-import secrets
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -160,28 +159,27 @@ def get_source_profile(sources: ObjectStore, workspace: ObjectStore):
 
 
 class CreateDraftIn(Mapping):
-    """The mapping to save as a new draft: its source and dataset, the schema version it targets, its entities and
-    relationships (see the mapping format)."""
+    """The dataset's first mapping: its source and dataset, the schema version it targets, its entities and
+    relationships (see the mapping format). A dataset has one mapping; when it exists, update it instead."""
 
 
 class UpdateDraftIn(Mapping):
-    """The draft to replace, by id, and its whole new mapping: the same fields as when it was created. The source
-    and dataset must stay those of the draft."""
-    draft_id: str = Field(description="The id of the draft to update, as returned when it was created.")
+    """The whole new mapping for the dataset named by source and dataset: the same fields as when it was created,
+    saved as the next version."""
 
 
-class GetDraftIn(BaseModel):
+class DatasetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    draft_id: str = Field(description="The draft's id, as returned when it was created.")
+    source: str = Field(description="The source the mapping is for, as listed by onboarding_list_sources.")
+    dataset: str = Field(description="The dataset within the source.")
 
 
 class Draft(BaseModel):
-    draft_id: str
     source: str
     dataset: str
     status: str                 # draft, tested, active, superseded (architecture.md, section 13); derived, never stored
     version: str                # the UTC time this version was saved
-    created_by: str
+    created_by: str             # who saved this version
     approved_by: str = ""
     checked_against: str        # the snapshot whose profile the mapping was validated against; "" when flat
     problems: list[str]         # what the validator found; empty means the mapping is consistent
@@ -193,23 +191,22 @@ def _now() -> str:
 
 
 def _save(workspace: ObjectStore, draft: Draft) -> None:
-    workspace.put(f"drafts/{draft.source}/{draft.dataset}/{draft.draft_id}/{draft.version}.json",
+    workspace.put(f"drafts/{draft.source}/{draft.dataset}/{draft.version}.json",
                   draft.model_dump_json().encode())
 
 
 def _preview_key(draft: Draft) -> str:
-    return f"previews/{draft.source}/{draft.dataset}/{draft.draft_id}/{draft.version}.json"
+    return f"previews/{draft.source}/{draft.dataset}/{draft.version}.json"
 
 
 class Approval(BaseModel):
-    draft_id: str
     version: str
     approved_by: str
     approved_at: str
 
 
 def _approval_key(draft: Draft) -> str:
-    return f"approvals/{draft.source}/{draft.dataset}/{draft.draft_id}/{draft.version}.json"
+    return f"approvals/{draft.source}/{draft.dataset}/{draft.version}.json"
 
 
 def _active_key(draft: Draft) -> str:
@@ -224,18 +221,23 @@ def _with_status(workspace: ObjectStore, draft: Draft) -> Draft:
         a = Approval.model_validate_json(approved)
         active = workspace.get(_active_key(draft))
         current = Approval.model_validate_json(active) if active else None
-        live = current is not None and (current.draft_id, current.version) == (draft.draft_id, draft.version)
+        live = current is not None and current.version == draft.version
         return draft.model_copy(update={"status": "active" if live else "superseded", "approved_by": a.approved_by})
     if workspace.get(_preview_key(draft)):
         return draft.model_copy(update={"status": "tested"})
     return draft
 
 
-def _current(workspace: ObjectStore, draft_id: str) -> Draft:
-    """The newest version of a draft. Raises no_such_draft."""
-    versions = sorted(o.key for o in workspace.list("drafts/") if f"/{draft_id}/" in o.key)
+def _versions(workspace: ObjectStore, source: str, dataset: str) -> list[str]:
+    prefix = f"drafts/{source}/{dataset}/"
+    return sorted(o.key for o in workspace.list(prefix) if "/" not in o.key[len(prefix):])   # this dataset's own files
+
+
+def _current(workspace: ObjectStore, source: str, dataset: str) -> Draft:
+    """The newest version of the dataset's mapping. Raises no_such_draft."""
+    versions = _versions(workspace, source, dataset)
     if not versions:
-        raise OperationError("no_such_draft", f"No draft {draft_id}.")
+        raise OperationError("no_such_draft", f"No mapping draft for {source}/{dataset}; create one.")
     return Draft.model_validate_json(workspace.get(versions[-1]) or b"")
 
 
@@ -257,10 +259,12 @@ def _check(sources: ObjectStore, workspace: ObjectStore, mapping: Mapping) -> tu
 def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: CreateDraftIn) -> Draft:
         mapping = Mapping.model_validate(inp.model_dump())
+        if _versions(workspace, mapping.source, mapping.dataset):
+            raise OperationError("draft_exists", f"{mapping.source}/{mapping.dataset} already has a mapping draft; "
+                                                 "read it with onboarding_get_mapping_draft and update it.")
         snapshot, problems = _check(sources, workspace, mapping)
-        draft = Draft(draft_id=f"draft-{_now()}-{secrets.token_hex(2)}", source=mapping.source, dataset=mapping.dataset,
-                      status="draft", version=_now(), created_by=ctx.user_id, checked_against=snapshot,
-                      problems=problems, mapping=mapping)
+        draft = Draft(source=mapping.source, dataset=mapping.dataset, status="draft", version=_now(),
+                      created_by=ctx.user_id, checked_against=snapshot, problems=problems, mapping=mapping)
         _save(workspace, draft)
         return draft
     return run
@@ -268,14 +272,11 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
 
 def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: UpdateDraftIn) -> Draft:
-        current = _current(workspace, inp.draft_id)
-        mapping = Mapping.model_validate(inp.model_dump(exclude={"draft_id"}))
-        if (mapping.source, mapping.dataset) != (current.source, current.dataset):
-            raise OperationError("wrong_dataset", f"Draft {inp.draft_id} maps {current.source}/{current.dataset}; "
-                                                  "create a new draft for another dataset.")
+        mapping = Mapping.model_validate(inp.model_dump())
+        current = _current(workspace, mapping.source, mapping.dataset)
         snapshot, problems = _check(sources, workspace, mapping)
-        draft = Draft(draft_id=current.draft_id, source=current.source, dataset=current.dataset, status="draft",
-                      version=_later_than(current.version), created_by=current.created_by,
+        draft = Draft(source=current.source, dataset=current.dataset, status="draft",
+                      version=_later_than(current.version), created_by=ctx.user_id,
                       checked_against=snapshot, problems=problems, mapping=mapping)
         _save(workspace, draft)
         return draft
@@ -283,8 +284,8 @@ def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
 
 
 def get_mapping_draft(workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: GetDraftIn) -> Draft:
-        return _with_status(workspace, _current(workspace, inp.draft_id))
+    def run(ctx: RequestContext, inp: DatasetIn) -> Draft:
+        return _with_status(workspace, _current(workspace, inp.source, inp.dataset))
     return run
 
 
@@ -319,7 +320,8 @@ class RejectCount(BaseModel):
 
 
 class PreviewOut(BaseModel):
-    draft_id: str
+    source: str
+    dataset: str
     version: str
     status: str
     snapshot: str
@@ -355,18 +357,20 @@ def _summary(draft: Draft, snapshot: str, r: Result) -> PreviewOut:
         c.count += 1
         if len(c.examples) < SAMPLE:
             c.examples.append(f"{j.table} {j.key}".strip())
-    return PreviewOut(draft_id=draft.draft_id, version=draft.version, status="tested", snapshot=snapshot,
+    return PreviewOut(source=draft.source, dataset=draft.dataset, version=draft.version, status="tested",
+                      snapshot=snapshot,
                       rows_in=r.rows_in, entities=len(r.entities), relationships=len(r.relationships),
                       rejected=len(r.rejects), by_target=list(by_target.values()), by_type=list(by_type.values()),
                       rejects=list(rejects.values()), unmapped=r.unmapped)
 
 
 def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: GetDraftIn) -> PreviewOut:
-        draft = _current(workspace, inp.draft_id)
+    def run(ctx: RequestContext, inp: DatasetIn) -> PreviewOut:
+        draft = _current(workspace, inp.source, inp.dataset)
         if draft.problems:
-            raise OperationError("draft_has_problems", f"Draft {draft.draft_id} has {len(draft.problems)} problems; "
-                                                       "fix them with onboarding_update_mapping_draft first.")
+            raise OperationError("draft_has_problems", f"The {draft.source}/{draft.dataset} mapping has "
+                                                       f"{len(draft.problems)} problems; fix them with "
+                                                       "onboarding_update_mapping_draft first.")
         where = GetProfileIn(source=draft.source, dataset=draft.dataset)
         profile = _profile(sources, workspace, where)
         snapshot, keys = _snapshot_files(sources, where)
@@ -380,15 +384,14 @@ def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
 
 
 def approve_mapping(workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: GetDraftIn) -> Draft:
-        draft = _with_status(workspace, _current(workspace, inp.draft_id))
+    def run(ctx: RequestContext, inp: DatasetIn) -> Draft:
+        draft = _with_status(workspace, _current(workspace, inp.source, inp.dataset))
         if draft.status == "draft":
-            raise OperationError("not_tested", f"Draft {draft.draft_id} version {draft.version} has not been "
-                                               "previewed; preview it and look at the result first.")
+            raise OperationError("not_tested", f"Version {draft.version} of the {draft.source}/{draft.dataset} "
+                                               "mapping has not been previewed; preview it and look at the result first.")
         if draft.status == "active":
             return draft
-        approval = Approval(draft_id=draft.draft_id, version=draft.version, approved_by=ctx.user_id,
-                            approved_at=_now())
+        approval = Approval(version=draft.version, approved_by=ctx.user_id, approved_at=_now())
         workspace.put(_approval_key(draft), approval.model_dump_json().encode())
         workspace.put(_active_key(draft), approval.model_dump_json().encode())
         return _with_status(workspace, draft)
@@ -441,36 +444,36 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             name="onboarding_create_mapping_draft",
             version=1,
             group="Data onboarding",
-            description=("Saves a mapping as a new draft and checks it, by code, against the standard schema and "
-                         "the dataset's newest profile. Returns the draft with its id and a list of problems; an "
+            description=("Saves the dataset's first mapping draft and checks it, by code, against the standard "
+                         "schema and the dataset's newest profile. Returns the draft with a list of problems; an "
                          "empty list means the mapping is consistent. A draft with problems is still saved: fix "
-                         "them and update it. Read the schema and the source profile before proposing a mapping."),
+                         "them and update it. A dataset has one mapping; when one exists, read and update it "
+                         "instead. Read the schema and the source profile before proposing a mapping."),
             input_model=CreateDraftIn,
             output_model=Draft,
             kind="write",
             risk_tier="direct",
             audit_event="mapping_draft_created",
             display_hint="mapping",
-            errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),),
+            errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
+                    NamedError("draft_exists", "The dataset already has a mapping draft; read and update it.")),
             handler=create_mapping_draft(sources, workspace),
         ),
         Operation(
             name="onboarding_update_mapping_draft",
             version=1,
             group="Data onboarding",
-            description=("Replaces a draft's mapping with the whole mapping given, checks it again against the "
-                         "standard schema and the dataset's newest profile, and saves it as a new version of the "
-                         "same draft; earlier versions are kept. Returns the draft with its problems; an empty "
-                         "list means the mapping is consistent. Use to fix the problems a draft reports or to "
-                         "change it as asked. The source and dataset cannot change."),
+            description=("Replaces the dataset's mapping with the whole mapping given, checks it again against "
+                         "the standard schema and the dataset's newest profile, and saves it as the next version; "
+                         "earlier versions are kept. Returns the draft with its problems; an empty list means the "
+                         "mapping is consistent. Use to fix the problems a draft reports or to change it as asked."),
             input_model=UpdateDraftIn,
             output_model=Draft,
             kind="write",
             risk_tier="direct",
             audit_event="mapping_draft_updated",
             display_hint="mapping",
-            errors=(NamedError("no_such_draft", "No draft has that id."),
-                    NamedError("wrong_dataset", "The mapping names another source or dataset than the draft."),
+            errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet; create one."),
                     NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first.")),
             handler=update_mapping_draft(sources, workspace),
         ),
@@ -478,19 +481,19 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             name="onboarding_preview_mapping",
             version=1,
             group="Data onboarding",
-            description=("Dry-runs a draft's current version over the dataset's newest snapshot, by code, and "
+            description=("Dry-runs the current version of the dataset's mapping over its newest snapshot, by code, and "
                          "writes nothing to the graph: how many entities of each type and kind and relationships "
                          "of each type it produces, with a few samples; rows rejected, grouped by reason; "
                          "relationship ends that match no entity; and the columns the mapping leaves unread. The "
                          "draft becomes tested. Use once a draft has no problems, to show what the mapping would "
                          "load before it is submitted; after changing the draft, preview again."),
-            input_model=GetDraftIn,
+            input_model=DatasetIn,
             output_model=PreviewOut,
             kind="read",
             risk_tier="direct",
             audit_event="mapping_previewed",
             display_hint="preview",
-            errors=(NamedError("no_such_draft", "No draft has that id."),
+            errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet."),
                     NamedError("draft_has_problems", "The draft still has problems; update it until it has none."),
                     NamedError("no_such_dataset", "The draft's dataset no longer exists in the lake.")),
             handler=preview_mapping(sources, workspace),
@@ -499,16 +502,16 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             name="onboarding_approve_mapping",
             version=1,
             group="Data onboarding",
-            description=("Makes a tested version of a draft the dataset's active mapping, replacing any earlier "
-                         "one. Done by a person in the web panel after looking at the preview."),
-            input_model=GetDraftIn,
+            description=("Makes the tested current version of the dataset's mapping its active one, replacing any "
+                         "earlier one. Done by a person in the web panel after looking at the preview."),
+            input_model=DatasetIn,
             output_model=Draft,
             kind="write",
             risk_tier="direct",
             audit_event="mapping_approved",
             display_hint="mapping",
             exposure="panel",
-            errors=(NamedError("no_such_draft", "No draft has that id."),
+            errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet."),
                     NamedError("not_tested", "The current version has not been previewed.")),
             handler=approve_mapping(workspace),
         ),
@@ -516,15 +519,15 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             name="onboarding_get_mapping_draft",
             version=1,
             group="Data onboarding",
-            description=("Returns the current version of a mapping draft: its status, the problems found when it "
-                         "was last checked, and the mapping itself."),
-            input_model=GetDraftIn,
+            description=("Returns the current version of the dataset's mapping draft: its status, the problems "
+                         "found when it was last checked, and the mapping itself."),
+            input_model=DatasetIn,
             output_model=Draft,
             kind="read",
             risk_tier="direct",
             audit_event="mapping_draft_read",
             display_hint="mapping",
-            errors=(NamedError("no_such_draft", "No draft has that id."),),
+            errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet."),),
             handler=get_mapping_draft(workspace),
         ),
     ]

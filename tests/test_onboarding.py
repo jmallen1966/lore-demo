@@ -132,16 +132,30 @@ def cmdb_mapping() -> dict:
     return yaml.safe_load((Path(__file__).with_name("fixtures") / "servicenow_cmdb_mapping.yaml").read_text())
 
 
+CMDB = {"source": "servicenow", "dataset": "cmdb"}
+
+
 def test_a_mapping_draft_is_checked_saved_and_read_back():
     work = InMemoryObjectStore()
     d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
     draft = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
-    assert draft["draft_id"].startswith("draft-") and draft["status"] == "draft"
+    assert (draft["source"], draft["dataset"], draft["status"]) == ("servicenow", "cmdb", "draft")
     assert draft["problems"] == [] and draft["checked_against"] == "cmdb-20261208T000000Z"
     assert draft["created_by"] == admin().user_id and draft["mapping"]["relationships"][0]["from"] == "sys_id"
     keys = [i.key for i in work.list("drafts/")]
-    assert keys == [f"drafts/servicenow/cmdb/{draft['draft_id']}/{draft['version']}.json"]
-    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]}) == draft
+    assert keys == [f"drafts/servicenow/cmdb/{draft['version']}.json"]
+    assert d.run(admin(), "onboarding_get_mapping_draft", CMDB) == draft
+
+
+def test_a_dataset_has_one_mapping_so_a_second_create_is_refused():
+    import pytest
+
+    from app.shared.errors import OperationError
+    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
+    assert e.value.code == "draft_exists" and "update" in str(e.value)
 
 
 def test_a_draft_with_problems_is_still_saved_and_names_them():
@@ -153,36 +167,35 @@ def test_a_draft_with_problems_is_still_saved_and_names_them():
     assert len(draft["problems"]) == 2
     assert any("cmdb has no column title" in p for p in draft["problems"])
     assert any("OWNED_BY.role is one of accountable, support, manager" in p for p in draft["problems"])
-    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]})["problems"] == draft["problems"]
+    assert d.run(admin(), "onboarding_get_mapping_draft", CMDB)["problems"] == draft["problems"]
 
 
-def test_an_update_saves_a_new_version_of_the_same_draft_and_checks_it_again():
+def test_an_update_saves_the_next_version_and_checks_it_again_keeping_the_old_one():
     work = InMemoryObjectStore()
     d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
     broken = cmdb_mapping()
     broken["entities"][0]["fields"][0]["source"] = "title"
     first = d.run(admin(), "onboarding_create_mapping_draft", broken)
     assert len(first["problems"]) == 1
-    fixed = d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": first["draft_id"], **cmdb_mapping()})
-    assert fixed["draft_id"] == first["draft_id"] and fixed["version"] > first["version"]
-    assert fixed["problems"] == [] and fixed["status"] == "draft" and fixed["created_by"] == first["created_by"]
+    fixed = d.run(admin(), "onboarding_update_mapping_draft", cmdb_mapping())
+    assert fixed["version"] > first["version"] and fixed["problems"] == [] and fixed["status"] == "draft"
     assert fixed["mapping"]["entities"][0]["fields"][0]["source"] == "name"
     keys = sorted(i.key for i in work.list("drafts/"))
-    assert keys == [f"drafts/servicenow/cmdb/{first['draft_id']}/{v}.json" for v in (first["version"], fixed["version"])]
-    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": first["draft_id"]}) == fixed
+    assert keys == [f"drafts/servicenow/cmdb/{v}.json" for v in (first["version"], fixed["version"])]
+    assert d.run(admin(), "onboarding_get_mapping_draft", CMDB) == fixed
+    assert Draft.model_validate_json(work.get(keys[0])).problems == first["problems"]   # the old version is intact
 
 
-def test_an_update_cannot_move_a_draft_to_another_dataset_or_an_unknown_draft():
+def test_an_update_or_read_of_a_dataset_without_a_draft_says_so():
     import pytest
 
     from app.shared.errors import OperationError
     d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
-    draft = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": draft["draft_id"], **cmdb_mapping(), "dataset": "other"})
-    assert e.value.code == "wrong_dataset"
+        d.run(admin(), "onboarding_update_mapping_draft", cmdb_mapping())
+    assert e.value.code == "no_such_draft"
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": "draft-x", **cmdb_mapping()})
+        d.run(admin(), "onboarding_get_mapping_draft", {"source": "servicenow", "dataset": "other"})
     assert e.value.code == "no_such_draft"
 
 
@@ -190,9 +203,9 @@ def test_a_preview_dry_runs_the_draft_and_marks_the_version_tested_until_the_nex
     work = InMemoryObjectStore()
     d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
     draft = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
-    out = d.run(admin(), "onboarding_preview_mapping", {"draft_id": draft["draft_id"]})
-    assert (out["draft_id"], out["version"], out["status"], out["snapshot"]) == (
-        draft["draft_id"], draft["version"], "tested", "cmdb-20261208T000000Z")
+    out = d.run(admin(), "onboarding_preview_mapping", CMDB)
+    assert (out["source"], out["dataset"], out["version"], out["status"], out["snapshot"]) == (
+        "servicenow", "cmdb", draft["version"], "tested", "cmdb-20261208T000000Z")
     assert (out["entities"], out["relationships"], out["rejected"]) == (24, 30, 3)
     assert out["rows_in"]["cmdb"] == 20
     business = next(t for t in out["by_target"] if t["target"] == "Service/business")
@@ -205,12 +218,11 @@ def test_a_preview_dry_runs_the_draft_and_marks_the_version_tested_until_the_nex
     assert out["rejects"][0]["count"] == 2 and out["rejects"][0]["examples"] == ["cmdb.outbound_relations ci03",
                                                                                  "cmdb.outbound_relations ci15"]
     assert "cmdb.commitments" in out["unmapped"]
-    assert [i.key for i in work.list("previews/")] == [
-        f"previews/servicenow/cmdb/{draft['draft_id']}/{draft['version']}.json"]
-    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]})["status"] == "tested"
-    again = d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": draft["draft_id"], **cmdb_mapping()})
+    assert [i.key for i in work.list("previews/")] == [f"previews/servicenow/cmdb/{draft['version']}.json"]
+    assert d.run(admin(), "onboarding_get_mapping_draft", CMDB)["status"] == "tested"
+    again = d.run(admin(), "onboarding_update_mapping_draft", cmdb_mapping())
     assert again["status"] == "draft"
-    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": draft["draft_id"]})["status"] == "draft"
+    assert d.run(admin(), "onboarding_get_mapping_draft", CMDB)["status"] == "draft"
 
 
 def test_a_person_approves_a_tested_version_which_is_active_until_another_is_approved():
@@ -222,26 +234,26 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c1", channel="web")
     first = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
     with pytest.raises(OperationError) as e:
-        d.run(person, "onboarding_approve_mapping", {"draft_id": first["draft_id"]})
+        d.run(person, "onboarding_approve_mapping", CMDB)
     assert e.value.code == "not_tested"
-    d.run(admin(), "onboarding_preview_mapping", {"draft_id": first["draft_id"]})
+    d.run(admin(), "onboarding_preview_mapping", CMDB)
     agent = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c1", channel="mcp",
                            calling_agent="assistant")
     with pytest.raises(NotAuthorized):                 # an agent acting for the administrator cannot approve
-        d.run(agent, "onboarding_approve_mapping", {"draft_id": first["draft_id"]})
-    approved = d.run(person, "onboarding_approve_mapping", {"draft_id": first["draft_id"]})
+        d.run(agent, "onboarding_approve_mapping", CMDB)
+    approved = d.run(person, "onboarding_approve_mapping", CMDB)
     assert (approved["status"], approved["approved_by"], approved["version"]) == ("active", "dev-admin", first["version"])
-    assert d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": first["draft_id"]})["status"] == "active"
-    assert d.run(admin(), "onboarding_preview_mapping", {"draft_id": first["draft_id"]})["status"] == "active"
+    assert d.run(admin(), "onboarding_get_mapping_draft", CMDB)["status"] == "active"
+    assert d.run(admin(), "onboarding_preview_mapping", CMDB)["status"] == "active"
     assert sorted(i.key for i in work.list("active/")) == ["active/servicenow/cmdb.json"]
-    # an edit starts a new version at draft; the approved version stays the dataset's active mapping meanwhile
-    edited = d.run(admin(), "onboarding_update_mapping_draft", {"draft_id": first["draft_id"], **cmdb_mapping()})
+    # an edit starts the next version at draft; the approved version stays the dataset's active mapping meanwhile
+    edited = d.run(admin(), "onboarding_update_mapping_draft", cmdb_mapping())
     assert edited["status"] == "draft"
-    # another draft approved for the same dataset takes over
-    second = d.run(admin(), "onboarding_create_mapping_draft", cmdb_mapping())
-    d.run(admin(), "onboarding_preview_mapping", {"draft_id": second["draft_id"]})
-    assert d.run(person, "onboarding_approve_mapping", {"draft_id": second["draft_id"]})["status"] == "active"
-    old = Draft.model_validate_json(work.get(f"drafts/servicenow/cmdb/{first['draft_id']}/{first['version']}.json"))
+    old = Draft.model_validate_json(work.get(f"drafts/servicenow/cmdb/{first['version']}.json"))
+    assert _with_status(work, old).status == "active"
+    # once the next version is previewed and approved, it takes over and the first is superseded
+    d.run(admin(), "onboarding_preview_mapping", CMDB)
+    assert d.run(person, "onboarding_approve_mapping", CMDB)["status"] == "active"
     assert _with_status(work, old).status == "superseded"
 
 
@@ -252,12 +264,12 @@ def test_a_preview_refuses_a_draft_that_still_has_problems():
     d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
     broken = cmdb_mapping()
     broken["entities"][0]["fields"][0]["source"] = "title"
-    draft = d.run(admin(), "onboarding_create_mapping_draft", broken)
+    d.run(admin(), "onboarding_create_mapping_draft", broken)
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "onboarding_preview_mapping", {"draft_id": draft["draft_id"]})
+        d.run(admin(), "onboarding_preview_mapping", CMDB)
     assert e.value.code == "draft_has_problems"
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "onboarding_preview_mapping", {"draft_id": "draft-x"})
+        d.run(admin(), "onboarding_preview_mapping", {"source": "servicenow", "dataset": "other"})
     assert e.value.code == "no_such_draft"
 
 
@@ -269,9 +281,6 @@ def test_draft_errors_name_what_is_wrong():
     with pytest.raises(OperationError) as e:
         d.run(admin(), "onboarding_create_mapping_draft", {**cmdb_mapping(), "dataset": "nope"})
     assert e.value.code == "no_such_dataset"
-    with pytest.raises(OperationError) as e:
-        d.run(admin(), "onboarding_get_mapping_draft", {"draft_id": "draft-x"})
-    assert e.value.code == "no_such_draft"
     malformed = cmdb_mapping()
     del malformed["entities"][0]["route"]                     # neither route nor target
     with pytest.raises(InvalidInput):
