@@ -42,7 +42,7 @@ def test_the_workspace_is_read_per_dataset_for_a_scope():
                                   "approvals": 0, "active": True, "loads": 0}
     cmdb = out["datasets"][2]
     assert (cmdb["profiles"], cmdb["drafts"], cmdb["approvals"], cmdb["active"], cmdb["loads"]) == (1, 1, 1, True, 1)
-    assert out["batches"] == 1 and out["entities"] == {"Agreement": 2, "Contact": 3, "Service": 19}
+    assert out["batches"] == 1 and out["matches"] == 0 and out["entities"] == {"Agreement": 2, "Contact": 3, "Service": 19}
     assert [r["dataset"] for r in d.run(admin(), "admin_get_workspace", {"source": "itsi"})["datasets"]] == ["episodes", "services"]
     assert [r["dataset"] for r in d.run(admin(), "admin_get_workspace", ITSI)["datasets"]] == ["services"]
     with pytest.raises(OperationError) as e:
@@ -54,7 +54,7 @@ def test_deleting_a_datasets_mappings_leaves_its_profiles_loads_and_neighbours()
     d, work, graph = loaded()
     out = d.run(admin(), "admin_delete_mappings", ITSI)
     assert out == {**ITSI, "deleted": 5, "profiles": 0, "drafts": 2, "previews": 1, "approvals": 1, "active": 1,
-                   "loads": 0, "batches": 0, "entities": 0}
+                   "loads": 0, "batches": 0, "matches": 0, "entities": 0}
     keys = {o.key for o in work.list("")}
     assert not any(k.startswith(("drafts/itsi/services/", "previews/itsi/", "approvals/itsi/")) for k in keys)
     assert "active/itsi/services.json" not in keys and "active/itsi/episodes.json" in keys   # the one file, not the folder
@@ -95,11 +95,13 @@ def test_deleting_loads_keeps_batches_until_everything_goes():
     assert graph.count(Scope("c", "all"))["Service"] == 19
 
 
-def test_deleting_the_graph_empties_it_and_leaves_the_lake():
+def test_deleting_the_graph_empties_it_with_its_match_proposals_and_leaves_the_rest_of_the_lake():
     d, work, graph = loaded()
-    before = {o.key for o in work.list("")}
+    work.put("matches/20261209T000000Z.json", b"{}")
+    assert d.run(admin(), "admin_get_workspace", {})["matches"] == 1
+    before = {o.key for o in work.list("") if not o.key.startswith("matches/")}
     out = d.run(admin(), "admin_delete_graph", {})
-    assert out["entities"] == 24 and out["deleted"] == 24
+    assert (out["entities"], out["matches"], out["deleted"]) == (24, 1, 25)
     assert graph.count(Scope("c", "all")) == {} and graph.links(Scope("c", "all")) == []
     assert {o.key for o in work.list("")} == before
     assert d.run(admin(), "admin_get_workspace", {})["entities"] == {}

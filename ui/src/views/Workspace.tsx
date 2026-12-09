@@ -1,6 +1,6 @@
 type Holdings = { source: string; dataset: string; profiles: number; drafts: number; previews: number;
   approvals: number; active: boolean; loads: number };
-export type WorkspaceData = { source: string; dataset: string; datasets: Holdings[]; batches: number;
+export type WorkspaceData = { source: string; dataset: string; datasets: Holdings[]; batches: number; matches: number;
   entities: Record<string, number> };
 
 export function Workspace({ data }: { data: WorkspaceData }) {
@@ -9,7 +9,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
   const graph = total ? Object.entries(data.entities).map(([t, n]) => `${n} ${t}`).join(", ") : "empty";
   return (
     <div className="profile workspace">
-      <p className="hint">workspace · {scope} · {data.batches} batch records · graph: {graph}</p>
+      <p className="hint">workspace · {scope} · {data.batches} batch records · {data.matches} match proposals · graph: {graph}</p>
       {data.datasets.length === 0 && <p className="hint">Nothing saved for this scope.</p>}
       {data.datasets.length > 0 && (
         <table className="grid">

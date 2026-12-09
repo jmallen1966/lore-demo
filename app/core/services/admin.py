@@ -13,8 +13,9 @@ asked. A dataset with no mapping afterwards is onboarded again from the start.
 admin_delete_loads: the loads under the scope. Batch records are history across datasets, so they go only when
 everything goes.
 
-admin_delete_graph: every entity and relationship in the caller's scope of the graph. The lake is untouched, so a
-batch run rebuilds the graph from the active mappings.
+admin_delete_graph: every entity and relationship in the caller's scope of the graph, and the match proposals, which
+are about entities and die with them. The lake's source area is never touched by any of these, so a batch run
+rebuilds the graph from the active mappings.
 """
 from __future__ import annotations
 
@@ -60,6 +61,7 @@ class WorkspaceOut(BaseModel):
     dataset: str
     datasets: list[DatasetHoldings]     # every dataset in scope that the workspace holds anything for
     batches: int                        # batch records, which span datasets
+    matches: int                        # match proposals, which are about entities in the graph
     entities: dict[str, int]            # active entities in the graph by type; the graph is not scoped
 
 
@@ -74,6 +76,7 @@ class Deleted(BaseModel):
     active: int = 0
     loads: int = 0                      # runs, not files
     batches: int = 0
+    matches: int = 0
     entities: int = 0
 
 
@@ -122,7 +125,7 @@ def get_workspace(workspace: ObjectStore, graph: GraphStore):
                                     active=bool(h["active"]), loads=len(h["loads"]))
                     for (s, d), h in sorted(rows.items())]
         return WorkspaceOut(source=inp.source, dataset=inp.dataset, datasets=datasets,
-                            batches=len(workspace.list("batches/")),
+                            batches=len(workspace.list("batches/")), matches=len(workspace.list("matches/")),
                             entities=graph.count(Scope(ctx.client_id, ctx.scope)))
     return run
 
@@ -158,10 +161,11 @@ def delete_loads(workspace: ObjectStore):
     return run
 
 
-def delete_graph(graph: GraphStore):
+def delete_graph(workspace: ObjectStore, graph: GraphStore):
     def run(ctx: RequestContext, inp: NoArgs) -> Deleted:
         n = graph.clear(Scope(ctx.client_id, ctx.scope))
-        return Deleted(source="", dataset="", deleted=n, entities=n)
+        matches = _delete_all(workspace, [o.key for o in workspace.list("matches/")])
+        return Deleted(source="", dataset="", deleted=n + matches, entities=n, matches=matches)
     return run
 
 
@@ -227,16 +231,17 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             name="admin_delete_graph",
             version=1,
             group="Administration",
-            description=("Empties the graph: every entity and relationship, whatever source loaded it. The lake "
-                         "is untouched, so a batch run rebuilds the graph from the active mappings. Only when the "
+            description=("Empties the graph: every entity and relationship, whatever source loaded it, and with "
+                         "them the match proposals, which are about those entities. Mappings, loads and the lake's "
+                         "sources stay, so a batch run rebuilds the graph from the active mappings. Only when the "
                          "user asks to clear the graph or reset everything, and after they have confirmed with the "
-                         "workspace shown. Writes nothing to the lake."),
+                         "workspace shown. Deletes workspace/matches/ in the lake."),
             input_model=NoArgs,
             output_model=Deleted,
             kind="write",
             risk_tier="direct",
             audit_event="graph_deleted",
             display_hint="workspace",
-            handler=delete_graph(graph),
+            handler=delete_graph(workspace, graph),
         ),
     ]
