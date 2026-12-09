@@ -1,0 +1,154 @@
+# The ServiceNow CMDB source template: a starter mapping of the standard CMDB onto the standard schema, written at
+# build time from the product's documentation, for the nested pull format (one item per configuration item, its
+# attributes with references resolved to sys_id, table and name, its relationships and service commitments inline).
+#
+# It covers more than any one instance shows: the checker reports standard classes and codes a snapshot lacks as
+# notes, not problems. An instance's mapping starts from this and adds its own classes (u_* and the like), its own
+# choice values, and anything it names differently.
+source: servicenow
+dataset: cmdb
+schema_version: 1
+
+entities:
+  - table: cmdb
+    key: sys_id
+    route:
+      column: sys_class_name
+      values:
+        # services
+        cmdb_ci_service_business: Service/business
+        service_offering: Service/offering
+        cmdb_ci_service_technical: Service/technical
+        cmdb_ci_service_discovered: Service/technical
+        cmdb_ci_service_by_tags: Service/technical
+        cmdb_ci_service_auto: Service/technical
+        cmdb_ci_business_app: Service/technical
+        cmdb_ci_appl: Service/technical
+        # platforms: shared software other things run on
+        cmdb_ci_db_instance: Service/platform
+        cmdb_ci_db_postgresql_instance: Service/platform
+        cmdb_ci_db_mysql_instance: Service/platform
+        cmdb_ci_db_mssql_instance: Service/platform
+        cmdb_ci_db_ora_instance: Service/platform
+        cmdb_ci_db_mongodb_instance: Service/platform
+        cmdb_ci_kubernetes_cluster: Service/platform
+        cmdb_ci_lb: Service/platform
+        cmdb_ci_lb_f5_ltm: Service/platform
+        cmdb_ci_lb_haproxy: Service/platform
+        cmdb_ci_lb_nginx: Service/platform
+        # infrastructure: the machines and places things run on
+        cmdb_ci_server: Service/infrastructure
+        cmdb_ci_linux_server: Service/infrastructure
+        cmdb_ci_win_server: Service/infrastructure
+        cmdb_ci_unix_server: Service/infrastructure
+        cmdb_ci_aix_server: Service/infrastructure
+        cmdb_ci_solaris_server: Service/infrastructure
+        cmdb_ci_esx_server: Service/infrastructure
+        cmdb_ci_vm_instance: Service/infrastructure
+        cmdb_ci_vmware_instance: Service/infrastructure
+        cmdb_ci_docker_container: Service/infrastructure
+        cmdb_ci_kubernetes_node: Service/infrastructure
+    where: {column: attributes.install_status, in: ["1", "3"]}       # 1 installed, 3 in maintenance; 7 retired
+    fields:
+      - {target: name, source: name}
+      - {target: description, source: attributes.short_description}
+      - {target: lifecycle_state, source: attributes.operational_status,
+         lookup: {"1": operational, "2": non-operational, "3": repair, "4": dr-standby, "5": ready, "6": retired}}
+      - {target: tier, source: attributes.busines_criticality, only: Service/business}    # ServiceNow's own spelling
+      - {target: tier, source: attributes.busines_criticality, only: Service/offering}
+      - {target: tier, source: attributes.busines_criticality, only: Service/technical}
+      - {target: category, source: sys_class_name, only: Service/platform,
+         lookup: {cmdb_ci_db_instance: database, cmdb_ci_db_postgresql_instance: database,
+                  cmdb_ci_db_mysql_instance: database, cmdb_ci_db_mssql_instance: database,
+                  cmdb_ci_db_ora_instance: database, cmdb_ci_db_mongodb_instance: database,
+                  cmdb_ci_kubernetes_cluster: orchestrator, cmdb_ci_lb: load_balancer,
+                  cmdb_ci_lb_f5_ltm: load_balancer, cmdb_ci_lb_haproxy: load_balancer, cmdb_ci_lb_nginx: load_balancer}}
+      - {target: version, source: attributes.version, only: Service/platform}
+      - {target: category, source: sys_class_name, only: Service/infrastructure,
+         lookup: {cmdb_ci_server: server, cmdb_ci_linux_server: server, cmdb_ci_win_server: server,
+                  cmdb_ci_unix_server: server, cmdb_ci_aix_server: server, cmdb_ci_solaris_server: server,
+                  cmdb_ci_esx_server: server, cmdb_ci_vm_instance: vm, cmdb_ci_vmware_instance: vm,
+                  cmdb_ci_docker_container: container, cmdb_ci_kubernetes_node: node}}
+
+  # the teams and people the items point at: one entity per distinct reference
+  - table: cmdb
+    key: attributes.support_group.sys_id
+    target: Contact/team
+    fields:
+      - {target: name, source: attributes.support_group.name}
+  - table: cmdb
+    key: attributes.assignment_group.sys_id
+    target: Contact/team
+    fields:
+      - {target: name, source: attributes.assignment_group.name}
+  - table: cmdb
+    key: attributes.owned_by.sys_id
+    target: Contact/person
+    fields:
+      - {target: name, source: attributes.owned_by.name}
+  - table: cmdb
+    key: attributes.managed_by.sys_id
+    target: Contact/person
+    fields:
+      - {target: name, source: attributes.managed_by.name}
+  - table: cmdb
+    key: attributes.business_unit.sys_id
+    target: LineOfBusiness
+    fields:
+      - {target: name, source: attributes.business_unit.name}
+
+  - table: cmdb.commitments
+    key: sys_id
+    target: Agreement/sla
+    fields:
+      - {target: name, source: name}
+      - {target: measures, source: type}
+      - {target: target, source: sla_percent, cast: number}
+      - {target: unit, value: "%"}
+
+relationships:
+  # ownership
+  - {table: cmdb, type: OWNED_BY, from: sys_id, to: attributes.support_group.sys_id, properties: {role: support}}
+  - {table: cmdb, type: OWNED_BY, from: sys_id, to: attributes.assignment_group.sys_id, properties: {role: support}}
+  - {table: cmdb, type: OWNED_BY, from: sys_id, to: attributes.owned_by.sys_id, properties: {role: accountable}}
+  - {table: cmdb, type: OWNED_BY, from: sys_id, to: attributes.managed_by.sys_id, properties: {role: manager}}
+
+  # hierarchy from the item's own fields
+  - {table: cmdb, type: BELONGS_TO, from: sys_id, to: attributes.business_unit.sys_id,
+     where: {column: sys_class_name, equals: cmdb_ci_service_business}}
+  - {table: cmdb, type: BELONGS_TO, from: sys_id, to: attributes.parent.sys_id,
+     where: {column: sys_class_name, equals: service_offering}}
+
+  # CI relationships, by their ServiceNow name; a relationship runs parent -> child in the pull
+  - table: cmdb.outbound_relations
+    type_column: type
+    type_lookup: {Depends on: DEPENDS_ON, Runs on: DEPENDS_ON, Consumes: DEPENDS_ON, Hosted on: DEPENDS_ON,
+                  Uses: DEPENDS_ON, Connects to: DEPENDS_ON, Sends data to: DEPENDS_ON, Receives data from: DEPENDS_ON}
+    from: parent.sys_id
+    to: target.sys_id
+  # Contains: a service containing a service is the child belonging to the parent ...
+  - table: cmdb.outbound_relations
+    type_column: target.sys_class_name
+    type_lookup: {service_offering: BELONGS_TO, cmdb_ci_service_technical: BELONGS_TO,
+                  cmdb_ci_service_discovered: BELONGS_TO, cmdb_ci_service_by_tags: BELONGS_TO,
+                  cmdb_ci_service_auto: BELONGS_TO, cmdb_ci_business_app: BELONGS_TO, cmdb_ci_appl: BELONGS_TO}
+    where: {column: type, equals: Contains}
+    from: target.sys_id
+    to: parent.sys_id
+  # ... and a service containing a platform or a machine is the service depending on it
+  - table: cmdb.outbound_relations
+    type_column: target.sys_class_name
+    type_lookup: {cmdb_ci_db_instance: DEPENDS_ON, cmdb_ci_db_postgresql_instance: DEPENDS_ON,
+                  cmdb_ci_db_mysql_instance: DEPENDS_ON, cmdb_ci_db_mssql_instance: DEPENDS_ON,
+                  cmdb_ci_db_ora_instance: DEPENDS_ON, cmdb_ci_db_mongodb_instance: DEPENDS_ON,
+                  cmdb_ci_kubernetes_cluster: DEPENDS_ON, cmdb_ci_lb: DEPENDS_ON, cmdb_ci_lb_f5_ltm: DEPENDS_ON,
+                  cmdb_ci_lb_haproxy: DEPENDS_ON, cmdb_ci_lb_nginx: DEPENDS_ON,
+                  cmdb_ci_server: DEPENDS_ON, cmdb_ci_linux_server: DEPENDS_ON, cmdb_ci_win_server: DEPENDS_ON,
+                  cmdb_ci_unix_server: DEPENDS_ON, cmdb_ci_vm_instance: DEPENDS_ON, cmdb_ci_vmware_instance: DEPENDS_ON,
+                  cmdb_ci_docker_container: DEPENDS_ON, cmdb_ci_kubernetes_node: DEPENDS_ON}
+    where: {column: type, equals: Contains}
+    from: parent.sys_id
+    to: target.sys_id
+
+  # service commitments
+  - {table: cmdb.commitments, type: GOVERNED_BY, from: parent.sys_id, to: sys_id}

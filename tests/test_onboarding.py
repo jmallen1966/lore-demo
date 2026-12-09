@@ -36,6 +36,7 @@ def test_list_sources_mirrors_the_lake_layout():
 def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(mcp_url):
     explore = ["explore_get_status", "explore_get_schema"]
     for token, expected in [("dev-admin", explore + ["onboarding_list_sources", "onboarding_get_source_profile",
+                                                     "onboarding_get_source_template",
                                                      "onboarding_create_mapping_draft",
                                                      "onboarding_update_mapping_draft",
                                                      "onboarding_preview_mapping",
@@ -147,6 +148,30 @@ def test_a_mapping_draft_is_checked_saved_and_read_back():
     assert d.run(admin(), "onboarding_get_mapping_draft", CMDB) == draft
 
 
+def test_the_source_template_is_read_checked_against_the_snapshot_and_shown_as_a_mapping():
+    import pytest
+
+    from app.shared.errors import OperationError
+    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    out = d.run(admin(), "onboarding_get_source_template", CMDB)
+    assert (out["status"], out["version"], out["checked_against"]) == ("template", "", "cmdb-20261208T000000Z")
+    assert out["problems"] == [] and out["mapping"]["entities"][0]["route"]["values"]["cmdb_ci_appl"] == "Service/technical"
+    assert any("no row in this snapshot has sys_class_name = cmdb_ci_service_auto" in n for n in out["notes"])
+    assert any("has no column attributes.owned_by.sys_id in this snapshot" in n for n in out["notes"])
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "onboarding_get_source_template", {"source": "slack", "dataset": "channels"})
+    assert e.value.code == "no_such_template"
+
+
+def test_a_draft_carries_the_checkers_notes():
+    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    m = cmdb_mapping()
+    m["entities"][0]["where"]["in"] = ["1", "3"]                    # 3, in maintenance: none in the sample
+    draft = d.run(admin(), "onboarding_create_mapping_draft", m)
+    assert draft["problems"] == [] and len(draft["notes"]) == 1
+    assert "no row in this snapshot has attributes.install_status = 3" in draft["notes"][0]
+
+
 def test_a_dataset_has_one_mapping_so_a_second_create_is_refused():
     import pytest
 
@@ -162,10 +187,10 @@ def test_a_draft_with_problems_is_still_saved_and_names_them():
     d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
     broken = cmdb_mapping()
     broken["relationships"][0]["properties"] = {"role": "boss"}
-    broken["entities"][0]["fields"][0]["source"] = "title"
+    broken["entities"][2]["fields"][1]["target"] = "label"          # the Agreement's measures
     draft = d.run(admin(), "onboarding_create_mapping_draft", broken)
     assert len(draft["problems"]) == 2
-    assert any("cmdb has no column title" in p for p in draft["problems"])
+    assert any("Agreement (sla) has no field label" in p for p in draft["problems"])
     assert any("OWNED_BY.role is one of accountable, support, manager" in p for p in draft["problems"])
     assert d.run(admin(), "onboarding_get_mapping_draft", CMDB)["problems"] == draft["problems"]
 
@@ -174,12 +199,12 @@ def test_an_update_saves_the_next_version_and_checks_it_again_keeping_the_old_on
     work = InMemoryObjectStore()
     d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
     broken = cmdb_mapping()
-    broken["entities"][0]["fields"][0]["source"] = "title"
+    broken["entities"][2]["fields"][1]["target"] = "label"
     first = d.run(admin(), "onboarding_create_mapping_draft", broken)
     assert len(first["problems"]) == 1
     fixed = d.run(admin(), "onboarding_update_mapping_draft", cmdb_mapping())
     assert fixed["version"] > first["version"] and fixed["problems"] == [] and fixed["status"] == "draft"
-    assert fixed["mapping"]["entities"][0]["fields"][0]["source"] == "name"
+    assert fixed["mapping"]["entities"][2]["fields"][1]["target"] == "measures"
     keys = sorted(i.key for i in work.list("drafts/"))
     assert keys == [f"drafts/servicenow/cmdb/{v}.json" for v in (first["version"], fixed["version"])]
     assert d.run(admin(), "onboarding_get_mapping_draft", CMDB) == fixed
@@ -263,7 +288,7 @@ def test_a_preview_refuses_a_draft_that_still_has_problems():
     from app.shared.errors import OperationError
     d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
     broken = cmdb_mapping()
-    broken["entities"][0]["fields"][0]["source"] = "title"
+    broken["entities"][2]["fields"][1]["target"] = "label"
     d.run(admin(), "onboarding_create_mapping_draft", broken)
     with pytest.raises(OperationError) as e:
         d.run(admin(), "onboarding_preview_mapping", CMDB)

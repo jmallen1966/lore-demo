@@ -62,9 +62,6 @@ def edited(**changes) -> Mapping:
     ({"entities__0__fields__0__target": "id"}, "id is a system field"),
     ({"entities__0__fields__0__target": "kind"}, "kind is set by the route"),
     ({"entities__2__fields__0__target": "description"}, "Agreement requires name, which no field maps"),
-    ({"entities__0__fields__0__source": "title"}, "cmdb has no column title"),
-    ({"entities__0__fields__1__source": "attributes.serial_number"}, "empty in every row"),
-    ({"entities__2__table": "cmdb.promises"}, "the profile has no table cmdb.promises"),
     ({"relationships__0__type": "BLAMES"}, "BLAMES is not a relationship type"),
     ({"relationships__0__type": "DEPENDS_ON"}, "DEPENDS_ON does not connect Service -> Contact"),
     ({"relationships__3__from": "sys_id", "relationships__3__to": "parent.sys_id"},
@@ -72,24 +69,35 @@ def edited(**changes) -> Mapping:
     ({"relationships__0__properties": {"role": "boss"}}, "OWNED_BY.role is one of accountable, support, manager"),
     ({"relationships__0__properties": {"since": "2020"}}, "OWNED_BY carries no property since"),
     ({"relationships__0__from": "parent.sys_id"}, "reaches a parent row, but cmdb is not nested"),
-    ({"entities__0__route__values__cmdb_ci_server": "Service/infrastructure"},
-     "no row has sys_class_name = cmdb_ci_server; the values are cmdb_ci_service_business"),
     ({"entities__0__route__values__cmdb_ci_linux_server": None},
      "the route leaves sys_class_name = cmdb_ci_linux_server unmapped (2 rows)"),
     ({"entities__0__fields__2__lookup": {"1": "operational"}},
      "the lookup leaves attributes.operational_status = 6 unmapped (1 rows)"),
     ({"entities__0__fields__3__lookup": {"cmdb_ci_db_postgresql_instance": "database"}},
      "the lookup leaves sys_class_name = cmdb_ci_kubernetes_cluster unmapped, which the route sends to Service/platform"),
-    ({"relationships__1__type_lookup": {"Hosted on": "DEPENDS_ON"}},
-     "no row has type = Hosted on; the values are"),
-    ({"entities__0__where": {"column": "attributes.install_status", "in": ["1", "9"]}},
-     "no row has attributes.install_status = 9"),
-    ({"relationships__1__from": "cmdb.sys_id"},
-     "cmdb.outbound_relations has no column cmdb.sys_id; parent.sys_id reaches the enclosing cmdb row's sys_id"),
 ])
 def test_each_mistake_is_reported(profile, changes, message):
     problems = validate(edited(**changes), load(), profile)
     assert any(message in p for p in problems), problems
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"entities__0__route__values__cmdb_ci_service_auto": "Service/technical"},
+     "no row in this snapshot has sys_class_name = cmdb_ci_service_auto; the values are cmdb_ci_service_business"),
+    ({"relationships__1__type_lookup": {"Hosted on": "DEPENDS_ON", "Runs on": "DEPENDS_ON", "Depends on": "DEPENDS_ON",
+                                        "Consumes": "DEPENDS_ON"}}, "no row in this snapshot has type = Hosted on"),
+    ({"entities__0__where": {"column": "attributes.install_status", "in": ["1", "9"]}},
+     "no row in this snapshot has attributes.install_status = 9"),
+    ({"entities__0__fields__0__source": "title"}, "cmdb has no column title in this snapshot"),
+    ({"entities__0__fields__1__source": "attributes.serial_number"}, "empty in every row of this snapshot"),
+    ({"entities__2__table": "cmdb.promises"}, "this snapshot has no table cmdb.promises"),
+    ({"relationships__1__from": "cmdb.sys_id"},
+     "cmdb.outbound_relations has no column cmdb.sys_id in this snapshot; parent.sys_id reaches the enclosing cmdb row's sys_id"),
+])
+def test_a_listed_value_the_snapshot_lacks_is_a_note_not_a_problem(profile, changes, message):
+    from app.core.mapping import check
+    report = check(edited(**changes), load(), profile)
+    assert report.problems == [] and any(message in n for n in report.notes), report
 
 
 @pytest.mark.parametrize("doc, message", [

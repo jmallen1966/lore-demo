@@ -416,6 +416,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | onboarding_list_mapping_drafts | Read | Lists drafts and their statuses, so work can resume |
 | onboarding_get_mapping_draft | Read | Returns one draft |
 | onboarding_get_source_profile | Read | Returns the code-generated profile of a source sample |
+| onboarding_get_source_template | Read | Returns the starter mapping shipped for a source system, checked against the sample; the base of the instance's draft |
 | onboarding_create_mapping_draft | Write | Starts a draft for a source and scope |
 | onboarding_update_mapping_draft | Write | Applies edits to a draft |
 | onboarding_preview_mapping | Read | Dry run against the sample; writes nothing to the graph |

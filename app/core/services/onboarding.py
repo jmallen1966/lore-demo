@@ -18,6 +18,9 @@ onboarding_preview_mapping: a dry run of a draft's current version over the data
 match no entity, and the columns it leaves unread. The result is kept under previews/<source>/<dataset>/<version>.json, and
 a version with a preview reports status tested; an update starts a new version, back at draft.
 
+onboarding_get_source_template: the starter mapping shipped for a source system (app/core/mapping/templates),
+checked against the dataset's newest profile so the notes say what this instance lacks or adds.
+
 onboarding_approve_mapping: a person, in the web panel, makes a tested version the dataset's active mapping after
 looking at its preview. Never offered to a model. The approval is kept under approvals/<source>/<dataset>/<version>.json and the
 dataset's active version under active/<source>/<dataset>.json; a version approved earlier and no longer active
@@ -33,7 +36,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ingest.profile import Profile, profile_files
-from ..mapping import Mapping, validate
+from ..mapping import Mapping, check
+from ..mapping.templates import load_template
 from ..mapping.apply import Result, apply, tables_from_files
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
@@ -182,7 +186,8 @@ class Draft(BaseModel):
     created_by: str             # who saved this version
     approved_by: str = ""
     checked_against: str        # the snapshot whose profile the mapping was validated against; "" when flat
-    problems: list[str]         # what the validator found; empty means the mapping is consistent
+    problems: list[str]         # what the checker found; empty means the mapping is consistent
+    notes: list[str] = []       # worth knowing, not wrong: what the mapping lists that this snapshot does not show
     mapping: Mapping
 
 
@@ -250,10 +255,12 @@ def _later_than(version: str) -> str:
     return (last + timedelta(seconds=1)).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _check(sources: ObjectStore, workspace: ObjectStore, mapping: Mapping) -> tuple[str, list[str]]:
-    """Validate against the schema and the dataset's newest profile. Raises no_such_dataset for an unknown one."""
+def _check(sources: ObjectStore, workspace: ObjectStore, mapping: Mapping) -> tuple[str, list[str], list[str]]:
+    """Check against the schema and the dataset's newest profile: the snapshot, the problems and the notes.
+    Raises no_such_dataset for an unknown dataset."""
     profile = _profile(sources, workspace, GetProfileIn(source=mapping.source, dataset=mapping.dataset))
-    return profile.snapshot, validate(mapping, load_schema(), profile)
+    report = check(mapping, load_schema(), profile)
+    return profile.snapshot, report.problems, report.notes
 
 
 def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
@@ -262,9 +269,10 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
         if _versions(workspace, mapping.source, mapping.dataset):
             raise OperationError("draft_exists", f"{mapping.source}/{mapping.dataset} already has a mapping draft; "
                                                  "read it with onboarding_get_mapping_draft and update it.")
-        snapshot, problems = _check(sources, workspace, mapping)
+        snapshot, problems, notes = _check(sources, workspace, mapping)
         draft = Draft(source=mapping.source, dataset=mapping.dataset, status="draft", version=_now(),
-                      created_by=ctx.user_id, checked_against=snapshot, problems=problems, mapping=mapping)
+                      created_by=ctx.user_id, checked_against=snapshot, problems=problems, notes=notes,
+                      mapping=mapping)
         _save(workspace, draft)
         return draft
     return run
@@ -274,12 +282,24 @@ def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: UpdateDraftIn) -> Draft:
         mapping = Mapping.model_validate(inp.model_dump())
         current = _current(workspace, mapping.source, mapping.dataset)
-        snapshot, problems = _check(sources, workspace, mapping)
+        snapshot, problems, notes = _check(sources, workspace, mapping)
         draft = Draft(source=current.source, dataset=current.dataset, status="draft",
                       version=_later_than(current.version), created_by=ctx.user_id,
-                      checked_against=snapshot, problems=problems, mapping=mapping)
+                      checked_against=snapshot, problems=problems, notes=notes, mapping=mapping)
         _save(workspace, draft)
         return draft
+    return run
+
+
+def get_source_template(sources: ObjectStore, workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: DatasetIn) -> Draft:
+        mapping = load_template(inp.source, inp.dataset)
+        if mapping is None:
+            raise OperationError("no_such_template", f"No source template for {inp.source}/{inp.dataset}; write the "
+                                                     "mapping from the profile and the schema.")
+        snapshot, problems, notes = _check(sources, workspace, mapping)
+        return Draft(source=inp.source, dataset=inp.dataset, status="template", version="", created_by="",
+                     checked_against=snapshot, problems=problems, notes=notes, mapping=mapping)
     return run
 
 
@@ -441,6 +461,27 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             handler=get_source_profile(sources, workspace),
         ),
         Operation(
+            name="onboarding_get_source_template",
+            version=1,
+            group="Data onboarding",
+            description=("Returns the starter mapping shipped for a source system's dataset, such as the standard "
+                         "ServiceNow CMDB, checked against the dataset's newest profile: its problems, and notes "
+                         "on what the template lists that this snapshot does not show. Use it, after the profile "
+                         "and the schema, as the base of the dataset's mapping draft: keep it whole and add what "
+                         "this instance has of its own (its own classes and choice values, columns it names "
+                         "differently). A note needs no change; a problem does."),
+            input_model=DatasetIn,
+            output_model=Draft,
+            kind="read",
+            risk_tier="direct",
+            audit_event="source_template_read",
+            display_hint="mapping",
+            errors=(NamedError("no_such_template", "No template is shipped for that source and dataset; write the "
+                                                   "mapping from the profile and the schema."),
+                    NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first.")),
+            handler=get_source_template(sources, workspace),
+        ),
+        Operation(
             name="onboarding_create_mapping_draft",
             version=1,
             group="Data onboarding",
@@ -448,7 +489,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
                          "schema and the dataset's newest profile. Returns the draft with a list of problems; an "
                          "empty list means the mapping is consistent. A draft with problems is still saved: fix "
                          "them and update it. A dataset has one mapping; when one exists, read and update it "
-                         "instead. Read the schema and the source profile before proposing a mapping."),
+                         "instead. Read the schema, the source profile and the source template first, and start "
+                         "from the template when there is one."),
             input_model=CreateDraftIn,
             output_model=Draft,
             kind="write",

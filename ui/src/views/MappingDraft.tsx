@@ -9,7 +9,7 @@ type RelationshipMap = { table: string; type: string | null; type_column: string
 type Mapping = { source: string; dataset: string; schema_version: number; entities: EntityMap[];
   relationships: RelationshipMap[] };
 export type DraftData = { source: string; dataset: string; status: string; version: string;
-  created_by: string; checked_against: string; problems: string[]; mapping: Mapping };
+  created_by: string; checked_against: string; problems: string[]; notes: string[]; mapping: Mapping };
 
 const pairs = (m: Record<string, string>) => Object.entries(m).map(([k, v]) => `${k} → ${v}`).join(", ");
 const where = (w: Where | null) => w ? `where ${w.column} ${w.equals !== null ? `= ${w.equals}` : `in ${w.in?.join(", ")}`}` : "";
@@ -27,7 +27,7 @@ export function MappingDraft({ data }: { data: DraftData }) {
   return (
     <div className="profile mapping">
       <p className="hint">
-        {m.source} / {m.dataset} · version {data.version} · {data.status} · checked against {data.checked_against || "flat"} ·
+        {m.source} / {m.dataset} · {data.status}{data.version && ` · version ${data.version}`} · checked against {data.checked_against || "flat"} ·
         {" "}schema v{m.schema_version}
       </p>
       {data.problems.length > 0 ? (
@@ -36,6 +36,12 @@ export function MappingDraft({ data }: { data: DraftData }) {
           <ul>{data.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>
         </div>
       ) : <p className="muted small">No problems found.</p>}
+      {data.notes.length > 0 && (
+        <details className="notes">
+          <summary className="muted small">{data.notes.length} note{data.notes.length === 1 ? "" : "s"}: listed but not in this snapshot</summary>
+          <ul className="muted small">{data.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+        </details>
+      )}
       {m.entities.map((e, i) => (
         <details key={i} open>
           <summary>

@@ -140,10 +140,23 @@ def split_target(target: str) -> tuple[str, str | None]:
     return t, kind or None
 
 
+class Report(BaseModel):
+    problems: list[str]     # what must change; empty means the mapping is consistent
+    notes: list[str]        # worth knowing, not wrong: values the mapping lists that this snapshot does not show
+
+
 def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> list[str]:
     """Every problem found, as messages the author can act on. Empty means the mapping is consistent."""
+    return check(mapping, schema, profile).problems
+
+
+def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> Report:
+    """Every problem and note found. A mapping may cover more than one snapshot shows, as a source template does,
+    so a listed value absent from the data is a note; a data value the mapping drops is a problem."""
     problems: list[str] = []
+    notes: list[str] = []
     bad = problems.append
+    note = notes.append
 
     if mapping.schema_version != schema.version:
         bad(f"targets schema version {mapping.schema_version}; the schema is version {schema.version}")
@@ -179,12 +192,12 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
                 return
             table, column, t = t.parent, column[len(PARENT):], tables[t.parent]
         if column in t.empty_columns:
-            bad(f"{where}: column {column} of {table} is empty in every row")
+            note(f"{where}: column {column} of {table} is empty in every row of this snapshot")
         elif column not in {c.name for c in t.columns}:
             hint = ""
             if t.parent and column.split(".")[-1] in {c.name for c in tables[t.parent].columns}:
                 hint = f"; parent.{column.split('.')[-1]} reaches the enclosing {t.parent} row's {column.split('.')[-1]}"
-            bad(f"{where}: {table} has no column {column}{hint}")
+            note(f"{where}: {table} has no column {column} in this snapshot{hint}")
 
     def data_values(table: str, column: str) -> dict[str, int] | None:
         """The values the profile kept for a column, or None when it kept none (or there is no profile)."""
@@ -204,7 +217,8 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
             return
         absent = [v for v in used if v not in have]
         if absent:
-            bad(f"{where}: no row has {column} = {', '.join(absent)}; the values are {', '.join(have)}")
+            note(f"{where}: no row in this snapshot has {column} = {', '.join(absent)}; the values are "
+                 f"{', '.join(have)}")
         if covering:
             unused = [v for v in have if v not in used]
             if unused:
@@ -217,7 +231,7 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
     for e in mapping.entities:
         where = f"entities on {e.table}"
         if profile and e.table not in tables:
-            bad(f"{where}: the profile has no table {e.table}")
+            note(f"{where}: this snapshot has no table {e.table}")
         column_ok(e.table, e.key, where)
         if e.route:
             column_ok(e.table, e.route.column, where)
@@ -280,7 +294,7 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
     for r in mapping.relationships:
         where = f"relationships on {r.table}"
         if profile and r.table not in tables:
-            bad(f"{where}: the profile has no table {r.table}")
+            note(f"{where}: this snapshot has no table {r.table}")
         for col in (r.from_key, r.to_key, r.type_column, r.where.column if r.where else None):
             if col:
                 column_ok(r.table, col, where)
@@ -317,4 +331,4 @@ def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -
                         + (f"; it carries {', '.join(allowed)}" if allowed else ""))
                 elif allowed[p].values and v not in allowed[p].values:
                     bad(f"{where}: {rtype}.{p} is one of {', '.join(allowed[p].values)}, not {v}")
-    return problems
+    return Report(problems=problems, notes=notes)
