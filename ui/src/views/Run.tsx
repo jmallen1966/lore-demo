@@ -17,7 +17,7 @@ function Counts({ title, counts }: { title: string; counts: Record<string, numbe
   );
 }
 
-export function Run({ data }: { data: RunData }) {
+export function Run({ data, show }: { data: RunData; show?: (reason: string) => void }) {
   const rows = Object.entries(data.rows_in).map(([t, n]) => `${t} ${n}`).join(", ");
   return (
     <div className="profile run">
@@ -42,10 +42,13 @@ export function Run({ data }: { data: RunData }) {
         <details open>
           <summary><b className="warn">Rejected</b> · {data.rejected}</summary>
           <table className="grid">
-            <thead><tr><th>Reason</th><th>Rows</th><th>Examples</th></tr></thead>
+            <thead><tr><th>Reason</th><th>Rows</th><th>Examples</th>{show && <th></th>}</tr></thead>
             <tbody>
               {data.rejects.map((j) => (
-                <tr key={j.reason}><td>{j.reason}</td><td>{j.count}</td><td className="muted">{j.examples.join(", ")}</td></tr>
+                <tr key={j.reason}>
+                  <td>{j.reason}</td><td>{j.count}</td><td className="muted">{j.examples.join(", ")}</td>
+                  {show && <td><button type="button" className="link" onClick={() => show(j.reason)}>show rows</button></td>}
+                </tr>
               ))}
             </tbody>
           </table>

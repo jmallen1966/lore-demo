@@ -88,6 +88,10 @@ def test_a_row_is_rejected_for_an_unrouted_value_a_bad_cast_or_an_empty_required
     assert reasons[("cmdb", "ci01")] == "Service/offering: name required and empty"
     assert not any(j.key == "" for j in r.rejects) and "" not in {e.key for e in r.entities}   # no key: nothing to map
     assert reasons[("cmdb.commitments", "c11")] == "Agreement/sla: sla_percent = high is not a number"
+    values = {(j.table, j.key): j.values for j in r.rejects}            # the values the reason names, for research
+    assert values[("cmdb", "ci00")] == {"sys_class_name": "cmdb_ci_printer"}
+    assert values[("cmdb", "ci01")] == {"name": ""}
+    assert values[("cmdb.commitments", "c11")] == {"sla_percent": "high"}
 
 
 @pytest.mark.parametrize("value,cast,expected", [("12", "number", 12), ("99.9", "number", 99.9), (3, "number", 3),

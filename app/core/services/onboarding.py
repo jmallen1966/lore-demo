@@ -492,6 +492,28 @@ class GetRunIn(BaseModel):
     run_id: str = Field(default="", description="A run's id as returned when it started; the newest run when blank.")
 
 
+class ListRejectsIn(GetRunIn):
+    reason: str = Field(default="", description="One reason as the run status lists it, to see only those rows; "
+                                                "every rejected row when blank.")
+    limit: int = Field(default=200, ge=1, le=2000, description="At most this many rows.")
+
+
+class RejectRow(BaseModel):
+    table: str
+    key: str
+    reason: str
+    values: dict[str, str] = {} # the row's values of the columns the reason names; a run before they were kept has none
+
+
+class RejectsOut(BaseModel):
+    run_id: str
+    source: str
+    dataset: str
+    reason: str                 # the filter, blank for all
+    total: int                  # rows matching the filter, before the limit
+    rows: list[RejectRow]
+
+
 def _run_key(source: str, dataset: str, run_id: str, name: str) -> str:
     return f"loads/{source}/{dataset}/{run_id}/{name}"
 
@@ -673,6 +695,25 @@ def get_run_status(workspace: ObjectStore):
             raise OperationError("no_such_run", f"No run {run_id} for {inp.source}/{inp.dataset}; the runs are "
                                                 f"{', '.join(runs)}.")
         return Run.model_validate_json(workspace.get(_run_key(inp.source, inp.dataset, run_id, "run.json")) or b"")
+    return run
+
+
+def list_rejects(workspace: ObjectStore):
+    """The rejected rows of a run as the load wrote them, each with the values its reason names."""
+    def run(ctx: RequestContext, inp: ListRejectsIn) -> RejectsOut:
+        runs = _run_ids(workspace, inp.source, inp.dataset)
+        if not runs:
+            raise OperationError("no_such_run", f"No runs for {inp.source}/{inp.dataset}.")
+        run_id = inp.run_id or runs[-1]
+        if run_id not in runs:
+            raise OperationError("no_such_run", f"No run {run_id} for {inp.source}/{inp.dataset}; the runs are "
+                                                f"{', '.join(runs)}.")
+        raw = (workspace.get(_run_key(inp.source, inp.dataset, run_id, "rejects.jsonl")) or b"").decode("utf-8")
+        rows = [RejectRow.model_validate_json(line) for line in raw.splitlines() if line.strip()]
+        if inp.reason:
+            rows = [r for r in rows if r.reason == inp.reason]
+        return RejectsOut(run_id=run_id, source=inp.source, dataset=inp.dataset, reason=inp.reason, total=len(rows),
+                          rows=rows[:inp.limit])
     return run
 
 
@@ -943,6 +984,25 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             display_hint="run",
             errors=(NamedError("no_such_run", "The dataset has no run with that id, or no runs at all."),),
             handler=get_run_status(workspace),
+        ),
+        Operation(
+            name="ingest_list_rejects",
+            version=1,
+            group="Ingest",
+            description=("The rows an ingest run rejected, each with its table, its source key, the reason and the "
+                         "row's values of the columns the reason names: an unrouted class, a value that is not a "
+                         "number, a required field left empty, a relationship the schema does not connect. Use to "
+                         "see whether the mapping or the source needs a change; the run status gives the counts "
+                         "by reason. One reason narrows it to those rows. The newest run unless a run id is "
+                         "given. Reads workspace/loads/<source>/<dataset>/<run id>/rejects.jsonl in the lake."),
+            input_model=ListRejectsIn,
+            output_model=RejectsOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="rejects_read",
+            display_hint="rejects",
+            errors=(NamedError("no_such_run", "The dataset has no run with that id, or no runs at all."),),
+            handler=list_rejects(workspace),
         ),
         Operation(
             name="mapping_get_draft",

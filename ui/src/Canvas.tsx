@@ -6,6 +6,7 @@ import { Schema, SchemaData } from "./views/Schema";
 import { MappingDraft, DraftData } from "./views/MappingDraft";
 import { Preview, PreviewData } from "./views/Preview";
 import { Run, RunData } from "./views/Run";
+import { Rejects, RejectsData } from "./views/Rejects";
 import { Status, StatusData } from "./views/Status";
 import { Batch, BatchData } from "./views/Batch";
 import { Workspace, WorkspaceData } from "./views/Workspace";
@@ -99,7 +100,15 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "schema": return <Schema data={data as SchemaData} />;
     case "mapping": return <MappingDraft data={data as DraftData} act={act} />;
     case "preview": return <Preview data={data as PreviewData} act={act} />;
-    case "run": return <Run data={data as RunData} />;
+    case "run": {
+      const run = data as RunData;
+      const show = (reason: string) => onView?.(
+        { kind: "rejects", operation: "ingest_list_rejects",
+          arguments: { source: run.source, dataset: run.dataset, run_id: run.run_id, reason } },
+        `I opened the rows run ${run.run_id} rejected because "${reason}" on the canvas.`);
+      return <Run data={run} show={onView ? show : undefined} />;
+    }
+    case "rejects": return <Rejects data={data as RejectsData} />;
     case "status": return <Status data={data as StatusData} />;
     case "batch": return <Batch data={data as BatchData} />;
     case "workspace": return <Workspace data={data as WorkspaceData} />;

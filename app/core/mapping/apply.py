@@ -39,6 +39,7 @@ class Reject(BaseModel):
     table: str
     key: str                    # the row's key value when it had one
     reason: str
+    values: dict[str, str] = {} # the row's values of the columns the reason names, so the row can be researched
 
 
 class Result(BaseModel):
@@ -162,7 +163,8 @@ def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dic
                 continue
             target = m.route.values.get(value)
             if target is None:
-                rejects.append(Reject(table=m.table, key=key, reason=f"{m.route.column} = {value} is not routed"))
+                rejects.append(Reject(table=m.table, key=key, reason=f"{m.route.column} = {value} is not routed",
+                                      values={m.route.column: value}))
                 continue
         else:
             target = m.target or ""
@@ -195,7 +197,8 @@ def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dic
                     v = _cast(v, f.cast)
                 except ValueError:
                     rejects.append(Reject(table=m.table, key=key,
-                                          reason=f"{target}: {f.source} = {_text(v)} is not a {f.cast}"))
+                                          reason=f"{target}: {f.source} = {_text(v)} is not a {f.cast}",
+                                          values={str(f.source): _text(v)}))
                     failed = True
                     break
             fields[f.target] = v
@@ -203,7 +206,9 @@ def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dic
             continue
         missing = [n for n in _required(schema, target) if _blank(fields.get(n))]
         if missing:
-            rejects.append(Reject(table=m.table, key=key, reason=f"{target}: {', '.join(missing)} required and empty"))
+            gives = {f.source: f.target for f in m.fields if f.source and f.target in missing}
+            rejects.append(Reject(table=m.table, key=key, reason=f"{target}: {', '.join(missing)} required and empty",
+                                  values={c: _text(row.get(c)) for c in gives}))
             continue
         existing = out.get((target, key))
         if existing is None:
@@ -234,7 +239,8 @@ def _relationships(m: RelationshipMap, rows: list[dict[str, Any]], schema: Schem
         from_target, to_target = by_key.get(from_key), by_key.get(to_key)
         if from_target and to_target and not _fits(schema, rtype, from_target, to_target):
             rejects.append(Reject(table=m.table, key=from_key,
-                                  reason=f"{rtype} does not connect {from_target} -> {to_target}"))
+                                  reason=f"{rtype} does not connect {from_target} -> {to_target}",
+                                  values={m.from_key: from_key, m.to_key: to_key}))
             continue
         out.append(Relationship(type=rtype, from_key=from_key, to_key=to_key, properties=dict(m.properties),
                                 from_target=from_target, to_target=to_target))

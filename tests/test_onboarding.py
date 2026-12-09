@@ -47,6 +47,7 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "ingest_run_batch",
                                                      "ingest_get_batch",
                                                      "ingest_get_load",
+                                                     "ingest_list_rejects",
                                                      "mapping_get_draft",
                                                      "review_list_candidates",
                                                      "review_propose_match",
@@ -368,6 +369,12 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     assert len((work.get(folder + "relationships.jsonl") or b"").decode().splitlines()) == 30
     assert len((work.get(folder + "rejects.jsonl") or b"").decode().splitlines()) == 3
     assert d.run(admin(), "ingest_get_load", CMDB) == run
+    rejects = d.run(admin(), "ingest_list_rejects", CMDB)                    # the rows behind the counts
+    assert (rejects["run_id"], rejects["total"], len(rejects["rows"])) == (run["run_id"], 3, 3)
+    reason = run["rejects"][0]["reason"]
+    some = d.run(admin(), "ingest_list_rejects", {**CMDB, "reason": reason, "limit": 1})
+    assert some["total"] == 2 and len(some["rows"]) == 1 and some["rows"][0]["reason"] == reason
+    assert some["rows"][0]["table"] == "cmdb.outbound_relations" and set(some["rows"][0]["values"]) == {"parent.sys_id", "target.sys_id"}
     with pytest.raises(OperationError) as e:
         d.run(admin(), "ingest_get_load", {**CMDB, "run_id": "nope"})
     assert e.value.code == "no_such_run"

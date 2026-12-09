@@ -428,6 +428,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | mapping_approve_draft | Write, panel only | Makes a tested version the dataset's active mapping; a person's act after seeing the preview |
 | ingest_run_load | Write, confirm tier | Starts a sync using the active mapping; returns a run ID |
 | ingest_get_load | Read | Progress and outcome of a run |
+| ingest_list_rejects | Read | The rows a run rejected, with the values the reason names |
 
 ### Flow
 
