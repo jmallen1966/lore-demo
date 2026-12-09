@@ -87,3 +87,7 @@ def test_a_later_source_joins_a_types_row_after_the_earlier_ones_and_keeps_its_p
     d, graph, _ = stack()
     d.run(ctx(), "admin_update_trust", {"type": "Service", "sources": ["itsi", "servicenow"]})   # a person reorders
     assert [r.sources for r in join_trust(work, ["Service"], "itsi")] == [["servicenow", "itsi"]]
+    # the person approving may put the source first for a type, wherever it stood; other types keep the default
+    rows = placement({"Service": ["servicenow", "itsi"], "Contact": ["servicenow"]}, ["Service", "Contact", "Signal"],
+                     "itsi", first_for=["Service"])
+    assert [(r.type, r.sources) for r in rows] == [("Service", ["itsi", "servicenow"]), ("Contact", ["servicenow", "itsi"]), ("Signal", ["itsi"])]

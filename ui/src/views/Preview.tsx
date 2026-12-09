@@ -27,8 +27,10 @@ function Samples({ rows }: { rows: Record<string, unknown>[] }) {
 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
-/** Approving is the person's own act, in their session, after looking at this preview. The assistant has no such tool. */
-export function Approve({ data, act }: { data: { source: string; dataset: string; status: string }; act: Act }) {
+/** Approving is the person's own act, in their session, after looking at this preview. The assistant has no such tool.
+ *  The approval carries the trust choice made on the preview: the types this source is to be trusted first for. */
+export function Approve({ data, act, firstFor = [] }: { data: { source: string; dataset: string; status: string }; act: Act;
+  firstFor?: string[] }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (data.status === "active") return <span className="ok">active mapping for this dataset</span>;
@@ -36,9 +38,10 @@ export function Approve({ data, act }: { data: { source: string; dataset: string
   const approve = async () => {
     setBusy(true);
     setProblem(null);
+    const choice = firstFor.length ? `, trusting ${data.source} first for ${firstFor.join(", ")}` : "";
     try {
-      await act("mapping_approve_draft", { source: data.source, dataset: data.dataset },
-                `I approved the ${data.source}/${data.dataset} mapping in the panel.`);
+      await act("mapping_approve_draft", { source: data.source, dataset: data.dataset, first_for: firstFor },
+                `I approved the ${data.source}/${data.dataset} mapping in the panel${choice}.`);
     }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(false); }
@@ -51,8 +54,50 @@ export function Approve({ data, act }: { data: { source: string; dataset: string
   );
 }
 
+/** One row per type the mapping produces: where the source sits once approved. A type another source already gives
+ *  offers the choice, as the two resulting orders; the first source for a type is just a line. */
+function TrustRows({ data, firstFor, setFirstFor }: { data: PreviewData; firstFor: string[]; setFirstFor: (t: string[]) => void }) {
+  const rows = data.trust ?? [];
+  if (!rows.length) return null;
+  const choosable = data.status === "tested";
+  const toggle = (type: string, first: boolean) =>
+    setFirstFor(first ? [...firstFor.filter((t) => t !== type), type] : firstFor.filter((t) => t !== type));
+  const order = (r: { type: string; sources: string[] }, first: boolean) =>
+    (first ? [data.source, ...r.sources.filter((x) => x !== data.source)] : r.sources).join(", then ");
+  return (
+    <div className="trust-rows">
+      <p className="muted small">
+        Trust once approved{rows.some((r) => r.sources.length > 1) ? " · a later source fills gaps and never overwrites a more trusted one" : ""}
+      </p>
+      <table className="grid narrow">
+        <tbody>
+          {rows.map((r) => {
+            const others = r.sources.filter((x) => x !== data.source);
+            const first = firstFor.includes(r.type);
+            return (
+              <tr key={r.type}>
+                <th>{r.type}</th>
+                <td>
+                  {others.length === 0 ? <span className="muted">{data.source}, first source</span>
+                    : choosable ? (
+                      <select value={first ? "first" : "after"} onChange={(e) => toggle(r.type, e.target.value === "first")}>
+                        <option value="after">{order(r, false)}</option>
+                        <option value="first">{order(r, true)}</option>
+                      </select>
+                    ) : order(r, first)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function Preview({ data, act }: { data: PreviewData; act: Act }) {
   const rows = Object.entries(data.rows_in).map(([t, n]) => `${t} ${n}`).join(", ");
+  const [firstFor, setFirstFor] = useState<string[]>([]);
   return (
     <div className="profile preview">
       <p className="hint">
@@ -63,14 +108,9 @@ export function Preview({ data, act }: { data: PreviewData; act: Act }) {
           <b>{data.entities}</b> entities · <b>{data.relationships}</b> relationships ·{" "}
           <b className={data.rejected ? "warn" : ""}>{data.rejected}</b> rejected
         </span>
-        <Approve data={data} act={act} />
+        <Approve data={data} act={act} firstFor={firstFor} />
       </p>
-      {(data.trust ?? []).length > 0 && (
-        <p className="muted small">
-          Trust once approved: {data.trust.map((r) => `${r.type}: ${r.sources.join(", then ")}`).join(" · ")}
-          {data.trust.some((r) => r.sources.length > 1) ? " · a later source fills gaps and never overwrites an earlier one; reorder with the trust tool" : ""}
-        </p>
-      )}
+      <TrustRows data={data} firstFor={firstFor} setFirstFor={setFirstFor} />
       {data.by_target.map((t) => (
         <details key={t.target}>
           <summary><b>{t.target}</b> · {t.count}</summary>

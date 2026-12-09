@@ -5,12 +5,14 @@ approved match: a field, the name included, comes from the most trusted source t
 fills gaps and never overwrites. A type with no row keeps the plain rule, the first source to give a field keeps
 it. The table fills itself as sources are onboarded: a mapping's approval puts its source into the row of every
 type the mapping produced, after the sources that mapped the type before it, so the first source to map a type
-heads its row. The preview shows that placement before the approval, and admin_update_trust reorders a row. The
-table is one file, workspace/trust.json, in the lake, and the schema view shows it.
+heads its row, unless the person approving puts it first for that type: the approval carries that choice, made on
+the preview's trust rows in the panel. admin_update_trust reorders a row later. The table is one file,
+workspace/trust.json, in the lake, and the schema view shows it.
 """
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -52,17 +54,26 @@ def trust_table(workspace: ObjectStore) -> dict[str, list[str]]:
     return {t: [str(s) for s in order] for t, order in table.items() if order}
 
 
-def placement(table: dict[str, list[str]], types: list[str], source: str) -> list[TrustRow]:
+def placement(table: dict[str, list[str]], types: list[str], source: str,
+              first_for: Sequence[str] = ()) -> list[TrustRow]:
     """The rows of the given types as they stand once the source has joined them: a source already in a row keeps
-    its place, a new one joins at the end, after every source that mapped the type before it."""
-    return [TrustRow(type=t, sources=table.get(t, []) + ([] if source in table.get(t, []) else [source]))
-            for t in types]
+    its place, a new one joins at the end, after every source that mapped the type before it; for the types in
+    first_for the source heads the row instead, wherever it stood."""
+    rows = []
+    for t in types:
+        row = table.get(t, [])
+        if t in first_for:
+            row = [source] + [s for s in row if s != source]
+        elif source not in row:
+            row = row + [source]
+        rows.append(TrustRow(type=t, sources=row))
+    return rows
 
 
-def join_trust(workspace: ObjectStore, types: list[str], source: str) -> list[TrustRow]:
+def join_trust(workspace: ObjectStore, types: list[str], source: str, first_for: Sequence[str] = ()) -> list[TrustRow]:
     """Records the placement: how a mapping's approval fills the table as sources are onboarded."""
     table = trust_table(workspace)
-    rows = placement(table, types, source)
+    rows = placement(table, types, source, first_for)
     table.update({r.type: r.sources for r in rows})
     workspace.put(KEY, json.dumps(table, indent=1).encode())
     return rows

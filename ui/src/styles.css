@@ -237,3 +237,10 @@ body.dragging { user-select: none; cursor: col-resize; }
 .fold[open] > summary.fold-line::before { content: "▾ "; }
 .fold[open] > summary.fold-line { border-bottom: 1px solid var(--line); }
 .fold .card { margin: 0; }
+
+/* the preview's trust rows: one per type, a choice where another source already gives the type */
+.trust-rows { margin: 4px 0 10px; }
+.trust-rows p { margin: 0 0 4px; }
+.grid.narrow { width: auto; }
+.grid.narrow th { text-align: left; padding-right: 16px; font-weight: 500; }
+.trust-rows select { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font: inherit; }

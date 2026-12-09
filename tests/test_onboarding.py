@@ -294,6 +294,9 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
     preview = d.run(admin(), "mapping_preview_draft", CMDB)
     assert [(r["type"], r["sources"]) for r in preview["trust"]] == [("Service", ["servicenow"]), ("Contact", ["servicenow"]), ("Agreement", ["servicenow"])]
     assert all(r["sources"] == [] for r in d.run(admin(), "admin_get_trust", {})["rows"])     # nothing until approved
+    with pytest.raises(OperationError) as e:                      # the choice names only types the mapping produces
+        d.run(person, "mapping_approve_draft", {**CMDB, "first_for": ["Signal"]})
+    assert e.value.code == "bad_types"
     approved = d.run(person, "mapping_approve_draft", CMDB)
     assert (approved["status"], approved["approved_by"], approved["version"]) == ("active", "dev-admin", first["version"])
     trust = {r["type"]: r["sources"] for r in d.run(admin(), "admin_get_trust", {})["rows"]}
@@ -308,7 +311,12 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
     assert _with_status(work, old).status == "active"
     # once the next version is previewed and approved, it takes over and the first is superseded
     d.run(admin(), "mapping_preview_draft", CMDB)
-    assert d.run(person, "mapping_approve_draft", CMDB)["status"] == "active"
+    # the person may put the source first for a type on the approval, which reorders the row
+    d.run(admin(), "admin_update_trust", {"type": "Service", "sources": ["itsi", "servicenow"]})
+    approved = d.run(person, "mapping_approve_draft", {**CMDB, "first_for": ["Service"]})
+    assert approved["status"] == "active"
+    trust = {r["type"]: r["sources"] for r in d.run(admin(), "admin_get_trust", {})["rows"]}
+    assert trust["Service"] == ["servicenow", "itsi"] and trust["Contact"] == ["servicenow"]
     assert _with_status(work, old).status == "superseded"
 
 

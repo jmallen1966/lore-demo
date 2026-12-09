@@ -220,10 +220,17 @@ def _preview_key(draft: Draft) -> str:
     return f"previews/{draft.source}/{draft.dataset}/{draft.version}.json"
 
 
+class ApproveIn(DatasetIn):
+    first_for: list[str] = Field(default=[], description="The entity types for which this source is to be trusted "
+                                                          "above the sources that mapped them before it; every other "
+                                                          "type the mapping produces puts it after them.")
+
+
 class Approval(BaseModel):
     version: str
     approved_by: str
     approved_at: str
+    first_for: list[str] = []       # the types the approval put this source first for
 
 
 def _approval_key(draft: Draft) -> str:
@@ -670,18 +677,23 @@ def get_run_status(workspace: ObjectStore):
 
 
 def approve_mapping(workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: DatasetIn) -> Draft:
+    def run(ctx: RequestContext, inp: ApproveIn) -> Draft:
         draft = _with_status(workspace, _current(workspace, inp.source, inp.dataset))
         if draft.status == "draft":
             raise OperationError("not_tested", f"Version {draft.version} of the {draft.source}/{draft.dataset} "
                                                "mapping has not been previewed; preview it and look at the result first.")
         if draft.status == "active":
             return draft
-        approval = Approval(version=draft.version, approved_by=ctx.user_id, approved_at=_now())
+        preview = PreviewOut.model_validate_json(workspace.get(_preview_key(draft)) or b"")
+        types = _types_of(preview)
+        unknown = [t for t in inp.first_for if t not in types]
+        if unknown:
+            raise OperationError("bad_types", f"This mapping produces no {', '.join(unknown)}; its types are "
+                                              f"{', '.join(types)}.")
+        approval = Approval(version=draft.version, approved_by=ctx.user_id, approved_at=_now(), first_for=inp.first_for)
         workspace.put(_approval_key(draft), approval.model_dump_json().encode())
         workspace.put(_active_key(draft), approval.model_dump_json().encode())
-        preview = PreviewOut.model_validate_json(workspace.get(_preview_key(draft)) or b"")
-        join_trust(workspace, _types_of(preview), draft.source)      # the source joins the trust rows of its types
+        join_trust(workspace, types, draft.source, inp.first_for)    # the source joins the trust rows of its types
         return _with_status(workspace, draft)
     return run
 
@@ -840,11 +852,12 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             version=1,
             group="Mapping",
             description=("Makes the tested current version of the dataset's mapping its active one, replacing any "
-                         "earlier one, and puts the source into the trust row of every type the preview produced, "
-                         "after the sources that mapped the type before it. Done by a person in the web panel "
-                         "after looking at the preview. Writes workspace/approvals/<source>/<dataset>/<version>.json, "
-                         "the pointer workspace/active/<source>/<dataset>.json and workspace/trust.json in the lake."),
-            input_model=DatasetIn,
+                         "earlier one, and puts the source into the trust row of every type the preview produced: "
+                         "first for the types the person chose on the preview, after the sources that mapped the "
+                         "type before it otherwise. Done by a person in the panel after looking at the preview. "
+                         "Writes workspace/approvals/<source>/<dataset>/<version>.json, the pointer "
+                         "workspace/active/<source>/<dataset>.json and workspace/trust.json in the lake."),
+            input_model=ApproveIn,
             output_model=Draft,
             kind="write",
             risk_tier="direct",
@@ -852,7 +865,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             display_hint="mapping",
             exposure="panel",
             errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet."),
-                    NamedError("not_tested", "The current version has not been previewed.")),
+                    NamedError("not_tested", "The current version has not been previewed."),
+                    NamedError("bad_types", "A type in first_for is not one the mapping produces.")),
             handler=approve_mapping(workspace),
         ),
         Operation(
