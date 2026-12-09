@@ -101,6 +101,7 @@ explore_get_history waits for phase 3, since it reads assertions.
 
 - [ ] Source profiler and field classification.
 - [ ] Mapping drafts and the Mapping and Ingest tools.
+- [x] Reset tools in Administration (2026-12-09): admin_get_workspace shows what the workspace and graph hold for a source, a dataset or everything; admin_delete_mappings, admin_delete_loads and admin_delete_graph remove that scope. GraphStore gained clear(scope).
 - [ ] Mapping editor, test report, and version comparison views in the web panel.
 - [ ] ServiceNow source template.
 - [ ] Secure connection settings form backed by the SecretStore port.
@@ -135,4 +136,5 @@ Every file outside app/adapters/ that still contains query language. Entries are
 Bugs found during moves, differences between the architecture doc and the code, and anything out of scope for the current slice.
 
 - 2026-12-09: ingest_run_load runs at direct tier; the architecture lists it as confirm tier. Pending actions are not built, so a run is a direct write the model makes only when the user asks for it. Move it to confirm when pending actions exist.
+- 2026-12-09: the three admin_delete tools run at direct tier with the prompt telling the assistant to show the workspace and get a yes first; they belong at confirm tier once pending actions exist.
 - 2026-12-09: a run applies its load straight to the graph; the architecture has it pass through staging and review by exception first. The load in the lake is the staging copy; the review step is still to build.

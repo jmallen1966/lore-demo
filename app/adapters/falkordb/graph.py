@@ -137,6 +137,12 @@ class FalkorGraphStore:
                            "RETURN labels(n)[0], count(n)", {"c": scope.client_id, "d": scope.domain})
         return dict(sorted((t, int(n)) for t, n in rows))
 
+    def clear(self, scope: Scope) -> int:
+        where = {"c": scope.client_id, "d": scope.domain}
+        rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d RETURN count(n)", where)
+        self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d DETACH DELETE n", where)
+        return int(rows[0][0]) if rows else 0
+
     # for tests: throw the whole graph away
     def delete_graph(self) -> None:
         with self._lock:

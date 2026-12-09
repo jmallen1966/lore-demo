@@ -86,6 +86,22 @@ def test_a_write_shows_through_the_matching_read_when_its_result_names_the_id():
     assert reply.views == [{"kind": "thing", "operation": "x_get_thing", "arguments": {"thing_id": "t1"}}]
 
 
+def test_a_write_without_a_get_of_its_own_shows_through_its_groups_read_with_the_same_hint():
+    class Runner:
+        def tools(self):
+            return [ToolDef("x_delete_things", "", {"type": "object"}, kind="write", display_hint="store"),
+                    ToolDef("x_get_store", "", {"type": "object", "properties": {"source": {"type": "string"}}},
+                            kind="read", display_hint="store"),
+                    ToolDef("y_get_store", "", {"type": "object"}, kind="read", display_hint="store")]
+
+        def run(self, call, *, idempotency_key):
+            return ToolResult(call.id, '{"source": "s1", "deleted": 3}')
+
+    reply = Assistant(FakeProvider([tool_reply("x_delete_things"), text_reply("done")]), InMemoryConversationStore(),
+                      Runner()).run("conv1", "reset s1")
+    assert reply.views == [{"kind": "store", "operation": "x_get_store", "arguments": {"source": "s1"}}]
+
+
 def test_each_tool_step_is_announced_as_it_starts_and_ends():
     class Runner:
         def tools(self):

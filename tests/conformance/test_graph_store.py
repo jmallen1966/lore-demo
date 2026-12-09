@@ -81,3 +81,16 @@ def test_retire_touches_only_the_sources_entities_the_run_did_not_see(store):
     assert store.get_entity(A, "s1").fields["status"] == "active" and store.get_entity(A, "j1").fields["status"] == "active"
     assert store.get_entity(B, "s1").fields["status"] == "active"
     assert store.count(A) == {"Service": 2} and store.retire(A, "sn", "r2") == 0
+
+
+def test_clear_empties_one_scope_and_leaves_the_other(store):
+    store.upsert_entity(A, "a1", "Service", {"kind": "technical", "name": "a"}, "sn", "1", "r1")
+    store.upsert_entity(A, "a2", "Service", {"kind": "technical", "name": "b"}, "sn", "2", "r1")
+    store.link(A, "DEPENDS_ON", "a1", "a2", {}, "r1")
+    store.retire(A, "sn", "r2")
+    store.upsert_entity(B, "b1", "Service", {"kind": "technical", "name": "c"}, "sn", "1", "r1")
+    assert store.clear(A) == 2
+    assert store.get_entity(A, "a1") is None and store.count(A) == {}
+    assert store.find_by_source_key(A, "sn", "1") is None
+    assert store.count(B) == {"Service": 1}
+    assert store.clear(A) == 0

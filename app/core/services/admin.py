@@ -1,0 +1,242 @@
+"""Administration: reset the workspace and the graph, whole or in part (architecture.md, section 13).
+
+Every tool takes the same scope: a source and a dataset, both optional. Nothing named means everything, a source
+alone means all of that source's datasets, source and dataset mean the one dataset. Deletes work on the lake's
+workspace and on the graph only; the lake's source area is never touched.
+
+admin_get_workspace: what the workspace holds for the scope, per dataset, and what the graph holds. Read it before
+a delete so the person sees what would go.
+
+admin_delete_mappings: the drafts, previews, approvals and active pointers under the scope, and its profiles when
+asked. A dataset with no mapping afterwards is onboarded again from the start.
+
+admin_delete_loads: the loads under the scope. Batch records are history across datasets, so they go only when
+everything goes.
+
+admin_delete_graph: every entity and relationship in the caller's scope of the graph. The lake is untouched, so a
+batch run rebuilds the graph from the active mappings.
+"""
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ...shared.context import RequestContext
+from ...shared.errors import OperationError
+from ..ports.graph import GraphStore, Scope
+from ..ports.objectstore import ObjectStore
+from ..registry import NamedError, Operation
+
+AREAS = ("profiles", "drafts", "previews", "approvals", "active", "loads")
+MAPPING_AREAS = ("drafts", "previews", "approvals", "active")
+
+
+class ScopeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(default="", description="A source, to act on its datasets only; blank for every source.")
+    dataset: str = Field(default="", description="A dataset within the source, to act on it alone; blank for all.")
+
+
+class DeleteMappingsIn(ScopeIn):
+    profiles: bool = Field(default=False, description="Also delete the saved profiles; they are recomputed on request.")
+
+
+class NoArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class DatasetHoldings(BaseModel):
+    source: str
+    dataset: str
+    profiles: int
+    drafts: int
+    previews: int
+    approvals: int
+    active: bool
+    loads: int
+
+
+class WorkspaceOut(BaseModel):
+    source: str
+    dataset: str
+    datasets: list[DatasetHoldings]     # every dataset in scope that the workspace holds anything for
+    batches: int                        # batch records, which span datasets
+    entities: dict[str, int]            # active entities in the graph by type; the graph is not scoped
+
+
+class Deleted(BaseModel):
+    source: str
+    dataset: str
+    deleted: int                        # objects removed, all areas together
+    profiles: int = 0
+    drafts: int = 0
+    previews: int = 0
+    approvals: int = 0
+    active: int = 0
+    loads: int = 0                      # runs, not files
+    batches: int = 0
+    entities: int = 0
+
+
+def _check(inp: ScopeIn) -> None:
+    if inp.dataset and not inp.source:
+        raise OperationError("scope_invalid", "A dataset needs its source.")
+
+
+def _prefix(area: str, inp: ScopeIn) -> str:
+    """The workspace prefix the scope covers in one area. The active area keeps one file per dataset, not a folder."""
+    if not inp.source:
+        return f"{area}/"
+    if not inp.dataset:
+        return f"{area}/{inp.source}/"
+    return f"{area}/{inp.source}/{inp.dataset}.json" if area == "active" else f"{area}/{inp.source}/{inp.dataset}/"
+
+
+def _keys(workspace: ObjectStore, area: str, inp: ScopeIn) -> list[str]:
+    return [o.key for o in workspace.list(_prefix(area, inp))]
+
+
+def _dataset_of(area: str, key: str) -> tuple[str, str] | None:
+    """(source, dataset) a workspace key belongs to, or None for a key outside the layout."""
+    parts = key[len(area) + 1:].split("/")
+    if area == "active":
+        return (parts[0], parts[1][:-len(".json")]) if len(parts) == 2 and parts[1].endswith(".json") else None
+    return (parts[0], parts[1]) if len(parts) >= 3 else None
+
+
+def _runs(keys: list[str]) -> int:
+    return len({k.rsplit("/", 1)[0] for k in keys})     # loads/<source>/<dataset>/<run id>/<file>
+
+
+def get_workspace(workspace: ObjectStore, graph: GraphStore):
+    def run(ctx: RequestContext, inp: ScopeIn) -> WorkspaceOut:
+        _check(inp)
+        rows: dict[tuple[str, str], dict[str, set[str]]] = {}
+        for area in AREAS:
+            for key in _keys(workspace, area, inp):
+                at = _dataset_of(area, key)
+                if at:
+                    rows.setdefault(at, {a: set() for a in AREAS})[area].add(
+                        key.rsplit("/", 1)[0] if area == "loads" else key)
+        datasets = [DatasetHoldings(source=s, dataset=d, profiles=len(h["profiles"]), drafts=len(h["drafts"]),
+                                    previews=len(h["previews"]), approvals=len(h["approvals"]),
+                                    active=bool(h["active"]), loads=len(h["loads"]))
+                    for (s, d), h in sorted(rows.items())]
+        return WorkspaceOut(source=inp.source, dataset=inp.dataset, datasets=datasets,
+                            batches=len(workspace.list("batches/")),
+                            entities=graph.count(Scope(ctx.client_id, ctx.scope)))
+    return run
+
+
+def _delete_all(workspace: ObjectStore, keys: list[str]) -> int:
+    for k in keys:
+        workspace.delete(k)
+    return len(keys)
+
+
+def delete_mappings(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: DeleteMappingsIn) -> Deleted:
+        _check(inp)
+        out = Deleted(source=inp.source, dataset=inp.dataset, deleted=0)
+        for area in MAPPING_AREAS + (("profiles",) if inp.profiles else ()):
+            n = _delete_all(workspace, _keys(workspace, area, inp))
+            setattr(out, area, n)
+            out.deleted += n
+        return out
+    return run
+
+
+def delete_loads(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: ScopeIn) -> Deleted:
+        _check(inp)
+        keys = _keys(workspace, "loads", inp)
+        out = Deleted(source=inp.source, dataset=inp.dataset, deleted=0, loads=_runs(keys))
+        out.deleted += _delete_all(workspace, keys)
+        if not inp.source:
+            out.batches = _delete_all(workspace, [o.key for o in workspace.list("batches/")])
+            out.deleted += out.batches
+        return out
+    return run
+
+
+def delete_graph(graph: GraphStore):
+    def run(ctx: RequestContext, inp: NoArgs) -> Deleted:
+        n = graph.clear(Scope(ctx.client_id, ctx.scope))
+        return Deleted(source="", dataset="", deleted=n, entities=n)
+    return run
+
+
+def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
+    scope_errors = (NamedError("scope_invalid", "A dataset was named without its source."),)
+    return [
+        Operation(
+            name="admin_get_workspace",
+            version=1,
+            group="Administration",
+            description=("Returns what Lore holds for a source or dataset, or for everything when none is named: "
+                         "per dataset, how many profiles, mapping drafts, previews and approvals are saved, whether "
+                         "a mapping is active, and how many loads have run; the number of batch records; and the "
+                         "active entities in the graph by type. Use before any delete, so the user sees what would "
+                         "go, and when asked what has been onboarded or loaded. Reads the workspace/ folders of "
+                         "the lake and counts the graph."),
+            input_model=ScopeIn,
+            output_model=WorkspaceOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="workspace_read",
+            display_hint="workspace",
+            errors=scope_errors,
+            handler=get_workspace(workspace, graph),
+        ),
+        Operation(
+            name="admin_delete_mappings",
+            version=1,
+            group="Administration",
+            description=("Deletes the mapping work for a source or dataset, or for every source when none is "
+                         "named: drafts, previews, approvals and active pointers, and the saved profiles when "
+                         "asked. Loads and the graph stay. Afterwards the dataset has no mapping and is onboarded "
+                         "from the start. Only after the user has confirmed, with the workspace shown. Deletes "
+                         "under workspace/drafts, previews, approvals, active and profiles in the lake."),
+            input_model=DeleteMappingsIn,
+            output_model=Deleted,
+            kind="write",
+            risk_tier="direct",
+            audit_event="mappings_deleted",
+            display_hint="workspace",
+            errors=scope_errors,
+            handler=delete_mappings(workspace),
+        ),
+        Operation(
+            name="admin_delete_loads",
+            version=1,
+            group="Administration",
+            description=("Deletes the loads of a source or dataset, or of every source when none is named, and "
+                         "with them the batch records when everything goes. Mappings and the graph stay, so a "
+                         "run loads the dataset again from its active mapping. Only after the user has confirmed, "
+                         "with the workspace shown. Deletes under workspace/loads/<source>/<dataset>/ and, for "
+                         "everything, workspace/batches/ in the lake."),
+            input_model=ScopeIn,
+            output_model=Deleted,
+            kind="write",
+            risk_tier="direct",
+            audit_event="loads_deleted",
+            display_hint="workspace",
+            errors=scope_errors,
+            handler=delete_loads(workspace),
+        ),
+        Operation(
+            name="admin_delete_graph",
+            version=1,
+            group="Administration",
+            description=("Empties the graph: every entity and relationship, whatever source loaded it. The lake "
+                         "is untouched, so a batch run rebuilds the graph from the active mappings. Only when the "
+                         "user asks to clear the graph or reset everything, and after they have confirmed with the "
+                         "workspace shown. Writes nothing to the lake."),
+            input_model=NoArgs,
+            output_model=Deleted,
+            kind="write",
+            risk_tier="direct",
+            audit_event="graph_deleted",
+            display_hint="workspace",
+            handler=delete_graph(graph),
+        ),
+    ]

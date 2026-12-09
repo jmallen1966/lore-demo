@@ -88,13 +88,16 @@ class Assistant:
 
 def view_for(tool: ToolDef, arguments: dict, content: str, by_name: dict[str, ToolDef]) -> dict | None:
     """A reference the UI resolves itself, as the signed-in user: the read that was just made, or for a write
-    <group>_<verb>_<thing>, the read <group>_get_<thing> when the write's result carries its arguments. Never the
-    data itself."""
+    <group>_<verb>_<thing>, the read <group>_get_<thing>, else the group's read with the write's display hint, when
+    the write's result carries its arguments. Never the data itself."""
     if tool.kind == "read":
         return {"kind": tool.display_hint or tool.name, "operation": tool.name, "arguments": arguments}
     group, _, rest = tool.name.partition("_")
     _, _, thing = rest.partition("_")
     read = by_name.get(f"{group}_get_{thing}")
+    if read is None and tool.display_hint:
+        read = next((t for t in by_name.values() if t.kind == "read" and t.display_hint == tool.display_hint
+                     and t.name.startswith(group + "_")), None)
     if read is None:
         return None
     try:

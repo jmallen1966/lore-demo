@@ -51,3 +51,7 @@ class GraphStore(Protocol):
     def count(self, scope: Scope) -> dict[str, int]:
         """Active entities by type."""
         ...
+
+    def clear(self, scope: Scope) -> int:
+        """Delete every entity and relationship in the scope, retired ones too. Returns how many entities."""
+        ...

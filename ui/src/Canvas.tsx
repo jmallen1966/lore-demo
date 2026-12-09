@@ -8,6 +8,7 @@ import { Preview, PreviewData } from "./views/Preview";
 import { Run, RunData } from "./views/Run";
 import { Status, StatusData } from "./views/Status";
 import { Batch, BatchData } from "./views/Batch";
+import { Workspace, WorkspaceData } from "./views/Workspace";
 import { Generic } from "./views/Generic";
 
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
@@ -70,6 +71,7 @@ function render(kind: string, data: unknown, act: Act) {
     case "run": return <Run data={data as RunData} />;
     case "status": return <Status data={data as StatusData} />;
     case "batch": return <Batch data={data as BatchData} />;
+    case "workspace": return <Workspace data={data as WorkspaceData} />;
     default: return <Generic data={data} />;
   }
 }

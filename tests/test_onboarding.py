@@ -45,7 +45,11 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "ingest_run_batch",
                                                      "ingest_get_batch",
                                                      "ingest_get_load",
-                                                     "mapping_get_draft"]),
+                                                     "mapping_get_draft",
+                                                     "admin_get_workspace",
+                                                     "admin_delete_mappings",
+                                                     "admin_delete_loads",
+                                                     "admin_delete_graph"]),
                             ("dev-viewer", explore), ("dev-editor", explore)]:
         runner = MCPTools(http_connect(mcp_url, token=token))
         try:

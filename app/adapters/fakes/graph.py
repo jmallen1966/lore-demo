@@ -80,6 +80,14 @@ class InMemoryGraphStore:
                 out[type] = out.get(type, 0) + 1
         return dict(sorted(out.items()))
 
+    def clear(self, scope: Scope) -> int:
+        gone = [k for k in self._nodes if k[0] == scope]
+        for k in gone:
+            del self._nodes[k]
+        for k in [k for k in self._links if k[0] == scope]:
+            del self._links[k]
+        return len(gone)
+
     # for tests
     def links(self, scope: Scope) -> list[tuple[str, str, str, dict[str, Any]]]:
         return [(t, f, to, dict(p)) for (s, t, f, to), p in self._links.items() if s == scope]
