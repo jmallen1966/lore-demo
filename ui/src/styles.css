@@ -285,7 +285,7 @@ button.link:hover { color: var(--text); }
   color: var(--text); font-size: 12px; position: relative; }
 .bubble .bubble-circle { width: 36px; height: 36px; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center;
   font-size: 14px; flex-shrink: 0; box-sizing: border-box; }
-.bubble.focused .bubble-circle { box-shadow: 0 0 0 4px rgba(240, 160, 60, 0.45); }
+.bubble.focused .bubble-circle { width: 48px; height: 48px; margin-top: -6px; box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.18), 0 0 18px rgba(255, 255, 255, 0.35); }
 .bubble:hover .bubble-circle { filter: brightness(1.2); }
 .bubble.group .bubble-circle { border-style: dashed; background: transparent; font-size: 12px; font-weight: 600; }
 .bubble .bubble-name { margin-top: 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
@@ -293,7 +293,7 @@ button.link:hover { color: var(--text); }
 .bubble .bubble-owner { font-size: 11px; color: var(--muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bubble .port { opacity: 0; width: 1px; height: 1px; min-width: 1px; min-height: 1px; }
 .bubble .bubble-circle.lapsed { box-shadow: 0 0 0 3px #f59e0b; }
-.bubble.focused .bubble-circle.lapsed { box-shadow: 0 0 0 3px #f59e0b, 0 0 0 7px rgba(240, 160, 60, 0.45); }
+.bubble.focused .bubble-circle.lapsed { box-shadow: 0 0 0 3px #f59e0b, 0 0 0 8px rgba(255, 255, 255, 0.18), 0 0 18px rgba(255, 255, 255, 0.35); }
 .legend-circle { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; margin: 0 4px 0 6px; }
 .legend-circle.current { background: var(--muted); }
 .legend-circle.lapsed { background: var(--muted); box-shadow: 0 0 0 2px #f59e0b; }

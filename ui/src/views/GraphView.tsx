@@ -104,17 +104,6 @@ function facts(n: GNode): string {
   return parts.join(", ");
 }
 
-function Stepper({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
-  return (
-    <span className="stepper" title={`levels of ${label.toLowerCase()} drawn`}>
-      <span className="small">{label}</span>
-      <button type="button" className="clear" disabled={value <= 0} onClick={() => onChange(value - 1)}>−</button>
-      <b>{value}</b>
-      <button type="button" className="clear" disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
-    </span>
-  );
-}
-
 export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args: GraphArgs, say: string) => void;
   open?: (id: string, name: string) => void }) {
   const [laid, laidEdges] = useMemo(() => layout(data), [data]);
@@ -127,8 +116,6 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
   const focused = !!data.focus;
   const moveTo = (n: GNode) => go?.(focused ? { entity_id: n.id, up: data.up, down: data.down } : { entity_id: n.id },   // the estate has no depths
     `I clicked ${n.name} on the graph: ${facts(n)}.`);
-  const depths = (up: number, down: number) => go?.({ entity_id: data.focus, up, down, open: opened },
-    `I set the graph around ${data.focus_name} to ${up} level${up === 1 ? "" : "s"} of impact and ${down} of dependencies.`);
   const openGroup = (n: GNode) => { const next = [...opened, n.id]; setOpened(next);
     go?.({ entity_id: data.focus, up: data.up, down: data.down, open: next }, `I opened the ${n.name} around ${data.focus_name} on the canvas.`); };
   return (
@@ -136,8 +123,6 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
       <div className="graph-bar">
         {go && <button type="button" className="clear" disabled={!focused} onClick={() => go({}, "I moved the graph back to the estate on the canvas.")}>Estate</button>}
         {focused && open && <button type="button" className="clear" onClick={() => open(data.focus, data.focus_name)}>Open card</button>}
-        {focused && go && <Stepper label="Impact" value={data.up} max={8} onChange={(v) => depths(v, data.down)} />}
-        {focused && go && <Stepper label="Dependencies" value={data.down} max={8} onChange={(v) => depths(data.up, v)} />}
         <span className="hint small">{data.nodes.length === 0 ? "Nothing to draw yet."
           : focused ? "Above: what would go with it, up to the business · below: what it needs, down to the hosts · click moves, double click opens the card"
           : "Click a node to move to it · double click opens its card"}</span>
