@@ -11,8 +11,8 @@ from typing import Any
 from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields, merge_props, split_props
 from app.core.schema import Schema
 
-SYSTEM = ("id", "client_id", "domain", "status", "last_seen_run", "source_keys", "source_names", "field_sources",
-          "name_key", "not_this")
+SYSTEM = ("id", "client_id", "domain", "status", "status_by", "last_seen_run", "source_keys", "source_names",
+          "field_sources", "name_key", "not_this")
 
 
 JSON_MARK = "json_fields"       # names the properties held as JSON text, so a read gives back what was written
@@ -115,6 +115,8 @@ class FalkorGraphStore:
         props = {**_flat(merged), "id": id, "client_id": scope.client_id, "domain": scope.domain, "status": "active",
                  "last_seen_run": run_id, "source_keys": keys, "source_names": names, "field_sources": gave,
                  "name_key": fold_name(merged.get("name")), "not_this": list(old.fields.get("not_this", [])) if old else []}
+        if old is not None and old.fields.get("status_by") == "human":
+            props.update(status=old.fields["status"], status_by="human")
         if old is None:
             self._query(f"CREATE (n:{label}) SET n = $p", {"p": props})
             return "created"
@@ -231,8 +233,16 @@ class FalkorGraphStore:
         if not rows or not rows[0][0]:
             raise KeyError(f"link {type}: both ends must exist in the scope")
 
+    def set_status(self, scope: Scope, id: str, status: str) -> None:
+        where = {"id": id, "c": scope.client_id, "d": scope.domain, "s": status}
+        mark = "SET n.status = $s, n.status_by = " + ("'human'" if status == "retired" else "NULL")
+        rows = self._query(f"MATCH (n {{id: $id, client_id: $c, domain: $d}}) {mark} RETURN count(n)", where)
+        if not rows or not rows[0][0]:
+            raise KeyError(f"no entity {id} in the scope")
+
     def retire(self, scope: Scope, source: str, run_id: str) -> int:
         rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.status = 'active' "
+                           "AND n.status_by IS NULL "
                            "AND n.last_seen_run <> $r AND any(k IN n.source_keys WHERE k STARTS WITH $s) "
                            "SET n.status = 'retired' RETURN count(n)",
                            {"c": scope.client_id, "d": scope.domain, "r": run_id, "s": source + ":"})
@@ -251,7 +261,7 @@ class FalkorGraphStore:
         out = []
         for direction, pattern in (("out", "(n)-[r]->(m)"), ("in", "(n)<-[r]-(m)")):
             rows = self._query(f"MATCH (n {{id: $id, client_id: $c, domain: $d}}) MATCH {pattern} "
-                               "WHERE m.client_id = $c AND m.domain = $d "
+                               "WHERE m.client_id = $c AND m.domain = $d AND m.status = 'active' "
                                "RETURN type(r), labels(m)[0], properties(m), properties(r)", params)
             for rel, t, props, rprops in rows:
                 other = EntityRecord(id=props["id"], type=t, fields=_fields(props))
@@ -265,7 +275,7 @@ class FalkorGraphStore:
         typed = "AND type(r) IN $types " if types else ""
         for direction, pattern in (("out", "(n)-[r]->(m)"), ("in", "(n)<-[r]-(m)")):
             rows = self._query(f"MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids "
-                               f"MATCH {pattern} WHERE m.client_id = $c AND m.domain = $d {typed}"
+                               f"MATCH {pattern} WHERE m.client_id = $c AND m.domain = $d AND m.status = 'active' {typed}"
                                "RETURN n.id, type(r), labels(m)[0], properties(m), properties(r)", params)
             for id, rel, t, props, rprops in rows:
                 other = EntityRecord(id=props["id"], type=t, fields=_fields(props))
@@ -276,7 +286,7 @@ class FalkorGraphStore:
 
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
         rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids "
-                           "OPTIONAL MATCH (n)-[r]-() RETURN n.id, count(r)",
+                           "OPTIONAL MATCH (n)-[r]-(m) WHERE m.status = 'active' RETURN n.id, count(r)",
                            {"c": scope.client_id, "d": scope.domain, "ids": list(ids)})
         return {id: int(n) for id, n in rows}
 

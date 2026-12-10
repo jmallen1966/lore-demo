@@ -84,6 +84,34 @@ def test_retire_touches_only_the_sources_entities_the_run_did_not_see(store):
     assert store.count(A) == {"Service": 2} and store.retire(A, "sn", "r2") == 0
 
 
+def test_a_persons_retirement_stands_through_loads_and_takes_the_entity_out_of_every_picture(store):
+    store.upsert_entity(A, "api", "Service", {"kind": "technical", "name": "payments-api"}, "sn", "1", "r1")
+    store.upsert_entity(A, "db", "Service", {"kind": "technical", "name": "payments-db"}, "sn", "2", "r1")
+    store.upsert_entity(A, "web", "Service", {"kind": "technical", "name": "checkout-web"}, "sn", "3", "r1")
+    store.link(A, "DEPENDS_ON", "api", "db", {}, "r1")
+    store.link(A, "DEPENDS_ON", "web", "api", {}, "r1")
+    store.set_status(A, "db", "retired")
+    db = store.get_entity(A, "db")
+    assert db.fields["status"] == "retired" and db.fields["status_by"] == "human"
+    assert store.count(A) == {"Service": 2} and store.search(A, "payments")[0] == 1
+    assert [l.other.id for l in store.neighbours(A, "api")] == ["web"]           # the retired end is absent, link too
+    assert [l.other.id for l in store.links(A, ["api"])["api"]] == ["web"]
+    assert store.link_counts(A, ["api", "web", "db"]) == {"api": 1, "web": 1, "db": 1}   # its own card still counts active ends
+    store.upsert_entity(A, "db", "Service", {"kind": "technical", "name": "payments-db"}, "sn", "2", "r2")   # a load still sees it
+    assert store.get_entity(A, "db").fields["status"] == "retired"                 # the person's word stands
+    store.upsert_entity(A, "api", "Service", {"kind": "technical", "name": "payments-api"}, "sn", "1", "r3")
+    store.upsert_entity(A, "web", "Service", {"kind": "technical", "name": "checkout-web"}, "sn", "3", "r3")
+    assert store.retire(A, "sn", "r3") == 0                                       # and the run's retire step leaves it alone
+    store.set_status(A, "db", "active")
+    assert store.get_entity(A, "db").fields["status"] == "active" and "status_by" not in store.get_entity(A, "db").fields
+    assert store.link_counts(A, ["api"]) == {"api": 2}
+    assert store.retire(A, "sn", "r3") == 1                                       # the sources decide again
+    with pytest.raises(KeyError):
+        store.set_status(A, "nope", "retired")
+    with pytest.raises(KeyError):
+        store.set_status(B, "db", "retired")
+
+
 def test_clear_empties_one_scope_and_leaves_the_other(store):
     store.upsert_entity(A, "a1", "Service", {"kind": "technical", "name": "a"}, "sn", "1", "r1")
     store.upsert_entity(A, "a2", "Service", {"kind": "technical", "name": "b"}, "sn", "2", "r1")

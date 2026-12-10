@@ -331,25 +331,37 @@ class Corrected(BaseModel):
     fields: dict[str, str]          # every field the person has set on this entity, this one included
 
 
+def known_field(schema: Schema, e: EntityRecord, field: str) -> None:
+    """Refuses a field the entity's type (and kind) does not have; kind itself is never set this way."""
+    kind = str(e.fields.get("kind", "")) or None
+    known = schema.entity_types[e.type].field_names(kind) if e.type in schema.entity_types else []
+    if field not in known or field == "kind":
+        raise OperationError("no_such_field", f"{e.type} has no field {field}; its fields are {', '.join(known)}.")
+
+
+def correct(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Scope, e: EntityRecord,
+            field: str, value: str) -> Corrected:
+    """A person's correction of one field: recorded under the source "human", which every trust order puts first,
+    beside the fields the person set before."""
+    known_field(schema, e, field)
+    gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+    mine = {k: _text(e.fields[k]) for k, s in gave.items() if s == HUMAN and k in e.fields}
+    mine[field] = value
+    if "kind" in e.fields:
+        mine["kind"] = str(e.fields["kind"])
+    graph.upsert_entity(scope, e.id, e.type, mine, HUMAN, e.id, _now(), order(trust_table(workspace), e.type))
+    return Corrected(entity_id=e.id, field=field, value=value, source=HUMAN,
+                     fields={k: v for k, v in mine.items() if k != "kind"})
+
+
 def update_field(graph: GraphStore, workspace: ObjectStore, schema: Schema):
-    """A person's correction: recorded under the source "human", which every trust order puts first."""
+    """A person's correction from the panel's conflict row."""
     def run(ctx: RequestContext, inp: CorrectIn) -> Corrected:
         scope = Scope(ctx.client_id, ctx.scope)
         e = graph.get_entity(scope, inp.entity_id)
         if e is None:
             raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
-        kind = str(e.fields.get("kind", "")) or None
-        known = schema.entity_types[e.type].field_names(kind) if e.type in schema.entity_types else []
-        if inp.field not in known or inp.field == "kind":
-            raise OperationError("no_such_field", f"{e.type} has no field {inp.field}; its fields are {', '.join(known)}.")
-        gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
-        mine = {k: _text(e.fields[k]) for k, s in gave.items() if s == HUMAN and k in e.fields}
-        mine[inp.field] = inp.value
-        if "kind" in e.fields:
-            mine["kind"] = str(e.fields["kind"])
-        graph.upsert_entity(scope, e.id, e.type, mine, HUMAN, e.id, _now(), order(trust_table(workspace), e.type))
-        return Corrected(entity_id=e.id, field=inp.field, value=inp.value, source=HUMAN,
-                         fields={k: v for k, v in mine.items() if k != "kind"})
+        return correct(graph, workspace, schema, scope, e, inp.field, inp.value)
     return run
 
 

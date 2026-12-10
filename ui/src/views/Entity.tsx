@@ -5,7 +5,7 @@ import { Decide, MergeNote, Proposal, Verdict } from "./Matches";
 
 type Relationship = { type: string; direction: string; other_id: string; other_type: string; other_name: string;
   other_sources: string[]; sources: string[]; properties: Record<string, unknown> };
-export type EntityData = { id: string; type: string; kind: string; name: string; status: string; last_seen_run: string;
+export type EntityData = { id: string; type: string; kind: string; name: string; status: string; status_by: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
   missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[];
   trust: string[]; conflicts: { field: string; values: { source: string; value: string }[]; current: string }[];
@@ -122,7 +122,7 @@ export function Entity({ data, open, act, me, graph }: { data: EntityData; open?
   return (
     <div className="card">
       <div className="card-identity" style={{ borderLeftColor: colour }}>
-        <div className="card-type" style={{ color: colour }}>{label}{data.status !== "active" ? ` · ${data.status}` : ""}</div>
+        <div className="card-type" style={{ color: colour }}>{label}{data.status !== "active" ? ` · ${data.status}${data.status_by === "human" ? " by a person" : ""}` : ""}</div>
         <div className="card-name">{data.name}</div>
         {description && <div className="card-desc">{description}</div>}
         <div className="card-from">From {sources.map(source).join(", ")} · last seen {when(data.last_seen_run)}

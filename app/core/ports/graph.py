@@ -20,7 +20,8 @@ from dataclasses import dataclass
 from collections.abc import Sequence
 from typing import Any, Protocol
 
-SYSTEM_FIELDS = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "not_this")
+SYSTEM_FIELDS = ("status", "status_by", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key",
+                 "not_this")
 
 
 def fold_name(name: Any) -> str:
@@ -138,8 +139,8 @@ class GraphStore(Protocol):
 
     def upsert_entity(self, scope: Scope, id: str, type: str, fields: dict[str, Any], source: str, key: str,
                       run_id: str, trust: Sequence[str] = ()) -> str:
-        """Create or update the entity: its fields become exactly `fields`, it is active, it was last seen in
-        `run_id`, and "<source>:<key>" is among its source keys, paired with the name this source gives it (the
+        """Create or update the entity: its fields become exactly `fields`, it is active unless a person retired it
+        (set_status), it was last seen in `run_id`, and "<source>:<key>" is among its source keys, paired with the name this source gives it (the
         name field, or "" when the fields have none). The fields are merged under merge_fields, so `fields` is
         what this source gives, not necessarily what the entity ends up with. Returns "created" or "updated"."""
         ...
@@ -183,11 +184,19 @@ class GraphStore(Protocol):
         """Retire every active entity loaded from the source that the run did not see. Returns how many."""
         ...
 
+    def set_status(self, scope: Scope, id: str, status: str) -> None:
+        """A person's word on whether the entity exists: "retired" stands through later loads (upsert_entity keeps
+        it, retire leaves it alone) until a person sets "active" again, which also lets the sources decide once
+        more. The entity carries status_by = "human" while a person's retirement stands. KeyError when the entity
+        is not in the scope."""
+        ...
+
     def get_entity(self, scope: Scope, id: str) -> EntityRecord | None: ...
 
     def neighbours(self, scope: Scope, id: str) -> list[Link]:
         """Every relationship of the entity, in both directions, with the entity at the far end; by type,
-        direction (out first) and the far end's name. Empty when the entity does not exist."""
+        direction (out first) and the far end's name. A retired entity at the far end is left out, with its
+        relationship: what is retired is absent from every picture. Empty when the entity does not exist."""
         ...
 
     def links(self, scope: Scope, ids: list[str], types: Sequence[str] = ()) -> dict[str, list[Link]]:
@@ -197,7 +206,8 @@ class GraphStore(Protocol):
         ...
 
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
-        """How many relationships each entity has, both directions; an id that is not in the scope is left out."""
+        """How many relationships each entity has, both directions, to active entities; an id that is not in the
+        scope is left out."""
         ...
 
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,

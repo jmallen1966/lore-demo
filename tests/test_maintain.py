@@ -1,0 +1,112 @@
+"""Maintain: a person's change to one entity through the assistant, proposed with a preview and committed on the
+canvas. A retirement by a person stands through loads and takes the entity out of the pictures; a field set this
+way is the person's and heads the trust order."""
+import pytest
+
+from app.adapters.fakes.graph import InMemoryGraphStore
+from app.adapters.fakes.objectstore import InMemoryObjectStore
+from app.core.ports.graph import Scope
+from app.shared.context import RequestContext
+from app.shared.errors import NotAuthorized, OperationError
+from tests.test_onboarding import CMDB, admin, cmdb_mapping, nested_lake, stack
+
+SCOPE = Scope("c", "all")
+
+
+def person(user="a", role="administrator"):
+    return RequestContext(user_id=user, roles=(role,), client_id="c", channel="web")
+
+
+def model(user="a", role="administrator"):
+    return RequestContext(user_id=user, roles=(role,), client_id="c", channel="mcp", calling_agent="assistant")
+
+
+def loaded():
+    work, graph = InMemoryObjectStore(), InMemoryGraphStore()
+    d = stack(nested_lake(), work, graph)
+    d.run(admin(), "mapping_create_draft", cmdb_mapping())
+    d.run(admin(), "mapping_preview_draft", CMDB)
+    d.run(person(), "mapping_approve_draft", CMDB)
+    d.run(admin(), "ingest_run_load", CMDB)
+    return d, work, graph
+
+
+def commit(d, c, out):
+    return d.run(c, "review_approve_action", {"action_id": out["pending_action"]})["result"]
+
+
+def test_a_retirement_is_proposed_with_what_it_takes_out_then_stands_through_a_load_until_a_person_reverses_it():
+    d, work, graph = loaded()
+    hit = d.run(model(), "explore_search_entities", {"query": "thing-02"})["entities"][0]
+    other = d.run(model(), "explore_search_entities", {"query": "thing-03"})["entities"][0]
+    graph.link(SCOPE, "DEPENDS_ON", other["id"], hit["id"], {}, "r-test")
+    before = graph.link_counts(SCOPE, [hit["id"]])[hit["id"]]
+    assert before >= 1 and hit["id"] in [r["other_id"] for r in d.run(model(), "explore_get_entity", {"entity_id": other["id"]})["relationships"]]
+    out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "status": "retired"})
+    assert out["title"] == f"Retire {hit['name']}" and out["preview"]["change"] == "status"
+    assert out["preview"]["from_value"] == "active" and out["preview"]["to_value"] == "retired" and out["preview"]["links"] == before
+    assert graph.get_entity(SCOPE, hit["id"]).fields["status"] == "active"           # nothing moved yet
+    done = commit(d, person(), out)
+    assert done["change"] == "status" and done["status"] == "retired" and done["source"] == "human"
+    card = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})
+    assert card["status"] == "retired" and card["status_by"] == "human"
+    assert d.run(model(), "explore_search_entities", {"query": "thing-02"})["total"] == 0
+    assert hit["id"] not in [r["other_id"] for r in d.run(model(), "explore_get_entity", {"entity_id": other["id"]})["relationships"]]
+    d.run(admin(), "ingest_run_load", CMDB)                                           # the source still reports it
+    assert graph.get_entity(SCOPE, hit["id"]).fields["status"] == "retired"
+    with pytest.raises(OperationError) as e:
+        d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "status": "retired"})
+    assert e.value.code == "nothing_to_change"
+    out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "status": "active"})
+    assert out["title"] == f"Bring {hit['name']} back"
+    assert commit(d, person(), out)["status"] == "active"
+    assert d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})["status_by"] == ""
+
+
+def test_a_field_set_this_way_is_the_persons_and_the_preview_shows_the_value_it_replaces():
+    d, work, graph = loaded()
+    hit = d.run(model(), "explore_search_entities", {"query": "thing-02"})["entities"][0]
+    was = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})["fields"].get("tier", "")
+    out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "field": "tier", "value": "0"})
+    assert out["title"] == f"Set tier of {hit['name']} to 0"
+    assert out["preview"] == {"entity_id": hit["id"], "type": "Service", "name": hit["name"], "change": "field", "field": "tier",
+                              "from_value": str(was), "to_value": "0", "links": graph.link_counts(SCOPE, [hit["id"]])[hit["id"]]}
+    done = commit(d, person(), out)
+    assert done["field"] == "tier" and done["value"] == "0" and done["status"] == "active"
+    card = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})
+    assert card["fields"]["tier"] == "0" and card["field_sources"]["tier"] == "human"
+    d.run(admin(), "ingest_run_load", CMDB)
+    assert d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})["fields"]["tier"] == "0"
+
+
+def test_the_change_is_one_thing_on_an_entity_that_exists_and_a_committed_change_binds_to_the_entity_as_it_was():
+    d, work, graph = loaded()
+    hit = d.run(model(), "explore_search_entities", {"query": "thing-02"})["entities"][0]
+    for args, code in (({"entity_id": "nope", "status": "retired"}, "no_such_entity"),
+                       ({"entity_id": hit["id"]}, "nothing_to_change"),
+                       ({"entity_id": hit["id"], "status": "retired", "field": "tier", "value": "1"}, "nothing_to_change"),
+                       ({"entity_id": hit["id"], "status": "gone"}, "nothing_to_change"),
+                       ({"entity_id": hit["id"], "field": "colour", "value": "red"}, "no_such_field"),
+                       ({"entity_id": hit["id"], "field": "kind", "value": "business"}, "no_such_field")):
+        with pytest.raises(OperationError) as e:
+            d.run(model(), "maintain_update_entity", args)
+        assert e.value.code == code, args
+    assert work.list("pending/") == []
+    out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "field": "tier", "value": "0"})
+    d.run(admin(), "review_update_field", {"entity_id": hit["id"], "field": "tier", "value": "2"})  # the entity moved meanwhile
+    with pytest.raises(OperationError) as e:
+        commit(d, person(), out)
+    assert e.value.code == "action_void"
+
+
+def test_editors_and_administrators_maintain_and_every_role_decides_its_own_proposals():
+    d, work, graph = loaded()
+    hit = d.run(model(), "explore_search_entities", {"query": "thing-02"})["entities"][0]
+    for role in ("viewer", "reviewer"):
+        with pytest.raises(NotAuthorized):
+            d.run(model(role=role), "maintain_update_entity", {"entity_id": hit["id"], "status": "retired"})
+    out = d.run(model("ed", "editor"), "maintain_update_entity", {"entity_id": hit["id"], "status": "retired"})
+    assert commit(d, person("ed", "editor"), out)["status"] == "retired"
+    tools = {t["name"] for g in d.run(model(role="editor"), "explore_get_status", {})["tools"] for t in g["tools"]}
+    assert "maintain_update_entity" in tools and "review_approve_action" in tools and "review_approve_match" not in tools
+    assert "review_approve_action" in {t["name"] for g in d.run(person(role="viewer"), "explore_get_status", {})["tools"] for t in g["tools"]}

@@ -80,15 +80,16 @@ def test_the_dev_user_is_a_viewer_and_can_read_status():
 def test_status_lists_an_administrators_onboarding_tools_too():
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("administrator"), "explore_get_status", {})
-    assert [g["group"] for g in out["tools"]] == ["Explore", "Mapping", "Ingest", "Review", "Administration"]
-    names = [t["name"] for t in out["tools"][1]["tools"]]
+    assert [g["group"] for g in out["tools"]] == ["Explore", "Maintain", "Mapping", "Ingest", "Review", "Administration"]
+    assert [t["name"] for t in out["tools"][1]["tools"]] == ["maintain_update_entity"]
+    names = [t["name"] for t in out["tools"][2]["tools"]]
     assert names[0] == "mapping_list_sources" and "mapping_approve_draft" in names
-    assert [t["name"] for t in out["tools"][2]["tools"]] == ["ingest_run_load", "ingest_run_batch", "ingest_get_batch", "ingest_get_load", "ingest_list_rejects"]
-    assert [t["name"] for t in out["tools"][3]["tools"]] == ["review_list_candidates", "review_propose_match", "review_get_matches",
+    assert [t["name"] for t in out["tools"][3]["tools"]] == ["ingest_run_load", "ingest_run_batch", "ingest_get_batch", "ingest_get_load", "ingest_list_rejects"]
+    assert [t["name"] for t in out["tools"][4]["tools"]] == ["review_list_candidates", "review_propose_match", "review_get_matches",
                                                             "review_approve_match", "review_reject_match", "review_delete_match",
                                                             "review_list_work", "review_delete_work", "review_update_field", "review_approve_entity",
                                                             "review_delete_confirmation"]
-    assert [t["name"] for t in out["tools"][4]["tools"]] == ["admin_get_workspace", "admin_delete_mappings", "admin_delete_loads", "admin_delete_graph", "admin_get_trust", "admin_update_trust"]
+    assert [t["name"] for t in out["tools"][5]["tools"]] == ["admin_get_workspace", "admin_delete_mappings", "admin_delete_loads", "admin_delete_graph", "admin_get_trust", "admin_update_trust"]
     assert all(t["description"] and not t["description"].endswith(".") for g in out["tools"] for t in g["tools"])
 
 

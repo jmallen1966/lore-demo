@@ -10,7 +10,7 @@ from app.core.ports.identity import IdentityProvider
 from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
-from app.core.services import admin, onboarding, pending, review, trust, work
+from app.core.services import admin, maintain, onboarding, pending, review, trust, work
 from app.core.services.explore import explore_get_entity, explore_search_entities
 from app.core.services.schema import explore_get_schema
 from app.adapters.fakes.graph import InMemoryGraphStore
@@ -50,6 +50,8 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r.register(explore_get_entity(graph, load_schema(), workspace))
     r.register(explore_count_entities(graph, workspace, load_schema()))
     r.register(explore_get_graph(graph, workspace))
+    for op in maintain.operations(graph, workspace, load_schema()):
+        r.register(op)
     for op in onboarding.operations(sources, workspace, graph):
         r.register(op)
     for op in review.operations(graph, workspace, load_schema()):

@@ -12,13 +12,14 @@ GROUP_PREFIX = {
     "Ingest": "ingest",
     "Data quality": "quality",
     "Administration": "admin",
+    "Decisions": "review",      # a person's own pending actions: every role commits or cancels what it proposed
 }
 
 ROLE_GROUPS: dict[str, frozenset[str]] = {
-    "viewer": frozenset({"Explore"}),
-    "editor": frozenset({"Explore", "Maintain", "Data quality"}),
-    "reviewer": frozenset({"Explore", "Review", "Data quality"}),
-    "administrator": frozenset({"Explore", "Mapping", "Ingest", "Review", "Administration"}),
+    "viewer": frozenset({"Explore", "Decisions"}),
+    "editor": frozenset({"Explore", "Maintain", "Data quality", "Decisions"}),
+    "reviewer": frozenset({"Explore", "Review", "Data quality", "Decisions"}),
+    "administrator": frozenset({"Explore", "Maintain", "Mapping", "Ingest", "Review", "Administration", "Decisions"}),
 }
 
 READ_VERBS = ("get", "list", "search", "find", "count", "preview")

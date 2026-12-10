@@ -249,6 +249,7 @@ A property graph keeps one value per property and no history beneath it. To supp
 
 - A connector declares whether it delivers full snapshots or changes only. For change-only sources, the current keys are reconciled periodically.
 - When a source no longer has a record, its assertions are withdrawn. An entity with no remaining source assertions becomes a retirement proposal. Entities are retired, not deleted.
+- A person retires an entity too, through maintain_update_entity, and that word stands: a load that still reports the entity leaves it retired, until a person sets it active again. What is retired is absent from every picture, with its relationships; its own card still answers by id.
 - A circuit breaker pauses any run that would retire more than a configured share of a type.
 
 ### Graph and vector consistency

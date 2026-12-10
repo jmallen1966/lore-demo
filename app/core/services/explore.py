@@ -107,6 +107,7 @@ class NotThis(BaseModel):
 
 
 class EntityOut(Entity):
+    status_by: str                  # "human" while a person's retirement stands, else ""
     last_seen_run: str
     fields: dict[str, Any]          # every schema field the entity carries, beyond kind and name
     field_sources: dict[str, str]   # which source gave each field, name and kind included
@@ -119,7 +120,7 @@ class EntityOut(Entity):
     confirmation: ConfirmationOut | None = None     # a person's confirmation, with what has moved since
 
 
-SYSTEM = ("status", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "not_this", "kind",
+SYSTEM = ("status", "status_by", "last_seen_run", "source_keys", "source_names", "field_sources", "name_key", "not_this", "kind",
           "name")
 
 
@@ -139,7 +140,8 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
         known = schema.entity_types[e.type].field_names(kind or None) if e.type in schema.entity_types else []
         gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
         return EntityOut(id=e.id, type=e.type, kind=kind, name=str(e.fields.get("name", "")),
-                         status=str(e.fields.get("status", "")), last_seen_run=str(e.fields.get("last_seen_run", "")),
+                         status=str(e.fields.get("status", "")), status_by=str(e.fields.get("status_by", "")),
+                         last_seen_run=str(e.fields.get("last_seen_run", "")),
                          source_keys=list(e.fields.get("source_keys", [])),
                          source_names=list(e.fields.get("source_names", [])),
                          fields={k: v for k, v in e.fields.items() if k not in SYSTEM},

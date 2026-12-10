@@ -51,9 +51,16 @@ class PendingAction(BaseModel):
     decided_at: str = ""
 
 
-def describe(operation: str, arguments: dict[str, Any]) -> str:
-    """The action in a few words, for the panel and the work list."""
+def describe(operation: str, arguments: dict[str, Any], names: dict[str, str]) -> str:
+    """The action in a few words, for the panel and the work list; `names` gives the entities the arguments name."""
     where = "/".join(str(arguments[k]) for k in ("source", "dataset") if arguments.get(k))
+    if operation == "maintain_update_entity":
+        who = names.get(str(arguments.get("entity_id", "")), "") or str(arguments.get("entity_id", ""))
+        if arguments.get("status") == "retired":
+            return f"Retire {who}"
+        if arguments.get("status") == "active":
+            return f"Bring {who} back"
+        return f"Set {arguments.get('field', '')} of {who} to {arguments.get('value', '')}"
     if operation == "admin_delete_graph":
         return "Empty the graph"
     if operation == "admin_delete_loads":
@@ -86,24 +93,25 @@ class PendingActions:
     def create(self, ctx: RequestContext, op: Operation, inp: BaseModel) -> PendingAction:
         scope = Scope(ctx.client_id, ctx.scope)
         arguments = inp.model_dump()
-        preview = op.preview(ctx, inp).model_dump() if op.preview else self._plain_preview(scope, arguments)
+        names = self._names(scope, arguments)
+        preview = op.preview(ctx, inp).model_dump() if op.preview else {"arguments": arguments, "entities": names}
         now = _now()
         action = PendingAction(id=uuid.uuid4().hex, user_id=ctx.user_id, operation=op.name, version=op.version,
-                               title=describe(op.name, arguments), arguments=arguments, arguments_hash=_hash(arguments),
+                               title=describe(op.name, arguments, names), arguments=arguments, arguments_hash=_hash(arguments),
                                targets=self.versions(scope, arguments), preview=preview,
                                created_at=now.strftime(STAMP), expires_at=(now + TTL).strftime(STAMP),
                                trace_id=ctx.trace_id)
         self.save(action)
         return action
 
-    def _plain_preview(self, scope: Scope, arguments: dict[str, Any]) -> dict[str, Any]:
-        """When the operation has no preview of its own: the arguments, and the names of the entities they name."""
+    def _names(self, scope: Scope, arguments: dict[str, Any]) -> dict[str, str]:
+        """The names of the entities the arguments name, for the title and the plain preview."""
         names = {}
         for id in ids_in(arguments):
             e = self.graph.get_entity(scope, id)
             if e is not None:
                 names[id] = str(e.fields.get("name", ""))
-        return {"arguments": arguments, "entities": names}
+        return names
 
     def versions(self, scope: Scope, arguments: dict[str, Any]) -> dict[str, str]:
         """What the action touches, each with a mark of its state now: an entity's fields; a dataset's active
@@ -258,7 +266,7 @@ def operations(pending: PendingActions) -> list[Operation]:
         Operation(
             name="review_approve_action",
             version=1,
-            group="Review",
+            group="Decisions",
             description=("The person who asked for a pending action commits it: the operation runs as them, once, "
                          "if nothing it touches changed and its time has not run out. Panel only."),
             input_model=ActionIn,
@@ -274,7 +282,7 @@ def operations(pending: PendingActions) -> list[Operation]:
         Operation(
             name="review_delete_action",
             version=1,
-            group="Review",
+            group="Decisions",
             description="The person who asked for a pending action cancels it. Panel only.",
             input_model=ActionIn,
             output_model=Decided,
@@ -289,7 +297,7 @@ def operations(pending: PendingActions) -> list[Operation]:
         Operation(
             name="review_list_actions",
             version=1,
-            group="Review",
+            group="Decisions",
             description="The person's own pending actions, oldest first: what each would do and when it expires. Panel only.",
             input_model=NoArgs,
             output_model=ActionsOut,

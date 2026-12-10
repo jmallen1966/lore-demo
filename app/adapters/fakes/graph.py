@@ -52,11 +52,22 @@ class InMemoryGraphStore:
         old = self._nodes.get((scope, id))
         keys, names = _sources(old[1] if old else None, source, key, fields.get("name"))
         merged, gave = merge_fields(old[1] if old else None, fields, source, trust)
+        held = {"status": old[1]["status"], "status_by": "human"} if old and old[1].get("status_by") == "human" else {}
         self._nodes[(scope, id)] = (type, {**merged, "status": "active", "last_seen_run": run_id, "source_keys": keys,
                                            "source_names": names, "field_sources": gave,
                                            "name_key": fold_name(merged.get("name")),
-                                           "not_this": list(old[1].get("not_this", [])) if old else []})
+                                           "not_this": list(old[1].get("not_this", [])) if old else [], **held})
         return "updated" if old else "created"
+
+    def set_status(self, scope: Scope, id: str, status: str) -> None:
+        node = self._nodes.get((scope, id))
+        if node is None:
+            raise KeyError(f"no entity {id} in the scope")
+        node[1]["status"] = status
+        if status == "retired":
+            node[1]["status_by"] = "human"
+        else:
+            node[1].pop("status_by", None)
 
     def _fields(self, type: str, fields: list[str]) -> list[str]:
         if self._schema is not None:
@@ -141,7 +152,8 @@ class InMemoryGraphStore:
     def retire(self, scope: Scope, source: str, run_id: str) -> int:
         n = 0
         for (s, _), (_, props) in self._nodes.items():
-            if (s == scope and props.get("status") == "active" and props.get("last_seen_run") != run_id
+            if (s == scope and props.get("status") == "active" and props.get("status_by") != "human"
+                    and props.get("last_seen_run") != run_id
                     and any(k.startswith(source + ":") for k in props.get("source_keys", []))):
                 props["status"] = "retired"
                 n += 1
@@ -157,7 +169,7 @@ class InMemoryGraphStore:
             if s != scope or id not in (f, to):
                 continue
             direction, other_id = ("out", to) if f == id else ("in", f)
-            other = self.get_entity(scope, other_id)
+            other = self._active(scope, other_id)
             if other is not None:
                 out.append(Link(type=t, direction=direction, other=other, properties=dict(props)))
         return sorted(out, key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
@@ -168,7 +180,7 @@ class InMemoryGraphStore:
             if s != scope or (types and t not in types):
                 continue
             for id, direction, other_id in ((f, "out", to), (to, "in", f)):
-                other = self.get_entity(scope, other_id) if id in out else None
+                other = self._active(scope, other_id) if id in out else None
                 if other is not None:
                     out[id].append(Link(type=t, direction=direction, other=other, properties=dict(props)))
         for id in out:
@@ -179,10 +191,14 @@ class InMemoryGraphStore:
         out = {id: 0 for id in ids if (scope, id) in self._nodes}
         for (s, _, f, to) in self._links:
             if s == scope:
-                for end in (f, to):
-                    if end in out:
+                for end, far in ((f, to), (to, f)):
+                    if end in out and self._active(scope, far) is not None:
                         out[end] += 1
         return out
+
+    def _active(self, scope: Scope, id: str) -> EntityRecord | None:
+        e = self.get_entity(scope, id)
+        return e if e is not None and e.fields.get("status") == "active" else None
 
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
                limit: int = 20) -> tuple[int, list[EntityRecord]]:
