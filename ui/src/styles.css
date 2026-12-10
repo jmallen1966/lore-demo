@@ -307,10 +307,3 @@ button.link:hover { color: var(--text); }
 .canvas-body.filled:has(.graph-view) { display: flex; flex-direction: column; }
 .canvas-body.filled:has(.graph-view) .graph-view { flex: 1; }
 
-/* the desktop window's sign-in screen */
-.sign-in { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--navy); }
-.sign-in-card { display: flex; flex-direction: column; gap: 14px; width: 360px; padding: 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-.sign-in-card img { height: 48px; align-self: flex-start; }
-.sign-in-card label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
-.sign-in-card input, .sign-in-card select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-.sign-in-card .hint { margin: 0; }

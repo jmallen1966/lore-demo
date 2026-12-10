@@ -6,9 +6,6 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Header
-from fastapi.middleware.cors import CORSMiddleware
-
-from app.shared import config
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -19,8 +16,6 @@ STATUS = {"invalid_context": 401, "not_authorized": 403, "unknown_operation": 40
           "tier_not_supported": 409}
 
 app = FastAPI(title="Lore API")
-app.add_middleware(CORSMiddleware, allow_origins=config.cors_origins(), allow_methods=["POST", "GET"],
-                   allow_headers=["Content-Type", "X-Lore-Token"])      # the desktop window calls from its own origin
 
 
 class RunOperation(BaseModel):

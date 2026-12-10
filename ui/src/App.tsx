@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { DESKTOP, DEV_USERS, DevUser, ViewRef, rememberedSignIn, rememberSignIn, SignIn as SignInData } from "./api";
+import { DEV_USERS, DevUser, ViewRef } from "./api";
 import { Assistant } from "./Assistant";
 import { Canvas } from "./Canvas";
-import { SignIn } from "./SignIn";
 
 const MIN = 260;        // narrowest the assistant goes, px
 const KEEP = 420;       // the canvas keeps at least this much, px
@@ -18,10 +17,7 @@ function remember(key: string, value: unknown) {
 }
 
 export function App() {
-  const [signedIn, setSignedIn] = useState<SignInData | null>(() => rememberedSignIn());
-  const [picked, setUser] = useState<DevUser>("dev-admin");
-  const user = DESKTOP ? ((signedIn?.user as DevUser) || "dev-admin") : picked;
-  const signOut = () => { rememberSignIn(null); setSignedIn(null); };
+  const [user, setUser] = useState<DevUser>("dev-admin");
   // the views the canvas has shown, in order, and which one it is on; a new view cuts off anything forward of it
   const [history, setHistory] = useState<{ views: ViewRef[]; at: number }>({ views: [], at: -1 });
   const view = history.at >= 0 ? history.views[history.at] : null;
@@ -41,17 +37,6 @@ export function App() {
   // the chat folds to a strip and the strip brings it back; the canvas always stays open
   const fold = () => setFolded((f) => !f);
 
-  // the desktop shell's hotkey brings the window up and asks for the cursor in the message box
-  useEffect(() => {
-    if (!DESKTOP) return;
-    let off: (() => void) | undefined;
-    import("@tauri-apps/api/event").then(({ listen }) => listen("lore:focus", () => {
-      setFolded(false);
-      setTimeout(() => document.querySelector<HTMLInputElement>(".assistant input")?.focus(), 50);
-    })).then((unlisten) => { off = unlisten; });
-    return () => off?.();
-  }, []);
-
   const drag = (e: React.MouseEvent) => {
     if (folded) return;
     e.preventDefault();
@@ -68,21 +53,16 @@ export function App() {
 
   const columns = `${folded ? STRIP : split}px ${HANDLE}px minmax(0, 1fr)`;
 
-  if (DESKTOP && !signedIn) return <SignIn onDone={(s) => { rememberSignIn(s); setSignedIn(s); }} />;
   return (
     <div className="app" style={{ gridTemplateColumns: columns }}>
       <header className="brand">
         <img src={import.meta.env.BASE_URL + "lore-dark.png"} alt="Lore" />
-        {DESKTOP ? (
-          <span className="who">{user} · <button type="button" className="clear" onClick={signOut} title={signedIn?.server}>Sign out</button></span>
-        ) : (
-          <label className="who">
-            Signed in as
-            <select value={user} onChange={(e) => setUser(e.target.value as DevUser)}>
-              {DEV_USERS.map((u) => <option key={u} value={u}>{u}</option>)}
-            </select>
-          </label>
-        )}
+        <label className="who">
+          Signed in as
+          <select value={user} onChange={(e) => setUser(e.target.value as DevUser)}>
+            {DEV_USERS.map((u) => <option key={u} value={u}>{u}</option>)}
+          </select>
+        </label>
       </header>
       <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say}
         folded={folded} onFold={fold} />
