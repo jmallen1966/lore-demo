@@ -154,7 +154,13 @@ class GraphStore(Protocol):
              source: str = "") -> None:
         """One relationship of this type between the two entities, with exactly these properties, last seen in
         `run_id`, and `source` among its sources. A second call for the same ends and type updates it rather than
-        adding another."""
+        adding another; a relationship a person removed (remove_link) stays removed through it."""
+        ...
+
+    def remove_link(self, scope: Scope, type: str, from_id: str, to_id: str) -> None:
+        """A person's word that the relationship is wrong: it stays, marked status = "removed" and status_by =
+        "human", so the sources' word is kept and a load that still reports it leaves it removed; every reader
+        leaves it out. KeyError when there is no such relationship in the scope."""
         ...
 
     def duplicates(self, scope: Scope, type: str, fields: list[str]) -> list[list[str]]:
@@ -196,7 +202,8 @@ class GraphStore(Protocol):
     def neighbours(self, scope: Scope, id: str) -> list[Link]:
         """Every relationship of the entity, in both directions, with the entity at the far end; by type,
         direction (out first) and the far end's name. A retired entity at the far end is left out, with its
-        relationship: what is retired is absent from every picture. Empty when the entity does not exist."""
+        relationship, and so is a relationship a person removed: what is retired or removed is absent from every
+        picture. Empty when the entity does not exist."""
         ...
 
     def links(self, scope: Scope, ids: list[str], types: Sequence[str] = ()) -> dict[str, list[Link]]:
@@ -206,8 +213,8 @@ class GraphStore(Protocol):
         ...
 
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
-        """How many relationships each entity has, both directions, to active entities; an id that is not in the
-        scope is left out."""
+        """How many relationships each entity has, both directions, to active entities, removed ones left out; an
+        id that is not in the scope is left out."""
         ...
 
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,

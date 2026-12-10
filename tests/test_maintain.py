@@ -110,3 +110,32 @@ def test_editors_and_administrators_maintain_and_every_role_decides_its_own_prop
     tools = {t["name"] for g in d.run(model(role="editor"), "explore_get_status", {})["tools"] for t in g["tools"]}
     assert "maintain_update_entity" in tools and "review_approve_action" in tools and "review_approve_match" not in tools
     assert "review_approve_action" in {t["name"] for g in d.run(person(role="viewer"), "explore_get_status", {})["tools"] for t in g["tools"]}
+
+
+def test_a_removal_is_proposed_with_both_ends_and_the_sources_then_the_link_is_out_of_the_cards_and_stays_out():
+    d, work, graph = loaded()
+    hit = d.run(model(), "explore_search_entities", {"query": "thing-02"})["entities"][0]
+    other = d.run(model(), "explore_search_entities", {"query": "thing-03"})["entities"][0]
+    graph.link(SCOPE, "DEPENDS_ON", other["id"], hit["id"], {}, "r-test", "servicenow")
+    args = {"type": "DEPENDS_ON", "from_id": other["id"], "to_id": hit["id"]}
+    for bad, code in (({**args, "from_id": "nope"}, "no_such_entity"),
+                      ({**args, "from_id": hit["id"], "to_id": other["id"]}, "no_such_relationship"),
+                      ({**args, "type": "OWNED_BY"}, "no_such_relationship")):
+        with pytest.raises(OperationError) as e:
+            d.run(model(), "maintain_delete_relationship", bad)
+        assert e.value.code == code, bad
+    out = d.run(model(), "maintain_delete_relationship", args)
+    assert out["title"] == f"Remove DEPENDS_ON from {other['name']} to {hit['name']}"
+    assert out["preview"] == {"type": "DEPENDS_ON", "from_id": other["id"], "from_name": other["name"], "to_id": hit["id"],
+                              "to_name": hit["name"], "sources": ["servicenow"]}
+    def depends():
+        return [r["other_id"] for r in d.run(model(), "explore_get_entity", {"entity_id": other["id"]})["relationships"] if r["type"] == "DEPENDS_ON"]
+    assert hit["id"] in depends()
+    done = commit(d, person(), out)
+    assert done["source"] == "human" and done["from_name"] == other["name"]
+    assert hit["id"] not in depends()
+    graph.link(SCOPE, "DEPENDS_ON", other["id"], hit["id"], {}, "r-again", "servicenow")   # a load still reports it
+    assert hit["id"] not in depends()
+    with pytest.raises(OperationError) as e:
+        d.run(model(), "maintain_delete_relationship", args)                             # already out
+    assert e.value.code == "no_such_relationship"

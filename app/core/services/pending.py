@@ -61,6 +61,10 @@ def describe(operation: str, arguments: dict[str, Any], names: dict[str, str]) -
         if arguments.get("status") == "active":
             return f"Bring {who} back"
         return f"Set {arguments.get('field', '')} of {who} to {arguments.get('value', '')}"
+    if operation == "maintain_delete_relationship":
+        a = names.get(str(arguments.get("from_id", "")), "") or str(arguments.get("from_id", ""))
+        b = names.get(str(arguments.get("to_id", "")), "") or str(arguments.get("to_id", ""))
+        return f"Remove {arguments.get('type', '')} from {a} to {b}"
     if operation == "admin_delete_graph":
         return "Empty the graph"
     if operation == "admin_delete_loads":

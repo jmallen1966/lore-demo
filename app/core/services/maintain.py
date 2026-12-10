@@ -2,9 +2,13 @@
 proposes with a preview, and the person commits it on the canvas. What a person sets is recorded under the source
 "human", which heads every trust order, so it stands through later loads until a person changes it again.
 
-First operation: maintain_update_entity, one change to one entity, its status (retired or active again) or one
-field's value. A retirement by a person takes the entity out of every picture with its relationships, and a load
-that still reports the entity leaves it retired; setting it active again hands the decision back to the sources."""
+maintain_update_entity is one change to one entity, its status (retired or active again) or one field's value. A
+retirement by a person takes the entity out of every picture with its relationships, and a load that still reports
+the entity leaves it retired; setting it active again hands the decision back to the sources.
+
+maintain_delete_relationship is a person's word that one relationship is wrong. It is not deleted: it stays with a
+removed mark, so what the sources said is kept, a load that still reports it leaves it removed, and every read
+leaves it out."""
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +44,32 @@ class WouldUpdate(BaseModel):
     from_value: str
     to_value: str
     links: int                      # relationships to active entities; what a retirement takes out of the pictures
+
+
+class DeleteLinkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: str = Field(min_length=1, description="The relationship type as the schema names it, such as DEPENDS_ON.")
+    from_id: str = Field(min_length=1, description="The id of the entity the relationship goes from.")
+    to_id: str = Field(min_length=1, description="The id of the entity it goes to.")
+
+
+class WouldRemove(BaseModel):
+    """What the removal would take out of the pictures."""
+    type: str
+    from_id: str
+    from_name: str
+    to_id: str
+    to_name: str
+    sources: list[str]              # which sources gave the relationship
+
+
+class Removed(BaseModel):
+    type: str
+    from_id: str
+    from_name: str
+    to_id: str
+    to_name: str
+    source: str                     # human
 
 
 class Updated(BaseModel):
@@ -106,6 +136,34 @@ def update_entity(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     return run
 
 
+def _link(graph: GraphStore, scope: Scope, inp: DeleteLinkIn) -> tuple[EntityRecord, EntityRecord, list[str]]:
+    """Both ends and the relationship's sources; refuses when either end or the relationship is missing."""
+    a, b = _entity(graph, scope, inp.from_id), _entity(graph, scope, inp.to_id)
+    for l in graph.links(scope, [a.id], types=(inp.type,)).get(a.id, []):
+        if l.direction == "out" and l.other.id == b.id:
+            return a, b, [str(s) for s in l.properties.get("sources", [])]
+    raise OperationError("no_such_relationship", f"No {inp.type} relationship from {a.fields.get('name', a.id)} to "
+                                                 f"{b.fields.get('name', b.id)}; read either entity to see its relationships.")
+
+
+def preview_delete_link(graph: GraphStore):
+    def run(ctx: RequestContext, inp: DeleteLinkIn) -> WouldRemove:
+        a, b, sources = _link(graph, Scope(ctx.client_id, ctx.scope), inp)
+        return WouldRemove(type=inp.type, from_id=a.id, from_name=str(a.fields.get("name", "")), to_id=b.id,
+                           to_name=str(b.fields.get("name", "")), sources=sources)
+    return run
+
+
+def delete_link(graph: GraphStore):
+    def run(ctx: RequestContext, inp: DeleteLinkIn) -> Removed:
+        scope = Scope(ctx.client_id, ctx.scope)
+        a, b, _ = _link(graph, scope, inp)
+        graph.remove_link(scope, inp.type, a.id, b.id)
+        return Removed(type=inp.type, from_id=a.id, from_name=str(a.fields.get("name", "")), to_id=b.id,
+                       to_name=str(b.fields.get("name", "")), source="human")
+    return run
+
+
 def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> list[Operation]:
     return [
         Operation(
@@ -130,5 +188,26 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                     NamedError("no_such_field", "The entity's type has no such field."),
                     NamedError("nothing_to_change", "No change asked for, or the entity is already so.")),
             handler=update_entity(graph, workspace, schema),
+        ),
+        Operation(
+            name="maintain_delete_relationship",
+            version=1,
+            group="Maintain",
+            description=("Proposes the removal of one relationship for the person to commit on the canvas, when "
+                         "the user says a dependency, an ownership or another link is wrong. Read the entity "
+                         "first: its relationships give the type, the direction and the far end's id. The tool "
+                         "answers with what would go, not with the change: nothing moves until the person commits "
+                         "it in the panel. The relationship then drops out of every picture and stays out through "
+                         "later loads; what the sources said is kept"),
+            input_model=DeleteLinkIn,
+            output_model=Removed,
+            kind="write",
+            risk_tier="confirm",
+            preview=preview_delete_link(graph),
+            audit_event="relationship_removed",
+            display_hint="entity",
+            errors=(NamedError("no_such_entity", "No entity with that id; search first."),
+                    NamedError("no_such_relationship", "No relationship of that type between the two, that way round.")),
+            handler=delete_link(graph),
         ),
     ]

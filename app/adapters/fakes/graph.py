@@ -145,9 +145,16 @@ class InMemoryGraphStore:
         self._known("relationship", type)
         if (scope, from_id) not in self._nodes or (scope, to_id) not in self._nodes:
             raise KeyError(f"link {type}: both ends must exist in the scope")
-        had = self._links.get((scope, type, from_id, to_id), {}).get("sources", [])
-        sources = list(dict.fromkeys(had + ([source] if source else [])))
-        self._links[(scope, type, from_id, to_id)] = {**properties, "last_seen_run": run_id, "sources": sources}
+        old = self._links.get((scope, type, from_id, to_id), {})
+        sources = list(dict.fromkeys(old.get("sources", []) + ([source] if source else [])))
+        held = {"status": "removed", "status_by": "human"} if old.get("status_by") == "human" else {}
+        self._links[(scope, type, from_id, to_id)] = {**properties, "last_seen_run": run_id, "sources": sources, **held}
+
+    def remove_link(self, scope: Scope, type: str, from_id: str, to_id: str) -> None:
+        props = self._links.get((scope, type, from_id, to_id))
+        if props is None:
+            raise KeyError(f"no {type} relationship from {from_id} to {to_id} in the scope")
+        props.update(status="removed", status_by="human")
 
     def retire(self, scope: Scope, source: str, run_id: str) -> int:
         n = 0
@@ -166,7 +173,7 @@ class InMemoryGraphStore:
     def neighbours(self, scope: Scope, id: str) -> list[Link]:
         out = []
         for (s, t, f, to), props in self._links.items():
-            if s != scope or id not in (f, to):
+            if s != scope or id not in (f, to) or props.get("status") == "removed":
                 continue
             direction, other_id = ("out", to) if f == id else ("in", f)
             other = self._active(scope, other_id)
@@ -177,7 +184,7 @@ class InMemoryGraphStore:
     def links(self, scope: Scope, ids: list[str], types: Sequence[str] = ()) -> dict[str, list[Link]]:
         out: dict[str, list[Link]] = {id: [] for id in ids if (scope, id) in self._nodes}
         for (s, t, f, to), props in self._links.items():
-            if s != scope or (types and t not in types):
+            if s != scope or (types and t not in types) or props.get("status") == "removed":
                 continue
             for id, direction, other_id in ((f, "out", to), (to, "in", f)):
                 other = self._active(scope, other_id) if id in out else None
@@ -189,8 +196,8 @@ class InMemoryGraphStore:
 
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
         out = {id: 0 for id in ids if (scope, id) in self._nodes}
-        for (s, _, f, to) in self._links:
-            if s == scope:
+        for (s, _, f, to), props in self._links.items():
+            if s == scope and props.get("status") != "removed":
                 for end, far in ((f, to), (to, f)):
                     if end in out and self._active(scope, far) is not None:
                         out[end] += 1

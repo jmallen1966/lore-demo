@@ -112,6 +112,26 @@ def test_a_persons_retirement_stands_through_loads_and_takes_the_entity_out_of_e
         store.set_status(B, "db", "retired")
 
 
+def test_a_persons_removal_of_a_relationship_stands_through_loads_and_leaves_it_out_of_every_read(store):
+    store.upsert_entity(A, "api", "Service", {"kind": "technical", "name": "payments-api"}, "sn", "1", "r1")
+    store.upsert_entity(A, "db", "Service", {"kind": "technical", "name": "payments-db"}, "sn", "2", "r1")
+    store.upsert_entity(A, "web", "Service", {"kind": "technical", "name": "checkout-web"}, "sn", "3", "r1")
+    store.link(A, "DEPENDS_ON", "api", "db", {}, "r1", "sn")
+    store.link(A, "DEPENDS_ON", "web", "api", {}, "r1", "sn")
+    store.remove_link(A, "DEPENDS_ON", "api", "db")
+    assert [l.other.id for l in store.neighbours(A, "api")] == ["web"]
+    assert [l.other.id for l in store.neighbours(A, "db")] == []
+    assert [l.other.id for l in store.links(A, ["api", "db"])["api"]] == ["web"] and store.links(A, ["api", "db"])["db"] == []
+    assert store.link_counts(A, ["api", "db", "web"]) == {"api": 1, "db": 0, "web": 1}
+    store.link(A, "DEPENDS_ON", "api", "db", {"strength": "hard"}, "r2", "sn")       # a load still reports it
+    assert [l.other.id for l in store.neighbours(A, "api")] == ["web"]               # the person's word stands
+    assert store.link_counts(A, ["db"]) == {"db": 0}
+    with pytest.raises(KeyError):
+        store.remove_link(A, "DEPENDS_ON", "db", "api")                              # no such direction
+    with pytest.raises(KeyError):
+        store.remove_link(B, "DEPENDS_ON", "api", "db")
+
+
 def test_clear_empties_one_scope_and_leaves_the_other(store):
     store.upsert_entity(A, "a1", "Service", {"kind": "technical", "name": "a"}, "sn", "1", "r1")
     store.upsert_entity(A, "a2", "Service", {"kind": "technical", "name": "b"}, "sn", "2", "r1")

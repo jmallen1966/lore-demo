@@ -225,13 +225,22 @@ class FalkorGraphStore:
         rel = self._rel(type)
         where = {"f": from_id, "t": to_id, "c": scope.client_id, "d": scope.domain}
         had = self._query(f"MATCH (a {{id: $f, client_id: $c, domain: $d}})-[r:{rel}]->(b {{id: $t, client_id: $c, domain: $d}}) "
-                          "RETURN r.sources", where)
+                          "RETURN r.sources, r.status_by", where)
         sources = list(dict.fromkeys(list(had[0][0] or []) + ([source] if source else []))) if had else ([source] if source else [])
+        held = {"status": "removed", "status_by": "human"} if had and had[0][1] == "human" else {}
         rows = self._query(f"MATCH (a {{id: $f, client_id: $c, domain: $d}}), (b {{id: $t, client_id: $c, domain: $d}}) "
                            f"MERGE (a)-[r:{rel}]->(b) SET r = $p RETURN count(r)",
-                           {**where, "p": {**_flat(properties), "last_seen_run": run_id, "sources": sources}})
+                           {**where, "p": {**_flat(properties), "last_seen_run": run_id, "sources": sources, **held}})
         if not rows or not rows[0][0]:
             raise KeyError(f"link {type}: both ends must exist in the scope")
+
+    def remove_link(self, scope: Scope, type: str, from_id: str, to_id: str) -> None:
+        rel = self._rel(type)
+        rows = self._query(f"MATCH (a {{id: $f, client_id: $c, domain: $d}})-[r:{rel}]->(b {{id: $t, client_id: $c, domain: $d}}) "
+                           "SET r.status = 'removed', r.status_by = 'human' RETURN count(r)",
+                           {"f": from_id, "t": to_id, "c": scope.client_id, "d": scope.domain})
+        if not rows or not rows[0][0]:
+            raise KeyError(f"no {type} relationship from {from_id} to {to_id} in the scope")
 
     def set_status(self, scope: Scope, id: str, status: str) -> None:
         where = {"id": id, "c": scope.client_id, "d": scope.domain, "s": status}
@@ -261,7 +270,7 @@ class FalkorGraphStore:
         out = []
         for direction, pattern in (("out", "(n)-[r]->(m)"), ("in", "(n)<-[r]-(m)")):
             rows = self._query(f"MATCH (n {{id: $id, client_id: $c, domain: $d}}) MATCH {pattern} "
-                               "WHERE m.client_id = $c AND m.domain = $d AND m.status = 'active' "
+                               "WHERE m.client_id = $c AND m.domain = $d AND m.status = 'active' AND r.status IS NULL "
                                "RETURN type(r), labels(m)[0], properties(m), properties(r)", params)
             for rel, t, props, rprops in rows:
                 other = EntityRecord(id=props["id"], type=t, fields=_fields(props))
@@ -275,7 +284,7 @@ class FalkorGraphStore:
         typed = "AND type(r) IN $types " if types else ""
         for direction, pattern in (("out", "(n)-[r]->(m)"), ("in", "(n)<-[r]-(m)")):
             rows = self._query(f"MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids "
-                               f"MATCH {pattern} WHERE m.client_id = $c AND m.domain = $d AND m.status = 'active' {typed}"
+                               f"MATCH {pattern} WHERE m.client_id = $c AND m.domain = $d AND m.status = 'active' AND r.status IS NULL {typed}"
                                "RETURN n.id, type(r), labels(m)[0], properties(m), properties(r)", params)
             for id, rel, t, props, rprops in rows:
                 other = EntityRecord(id=props["id"], type=t, fields=_fields(props))
@@ -286,7 +295,7 @@ class FalkorGraphStore:
 
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
         rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids "
-                           "OPTIONAL MATCH (n)-[r]-(m) WHERE m.status = 'active' RETURN n.id, count(r)",
+                           "OPTIONAL MATCH (n)-[r]-(m) WHERE m.status = 'active' AND r.status IS NULL RETURN n.id, count(r)",
                            {"c": scope.client_id, "d": scope.domain, "ids": list(ids)})
         return {id: int(n) for id, n in rows}
 
