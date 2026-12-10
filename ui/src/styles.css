@@ -173,6 +173,7 @@ body.dragging { user-select: none; cursor: col-resize; }
 .profile summary { cursor: pointer; padding: 4px 0; }
 .profile .grid { margin-top: 8px; }
 .muted { color: var(--muted); }
+.bar { display: inline-block; height: 8px; max-width: 120px; margin-right: 8px; background: var(--accent); vertical-align: middle; border-radius: 2px; }
 .small { font-size: 13px; }
 .profile details.nested { margin-left: 24px; }
 .mapping .problems { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--error-bg); color: var(--error-text); }

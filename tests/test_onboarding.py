@@ -78,8 +78,12 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "admin_delete_loads",
                                                      "admin_delete_graph",
                                                      "admin_get_trust",
-                                                     "admin_update_trust"]),
-                            ("dev-viewer", explore), ("dev-editor", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity"])]:
+                                                     "admin_update_trust",
+                                                     "quality_get_coverage",
+                                                     "quality_list_duplicates",
+                                                     "quality_list_stale"]),
+                            ("dev-viewer", explore), ("dev-editor", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity",
+                                                      "quality_get_coverage", "quality_list_duplicates", "quality_list_stale"])]:
         runner = MCPTools(http_connect(mcp_url, token=token))
         try:
             assert [t.name for t in runner.tools()] == expected, token

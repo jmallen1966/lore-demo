@@ -1,0 +1,188 @@
+"""Data quality: what the graph is missing, what in it looks like the same thing twice, and what the sources have
+stopped reporting. Three reads, nothing written; editors, reviewers and administrators see them.
+
+quality_get_coverage counts, per type, how many entities carry each of the type's fields and how many have no
+relationship at all. quality_list_duplicates is the match rules' pairs across sources that nobody has judged or
+decided, as review_list_candidates finds them, without the review's own actions. quality_list_stale is the
+entities a source has stopped reporting: retired by a load, not by a person, with what still points at them."""
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ...shared.context import RequestContext
+from ...shared.errors import OperationError
+from ..ports.graph import GraphStore, Scope
+from ..ports.objectstore import ObjectStore
+from ..registry import NamedError, Operation
+from ..schema import Schema
+from .explore import Entity, SearchOut
+from .review import list_candidates
+from .trust import HUMAN
+
+SCAN = 100_000          # entities looked at per type; a named port method replaces this when graphs grow
+
+
+class TypeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: str = Field(default="", description="One entity type of the schema; blank for every type.")
+
+
+class FieldCoverage(BaseModel):
+    field: str
+    required: bool
+    filled: int                     # entities of the type that carry a value
+    share: float                    # filled over total, 0 to 1
+
+
+class TypeCoverage(BaseModel):
+    type: str
+    total: int                      # active entities of the type
+    unlinked: int                   # of them, with no relationship to an active entity
+    fields: list[FieldCoverage]
+
+
+class CoverageOut(BaseModel):
+    type: str
+    types: list[TypeCoverage]
+
+
+def _type(schema: Schema, type: str) -> None:
+    if type and type not in schema.entity_types:
+        raise OperationError("no_such_type", f"{type} is not an entity type; the types are {', '.join(schema.entity_types)}.")
+
+
+def get_coverage(graph: GraphStore, schema: Schema):
+    def run(ctx: RequestContext, inp: TypeIn) -> CoverageOut:
+        _type(schema, inp.type)
+        scope = Scope(ctx.client_id, ctx.scope)
+        out = []
+        for type, t in schema.entity_types.items():
+            if inp.type and type != inp.type:
+                continue
+            _, entities = graph.search(scope, "", type=type, limit=SCAN)
+            if not entities:
+                continue
+            counts = graph.link_counts(scope, [e.id for e in entities])
+            required = {f for f, fd in t.fields.items() if fd.required}
+            fields = []
+            for f in t.field_names():
+                filled = sum(1 for e in entities if e.fields.get(f) not in (None, "", [], {}))
+                fields.append(FieldCoverage(field=f, required=f in required, filled=filled, share=round(filled / len(entities), 3)))
+            out.append(TypeCoverage(type=type, total=len(entities), unlinked=sum(1 for e in entities if not counts.get(e.id)),
+                                    fields=fields))
+        return CoverageOut(type=inp.type, types=out)
+    return run
+
+
+class Twin(BaseModel):
+    id: str
+    name: str
+    kind: str
+    sources: list[str]
+
+
+class Duplicate(BaseModel):
+    type: str
+    rule: list[str]                 # the fields the schema rule compares
+    a: Twin
+    b: Twin
+    judgement: str                  # the assistant's judgement waiting on a person, or "" when nobody has judged
+
+
+class DuplicatesOut(BaseModel):
+    type: str
+    duplicates: list[Duplicate]
+
+
+def list_duplicates(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+    inner = list_candidates(graph, workspace, schema)
+
+    def run(ctx: RequestContext, inp: TypeIn) -> DuplicatesOut:
+        found = inner(ctx, inp)
+        return DuplicatesOut(type=inp.type, duplicates=[
+            Duplicate(type=c.type, rule=c.rule, a=Twin(id=c.a.id, name=c.a.name, kind=c.a.kind, sources=c.a.sources),
+                      b=Twin(id=c.b.id, name=c.b.name, kind=c.b.kind, sources=c.b.sources),
+                      judgement=c.proposal.judgement if c.proposal else "")
+            for c in found.candidates])
+    return run
+
+
+def list_stale(graph: GraphStore, schema: Schema):
+    def run(ctx: RequestContext, inp: TypeIn) -> SearchOut:
+        _type(schema, inp.type)
+        scope = Scope(ctx.client_id, ctx.scope)
+        stale = []
+        for type in schema.entity_types:
+            if inp.type and type != inp.type:
+                continue
+            _, entities = graph.search(scope, "", type=type, include_retired=True, limit=SCAN)
+            stale += [e for e in entities if e.fields.get("status") == "retired" and e.fields.get("status_by") != HUMAN]
+        counts = graph.link_counts(scope, [e.id for e in stale]) if stale else {}
+        stale.sort(key=lambda e: (str(e.fields.get("last_seen_run", "")), str(e.fields.get("name", ""))))
+        return SearchOut(query="stale", total=len(stale), proposals=[], pairs=[], entities=[
+            Entity(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")), name=str(e.fields.get("name", "")),
+                   status=str(e.fields.get("status", "")), source_keys=list(e.fields.get("source_keys", [])),
+                   source_names=list(e.fields.get("source_names", [])), links=counts.get(e.id, 0))
+            for e in stale])
+    return run
+
+
+def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> list[Operation]:
+    no_type = (NamedError("no_such_type", "The schema has no such entity type."),)
+    return [
+        Operation(
+            name="quality_get_coverage",
+            version=1,
+            group="Data quality",
+            description=("Returns, per entity type, how many active entities there are, how many of them have no "
+                         "relationship at all, and for each of the type's fields how many carry a value and the "
+                         "share, with required fields marked; one type when named. Use when the user asks what is "
+                         "missing, how complete the graph is, or which fields the sources do not give. Reads the "
+                         "graph by type"),
+            input_model=TypeIn,
+            output_model=CoverageOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="coverage_read",
+            display_hint="coverage",
+            errors=no_type,
+            handler=get_coverage(graph, schema),
+        ),
+        Operation(
+            name="quality_list_duplicates",
+            version=1,
+            group="Data quality",
+            description=("Returns the pairs of entities across sources that the schema's match rules say look like "
+                         "the same thing and nobody has decided: both entities with their sources, the rule that "
+                         "paired them, and the assistant's judgement when one waits on a person; one type when "
+                         "named. Use when the user asks what is duplicated or which entities may be one thing. "
+                         "Deciding is the reviewer's, on the canvas; this only lists. Reads the graph by the match "
+                         "rules"),
+            input_model=TypeIn,
+            output_model=DuplicatesOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="duplicates_read",
+            display_hint="duplicates",
+            errors=no_type,
+            handler=list_duplicates(graph, workspace, schema),
+        ),
+        Operation(
+            name="quality_list_stale",
+            version=1,
+            group="Data quality",
+            description=("Returns the entities a source has stopped reporting: retired by a load, not by a person, "
+                         "oldest first, each with how many active entities still point at it; one type when "
+                         "named. Use when the user asks what is stale, what has gone from the sources, or what "
+                         "still depends on something that is gone. The canvas lists them as cards. Reads the "
+                         "graph by type, retired included"),
+            input_model=TypeIn,
+            output_model=SearchOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="stale_read",
+            display_hint="entities",
+            errors=no_type,
+            handler=list_stale(graph, schema),
+        ),
+    ]

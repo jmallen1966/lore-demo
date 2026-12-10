@@ -80,7 +80,7 @@ def test_the_dev_user_is_a_viewer_and_can_read_status():
 def test_status_lists_an_administrators_onboarding_tools_too():
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("administrator"), "explore_get_status", {})
-    assert [g["group"] for g in out["tools"]] == ["Explore", "Maintain", "Mapping", "Ingest", "Review", "Administration"]
+    assert [g["group"] for g in out["tools"]] == ["Explore", "Maintain", "Mapping", "Ingest", "Review", "Administration", "Data quality"]
     assert [t["name"] for t in out["tools"][1]["tools"]] == ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity"]
     names = [t["name"] for t in out["tools"][2]["tools"]]
     assert names[0] == "mapping_list_sources" and "mapping_approve_draft" in names

@@ -19,6 +19,8 @@ import { Templates, TemplatesData } from "./views/Templates";
 import { Work, WorkData } from "./views/Work";
 import { Pending, PendingData } from "./views/Pending";
 import { Decisions, DecisionsData } from "./views/Decisions";
+import { Coverage, CoverageData } from "./views/Coverage";
+import { Duplicates, DuplicatesData } from "./views/Duplicates";
 import { Graph, GraphData } from "./views/Graph";
 import { GraphView, GraphViewData, GraphArgs } from "./views/GraphView";
 import { Generic } from "./views/Generic";
@@ -133,6 +135,8 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "work": return <Work data={data as WorkData} act={act} onView={onView} />;
     case "pending": return <Pending data={data as PendingData} act={act} />;
     case "decisions": return <Decisions data={data as DecisionsData} open={open} />;
+    case "coverage": return <Coverage data={data as CoverageData} />;
+    case "duplicates": return <Duplicates data={data as DuplicatesData} open={open} />;
     case "counts": {
       const list = (type: string) => onView?.(
         { kind: "entities", operation: "explore_search_entities", arguments: { query: "", type, limit: 200 } },
