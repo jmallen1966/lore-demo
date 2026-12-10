@@ -1,6 +1,7 @@
 // A controlled picture of the graph: the estate, or a focus with its blast radius above it, what depends on it level
 // by level up to the business, and its dependencies below. Click a node to move the focus to it, keeping the depths;
-// click a group to open it in place; double click opens the card. The picture reads top to bottom by kind: lines of
+// click a group to open it in place; double click, or the Open card button for the focus, opens the card. The picture
+// reads top to bottom by kind: lines of
 // business, business services, offerings, technical services, platforms, infrastructure; inside a kind, by level.
 import { useEffect, useMemo, useState } from "react";
 import { ReactFlow, Background, Controls, Handle, Position, useNodesState, useEdgesState, MarkerType,
@@ -140,6 +141,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
     <div className="graph-view">
       <div className="graph-bar">
         {go && <button type="button" className="clear" disabled={!focused} onClick={() => go({}, "I moved the graph back to the estate on the canvas.")}>Estate</button>}
+        {focused && open && <button type="button" className="clear" onClick={() => open(data.focus, data.focus_name)}>Open card</button>}
         {focused && go && <Stepper label="Impact" value={data.up} max={8} onChange={(v) => depths(v, data.down)} />}
         {focused && go && <Stepper label="Dependencies" value={data.down} max={8} onChange={(v) => depths(data.up, v)} />}
         <span className="hint small">{data.nodes.length === 0 ? "Nothing to draw yet."
