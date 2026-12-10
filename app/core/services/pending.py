@@ -61,6 +61,8 @@ def describe(operation: str, arguments: dict[str, Any], names: dict[str, str]) -
         if arguments.get("status") == "active":
             return f"Bring {who} back"
         return f"Set {arguments.get('field', '')} of {who} to {arguments.get('value', '')}"
+    if operation == "maintain_create_entity":
+        return f"Create {arguments.get('kind', '')} {str(arguments.get('type', '')).lower()} {arguments.get('name', '')}".replace("  ", " ")
     if operation == "maintain_delete_relationship":
         a = names.get(str(arguments.get("from_id", "")), "") or str(arguments.get("from_id", ""))
         b = names.get(str(arguments.get("to_id", "")), "") or str(arguments.get("to_id", ""))

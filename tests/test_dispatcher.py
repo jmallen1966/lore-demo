@@ -81,7 +81,7 @@ def test_status_lists_an_administrators_onboarding_tools_too():
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("administrator"), "explore_get_status", {})
     assert [g["group"] for g in out["tools"]] == ["Explore", "Maintain", "Mapping", "Ingest", "Review", "Administration"]
-    assert [t["name"] for t in out["tools"][1]["tools"]] == ["maintain_update_entity", "maintain_delete_relationship"]
+    assert [t["name"] for t in out["tools"][1]["tools"]] == ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity"]
     names = [t["name"] for t in out["tools"][2]["tools"]]
     assert names[0] == "mapping_list_sources" and "mapping_approve_draft" in names
     assert [t["name"] for t in out["tools"][3]["tools"]] == ["ingest_run_load", "ingest_run_batch", "ingest_get_batch", "ingest_get_load", "ingest_list_rejects"]

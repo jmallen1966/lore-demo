@@ -8,17 +8,25 @@ the entity leaves it retired; setting it active again hands the decision back to
 
 maintain_delete_relationship is a person's word that one relationship is wrong. It is not deleted: it stays with a
 removed mark, so what the sources said is kept, a load that still reports it leaves it removed, and every read
-leaves it out."""
+leaves it out.
+
+maintain_create_entity adds something no source has, under the human source with the core's own id as its key;
+the preview shows the entities of the type whose names look the same, so a duplicate is in front of the person
+before they commit."""
 from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ..ports.graph import EntityRecord, GraphStore, Scope
+from ..ports.graph import EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import Schema
+from .trust import HUMAN, order, trust_table
 from .work import correct, known_field
 
 STATUSES = ("active", "retired")
@@ -69,6 +77,40 @@ class Removed(BaseModel):
     from_name: str
     to_id: str
     to_name: str
+    source: str                     # human
+
+
+class CreateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: str = Field(min_length=1, description="The entity type as the schema names it, such as Service or Contact.")
+    kind: str = Field(default="", description="The kind, one of the type's kinds; blank for a type without kinds.")
+    name: str = Field(min_length=1, description="The name the person gives it.")
+    fields: dict[str, str] = Field(default_factory=dict, description="Other fields of the type, by the schema's "
+                                                                     "names, with their values.")
+
+
+class SameName(BaseModel):
+    id: str
+    name: str
+    kind: str
+    sources: list[str]
+
+
+class WouldCreate(BaseModel):
+    """What would be created, and what already carries a name like it."""
+    type: str
+    kind: str
+    name: str
+    fields: dict[str, str]
+    same_name: list[SameName]       # entities of the type whose names look the same; a duplicate in waiting
+
+
+class Created(BaseModel):
+    entity_id: str
+    type: str
+    kind: str
+    name: str
+    fields: dict[str, str]
     source: str                     # human
 
 
@@ -164,6 +206,55 @@ def delete_link(graph: GraphStore):
     return run
 
 
+def _shape(schema: Schema, inp: CreateIn) -> dict[str, str]:
+    """The fields as the graph takes them, checked against the type and its kind."""
+    if inp.type not in schema.entity_types:
+        raise OperationError("no_such_type", f"The schema has no type {inp.type}; its types are "
+                                             f"{', '.join(schema.entity_types)}.")
+    t = schema.entity_types[inp.type]
+    kinds = t.kind_values()
+    if kinds and inp.kind not in kinds:
+        raise OperationError("no_such_kind", f"{inp.type} is one of {', '.join(kinds)}; say which.")
+    if not kinds and inp.kind:
+        raise OperationError("no_such_kind", f"{inp.type} has no kinds.")
+    known = t.field_names(inp.kind or None)
+    for f in inp.fields:
+        if f not in known or f in ("kind", "name"):
+            raise OperationError("no_such_field", f"{inp.type} has no field {f}; its fields are {', '.join(known)}.")
+    fields = {**inp.fields, "name": inp.name}
+    if inp.kind:
+        fields["kind"] = inp.kind
+    return fields
+
+
+def _alike(graph: GraphStore, scope: Scope, inp: CreateIn) -> list[SameName]:
+    key = fold_name(inp.name)
+    _, hits = graph.search(scope, inp.name, type=inp.type, limit=5)
+    return [SameName(id=e.id, name=str(e.fields.get("name", "")), kind=str(e.fields.get("kind", "")),
+                     sources=list(dict.fromkeys(k.split(":")[0] for k in e.fields.get("source_keys", []))))
+            for e in hits if key and key in str(e.fields.get("name_key", fold_name(e.fields.get("name"))))]
+
+
+def preview_create(graph: GraphStore, schema: Schema):
+    def run(ctx: RequestContext, inp: CreateIn) -> WouldCreate:
+        scope = Scope(ctx.client_id, ctx.scope)
+        _shape(schema, inp)
+        return WouldCreate(type=inp.type, kind=inp.kind, name=inp.name, fields=dict(inp.fields),
+                           same_name=_alike(graph, scope, inp))
+    return run
+
+
+def create_entity(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+    def run(ctx: RequestContext, inp: CreateIn) -> Created:
+        scope = Scope(ctx.client_id, ctx.scope)
+        fields = _shape(schema, inp)
+        id = uuid.uuid4().hex
+        graph.upsert_entity(scope, id, inp.type, fields, HUMAN, id, datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
+                            order(trust_table(workspace), inp.type))
+        return Created(entity_id=id, type=inp.type, kind=inp.kind, name=inp.name, fields=dict(inp.fields), source=HUMAN)
+    return run
+
+
 def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> list[Operation]:
     return [
         Operation(
@@ -209,5 +300,28 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             errors=(NamedError("no_such_entity", "No entity with that id; search first."),
                     NamedError("no_such_relationship", "No relationship of that type between the two, that way round.")),
             handler=delete_link(graph),
+        ),
+        Operation(
+            name="maintain_create_entity",
+            version=1,
+            group="Maintain",
+            description=("Proposes a new entity for the person to commit on the canvas, when the user says "
+                         "something exists that no source has: its type, its kind where the type has kinds, its "
+                         "name and any other fields by the schema's names. Search for the name first, and read the "
+                         "schema when unsure of the type's kinds and fields. The tool answers with what would be "
+                         "created and the entities of the type whose names look the same, so the person sees a "
+                         "duplicate before committing; nothing is created until they do. The entity is recorded "
+                         "under the human source with Lore's own id as its key, and no load touches it"),
+            input_model=CreateIn,
+            output_model=Created,
+            kind="write",
+            risk_tier="confirm",
+            preview=preview_create(graph, schema),
+            audit_event="entity_created",
+            display_hint="entity",
+            errors=(NamedError("no_such_type", "The schema has no such entity type."),
+                    NamedError("no_such_kind", "The kind is not one of the type's kinds."),
+                    NamedError("no_such_field", "The type has no such field.")),
+            handler=create_entity(graph, workspace, schema),
         ),
     ]

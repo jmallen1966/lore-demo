@@ -163,3 +163,32 @@ def test_administrators_list_what_people_decided_and_the_card_carries_its_remove
     for role in ("viewer", "editor", "reviewer"):
         with pytest.raises(NotAuthorized):
             d.run(model(role=role), "admin_list_decisions", {})
+
+
+def test_a_creation_is_proposed_with_the_entities_whose_names_look_the_same_then_made_under_human_and_left_alone_by_loads():
+    d, work, graph = loaded()
+    for bad, code in (({"type": "Gadget", "name": "x"}, "no_such_type"),
+                      ({"type": "Service", "name": "x"}, "no_such_kind"),
+                      ({"type": "Service", "kind": "gizmo", "name": "x"}, "no_such_kind"),
+                      ({"type": "Service", "kind": "technical", "name": "x", "fields": {"colour": "red"}}, "no_such_field"),
+                      ({"type": "Service", "kind": "technical", "name": "x", "fields": {"name": "y"}}, "no_such_field")):
+        with pytest.raises(OperationError) as e:
+            d.run(model(), "maintain_create_entity", bad)
+        assert e.value.code == code, bad
+    assert work.list("pending/") == []
+    args = {"type": "Service", "kind": "technical", "name": "Thing 02 Billing", "fields": {"tier": "2"}}
+    out = d.run(model(), "maintain_create_entity", args)
+    assert out["title"] == "Create technical service Thing 02 Billing"
+    assert out["preview"]["same_name"] == [] and out["preview"]["fields"] == {"tier": "2"}
+    alike = d.run(model(), "maintain_create_entity", {"type": "Service", "kind": "technical", "name": "thing-02"})["preview"]["same_name"]
+    assert [a["name"] for a in alike] == ["thing-02"] and alike[0]["sources"] == ["servicenow"]
+    before = sum(graph.count(SCOPE).values())
+    done = commit(d, person(), out)
+    assert done["source"] == "human" and done["name"] == "Thing 02 Billing" and sum(graph.count(SCOPE).values()) == before + 1
+    card = d.run(model(), "explore_get_entity", {"entity_id": done["entity_id"]})
+    assert card["kind"] == "technical" and card["fields"]["tier"] == "2" and card["field_sources"] == {"name": "human", "kind": "human", "tier": "human"}
+    assert card["source_keys"] == [f"human:{done['entity_id']}"]
+    d.run(admin(), "ingest_run_load", CMDB)
+    assert d.run(model(), "explore_get_entity", {"entity_id": done["entity_id"]})["status"] == "active"
+    assert d.run(model(), "explore_search_entities", {"query": "billing"})["total"] == 1
+    assert d.run(model(), "admin_list_decisions", {})["corrected"] == 1          # a hand-made entity is a decision too
