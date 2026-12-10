@@ -9,7 +9,8 @@ import "@xyflow/react/dist/style.css";
 import { lookOf } from "./Entity";
 
 type GNode = { id: string; type: string; kind: string; name: string; tier: string; role: string; level: number;
-  dependents: number; dependencies: number; owner: string; signals: number; members: number; names: string[] };
+  dependents: number; dependencies: number; owner: string; signals: number; confirmed: string; confirmed_by: string; confirmed_at: string;
+  members: number; names: string[] };
 type GEdge = { type: string; from_id: string; to_id: string; role: string };
 export type GraphViewData = { focus: string; focus_name: string; up: number; down: number; nodes: GNode[]; edges: GEdge[] };
 export type GraphArgs = { entity_id?: string; up?: number; down?: number; open?: string[] };
@@ -31,18 +32,20 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
       </div>
     );
   }
-  const counts = node.dependents || node.dependencies ? `${node.dependents} up · ${node.dependencies} down` : "";
+  const when = node.confirmed_at ? node.confirmed_at.slice(0, 10) : "";
+  const check = node.confirmed === "current" ? `confirmed by ${node.confirmed_by} on ${when}`
+    : node.confirmed === "lapsed" ? `confirmed by ${node.confirmed_by} on ${when}, changed since` : "";
   return (
     <div className={`bubble${focused ? " focused" : ""}`} style={{ borderColor: colour }} title={`${label}${node.tier ? ` · tier ${node.tier}` : ""}`}>
       <Handle type="target" position={Position.Top} className="port" />
       <div className="bubble-row">
         <i className="card-dot" style={{ background: colour }} />
         <span className="bubble-name">{node.name || node.id}</span>
+        {check && <span className={`bubble-check ${node.confirmed}`} title={check}>✓</span>}
         {node.signals > 0 && <span className="bubble-sig" title={`${node.signals} signal${node.signals === 1 ? "" : "s"}`}>{node.signals}</span>}
       </div>
       <div className="bubble-row small">
         <span className="bubble-owner" title={node.owner ? `owned by ${node.owner}` : "no owner recorded"}>{node.owner || (node.type === "Service" ? "no owner" : "")}</span>
-        <span className="bubble-note">{counts}</span>
       </div>
       <Handle type="source" position={Position.Bottom} className="port" />
     </div>
@@ -93,6 +96,19 @@ function layout(data: GraphViewData): [FlowNode<Data>[], FlowEdge[]] {
   return [placed, edges];
 }
 
+/** What the node carries, in words, for the assistant to describe it without a read. */
+function facts(n: GNode): string {
+  const [label] = lookOf(n.type, n.kind);
+  const parts = [`a ${label.toLowerCase()}`];
+  if (n.tier) parts.push(`tier ${n.tier}`);
+  parts.push(n.owner ? `owned by ${n.owner}` : "no owner recorded");
+  if (n.signals) parts.push(`${n.signals} signal${n.signals === 1 ? "" : "s"}`);
+  parts.push(`${n.dependents} depend${n.dependents === 1 ? "s" : ""} on it and it depends on ${n.dependencies}`);
+  parts.push(n.confirmed === "current" ? `confirmed by ${n.confirmed_by} on ${n.confirmed_at.slice(0, 10)}`
+    : n.confirmed === "lapsed" ? `confirmed by ${n.confirmed_by} on ${n.confirmed_at.slice(0, 10)} but changed since` : "not confirmed by anyone");
+  return parts.join(", ");
+}
+
 function Stepper({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
   return (
     <span className="stepper" title={`levels of ${label.toLowerCase()} drawn`}>
@@ -115,7 +131,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
   const seen = Array.from(new Set(data.nodes.map((n) => lookOf(n.type, n.kind).join("\u0000")))).map((s) => s.split("\u0000"));
   const focused = !!data.focus;
   const moveTo = (n: GNode) => go?.(focused ? { entity_id: n.id, up: data.up, down: data.down } : { entity_id: n.id },   // the estate has no depths
-    `I moved the graph to ${n.name} on the canvas.`);
+    `I clicked ${n.name} on the graph: ${facts(n)}.`);
   const depths = (up: number, down: number) => go?.({ entity_id: data.focus, up, down, open: opened },
     `I set the graph around ${data.focus_name} to ${up} level${up === 1 ? "" : "s"} of impact and ${down} of dependencies.`);
   const openGroup = (n: GNode) => { const next = [...opened, n.id]; setOpened(next);
@@ -142,7 +158,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
       </div>
       <div className="graph-legend">
         {seen.map(([label, colour]) => <span key={label}><i className="card-dot" style={{ background: colour }} />{label}</span>)}
-        {focused && <span className="hint">line: contains · arrow: depends on</span>}
+        {focused && <span className="hint">✓ confirmed · line: contains · arrow: depends on</span>}
       </div>
     </div>
   );

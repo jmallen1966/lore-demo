@@ -10,8 +10,8 @@ down to the hosts. So a business service shows its offerings, the services that 
 hosts, and a host shows everything that would go with it. Every dependency among the drawn nodes is drawn,
 so a shared platform shows the other services that ride on it. Each level is bounded per kind: past the width, the
 rest of a kind at that level is one group node with a count and the top names, and the walk goes on through the
-grouped members, so the offerings and business services at the top are always the true roll-up. Each node carries its counts of dependents and dependencies, its owner and how many signals it has, so the picture reads
-without opening cards. Clicking a node moves the focus, a group opens in place.
+grouped members, so the offerings and business services at the top are always the true roll-up. Each node carries its counts of dependents and dependencies, its owner, how many signals it has and whether a person has
+confirmed it, so the picture reads without opening cards. Clicking a node moves the focus, a group opens in place.
 """
 from __future__ import annotations
 
@@ -20,7 +20,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import EntityRecord, GraphStore, Link, Scope
+from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
+from .work import _confirmations, _state
 
 CONTAINS = "BELONGS_TO"
 DEPENDS = "DEPENDS_ON"
@@ -56,6 +58,9 @@ class Node(BaseModel):
     dependencies: int = 0           # how many it depends on
     owner: str = ""                 # the owning team, or person when no team owns it
     signals: int = 0
+    confirmed: str = ""             # "current": a person confirmed it and nothing moved since; "lapsed": something
+    confirmed_by: str = ""          # moved since; blank: nobody has
+    confirmed_at: str = ""
     members: int = 0                # a group: how many it stands for
     names: list[str] = Field(default_factory=list)   # a group: the top members by tier and name
 
@@ -138,7 +143,7 @@ class _View:
         return self.limit - len(self.nodes)
 
 
-def _estate(graph: GraphStore, scope: Scope, v: _View) -> None:
+def _estate(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View) -> None:
     """The lines of business and their business services, each with a count of what sits beneath; the person drills
     from there. An estate of any size starts small this way."""
     _, lobs = graph.search(scope, "", type="LineOfBusiness", limit=SCAN)
@@ -158,23 +163,31 @@ def _estate(graph: GraphStore, scope: Scope, v: _View) -> None:
     for e in services:
         if e.id not in v.nodes and v.room() > 0:
             v.add(e, "base", -1)
-    _decorate(graph, scope, v, list(v.nodes))
+    _decorate(graph, scope, workspace, v, [e for e in level + services if e.id in v.nodes])
 
 
-def _decorate(graph: GraphStore, scope: Scope, v: _View, ids: list[str]) -> None:
-    """Owner and signal count on each real node, one bulk read."""
+def _decorate(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View, of: list[EntityRecord]) -> None:
+    """Owner, signal count and confirmation on each real node: one bulk read of links, one listing of confirmations."""
+    ids = [e.id for e in of]
     for id, ls in graph.links(scope, ids, types=("OWNED_BY", "HAS")).items():
         owners = [l.other for l in ls if l.type == "OWNED_BY" and l.direction == "out" and _active(l)]
         teams = [o for o in owners if o.fields.get("kind") == "team"]
         v.nodes[id].owner = _name((teams or owners)[0]) if owners else ""
         v.nodes[id].signals = len([l for l in ls if l.type == "HAS" and l.direction == "out" and _active(l)])
+    confirmed = _confirmations(workspace)
+    held = [e for e in of if e.id in confirmed]
+    counts = graph.link_counts(scope, [e.id for e in held]) if held else {}
+    for e in held:
+        c = _state(confirmed[e.id], e, counts.get(e.id, 0))
+        n = v.nodes[e.id]
+        n.confirmed, n.confirmed_by, n.confirmed_at = ("lapsed" if c.changed else "current"), c.by, c.at
 
 
 class _Walk:
     """The dependency neighbourhood of a focus: reached entities, their links, and which hide inside a group."""
 
-    def __init__(self, graph: GraphStore, scope: Scope, v: _View, inp: GraphIn):
-        self.graph, self.scope, self.v, self.inp = graph, scope, v, inp
+    def __init__(self, graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View, inp: GraphIn):
+        self.graph, self.scope, self.workspace, self.v, self.inp = graph, scope, workspace, v, inp
         self.reached: dict[str, EntityRecord] = {}
         self.links: dict[str, dict[str, list[Link]]] = {}           # entity id -> relationship type -> its links
         self.hidden: dict[str, str] = {}                            # member id -> its group node id
@@ -247,7 +260,7 @@ class _Walk:
             for l in ls:
                 if l.direction == "out" and shown(l.other.id):
                     self.v.edge(DEPENDS, shown(e.id), shown(l.other.id), "depends")
-        _decorate(self.graph, self.scope, self.v, [e.id for e in real])
+        _decorate(self.graph, self.scope, self.workspace, self.v, real)
         depends = {(e.from_id, e.to_id) for e in self.v.edges if e.role == "depends"}
         self.v.edges = [e for e in self.v.edges                      # a delivering service's own instance: one line
                         if not (e.role == "frame" and e.type == CONTAINS and (e.to_id, e.from_id) in depends)]
@@ -262,32 +275,32 @@ def _label(type: str, kind: str) -> str:
     return LABELS.get((type, kind), f"{kind} {type}".strip().lower() + "s")
 
 
-def _focus(graph: GraphStore, scope: Scope, v: _View, e: EntityRecord, inp: GraphIn) -> None:
+def _focus(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View, e: EntityRecord, inp: GraphIn) -> None:
     v.add(e, "focus")
-    w = _Walk(graph, scope, v, inp)
+    w = _Walk(graph, scope, workspace, v, inp)
     w.reached[e.id] = e
     w.walk(e, "in", inp.up)
     w.walk(e, "out", inp.down)
     w.finish()
 
 
-def get_graph(graph: GraphStore):
+def get_graph(graph: GraphStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: GraphIn) -> GraphViewOut:
         scope = Scope(ctx.client_id, ctx.scope)
         v = _View(inp.limit)
         if not inp.entity_id:
-            _estate(graph, scope, v)
+            _estate(graph, scope, workspace, v)
             return GraphViewOut(focus="", focus_name="", up=0, down=0, nodes=list(v.nodes.values()), edges=v.edges)
         e = graph.get_entity(scope, inp.entity_id)
         if e is None:
             raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
-        _focus(graph, scope, v, e, inp)
+        _focus(graph, scope, workspace, v, e, inp)
         return GraphViewOut(focus=e.id, focus_name=_name(e), up=inp.up, down=inp.down,
                             nodes=list(v.nodes.values()), edges=v.edges)
     return run
 
 
-def explore_get_graph(graph: GraphStore) -> Operation:
+def explore_get_graph(graph: GraphStore, workspace: ObjectStore) -> Operation:
     return Operation(
         name="explore_get_graph",
         version=1,
@@ -296,7 +309,7 @@ def explore_get_graph(graph: GraphStore) -> Operation:
                      "business and business services, with counts of what sits beneath. With an entity: its blast "
                      "radius, what depends on it and what it is part of, level by level up to the line of business (up), "
                      "and what it depends on and contains, down to the hosts (down), with each node's owner, signal "
-                     "count and dependency counts. Use when the user asks what breaks if something fails, what "
+                     "count, dependency counts and whether a person has confirmed it. Use when the user asks what breaks if something fails, what "
                      "depends on it, what it runs on, what is under it, where it sits, or to see the graph or the "
                      "map. The person then drills by clicking nodes. Reads the graph."),
         input_model=GraphIn,
@@ -306,5 +319,5 @@ def explore_get_graph(graph: GraphStore) -> Operation:
         audit_event="graph_viewed",
         display_hint="graph",
         errors=(NamedError("no_such_entity", "No entity has that id."),),
-        handler=get_graph(graph),
+        handler=get_graph(graph, workspace),
     )

@@ -180,6 +180,14 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_a
         ("ts", "focus", 0), ("off", "up", 1), ("bs", "up", 2), ("lob", "up", 3), ("ts2", "down", -1), ("db", "down", -1), ("host", "down", -2)]
     assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "down": 1})["nodes"]] == ["ts", "off", "bs", "lob", "ts2", "db"]
     assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "up": 0})["nodes"]] == ["ts", "ts2", "db", "host"]
+    # a person's confirmation shows on the node, current until something moves
+    reviewer = RequestContext(user_id="lena", roles=("reviewer",), client_id="c", channel="t")
+    d.run(reviewer, "review_approve_entity", {"entity_id": "ts"})
+    by = {n["id"]: n for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts"})["nodes"]}
+    assert (by["ts"]["confirmed"], by["ts"]["confirmed_by"], by["off"]["confirmed"]) == ("current", "lena", "") and by["ts"]["confirmed_at"]
+    graph.upsert_entity(scope, "ts", "Service", {"kind": "technical", "name": "payments-api", "tier": "1 - most critical"}, "servicenow", "ts", "r1")
+    assert {n["id"]: n["confirmed"] for n in d.run(viewer(), "explore_get_graph", {})["nodes"]}["bs"] == ""
+    assert {n["id"]: n["confirmed"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "host"})["nodes"]}["ts"] == "lapsed"
     # a retired entity is not drawn or counted
     for id in ("lob", "lob2", "bs", "bs2", "off", "ts", "ts2", "mp", "j1", "db", "host"):
         e = graph.get_entity(scope, id)
