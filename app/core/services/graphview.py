@@ -10,7 +10,8 @@ down to the hosts. So a business service shows its offerings, the services that 
 hosts, and a host shows everything that would go with it. Every dependency among the drawn nodes is drawn,
 so a shared platform shows the other services that ride on it. Each level is bounded per kind: past the width, the
 rest of a kind at that level is one group node with a count and the top names, and the walk goes on through the
-grouped members, so the offerings and business services at the top are always the true roll-up. Each node carries its counts of dependents and dependencies, its owner, how many signals it has and whether a person has
+grouped members, so the offerings and business services at the top are always the true roll-up; the width is high, so a group is the
+exception for a very wide level, and the canvas fits the whole picture to the screen. Each node carries its counts of dependents and dependencies, its owner, how many signals it has and whether a person has
 confirmed it, so the picture reads without opening cards. Clicking a node moves the focus, a group opens in place.
 """
 from __future__ import annotations
@@ -39,8 +40,9 @@ class GraphIn(BaseModel):
                                                        "and what it is part of, level by level up to the business.")
     down: int = Field(default=4, ge=0, le=8, description="Levels drawn below the focus: what it depends on and what "
                                                          "it contains, level by level down to the hosts.")
-    width: int = Field(default=8, ge=1, le=50, description="Nodes drawn per kind at one level; the rest become one "
-                                                           "group node with a count.")
+    width: int = Field(default=50, ge=1, le=200, description="Nodes drawn per kind at one level; past it, the rest "
+                                                             "become one group node with a count, the exception on a "
+                                                             "very wide level.")
     open: list[str] = Field(default_factory=list, description="Group node ids to draw in full this time.")
     limit: int = Field(default=80, ge=5, le=300, description="At most this many nodes in all.")
 

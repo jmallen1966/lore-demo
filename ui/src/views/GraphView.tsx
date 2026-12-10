@@ -3,7 +3,7 @@
 // click a group to open it in place; double click, or the Open card button for the focus, opens the card. The picture
 // reads top to bottom by kind: lines of
 // business, business services, offerings, technical services, platforms, infrastructure; inside a kind, by level.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, Background, Controls, Handle, Position, useNodesState, useEdgesState, MarkerType,
   type Node as FlowNode, type Edge as FlowEdge, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -18,11 +18,12 @@ export type GraphArgs = { entity_id?: string; up?: number; down?: number; open?:
 
 const W = 150, H = 76, R = 36, GAP_X = 16, GAP_Y = 40;   // R: the circle's height, where edges attach
 
-type Data = { node: GNode; focused: boolean };
+type Data = { node: GNode; focused: boolean; revealed: boolean };
 
 function Bubble({ data }: NodeProps<FlowNode<Data>>) {
-  const { node, focused } = data;
+  const { node, focused, revealed } = data;
   const [, colour] = lookOf(node.type, node.kind);
+  const halo = revealed ? { boxShadow: `0 0 0 5px ${colour}55, 0 0 18px ${colour}` } : {};
   if (node.role === "group") {
     return (
       <div className="bubble group" title={`${node.names.join(", ")}${node.members > node.names.length ? ", …" : ""} · click to open`}>
@@ -39,7 +40,7 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
   return (
     <div className={`bubble${focused ? " focused" : ""}`} title={`${node.name}: ${facts(node)}`}>
       <Handle type="target" position={Position.Top} className="port" />
-      <div className={`bubble-circle ${node.confirmed || "none"}`} style={{ borderColor: colour, background: node.confirmed ? colour : "transparent" }} title={check} />
+      <div className={`bubble-circle ${node.confirmed || "none"}`} style={{ borderColor: colour, background: node.confirmed ? colour : "transparent", ...halo }} title={check} />
       <div className="bubble-name">{node.name || node.id}</div>
       {focused && <div className="bubble-owner" title={node.owner ? `owned by ${node.owner}` : "no owner recorded"}>{node.owner || "no owner"}</div>}
       <Handle type="source" position={Position.Bottom} className="port" style={{ top: R, bottom: "auto" }} />
@@ -59,7 +60,7 @@ const bandOf = (n: GNode) => { const i = BANDS.indexOf(`${n.type}:${n.kind}`); r
 /** Rows by kind, then by level inside a kind (higher levels higher), so the shape is the same whatever else is drawn.
  *  Within a row, nodes sit under the mean position of their parents in the rows above, then the row is spread evenly
  *  and centred. */
-function layout(data: GraphViewData): [FlowNode<Data>[], FlowEdge[]] {
+function layout(data: GraphViewData, revealed: string[]): [FlowNode<Data>[], FlowEdge[]] {
   const byId = new Map(data.nodes.map((n) => [n.id, n]));
   const parents = new Map<string, string[]>();
   for (const e of data.edges) {
@@ -79,7 +80,8 @@ function layout(data: GraphViewData): [FlowNode<Data>[], FlowEdge[]] {
     members.forEach((m, i) => {
       const left = (i - (members.length - 1) / 2) * (W + GAP_X);
       x.set(m.n.id, left);
-      placed.push({ id: m.n.id, type: "bubble", position: { x: left, y: row * (H + GAP_Y) }, data: { node: m.n, focused: m.n.id === data.focus } });
+      placed.push({ id: m.n.id, type: "bubble", position: { x: left, y: row * (H + GAP_Y) },
+        data: { node: m.n, focused: m.n.id === data.focus, revealed: revealed.includes(m.n.id) } });
     });
   });
   const edges = data.edges.map((e) => {
@@ -106,26 +108,33 @@ function facts(n: GNode): string {
 
 export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args: GraphArgs, say: string) => void;
   open?: (id: string, name: string) => void }) {
-  const [laid, laidEdges] = useMemo(() => layout(data), [data]);
+  const [opened, setOpened] = useState<string[]>([]);
+  const justOpened = useRef(false);                       // the next data is a group opening: its new members get a halo
+  const before = useRef<Set<string>>(new Set());
+  const revealed = useMemo(() => {
+    const fresh = justOpened.current ? data.nodes.filter((n) => n.role !== "group" && !before.current.has(n.id)) : [];
+    justOpened.current = false;
+    before.current = new Set(data.nodes.map((n) => n.id));
+    return fresh;
+  }, [data]);
+  const [laid, laidEdges] = useMemo(() => layout(data, revealed.map((n) => n.id)), [data, revealed]);
   const [nodes, setNodes, onNodesChange] = useNodesState(laid);
   const [edges, setEdges, onEdgesChange] = useEdgesState(laidEdges);
-  const [opened, setOpened] = useState<string[]>([]);
   useEffect(() => { setNodes(laid); setEdges(laidEdges); }, [laid, laidEdges, setNodes, setEdges]);   // props change, state follows
   useEffect(() => { setOpened([]); }, [data.focus]);                                                   // groups close when the focus moves
   const seen = Array.from(new Map(data.nodes.slice().sort((a, b) => bandOf(a) - bandOf(b)).map((n) => [lookOf(n.type, n.kind)[0], lookOf(n.type, n.kind)])).values());
   const focused = !!data.focus;
   const moveTo = (n: GNode) => go?.(focused ? { entity_id: n.id, up: data.up, down: data.down } : { entity_id: n.id },   // the estate has no depths
     `I clicked ${n.name} on the graph: ${facts(n)}.`);
-  const openGroup = (n: GNode) => { const next = [...opened, n.id]; setOpened(next);
+  const openGroup = (n: GNode) => { const next = [...opened, n.id]; setOpened(next); justOpened.current = true;
     go?.({ entity_id: data.focus, up: data.up, down: data.down, open: next }, `I opened the ${n.name} around ${data.focus_name} on the canvas.`); };
   return (
     <div className="graph-view">
       <div className="graph-bar">
         {go && <button type="button" className="clear" disabled={!focused} onClick={() => go({}, "I moved the graph back to the estate on the canvas.")}>Estate</button>}
         {focused && open && <button type="button" className="clear" onClick={() => open(data.focus, data.focus_name)}>Open card</button>}
-        <span className="hint small">{data.nodes.length === 0 ? "Nothing to draw yet."
-          : focused ? "Above: what would go with it, up to the business · below: what it needs, down to the hosts · click moves, double click opens the card"
-          : "Click a node to move to it · double click opens its card"}</span>
+        {(data.nodes.length === 0 || revealed.length > 0) && <span className="hint small">{data.nodes.length === 0 ? "Nothing to draw yet."
+          : `Opened: ${revealed.map((n) => n.name).join(", ")}`}</span>}
       </div>
       <div className="graph-area">
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={TYPES} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
@@ -139,7 +148,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
       </div>
       <div className="graph-legend">
         {seen.map(([label, colour]) => <span key={label}><i className="card-dot" style={{ background: colour }} />{label}</span>)}
-        <span className="hint"><i className="legend-circle current" /> confirmed · <i className="legend-circle lapsed" /> changed since · <i className="legend-circle none" /> not confirmed{focused ? " · line: contains · arrow: depends on" : ""}</span>
+        <span className="hint"><i className="legend-circle current" /> confirmed · <i className="legend-circle lapsed" /> changed since · <i className="legend-circle none" /> not confirmed</span>
       </div>
     </div>
   );

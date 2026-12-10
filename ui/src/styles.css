@@ -294,16 +294,16 @@ button.link:hover { color: var(--text); }
 .bubble .port { opacity: 0; width: 1px; height: 1px; min-width: 1px; min-height: 1px; }
 .bubble .bubble-circle.lapsed { box-shadow: 0 0 0 3px #f59e0b; }
 .bubble.focused .bubble-circle.lapsed { box-shadow: 0 0 0 3px #f59e0b, 0 0 0 8px rgba(255, 255, 255, 0.18), 0 0 18px rgba(255, 255, 255, 0.35); }
-.legend-circle { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; margin: 0 4px 0 6px; }
+.legend-circle { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; margin: 0 4px 0 6px; }
 .legend-circle.current { background: var(--muted); }
 .legend-circle.lapsed { background: var(--muted); box-shadow: 0 0 0 2px #f59e0b; }
 .stepper { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
 .stepper .clear { padding: 2px 8px; }
 .stepper b { min-width: 14px; text-align: center; }
-.graph-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.graph-legend { display: flex; gap: 10px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; color: var(--muted); font-size: 11px; }
 .graph-legend .hint { margin-left: auto; }
 .graph-legend > span { display: inline-flex; align-items: center; }
-.graph-legend .card-dot { margin-right: 6px; }
+.graph-legend .card-dot { margin-right: 5px; width: 8px; height: 8px; flex-basis: 8px; }
 .canvas-body.filled:has(.graph-view) { display: flex; flex-direction: column; }
 .canvas-body.filled:has(.graph-view) .graph-view { flex: 1; }
 
