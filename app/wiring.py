@@ -3,6 +3,8 @@ nothing else imports adapters. Configuration picks the adapters per deployment."
 from __future__ import annotations
 
 from app.adapters.fakes.audit import InMemoryAuditSink
+from app.adapters.files.audit import FileAuditSink
+from app.core.ports.audit import AuditSink
 from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.adapters.identity.entra import EntraIdentity
 from app.adapters.identity.stub import DevIdentity
@@ -74,7 +76,16 @@ sources, workspace = build_object_stores()
 graph = build_graph_store()
 actions = pending.PendingActions(workspace, graph)
 registry = build_registry(sources, workspace, graph, actions)
-audit = InMemoryAuditSink()
+
+
+def build_audit() -> AuditSink:
+    """The audit log: a hash-chained file, so records survive a restart; in memory only where a setting says so."""
+    if config.audit_sink() == "file":
+        return FileAuditSink(config.audit_path())
+    return InMemoryAuditSink()
+
+
+audit = build_audit()
 
 
 def build_identity() -> IdentityProvider:

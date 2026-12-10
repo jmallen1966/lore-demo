@@ -81,6 +81,16 @@ def object_store() -> str:
     return get("LORE_OBJECT_STORE", "fake")
 
 
+def audit_sink() -> str:
+    """Which AuditSink adapter: file (the default) or fake. Tests pin fake."""
+    return get("LORE_AUDIT_SINK", "file")
+
+
+def audit_path() -> str:
+    """The audit log file; append-only and hash-chained."""
+    return get("LORE_AUDIT_PATH", "data/state/audit/audit.jsonl")
+
+
 def graph_store() -> str:
     """Which GraphStore adapter: falkordb or fake. Tests pin fake."""
     return get("LORE_GRAPH_STORE", "fake")

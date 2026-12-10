@@ -16,7 +16,7 @@ COPY pyproject.toml .
 COPY app/ app/
 RUN pip install --no-cache-dir . && rm -rf build *.egg-info
 ENV LORE_BIND=0.0.0.0 PYTHONUNBUFFERED=1
-RUN useradd --system --home /lore lore && chown -R lore /lore
+RUN useradd --system --home /lore lore && mkdir -p /var/lib/lore/audit && chown -R lore /lore /var/lib/lore
 USER lore
 
 FROM base AS core

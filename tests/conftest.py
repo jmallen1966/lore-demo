@@ -9,6 +9,7 @@ import uvicorn
 os.environ["LORE_ASSISTANT_PROVIDER"] = "fake"   # the service under test never calls a real model
 os.environ["LORE_OBJECT_STORE"] = "fake"        # never the real lake
 os.environ["LORE_GRAPH_STORE"] = "fake"         # never the real graph
+os.environ["LORE_AUDIT_SINK"] = "fake"          # never the running audit log
 
 
 @pytest.fixture(scope="session")

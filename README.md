@@ -44,6 +44,8 @@ chmod 600 .env
 | `LORE_FALKORDB_PORT` | `6380` | FalkorDB's port. |
 | `LORE_ESTATE_GRAPH_NAME` | `lore_demo_estate` | The estate graph in FalkorDB. |
 | `LORE_GRAPH_FAKE` |  | Set to anything: an in-memory graph instead of FalkorDB (tests). |
+| `LORE_AUDIT_SINK` | `file` | The audit log: `file`, append-only and hash-chained, or `fake`, in memory (tests). |
+| `LORE_AUDIT_PATH` | `data/state/audit/audit.jsonl` | Where the audit log file is. |
 | `HOST` | `127.0.0.1` | Address the server binds to. Anything other than localhost requires DEMO_PASSCODE. |
 | `PORT` | `8000` | Port for the interface and the API (one process, one port). |
 | `DEMO_PASSCODE` |  | Required when HOST is not localhost. Every request that starts model calls or deletes output must then carry it (the interface asks for it in the top bar). |

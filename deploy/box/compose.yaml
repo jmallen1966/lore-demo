@@ -53,6 +53,8 @@ services:
       LORE_FALKORDB_HOST: graph
       LORE_FALKORDB_PORT: "6379"
       LORE_MCP_ALLOWED_HOSTS: core:8020
+      LORE_AUDIT_PATH: /var/lib/lore/audit/audit.jsonl
+    volumes: ["audit:/var/lib/lore/audit"]
     depends_on:
       graph: { condition: service_healthy }
       lake-init: { condition: service_completed_successfully }
@@ -74,3 +76,4 @@ services:
 volumes:
   graph:
   objects:
+  audit:
