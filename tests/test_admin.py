@@ -102,7 +102,7 @@ def test_deleting_the_graph_empties_it_with_its_match_proposals_and_leaves_the_r
     before = {o.key for o in work.list("") if not o.key.startswith("matches/")}
     out = d.run(admin(), "admin_delete_graph", {})
     assert (out["entities"], out["matches"], out["deleted"]) == (24, 1, 25)
-    assert graph.count(Scope("c", "all")) == {} and graph.links(Scope("c", "all")) == []
+    assert graph.count(Scope("c", "all")) == {} and graph.all_links(Scope("c", "all")) == []
     assert {o.key for o in work.list("")} == before
     assert d.run(admin(), "admin_get_workspace", {})["entities"] == {}
     assert d.run(admin(), "ingest_run_batch", {"datasets": [CMDB]})["runs"][0]["created"] == 24   # rebuilt from the lake

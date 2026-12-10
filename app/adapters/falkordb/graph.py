@@ -258,6 +258,22 @@ class FalkorGraphStore:
                 out.append(Link(type=rel, direction=direction, other=other, properties=_fields(rprops, drop=())))
         return sorted(out, key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
 
+    def links(self, scope: Scope, ids: list[str], types: Sequence[str] = ()) -> dict[str, list[Link]]:
+        params = {"ids": list(ids), "c": scope.client_id, "d": scope.domain, "types": list(types)}
+        known = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids RETURN n.id", params)
+        out: dict[str, list[Link]] = {row[0]: [] for row in known}
+        typed = "AND type(r) IN $types " if types else ""
+        for direction, pattern in (("out", "(n)-[r]->(m)"), ("in", "(n)<-[r]-(m)")):
+            rows = self._query(f"MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids "
+                               f"MATCH {pattern} WHERE m.client_id = $c AND m.domain = $d {typed}"
+                               "RETURN n.id, type(r), labels(m)[0], properties(m), properties(r)", params)
+            for id, rel, t, props, rprops in rows:
+                other = EntityRecord(id=props["id"], type=t, fields=_fields(props))
+                out[id].append(Link(type=rel, direction=direction, other=other, properties=_fields(rprops, drop=())))
+        for id in out:
+            out[id].sort(key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
+        return out
+
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
         rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids "
                            "OPTIONAL MATCH (n)-[r]-() RETURN n.id, count(r)",

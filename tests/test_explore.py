@@ -105,3 +105,70 @@ def test_the_graph_is_counted_by_type_kind_and_source_and_a_type_can_be_listed_w
     from app.shared.errors import InvalidInput
     with pytest.raises(InvalidInput):                           # neither text nor a type is not a search
         d.run(viewer(), "explore_search_entities", {"query": " "})
+
+
+def test_the_graph_view_shows_the_estate_then_a_focus_with_its_chain_up_and_a_lens_never_past_the_limit():
+    graph = InMemoryGraphStore(load())
+    scope = Scope("c", "all")
+    up = lambda id, type, fields, src="servicenow": graph.upsert_entity(scope, id, type, fields, src, id, "r1")   # noqa: E731
+    up("lob", "LineOfBusiness", {"name": "Payments"})
+    up("lob2", "LineOfBusiness", {"name": "Lending"})
+    up("bs", "Service", {"kind": "business", "name": "Card Acceptance"})
+    up("bs2", "Service", {"kind": "business", "name": "Loans"})
+    up("off", "Service", {"kind": "offering", "name": "Card Acceptance - Online"})
+    up("ts", "Service", {"kind": "technical", "name": "payments-api", "tier": "2 - somewhat critical"})
+    up("ts2", "Service", {"kind": "technical", "name": "fraud-scoring"})
+    up("db", "Service", {"kind": "platform", "name": "payments-db"})
+    up("old", "Service", {"kind": "platform", "name": "old-db"})
+    up("team", "Contact", {"kind": "team", "name": "Payments SRE"}, "workday")
+    up("sig", "Signal", {"kind": "kpi", "name": "Error rate"}, "itsi")
+    for t, f, to in [("BELONGS_TO", "bs", "lob"), ("BELONGS_TO", "bs2", "lob2"), ("BELONGS_TO", "ts", "bs"), ("BELONGS_TO", "ts2", "bs"),
+                     ("BELONGS_TO", "db", "ts"), ("BELONGS_TO", "old", "ts"), ("DEPENDS_ON", "ts", "ts2"), ("DEPENDS_ON", "ts", "db"),
+                     ("OWNED_BY", "ts", "team"), ("HAS", "ts", "sig"),
+                     ("BELONGS_TO", "off", "bs"), ("DEPENDS_ON", "off", "ts")]:   # the offering runs on payments-api
+        graph.link(scope, t, f, to, {}, "r1")
+    d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), graph), InMemoryAuditSink())
+    # the estate: lines of business, then business services since they fit, then counts since the next level would not
+    out = d.run(viewer(), "explore_get_graph", {"limit": 5})
+    assert out["focus"] == "" and [(n["name"], n["role"], n["below"]) for n in out["nodes"]] == [
+        ("Lending", "base", 0), ("Payments", "base", 0), ("Loans", "base", 0), ("Card Acceptance", "base", 3)]
+    assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
+        ("BELONGS_TO", "bs2", "lob2", "frame"), ("BELONGS_TO", "bs", "lob", "frame")]
+    # a focus: its chain up, its children with counts beneath, and the limit on the children
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts"})
+    assert (out["focus"], out["focus_name"], out["lens"]) == ("ts", "payments-api", "contains")
+    assert [(n["id"], n["role"], n["below"], n["more"]) for n in out["nodes"]] == [
+        ("ts", "focus", 0, 0), ("bs", "up", 0, 0), ("off", "up", 0, 0), ("lob", "up", 0, 0), ("old", "down", 0, 0), ("db", "down", 0, 0)]
+    assert out["nodes"][0]["tier"] == "2 - somewhat critical" and out["nodes"][0]["kind"] == "technical"
+    assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
+        ("BELONGS_TO", "ts", "bs", "frame"), ("DEPENDS_ON", "off", "ts", "frame"),        # up through the offering too
+        ("BELONGS_TO", "bs", "lob", "frame"), ("BELONGS_TO", "off", "bs", "frame"),
+        ("BELONGS_TO", "old", "ts", "frame"), ("BELONGS_TO", "db", "ts", "frame")]
+    tight = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "limit": 5})
+    assert [n["id"] for n in tight["nodes"]] == ["ts", "bs", "off", "lob", "old"] and tight["nodes"][0]["more"] == 1
+    tighter = d.run(viewer(), "explore_get_graph", {"entity_id": "bs", "limit": 5})
+    assert [(n["id"], n["role"], n["below"]) for n in tighter["nodes"]] == [
+        ("bs", "focus", 0), ("lob", "up", 0), ("off", "down", 1), ("ts2", "down", 0), ("ts", "down", 2)]
+    # lenses draw the chain and the fan, both directions, with the edge as it is in the graph
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "depends"})
+    assert [(n["id"], n["role"]) for n in out["nodes"]] == [("ts", "focus"), ("bs", "up"), ("off", "up"), ("lob", "up"), ("ts2", "lens"), ("db", "lens")]
+    assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]][4:] == [
+        ("DEPENDS_ON", "ts", "ts2", "lens"), ("DEPENDS_ON", "ts", "db", "lens")]
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts2", "lens": "depends"})
+    assert [(e["type"], e["from_id"], e["to_id"]) for e in out["edges"]][2:] == [("DEPENDS_ON", "ts", "ts2")]     # what depends on it
+    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "owns"})["nodes"]][4:] == ["team"]
+    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "signals"})["nodes"]][4:] == ["sig"]
+    # a retired child is not drawn or counted
+    for id in ("lob", "lob2", "bs", "bs2", "off", "ts", "ts2", "db"):
+        e = graph.get_entity(scope, id)
+        graph.upsert_entity(scope, id, e.type, {k: v for k, v in e.fields.items() if k in ("kind", "name", "tier")}, "servicenow", id, "r2")
+    assert graph.retire(scope, "servicenow", "r2") == 1                               # old-db
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts"})
+    assert [n["id"] for n in out["nodes"]] == ["ts", "bs", "off", "lob", "db"]
+    assert [n["below"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "bs"})["nodes"]][-1] == 1
+    with pytest.raises(OperationError) as err:
+        d.run(viewer(), "explore_get_graph", {"entity_id": "nope"})
+    assert err.value.code == "no_such_entity"
+    with pytest.raises(OperationError) as err:
+        d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "everything"})
+    assert err.value.code == "invalid_input"

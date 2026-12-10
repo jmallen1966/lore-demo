@@ -68,6 +68,7 @@ def test_the_dev_user_is_a_viewer_and_can_read_status():
             {"name": "explore_search_entities", "kind": "read", "description": out["tools"][0]["tools"][2]["description"]},
             {"name": "explore_get_entity", "kind": "read", "description": out["tools"][0]["tools"][3]["description"]},
             {"name": "explore_count_entities", "kind": "read", "description": out["tools"][0]["tools"][4]["description"]},
+            {"name": "explore_get_graph", "kind": "read", "description": out["tools"][0]["tools"][5]["description"]},
         ]}]}
 
 

@@ -13,7 +13,7 @@ export type EntityData = { id: string; type: string; kind: string; name: string;
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 // each type's label and colour, by type and kind
-const LOOK: Record<string, [string, string]> = {
+export const LOOK: Record<string, [string, string]> = {
   LineOfBusiness: ["Line of business", "#f59e0b"],
   "Service:business": ["Business service", "#A100FF"], "Service:technical": ["Technical service", "#3b82f6"],
   "Service:platform": ["Platform", "#0d9488"], "Service:infrastructure": ["Infrastructure", "#059669"],
@@ -23,10 +23,10 @@ const LOOK: Record<string, [string, string]> = {
   "Rule:notify": ["Notify rule", "#ea580c"], "Rule:limit": ["Limit rule", "#b91c1c"], Rule: ["Rule", "#ea580c"],
   Agreement: ["Agreement", "#d97706"], Signal: ["Signal", "#0891b2"], Action: ["Action", "#16a34a"],
 };
-const lookOf = (type: string, kind?: string): [string, string] => LOOK[`${type}:${kind}`] || LOOK[type] || [type, "#94a3b8"];
+export const lookOf = (type: string, kind?: string): [string, string] => LOOK[`${type}:${kind}`] || LOOK[type] || [type, "#94a3b8"];
 
 // how a relation reads on the card, from the entity's side
-const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by",
+export const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by",
   HAS: "signals", NOTIFIES_VIA: "notifies via", NOTIFIES: "notifies", GOVERNED_BY: "governed by", ON_ROTA: "on rota",
   EXPOSES: "exposes", HEADED_BY: "headed by", MEASURED_BY: "measured by", FILLED_BY: "filled by", LIMITS: "limits",
   APPROVED_BY: "approved by", ACTS_ON: "acts on", IF: "leads to" };
@@ -97,7 +97,8 @@ function Others({ data, field }: { data: EntityData; field: string }) {
   );
 }
 
-export function Entity({ data, open, act, me }: { data: EntityData; open?: (id: string, name: string) => void; act?: Act; me?: string }) {
+export function Entity({ data, open, act, me, graph }: { data: EntityData; open?: (id: string, name: string) => void; act?: Act; me?: string;
+  graph?: (id: string, name: string) => void }) {
   const [label, colour] = lookOf(data.type, data.kind);
   const rank = (x: string) => { const i = (data.trust ?? []).indexOf(x); return i < 0 ? (data.trust ?? []).length : i; };
   const sources = Array.from(new Set(data.source_keys.map((k) => k.split(":")[0]))).sort((a, b) => rank(a) - rank(b));
@@ -123,7 +124,8 @@ export function Entity({ data, open, act, me }: { data: EntityData; open?: (id: 
         <div className="card-type" style={{ color: colour }}>{label}{data.status !== "active" ? ` · ${data.status}` : ""}</div>
         <div className="card-name">{data.name}</div>
         {description && <div className="card-desc">{description}</div>}
-        <div className="card-from">From {sources.map(source).join(", ")} · last seen {when(data.last_seen_run)}</div>
+        <div className="card-from">From {sources.map(source).join(", ")} · last seen {when(data.last_seen_run)}
+          {graph && <> · <button type="button" className="link" onClick={() => graph(data.id, data.name)}>graph</button></>}</div>
         <Confirmed data={data} act={act} me={me} />
       </div>
 

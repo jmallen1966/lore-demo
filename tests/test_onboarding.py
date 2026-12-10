@@ -37,7 +37,7 @@ def test_list_sources_mirrors_the_lake_layout():
 
 def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(mcp_url):
     explore = ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity",
-               "explore_count_entities"]
+               "explore_count_entities", "explore_get_graph"]
     for token, expected in [("dev-admin", explore + ["mapping_list_sources", "mapping_get_source_profile",
                                                      "mapping_list_templates",
                                                      "mapping_get_source_template",
@@ -351,7 +351,7 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     assert ci07.type == "Service" and ci07.fields["kind"] == "platform" and ci07.fields["name"] == "thing-07"
     assert ci07.fields["source_keys"] == ["servicenow:ci07"] and ci07.fields["last_seen_run"] == run["run_id"]
     assert len(ci07.id) == 32 and ci07.id != "ci07"                 # the core's id, never the source's
-    owned = [l for l in graph.links(scope) if l[0] == "OWNED_BY"]
+    owned = [l for l in graph.all_links(scope) if l[0] == "OWNED_BY"]
     assert len(owned) == 14 and owned[0][3]["role"] == "support"    # ci19's link had no entity at its from end
     again = d.run(admin(), "ingest_run_load", CMDB)           # a second run finds everything by source key
     assert (again["created"], again["updated"], again["retired"]) == (0, 24, 0) and again["run_id"] > run["run_id"]

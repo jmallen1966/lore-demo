@@ -18,6 +18,7 @@ import { Trust, TrustData } from "./views/Trust";
 import { Templates, TemplatesData } from "./views/Templates";
 import { Work, WorkData } from "./views/Work";
 import { Graph, GraphData } from "./views/Graph";
+import { GraphView, GraphViewData } from "./views/GraphView";
 import { Generic } from "./views/Generic";
 
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
@@ -100,6 +101,8 @@ type Load = (operation: string, args: Record<string, unknown>) => Promise<unknow
 function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load, me?: string) {
   const open = (id: string, name: string) => onView?.(
     { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
+  const graph = (id: string, name: string) => onView?.(
+    { kind: "graph", operation: "explore_get_graph", arguments: { entity_id: id, lens: "contains" } }, `I opened the graph around ${name} on the canvas.`);
   switch (kind) {
     case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
     case "profile": return <Profile data={data as ProfileData} />;
@@ -119,17 +122,24 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "batch": return <Batch data={data as BatchData} />;
     case "workspace": return <Workspace data={data as WorkspaceData} />;
     case "entities": return <Entities data={data as EntitiesData} act={act} open={open} load={load} />;
-    case "entity": return <Entity data={data as EntityData} act={act} open={open} me={me} />;
+    case "entity": return <Entity data={data as EntityData} act={act} open={open} me={me} graph={onView ? graph : undefined} />;
     case "matches": return <Matches data={data as MatchesData} act={act} />;
     case "candidates": return <Candidates data={data as CandidatesData} act={act} />;
     case "trust": return <Trust data={data as TrustData} />;
     case "templates": return <Templates data={data as TemplatesData} load={load} />;
     case "work": return <Work data={data as WorkData} act={act} onView={onView} />;
-    case "graph": {
+    case "counts": {
       const list = (type: string) => onView?.(
         { kind: "entities", operation: "explore_search_entities", arguments: { query: "", type, limit: 200 } },
         `I listed the ${type} entities on the canvas.`);
       return <Graph data={data as GraphData} list={onView ? list : undefined} />;
+    }
+    case "graph": {
+      const focus = (id: string, name: string, lens: string) => onView?.(
+        { kind: "graph", operation: "explore_get_graph", arguments: id ? { entity_id: id, lens } : {} },
+        id ? `I moved the graph to ${name} on the canvas${lens === "contains" ? "" : `, looking at what it ${lens === "depends" ? "depends on" : lens === "owns" ? "is owned by" : "measures"}`}.`
+           : "I moved the graph back to the estate on the canvas.");
+      return <GraphView data={data as GraphViewData} focus={onView ? focus : undefined} open={open} />;
     }
     default: return <Generic data={data} />;
   }

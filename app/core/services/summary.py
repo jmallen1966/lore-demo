@@ -70,7 +70,7 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
         kind="read",
         risk_tier="direct",
         audit_event="graph_counted",
-        display_hint="graph",
+        display_hint="counts",
         errors=(),
         handler=count_entities(graph, workspace, schema),
     )

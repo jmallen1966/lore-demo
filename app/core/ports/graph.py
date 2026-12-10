@@ -190,6 +190,12 @@ class GraphStore(Protocol):
         direction (out first) and the far end's name. Empty when the entity does not exist."""
         ...
 
+    def links(self, scope: Scope, ids: list[str], types: Sequence[str] = ()) -> dict[str, list[Link]]:
+        """The relationships of many entities in one read: for each id, what neighbours() would give, only of the
+        relationship types when given. An id that is not in the scope is left out. A graph view walks a level at a
+        time with this, never an entity at a time."""
+        ...
+
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
         """How many relationships each entity has, both directions; an id that is not in the scope is left out."""
         ...

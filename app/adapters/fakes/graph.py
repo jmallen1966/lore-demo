@@ -162,6 +162,19 @@ class InMemoryGraphStore:
                 out.append(Link(type=t, direction=direction, other=other, properties=dict(props)))
         return sorted(out, key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
 
+    def links(self, scope: Scope, ids: list[str], types: Sequence[str] = ()) -> dict[str, list[Link]]:
+        out: dict[str, list[Link]] = {id: [] for id in ids if (scope, id) in self._nodes}
+        for (s, t, f, to), props in self._links.items():
+            if s != scope or (types and t not in types):
+                continue
+            for id, direction, other_id in ((f, "out", to), (to, "in", f)):
+                other = self.get_entity(scope, other_id) if id in out else None
+                if other is not None:
+                    out[id].append(Link(type=t, direction=direction, other=other, properties=dict(props)))
+        for id in out:
+            out[id].sort(key=lambda l: (l.type, l.direction != "out", str(l.other.fields.get("name", ""))))
+        return out
+
     def link_counts(self, scope: Scope, ids: list[str]) -> dict[str, int]:
         out = {id: 0 for id in ids if (scope, id) in self._nodes}
         for (s, _, f, to) in self._links:
@@ -206,5 +219,5 @@ class InMemoryGraphStore:
         return len(gone)
 
     # for tests
-    def links(self, scope: Scope) -> list[tuple[str, str, str, dict[str, Any]]]:
+    def all_links(self, scope: Scope) -> list[tuple[str, str, str, dict[str, Any]]]:      # for tests only
         return [(t, f, to, dict(p)) for (s, t, f, to), p in self._links.items() if s == scope]

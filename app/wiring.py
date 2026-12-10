@@ -16,6 +16,7 @@ from app.core.ports.graph import GraphStore
 from app.core.schema import load as load_schema
 from app.core.services.status import explore_get_status
 from app.core.services.summary import explore_count_entities
+from app.core.services.graphview import explore_get_graph
 from app.shared import config
 
 
@@ -43,6 +44,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r.register(explore_search_entities(graph, load_schema(), workspace))
     r.register(explore_get_entity(graph, load_schema(), workspace))
     r.register(explore_count_entities(graph, workspace, load_schema()))
+    r.register(explore_get_graph(graph))
     for op in onboarding.operations(sources, workspace, graph):
         r.register(op)
     for op in review.operations(graph, workspace, load_schema()):

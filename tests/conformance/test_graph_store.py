@@ -257,6 +257,20 @@ def test_split_takes_one_sources_record_out_again(store):
         store.split(A, "p9", "itsi", "x")                                            # its only source
 
 
+def test_links_give_many_entities_relationships_in_one_read_by_type_when_asked(store):
+    _services(store)
+    _services(store, B)
+    out = store.links(A, ["p1", "p2", "team", "nope"])
+    assert set(out) == {"p1", "p2", "team"}
+    assert [(l.type, l.direction, l.other.id) for l in out["p1"]] == [("DEPENDS_ON", "out", "db"), ("OWNED_BY", "out", "team")]
+    assert [(l.type, l.direction, l.other.id) for l in out["team"]] == [("OWNED_BY", "in", "p2"), ("OWNED_BY", "in", "p1")]   # by name
+    assert out["p1"][1].properties["role"] == "manager" and out["p1"][0].other.fields["name"] == "payments-db"
+    assert out["p2"] == store.neighbours(A, "p2")                                  # the same links as one at a time
+    only = store.links(A, ["p1", "p2"], types=("OWNED_BY",))
+    assert {id: [l.type for l in ls] for id, ls in only.items()} == {"p1": ["OWNED_BY"], "p2": ["OWNED_BY"]}
+    assert store.links(A, ["db"], types=("HAS",)) == {"db": []} and store.links(A, []) == {}
+
+
 def test_link_counts_count_both_directions_within_the_scope(store):
     _services(store)
     assert store.link_counts(A, ["p1", "p2", "db", "team", "nope"]) == {"p1": 2, "p2": 2, "db": 1, "team": 2}

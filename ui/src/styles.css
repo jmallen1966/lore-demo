@@ -268,3 +268,30 @@ button.link:hover { color: var(--text); }
 .card-from .action { margin-left: 8px; }
 .card-from .action button { padding: 1px 8px; font-size: 12px; }
 .card-from.warn { color: var(--accent); }
+
+/* the graph view: a picture that fills the canvas, a bar of lenses above it, a legend below */
+.graph-view { display: flex; flex-direction: column; height: 100%; min-height: 480px; gap: 8px; }
+.graph-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.graph-bar .clear.on { color: var(--text); border-color: var(--accent); }
+.graph-bar .hint.small { margin-left: auto; font-size: 12px; }
+.graph-area { flex: 1; min-height: 420px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--navy); }
+.graph-area .react-flow { background: var(--navy); }
+.graph-area .react-flow__controls { box-shadow: none; }
+.graph-area .react-flow__controls button { background: var(--panel); border-color: var(--line); color: var(--text); fill: var(--text); }
+.graph-area .react-flow__edge-path { stroke: var(--line); stroke-width: 1.5; }
+.graph-area .react-flow__edge.rel.lens .react-flow__edge-path { stroke: var(--muted); stroke-dasharray: 5 4; }
+.graph-area .react-flow__edge-text { fill: var(--muted); font-size: 10px; }
+.graph-area .react-flow__edge-textbg { fill: var(--navy); }
+.graph-area .react-flow__arrowhead polyline { stroke: var(--muted); fill: var(--muted); }
+.bubble { display: flex; align-items: center; gap: 8px; width: 180px; height: 44px; padding: 0 12px; box-sizing: border-box; cursor: pointer;
+  background: var(--panel); border: 1.5px solid var(--line); border-radius: 22px; color: var(--text); font-size: 13px; }
+.bubble.focused { background: var(--raised); box-shadow: 0 0 0 3px rgba(240, 160, 60, 0.35); }
+.bubble:hover { background: var(--raised); }
+.bubble .bubble-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.bubble .bubble-note { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.bubble .port { opacity: 0; width: 1px; height: 1px; min-width: 1px; min-height: 1px; }
+.graph-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.graph-legend .card-dot { margin-right: 6px; }
+.canvas-body.filled:has(.graph-view) { display: flex; flex-direction: column; }
+.canvas-body.filled:has(.graph-view) .graph-view { flex: 1; }
+
