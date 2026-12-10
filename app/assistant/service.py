@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Iterator
 
 from fastapi import FastAPI, Header
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -60,6 +61,8 @@ class SendMessage(BaseModel):
 
 
 app = FastAPI(title="Lore assistant")
+app.add_middleware(CORSMiddleware, allow_origins=config.cors_origins(), allow_methods=["POST", "GET"],
+                   allow_headers=["Content-Type", "X-Lore-Token"])      # the desktop window calls from its own origin
 assistants = Assistants()
 
 

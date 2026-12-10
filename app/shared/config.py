@@ -96,3 +96,9 @@ def s3() -> dict[str, str | None]:
 
 def api_port() -> int:
     return int(get("LORE_API_PORT", "8030"))
+
+
+def cors_origins() -> list[str]:
+    """Origins other than the front door that may call the assistant and the API from a browser-like client: the
+    desktop window's own origin. Space separated; empty allows none."""
+    return [o for o in get("LORE_CORS_ORIGINS", "tauri://localhost http://tauri.localhost https://tauri.localhost").split() if o]
