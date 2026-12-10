@@ -302,6 +302,7 @@ button.link:hover { color: var(--text); }
 .stepper b { min-width: 14px; text-align: center; }
 .graph-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
 .graph-legend .hint { margin-left: auto; }
+.graph-legend > span { display: inline-flex; align-items: center; }
 .graph-legend .card-dot { margin-right: 6px; }
 .canvas-body.filled:has(.graph-view) { display: flex; flex-direction: column; }
 .canvas-body.filled:has(.graph-view) .graph-view { flex: 1; }

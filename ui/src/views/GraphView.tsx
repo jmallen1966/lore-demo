@@ -22,7 +22,7 @@ type Data = { node: GNode; focused: boolean };
 
 function Bubble({ data }: NodeProps<FlowNode<Data>>) {
   const { node, focused } = data;
-  const [label, colour] = lookOf(node.type, node.kind);
+  const [, colour] = lookOf(node.type, node.kind);
   if (node.role === "group") {
     return (
       <div className="bubble group" style={{ borderColor: colour }} title={`${node.names.join(", ")}${node.members > node.names.length ? ", …" : ""} · click to open`}>
@@ -37,7 +37,7 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
   const check = node.confirmed === "current" ? `confirmed by ${node.confirmed_by} on ${when}`
     : node.confirmed === "lapsed" ? `confirmed by ${node.confirmed_by} on ${when}, changed since` : "not confirmed by anyone";
   return (
-    <div className={`bubble${focused ? " focused" : ""}`} style={{ borderColor: colour }} title={`${label}${node.tier ? ` · tier ${node.tier}` : ""}`}>
+    <div className={`bubble${focused ? " focused" : ""}`} style={{ borderColor: colour }} title={`${node.name}: ${facts(node)}`}>
       <Handle type="target" position={Position.Top} className="port" />
       <div className="bubble-row">
         <i className="card-dot" style={{ background: colour }} />
@@ -129,7 +129,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
   const [opened, setOpened] = useState<string[]>([]);
   useEffect(() => { setNodes(laid); setEdges(laidEdges); }, [laid, laidEdges, setNodes, setEdges]);   // props change, state follows
   useEffect(() => { setOpened([]); }, [data.focus]);                                                   // groups close when the focus moves
-  const seen = Array.from(new Set(data.nodes.map((n) => lookOf(n.type, n.kind).join("\u0000")))).map((s) => s.split("\u0000"));
+  const seen = Array.from(new Map(data.nodes.slice().sort((a, b) => bandOf(a) - bandOf(b)).map((n) => [lookOf(n.type, n.kind)[0], lookOf(n.type, n.kind)])).values());
   const focused = !!data.focus;
   const moveTo = (n: GNode) => go?.(focused ? { entity_id: n.id, up: data.up, down: data.down } : { entity_id: n.id },   // the estate has no depths
     `I clicked ${n.name} on the graph: ${facts(n)}.`);

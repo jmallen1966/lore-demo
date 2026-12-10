@@ -79,8 +79,9 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
 /** The view's kind and what it is of: the shown thing's name when the data has one, else the arguments that name
  * it: "entity · Payments API", "preview · servicenow/cmdb". */
 function title(view: ViewRef, data?: unknown): string {
-  const name = data && typeof data === "object" && typeof (data as { name?: unknown }).name === "string"
-    ? (data as { name: string }).name : "";
+  const d = (data && typeof data === "object" ? data : {}) as { name?: unknown; focus_name?: unknown; focus?: unknown };
+  const name = typeof d.name === "string" ? d.name : typeof d.focus_name === "string" ? d.focus_name : "";
+  if (view.kind === "graph") return name ? `graph · ${name}` : d.focus === "" ? "graph · estate" : "graph";
   const named = Object.values(view.arguments).filter((v): v is string => typeof v === "string" && v !== "");
   const of = name || named.join("/");
   return of ? `${view.kind} · ${of}` : view.kind;
