@@ -131,13 +131,12 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_a
                      ("DEPENDS_ON", "db", "host"), ("OWNED_BY", "ts", "team"), ("HAS", "ts", "sig")]:
         graph.link(scope, t, f, to, {}, "r1")
     d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), graph), InMemoryAuditSink())
-    # the estate: lines of business, business services, the offering since it fits, then counts since its services would not
-    out = d.run(viewer(), "explore_get_graph", {"limit": 5})
-    assert out["focus"] == "" and [(n["name"], n["role"], n["level"], n["below"]) for n in out["nodes"]] == [
-        ("Lending", "base", 0, 0), ("Payments", "base", 0, 0), ("Loans", "base", -1, 0), ("Card Acceptance", "base", -1, 0),
-        ("Card Acceptance - Online", "base", -2, 2)]
+    # the estate: lines of business and business services only, each with a count of what sits beneath
+    out = d.run(viewer(), "explore_get_graph", {})
+    assert out["focus"] == "" and [(n["name"], n["role"], n["level"], n["below"], n["owner"]) for n in out["nodes"]] == [
+        ("Lending", "base", 0, 0, ""), ("Payments", "base", 0, 0, ""), ("Loans", "base", -1, 0, ""), ("Card Acceptance", "base", -1, 1, "")]
     assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
-        ("BELONGS_TO", "bs2", "lob2", "frame"), ("BELONGS_TO", "bs", "lob", "frame"), ("BELONGS_TO", "off", "bs", "frame")]
+        ("BELONGS_TO", "bs2", "lob2", "frame"), ("BELONGS_TO", "bs", "lob", "frame")]
     # a host's blast radius: the database on it, everything on the database, the offering those deliver, rolled up to
     # the business service and line of business; the delivering service's own instance is one line, not two
     out = d.run(viewer(), "explore_get_graph", {"entity_id": "host"})

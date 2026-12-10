@@ -1,8 +1,8 @@
 """explore_get_graph: a controlled picture of the graph for the canvas, never too many nodes.
 
-Without a focus the view is the estate: the lines of business, then each level beneath while the whole stays under
-the limit, with counts on the last level for what is beneath. Beneath is containment, BELONGS_TO, plus the one step
-a CMDB models the other way round, a business service or offering DEPENDS_ON the technical services that deliver it.
+Without a focus the view is the estate: the lines of business and their business services, with a count on each of
+what sits beneath. Beneath is containment, BELONGS_TO, plus the one step a CMDB models the other way round, a
+business service or offering DEPENDS_ON the technical services that deliver it.
 
 With a focus the picture is a dependency neighbourhood, which is what blast radius needs. Above the focus is its
 impact: what depends on it, DEPENDS_ON against the arrow, walked level by level up to the business. Below it are its
@@ -34,7 +34,7 @@ SCAN = 100_000
 class GraphIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     entity_id: str = Field(default="", description="The entity in focus; blank for the estate: lines of business "
-                                                   "and business services.")
+                                                   "and business services only.")
     up: int = Field(default=8, ge=0, le=8, description="Levels of impact drawn above the focus: what depends on it, "
                                                        "then what depends on those, up to the business.")
     down: int = Field(default=2, ge=0, le=8, description="Levels of dependencies drawn below the focus.")
@@ -141,27 +141,38 @@ class _View:
 
 
 def _estate(graph: GraphStore, scope: Scope, v: _View) -> None:
+    """The lines of business and their business services, each with a count of what sits beneath; the person drills
+    from there. An estate of any size starts small this way."""
     _, lobs = graph.search(scope, "", type="LineOfBusiness", limit=SCAN)
     level = sorted(lobs, key=_name)
-    if not level:                                                   # no lines of business loaded: business services
-        _, services = graph.search(scope, "", type="Service", limit=SCAN)
-        level = sorted((e for e in services if e.fields.get("kind") == "business"), key=_name)
     for e in level[: v.limit]:
         v.add(e, "base")
-    depth = 0
-    while level:
-        kids = _children(graph, scope, level)
-        next_level = list({k.id: k for e in level for _, k in kids.get(e.id, [])}.values())
-        if not next_level or len([k for k in next_level if k.id not in v.nodes]) > v.room():
-            for e in level:                                         # the next level would crowd it: counts instead
-                v.nodes[e.id].below = len(kids.get(e.id, []))
-            return
-        depth -= 1
-        for e in level:
-            for l, k in kids.get(e.id, []):
-                v.add(k, "base", depth)
+    kids = _children(graph, scope, level)
+    services = list({k.id: k for e in level for _, k in kids.get(e.id, [])}.values())
+    if not services:                                                # no lines of business loaded: business services
+        _, all = graph.search(scope, "", type="Service", limit=SCAN)
+        services = sorted((e for e in all if e.fields.get("kind") == "business"), key=_name)
+    for e in level:
+        for l, k in kids.get(e.id, []):
+            if k.id in v.nodes or v.room() > 0:
+                v.add(k, "base", -1)
                 v.frame_edge(e, l)
-        level = next_level
+    for e in services:
+        if e.id not in v.nodes and v.room() > 0:
+            v.add(e, "base", -1)
+    drawn = [e for e in services if e.id in v.nodes]
+    for id, below in _children(graph, scope, drawn).items():
+        v.nodes[id].below = len(below)
+    _decorate(graph, scope, v, list(v.nodes))
+
+
+def _decorate(graph: GraphStore, scope: Scope, v: _View, ids: list[str]) -> None:
+    """Owner and signal count on each real node, one bulk read."""
+    for id, ls in graph.links(scope, ids, types=("OWNED_BY", "HAS")).items():
+        owners = [l.other for l in ls if l.type == "OWNED_BY" and l.direction == "out" and _active(l)]
+        teams = [o for o in owners if o.fields.get("kind") == "team"]
+        v.nodes[id].owner = _name((teams or owners)[0]) if owners else ""
+        v.nodes[id].signals = len([l for l in ls if l.type == "HAS" and l.direction == "out" and _active(l)])
 
 
 class _Walk:
@@ -254,11 +265,7 @@ class _Walk:
             for l in ls:
                 if l.direction == "out" and shown(l.other.id):
                     self.v.edge(DEPENDS, shown(e.id), shown(l.other.id), "depends")
-        for id, ls in self.graph.links(self.scope, [e.id for e in real], types=("OWNED_BY", "HAS")).items():
-            owners = [l.other for l in ls if l.type == "OWNED_BY" and l.direction == "out" and _active(l)]
-            teams = [o for o in owners if o.fields.get("kind") == "team"]
-            self.v.nodes[id].owner = _name((teams or owners)[0]) if owners else ""
-            self.v.nodes[id].signals = len([l for l in ls if l.type == "HAS" and l.direction == "out" and _active(l)])
+        _decorate(self.graph, self.scope, self.v, [e.id for e in real])
         depends = {(e.from_id, e.to_id) for e in self.v.edges if e.role == "depends"}
         self.v.edges = [e for e in self.v.edges                      # a delivering service's own instance: one line
                         if not (e.role == "frame" and e.type == CONTAINS and (e.to_id, e.from_id) in depends)]

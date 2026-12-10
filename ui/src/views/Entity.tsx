@@ -15,7 +15,8 @@ type Act = (operation: string, args: Record<string, unknown>, said?: string) => 
 // each type's label and colour, by type and kind
 export const LOOK: Record<string, [string, string]> = {
   LineOfBusiness: ["Line of business", "#f59e0b"],
-  "Service:business": ["Business service", "#A100FF"], "Service:technical": ["Technical service", "#3b82f6"],
+  "Service:business": ["Business service", "#A100FF"], "Service:offering": ["Offering", "#c084fc"],
+  "Service:technical": ["Technical service", "#3b82f6"],
   "Service:platform": ["Platform", "#0d9488"], "Service:infrastructure": ["Infrastructure", "#059669"],
   "Service:api": ["API", "#65a30d"], Service: ["Service", "#3b82f6"],
   "Contact:team": ["Team", "#6366f1"], "Contact:person": ["Person", "#ec4899"], "Contact:rota": ["On-call rota", "#c2410c"],

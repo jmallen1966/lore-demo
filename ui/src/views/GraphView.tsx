@@ -41,7 +41,7 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
         {node.signals > 0 && <span className="bubble-sig" title={`${node.signals} signal${node.signals === 1 ? "" : "s"}`}>{node.signals}</span>}
       </div>
       <div className="bubble-row small">
-        <span className="bubble-owner" title={node.owner ? `owned by ${node.owner}` : "no owner recorded"}>{node.owner || "no owner"}</span>
+        <span className="bubble-owner" title={node.owner ? `owned by ${node.owner}` : "no owner recorded"}>{node.owner || (node.type === "Service" ? "no owner" : "")}</span>
         <span className="bubble-note">{counts}</span>
       </div>
       <Handle type="source" position={Position.Bottom} className="port" />
