@@ -9,7 +9,7 @@ import "@xyflow/react/dist/style.css";
 import { lookOf } from "./Entity";
 
 type GNode = { id: string; type: string; kind: string; name: string; tier: string; role: string; level: number;
-  dependents: number; dependencies: number; owner: string; signals: number; members: number; names: string[]; below: number };
+  dependents: number; dependencies: number; owner: string; signals: number; members: number; names: string[] };
 type GEdge = { type: string; from_id: string; to_id: string; role: string };
 export type GraphViewData = { focus: string; focus_name: string; up: number; down: number; nodes: GNode[]; edges: GEdge[] };
 export type GraphArgs = { entity_id?: string; up?: number; down?: number; open?: string[] };
@@ -31,7 +31,7 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
       </div>
     );
   }
-  const counts = node.dependents || node.dependencies ? `${node.dependents} up · ${node.dependencies} down` : node.below ? `${node.below} below` : "";
+  const counts = node.dependents || node.dependencies ? `${node.dependents} up · ${node.dependencies} down` : "";
   return (
     <div className={`bubble${focused ? " focused" : ""}`} style={{ borderColor: colour }} title={`${label}${node.tier ? ` · tier ${node.tier}` : ""}`}>
       <Handle type="target" position={Position.Top} className="port" />
@@ -114,7 +114,8 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
   useEffect(() => { setOpened([]); }, [data.focus]);                                                   // groups close when the focus moves
   const seen = Array.from(new Set(data.nodes.map((n) => lookOf(n.type, n.kind).join("\u0000")))).map((s) => s.split("\u0000"));
   const focused = !!data.focus;
-  const moveTo = (n: GNode) => go?.({ entity_id: n.id, up: data.up, down: data.down }, `I moved the graph to ${n.name} on the canvas.`);
+  const moveTo = (n: GNode) => go?.(focused ? { entity_id: n.id, up: data.up, down: data.down } : { entity_id: n.id },   // the estate has no depths
+    `I moved the graph to ${n.name} on the canvas.`);
   const depths = (up: number, down: number) => go?.({ entity_id: data.focus, up, down, open: opened },
     `I set the graph around ${data.focus_name} to ${up} level${up === 1 ? "" : "s"} of impact and ${down} of dependencies.`);
   const openGroup = (n: GNode) => { const next = [...opened, n.id]; setOpened(next);
@@ -126,7 +127,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
         {focused && go && <Stepper label="Impact" value={data.up} max={8} onChange={(v) => depths(v, data.down)} />}
         {focused && go && <Stepper label="Dependencies" value={data.down} max={8} onChange={(v) => depths(data.up, v)} />}
         <span className="hint small">{data.nodes.length === 0 ? "Nothing to draw yet."
-          : focused ? "Above: what depends on it, up to the business · below: what it depends on · click moves, double click opens the card"
+          : focused ? "Above: what would go with it, up to the business · below: what it needs, down to the hosts · click moves, double click opens the card"
           : "Click a node to move to it · double click opens its card"}</span>
       </div>
       <div className="graph-area">

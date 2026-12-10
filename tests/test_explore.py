@@ -131,24 +131,29 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_a
                      ("DEPENDS_ON", "db", "host"), ("OWNED_BY", "ts", "team"), ("HAS", "ts", "sig")]:
         graph.link(scope, t, f, to, {}, "r1")
     d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), graph), InMemoryAuditSink())
-    # the estate: lines of business and business services only, each with a count of what sits beneath
+    # the estate: lines of business and business services only
     out = d.run(viewer(), "explore_get_graph", {})
-    assert out["focus"] == "" and [(n["name"], n["role"], n["level"], n["below"], n["owner"]) for n in out["nodes"]] == [
-        ("Lending", "base", 0, 0, ""), ("Payments", "base", 0, 0, ""), ("Loans", "base", -1, 0, ""), ("Card Acceptance", "base", -1, 1, "")]
+    assert out["focus"] == "" and [(n["name"], n["role"], n["level"], n["owner"]) for n in out["nodes"]] == [
+        ("Lending", "base", 0, ""), ("Payments", "base", 0, ""), ("Loans", "base", -1, ""), ("Card Acceptance", "base", -1, "")]
     assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
         ("BELONGS_TO", "bs2", "lob2", "frame"), ("BELONGS_TO", "bs", "lob", "frame")]
-    # a host's blast radius: the database on it, everything on the database, the offering those deliver, rolled up to
-    # the business service and line of business; the delivering service's own instance is one line, not two
+    # a host's blast radius: the database on it, everything on the database, the offering those deliver, the business
+    # service it is part of and the line of business; the delivering service's own instance is one line, not two
     out = d.run(viewer(), "explore_get_graph", {"entity_id": "host"})
-    assert (out["focus"], out["focus_name"], out["up"], out["down"]) == ("host", "pgsql-prod-01", 8, 2)
+    assert (out["focus"], out["focus_name"], out["up"], out["down"]) == ("host", "pgsql-prod-01", 8, 4)
     assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [
         ("host", "focus", 0), ("db", "up", 1), ("ts", "up", 2), ("mp", "up", 2), ("ts2", "up", 2), ("j1", "up", 2), ("j2", "up", 2),
         ("off", "up", 3), ("bs", "up", 4), ("lob", "up", 5)]                     # payments-api first: it has a tier
     assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
-        ("BELONGS_TO", "off", "bs", "frame"), ("BELONGS_TO", "bs", "lob", "frame"),
         ("DEPENDS_ON", "db", "host", "depends"), ("DEPENDS_ON", "ts", "ts2", "depends"), ("DEPENDS_ON", "ts", "db", "depends"),
         ("DEPENDS_ON", "mp", "db", "depends"), ("DEPENDS_ON", "ts2", "db", "depends"), ("DEPENDS_ON", "j1", "db", "depends"),
-        ("DEPENDS_ON", "j2", "db", "depends"), ("DEPENDS_ON", "off", "ts2", "depends"), ("DEPENDS_ON", "off", "ts", "depends")]
+        ("DEPENDS_ON", "j2", "db", "depends"), ("BELONGS_TO", "off", "bs", "frame"), ("DEPENDS_ON", "off", "ts2", "depends"),
+        ("DEPENDS_ON", "off", "ts", "depends"), ("BELONGS_TO", "bs", "lob", "frame")]
+    # a business service: its line of business above, and below it the offering, the services that deliver it, the
+    # database and the host, since what it contains is what it needs
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "bs"})
+    assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [
+        ("bs", "focus", 0), ("lob", "up", 1), ("off", "down", -1), ("ts", "down", -2), ("ts2", "down", -2), ("db", "down", -3), ("host", "down", -4)]
     by = {n["id"]: n for n in out["nodes"]}
     assert (by["db"]["dependents"], by["db"]["dependencies"], by["host"]["dependents"]) == (5, 1, 1)
     assert (by["ts"]["owner"], by["ts"]["signals"], by["ts"]["tier"], by["db"]["owner"]) == ("Payments SRE", 1, "2 - somewhat critical", "")
@@ -160,9 +165,9 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_a
         ("off", "up", 3), ("bs", "up", 4), ("lob", "up", 5)]
     group = out["nodes"][4]
     assert (group["name"], group["members"], group["names"]) == ("3 more technical services", 3, ["fraud-scoring", "recon-batch", "reporting_job"])
-    assert [(e["from_id"], e["to_id"]) for e in out["edges"]][2:] == [
-        ("db", "host"), ("ts", "up2:Service:technical"), ("ts", "db"), ("mp", "db"), ("off", "up2:Service:technical"), ("off", "ts"),
-        ("up2:Service:technical", "db")]
+    assert [(e["from_id"], e["to_id"]) for e in out["edges"]] == [
+        ("db", "host"), ("ts", "up2:Service:technical"), ("ts", "db"), ("mp", "db"), ("off", "bs"), ("off", "up2:Service:technical"),
+        ("off", "ts"), ("bs", "lob"), ("up2:Service:technical", "db")]
     opened = d.run(viewer(), "explore_get_graph", {"entity_id": "host", "width": 2, "open": ["up2:Service:technical"]})
     assert [n["id"] for n in opened["nodes"]] == ["host", "db", "ts", "mp", "ts2", "j1", "j2", "off", "bs", "lob"]
     # the limit stops a level that would crowd the view; the counts still tell
@@ -172,8 +177,8 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_a
     # a service: its offering above with the chain, its dependencies below down to the host
     out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts"})
     assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [
-        ("ts", "focus", 0), ("off", "up", 1), ("ts2", "down", -1), ("db", "down", -1), ("host", "down", -2), ("bs", "up", 2), ("lob", "up", 3)]
-    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "down": 1})["nodes"]] == ["ts", "off", "ts2", "db", "bs", "lob"]
+        ("ts", "focus", 0), ("off", "up", 1), ("bs", "up", 2), ("lob", "up", 3), ("ts2", "down", -1), ("db", "down", -1), ("host", "down", -2)]
+    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "down": 1})["nodes"]] == ["ts", "off", "bs", "lob", "ts2", "db"]
     assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "up": 0})["nodes"]] == ["ts", "ts2", "db", "host"]
     # a retired entity is not drawn or counted
     for id in ("lob", "lob2", "bs", "bs2", "off", "ts", "ts2", "mp", "j1", "db", "host"):

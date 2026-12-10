@@ -1,17 +1,16 @@
 """explore_get_graph: a controlled picture of the graph for the canvas, never too many nodes.
 
-Without a focus the view is the estate: the lines of business and their business services, with a count on each of
-what sits beneath. Beneath is containment, BELONGS_TO, plus the one step a CMDB models the other way round, a
-business service or offering DEPENDS_ON the technical services that deliver it.
+Without a focus the view is the estate: the lines of business and their business services; the person drills from
+there.
 
-With a focus the picture is a dependency neighbourhood, which is what blast radius needs. Above the focus is its
-impact: what depends on it, DEPENDS_ON against the arrow, walked level by level up to the business. Below it are its
-dependencies, DEPENDS_ON along the arrow, walked a couple of levels. Every dependency among the drawn nodes is drawn,
+With a focus the picture is its blast radius. Above the focus is its impact: what depends on it, DEPENDS_ON against
+the arrow, and the whole it is part of, BELONGS_TO along the arrow, walked level by level up to the line of business.
+Below it is what it needs: its dependencies, DEPENDS_ON along the arrow, and its parts, BELONGS_TO against it, walked
+down to the hosts. So a business service shows its offerings, the services that deliver them, their platforms and
+hosts, and a host shows everything that would go with it. Every dependency among the drawn nodes is drawn,
 so a shared platform shows the other services that ride on it. Each level is bounded per kind: past the width, the
 rest of a kind at that level is one group node with a count and the top names, and the walk goes on through the
-grouped members, so the offerings and business services at the top are always the true roll-up. The focus and the
-impact side also carry their containment chain up, the business service and line of business, as frame edges. Each
-node carries its counts of dependents and dependencies, its owner and how many signals it has, so the picture reads
+grouped members, so the offerings and business services at the top are always the true roll-up. Each node carries its counts of dependents and dependencies, its owner and how many signals it has, so the picture reads
 without opening cards. Clicking a node moves the focus, a group opens in place.
 """
 from __future__ import annotations
@@ -27,7 +26,6 @@ CONTAINS = "BELONGS_TO"
 DEPENDS = "DEPENDS_ON"
 FRAME = (CONTAINS, DEPENDS)
 BUSINESS = ("business", "offering")
-UP = 6                      # levels of containment walked up at most; the chain is one path, so this is cheap
 SCAN = 100_000
 
 
@@ -35,9 +33,10 @@ class GraphIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     entity_id: str = Field(default="", description="The entity in focus; blank for the estate: lines of business "
                                                    "and business services only.")
-    up: int = Field(default=8, ge=0, le=8, description="Levels of impact drawn above the focus: what depends on it, "
-                                                       "then what depends on those, up to the business.")
-    down: int = Field(default=2, ge=0, le=8, description="Levels of dependencies drawn below the focus.")
+    up: int = Field(default=8, ge=0, le=8, description="Levels of impact drawn above the focus: what depends on it "
+                                                       "and what it is part of, level by level up to the business.")
+    down: int = Field(default=4, ge=0, le=8, description="Levels drawn below the focus: what it depends on and what "
+                                                         "it contains, level by level down to the hosts.")
     width: int = Field(default=8, ge=1, le=50, description="Nodes drawn per kind at one level; the rest become one "
                                                            "group node with a count.")
     open: list[str] = Field(default_factory=list, description="Group node ids to draw in full this time.")
@@ -59,7 +58,6 @@ class Node(BaseModel):
     signals: int = 0
     members: int = 0                # a group: how many it stands for
     names: list[str] = Field(default_factory=list)   # a group: the top members by tier and name
-    below: int = 0                  # the estate: entities beneath that are not drawn
 
 
 class Edge(BaseModel):
@@ -160,9 +158,6 @@ def _estate(graph: GraphStore, scope: Scope, v: _View) -> None:
     for e in services:
         if e.id not in v.nodes and v.room() > 0:
             v.add(e, "base", -1)
-    drawn = [e for e in services if e.id in v.nodes]
-    for id, below in _children(graph, scope, drawn).items():
-        v.nodes[id].below = len(below)
     _decorate(graph, scope, v, list(v.nodes))
 
 
@@ -198,10 +193,14 @@ class _Walk:
         """Level by level from the focus: "in" climbs to what depends on it, "out" descends to what it depends on.
         Each level is bounded per kind by the width, the rest grouped; the walk goes on through grouped members."""
         sign, role = (1, "up") if direction == "in" else (-1, "down")
-        level = [start]
+        other = "out" if direction == "in" else "in"               # containment runs child -> parent: the whole is
+        level = [start]                                             # impacted by its parts, and needs them
         for i in range(1, levels + 1):
             self.read(level, DEPENDS)
-            found = {l.other.id: l.other for e in level for l in self.of(e.id, DEPENDS) if l.direction == direction}
+            self.read(level, CONTAINS)
+            found = {l.other.id: l.other for e in level
+                     for l in self.of(e.id, DEPENDS) + self.of(e.id, CONTAINS)
+                     if l.direction == (direction if l.type == DEPENDS else other)}
             new = [e for id, e in found.items() if id not in self.reached and id != start.id]
             if not new:
                 return
@@ -230,34 +229,17 @@ class _Walk:
                     self.hidden[e.id] = gid
             level = new
 
-    def chain_up(self) -> None:
-        """The containment chain above the focus and its impact side, BELONGS_TO up to the line of business."""
-        level = [self.reached[id] for id, n in self.v.nodes.items() if n.role in ("focus", "up") and id in self.reached]
-        for _ in range(UP):
-            self.read(level, CONTAINS)
-            above = []
-            for c in level:
-                for l in self.of(c.id, CONTAINS):
-                    if l.direction != "out":
-                        continue
-                    if l.other.id not in self.v.nodes and self.v.room() <= 0:
-                        continue
-                    if l.other.id not in self.v.nodes:
-                        above.append(l.other)
-                        self.reached[l.other.id] = l.other
-                    self.v.add(l.other, "up", self.v.nodes[c.id].level + 1)
-                    self.v.frame_edge(c, l)
-            if not above:
-                return
-            level = above
-
     def finish(self) -> None:
         """Every dependency among the drawn nodes, groups included; counts, owner and signals on each real node."""
         real = [self.reached[id] for id in self.v.nodes if id in self.reached]
         members = [self.reached[id] for id in self.hidden]
         self.read(real + members, DEPENDS)                          # the frontier's links too, for its counts
+        self.read(real + members, CONTAINS)
         shown = lambda id: self.hidden.get(id, id) if (self.hidden.get(id, id) in self.v.nodes) else ""   # noqa: E731
         for e in real + members:
+            for l in self.of(e.id, CONTAINS):
+                if l.direction == "out" and shown(l.other.id):
+                    self.v.edge(CONTAINS, shown(e.id), shown(l.other.id), "frame")
             ls = self.of(e.id, DEPENDS)
             if e.id in self.v.nodes:
                 self.v.nodes[e.id].dependents = len([l for l in ls if l.direction == "in"])
@@ -286,7 +268,6 @@ def _focus(graph: GraphStore, scope: Scope, v: _View, e: EntityRecord, inp: Grap
     w.reached[e.id] = e
     w.walk(e, "in", inp.up)
     w.walk(e, "out", inp.down)
-    w.chain_up()
     w.finish()
 
 
@@ -313,11 +294,11 @@ def explore_get_graph(graph: GraphStore) -> Operation:
         group="Explore",
         description=("A picture of the graph for the canvas, kept small. Without an entity: the estate, lines of "
                      "business and business services, with counts of what sits beneath. With an entity: its blast "
-                     "radius, what depends on it level by level up to the offerings and business services it would "
-                     "take down (up), and what it depends on (down), with each node's owner, signal count and "
-                     "dependency counts. Use when the user asks what breaks if something fails, what depends on it, "
-                     "what it runs on, where it sits, or to see the graph or the map. The person then drills by "
-                     "clicking nodes. Reads the graph."),
+                     "radius, what depends on it and what it is part of, level by level up to the line of business (up), "
+                     "and what it depends on and contains, down to the hosts (down), with each node's owner, signal "
+                     "count and dependency counts. Use when the user asks what breaks if something fails, what "
+                     "depends on it, what it runs on, what is under it, where it sits, or to see the graph or the "
+                     "map. The person then drills by clicking nodes. Reads the graph."),
         input_model=GraphIn,
         output_model=GraphViewOut,
         kind="read",
