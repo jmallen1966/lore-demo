@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DEV_USERS, DevUser, ViewRef } from "./api";
 import { Assistant } from "./Assistant";
 import { Canvas } from "./Canvas";
+import { Session, renew, signIn } from "./signin";
 
 const MIN = 260;        // narrowest the assistant goes, px
 const KEEP = 420;       // the canvas keeps at least this much, px
@@ -17,7 +18,20 @@ function remember(key: string, value: unknown) {
 }
 
 export function App() {
-  const [user, setUser] = useState<DevUser>("dev-admin");
+  // who the person is: the development picker, or the Entra session once Microsoft has sent them back
+  const [picked, setUser] = useState<DevUser>("dev-admin");
+  const [auth, setAuth] = useState<{ mode: "loading" } | { mode: "stub" } | { mode: "entra"; session: Session }>({ mode: "loading" });
+  const [fault, setFault] = useState("");
+  useEffect(() => {
+    signIn().then(setAuth, (e) => setFault(String(e?.message || e)));
+  }, []);
+  useEffect(() => {
+    if (auth.mode !== "entra") return;
+    const t = setInterval(() => renew().then((token) => token && setAuth((a) => a.mode === "entra" ? { ...a, session: { ...a.session, token } } : a)),
+                          10 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [auth.mode]);
+  const user = auth.mode === "entra" ? auth.session.token : picked;
   // the views the canvas has shown, in order, and which one it is on; a new view cuts off anything forward of it
   const [history, setHistory] = useState<{ views: ViewRef[]; at: number }>({ views: [], at: -1 });
   const view = history.at >= 0 ? history.views[history.at] : null;
@@ -53,16 +67,23 @@ export function App() {
 
   const columns = `${folded ? STRIP : split}px ${HANDLE}px minmax(0, 1fr)`;
 
+  if (auth.mode === "loading") {
+    return <div className="signing-in">{fault ? `Lore could not start the sign-in: ${fault}` : "Signing in…"}</div>;
+  }
   return (
     <div className="app" style={{ gridTemplateColumns: columns }}>
       <header className="brand">
         <img src={import.meta.env.BASE_URL + "lore-dark.png"} alt="Lore" />
-        <label className="who">
-          Signed in as
-          <select value={user} onChange={(e) => setUser(e.target.value as DevUser)}>
-            {DEV_USERS.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>
-        </label>
+        {auth.mode === "entra" ? (
+          <span className="who">{auth.session.name}<button type="button" onClick={auth.session.signOut}>Sign out</button></span>
+        ) : (
+          <label className="who">
+            Signed in as
+            <select value={picked} onChange={(e) => setUser(e.target.value as DevUser)}>
+              {DEV_USERS.map((u) => <option key={u} value={u}>{u}</option>)}
+            </select>
+          </label>
+        )}
       </header>
       <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say}
         folded={folded} onFold={fold} />

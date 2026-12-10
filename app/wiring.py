@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from app.adapters.fakes.audit import InMemoryAuditSink
 from app.adapters.fakes.objectstore import InMemoryObjectStore
+from app.adapters.identity.entra import EntraIdentity
 from app.adapters.identity.stub import DevIdentity
+from app.core.ports.identity import IdentityProvider
 from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
@@ -62,7 +64,18 @@ sources, workspace = build_object_stores()
 graph = build_graph_store()
 registry = build_registry(sources, workspace, graph)
 audit = InMemoryAuditSink()
-identity = DevIdentity()
+
+
+def build_identity() -> IdentityProvider:
+    name = config.identity()
+    if name == "stub":
+        return DevIdentity()
+    if name == "entra":
+        return EntraIdentity(**config.entra())
+    raise RuntimeError(f"LORE_IDENTITY={name}: no such adapter")
+
+
+identity = build_identity()
 dispatcher = Dispatcher(registry, audit)
 
 

@@ -307,3 +307,7 @@ button.link:hover { color: var(--text); }
 .canvas-body.filled:has(.graph-view) { display: flex; flex-direction: column; }
 .canvas-body.filled:has(.graph-view) .graph-view { flex: 1; }
 
+/* signing in with Entra: the wait while Microsoft answers, and the name with Sign out in the header */
+.signing-in { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+.who button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.who button:hover { color: var(--text); }

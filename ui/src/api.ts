@@ -14,6 +14,13 @@ const ops = import.meta.env.BASE_URL + "ops";
 export const DEV_USERS = ["dev-viewer", "dev-editor", "dev-reviewer", "dev-admin"] as const;
 export type DevUser = (typeof DEV_USERS)[number];
 
+export type SignInInfo = { mode: "stub" } | { mode: "entra"; tenant: string; client_id: string };
+export async function signInInfo(): Promise<SignInInfo> {
+  const r = await fetch(`${assistant}/sign-in`);
+  if (!r.ok) throw new Error(`sign-in: ${r.status}`);
+  return (await r.json()) as SignInInfo;
+}
+
 function headers(token: string) {
   return { "Content-Type": "application/json", "X-Lore-Token": token };
 }

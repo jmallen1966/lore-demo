@@ -70,6 +70,15 @@ def health() -> dict:
     return {"ok": True, "provider": assistants.provider.model}
 
 
+@app.get("/sign-in")
+def sign_in() -> dict:
+    """How the page signs people in: the development picker, or Microsoft Entra ID with this tenant and app. Public
+    by design; the two ids are what the sign-in page itself shows."""
+    if config.identity() == "entra":
+        return {"mode": "entra", **config.entra()}
+    return {"mode": "stub"}
+
+
 def _events(assistant: Assistant, conversation_id: str, text: str) -> Iterator[str]:
     """The run's events as they happen, the reply last. The loop runs in a thread; this generator drains its
     queue so each event reaches the client at once."""

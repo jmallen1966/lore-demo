@@ -122,3 +122,15 @@ def mcp_allowed_hosts() -> list[str]:
     names it inside a container network (deploy/box sets core:8020). Space separated; empty keeps the SDK's
     localhost-only guard."""
     return get("LORE_MCP_ALLOWED_HOSTS", "").split()
+
+
+def identity() -> str:
+    """Who verifies tokens: `stub` (fixed development users; refuses to run as production) or `entra` (Microsoft
+    Entra ID, the tenant and app below)."""
+    return get("LORE_IDENTITY", "stub")
+
+
+def entra() -> dict[str, str]:
+    """For LORE_IDENTITY=entra: the tenant id and the app registration's client id, which is the audience of the
+    tokens Lore accepts and the id the panel signs in with."""
+    return {"tenant": get("LORE_ENTRA_TENANT", ""), "client_id": get("LORE_ENTRA_CLIENT_ID", "")}
