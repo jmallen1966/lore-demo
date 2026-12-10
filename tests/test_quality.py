@@ -10,17 +10,20 @@ from tests.test_review import assistant, two_payments
 def test_coverage_counts_each_fields_presence_per_type_and_the_entities_without_links():
     d, work, graph = loaded()
     out = d.run(model(role="editor"), "quality_get_coverage", {})
-    assert {t["type"] for t in out["types"]} == {"Agreement", "Contact", "Service"}     # the schema's order
-    svc = next(t for t in out["types"] if t["type"] == "Service")
-    assert svc["total"] == 19 and 0 <= svc["unlinked"] <= 19
-    by = {f["field"]: f for f in svc["fields"]}
-    assert by["name"]["filled"] == 19 and by["name"]["share"] == 1.0 and by["name"]["required"]
-    assert by["kind"]["filled"] == 19 and by["lifecycle_state"]["filled"] > 0
-    hit = d.run(model(), "explore_search_entities", {"query": "thing-02"})["entities"][0]
+    assert {t["type"] for t in out["types"]} == {"Agreement", "Contact", "Service"}
+    blocks = {(t["type"], t["kind"]): t for t in out["types"]}
+    assert sum(t["total"] for t in out["types"] if t["type"] == "Service") == 19           # one block per kind
+    tech = blocks[("Service", "technical")]
+    assert tech["total"] > 0 and 0 <= tech["unlinked"] <= tech["total"]
+    by = {f["field"]: f for f in tech["fields"]}
+    assert "kind" not in by and by["name"]["filled"] == tech["total"] and by["name"]["share"] == 1.0 and by["name"]["required"]
+    assert by["lifecycle_state"]["filled"] > 0 and "repo" in by                               # a technical field
+    assert "repo" not in {f["field"] for f in blocks[("Service", "business")]["fields"]}       # not a business one
+    hit = d.run(model(), "explore_search_entities", {"query": "thing-02"})["entities"][0]     # technical
     assert by["tier"]["filled"] == 0
     commit(d, person(), d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "field": "tier", "value": "1"}))
-    svc = d.run(model(), "quality_get_coverage", {"type": "Service"})["types"][0]
-    assert {f["field"]: f["filled"] for f in svc["fields"]}["tier"] == 1
+    tech = next(t for t in d.run(model(), "quality_get_coverage", {"type": "Service"})["types"] if t["kind"] == "technical")
+    assert {f["field"]: f["filled"] for f in tech["fields"]}["tier"] == 1
     assert d.run(model(), "quality_get_coverage", {"type": "Signal"})["types"] == []          # none loaded
     with pytest.raises(OperationError) as e:
         d.run(model(), "quality_get_coverage", {"type": "Gadget"})

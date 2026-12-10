@@ -1,8 +1,8 @@
 """Data quality: what the graph is missing, what in it looks like the same thing twice, and what the sources have
 stopped reporting. Three reads, nothing written; editors, reviewers and administrators see them.
 
-quality_get_coverage counts, per type, how many entities carry each of the type's fields and how many have no
-relationship at all. quality_list_duplicates is the match rules' pairs across sources that nobody has judged or
+quality_get_coverage counts, per type and kind, how many entities carry each of the kind's fields and how many have
+no relationship at all; a type without kinds is one block. quality_list_duplicates is the match rules' pairs across sources that nobody has judged or
 decided, as review_list_candidates finds them, without the review's own actions. quality_list_stale is the
 entities a source has stopped reporting: retired by a load, not by a person, with what still points at them."""
 from __future__ import annotations
@@ -36,9 +36,10 @@ class FieldCoverage(BaseModel):
 
 class TypeCoverage(BaseModel):
     type: str
-    total: int                      # active entities of the type
+    kind: str                       # one block per kind of the type; "" for a type without kinds
+    total: int                      # active entities of the type and kind
     unlinked: int                   # of them, with no relationship to an active entity
-    fields: list[FieldCoverage]
+    fields: list[FieldCoverage]     # the fields that kind has
 
 
 class CoverageOut(BaseModel):
@@ -59,17 +60,23 @@ def get_coverage(graph: GraphStore, schema: Schema):
         for type, t in schema.entity_types.items():
             if inp.type and type != inp.type:
                 continue
-            _, entities = graph.search(scope, "", type=type, limit=SCAN)
-            if not entities:
+            _, all = graph.search(scope, "", type=type, limit=SCAN)
+            if not all:
                 continue
-            counts = graph.link_counts(scope, [e.id for e in entities])
+            counts = graph.link_counts(scope, [e.id for e in all])
             required = {f for f, fd in t.fields.items() if fd.required}
-            fields = []
-            for f in t.field_names():
-                filled = sum(1 for e in entities if e.fields.get(f) not in (None, "", [], {}))
-                fields.append(FieldCoverage(field=f, required=f in required, filled=filled, share=round(filled / len(entities), 3)))
-            out.append(TypeCoverage(type=type, total=len(entities), unlinked=sum(1 for e in entities if not counts.get(e.id)),
-                                    fields=fields))
+            for kind in (t.kind_values() or [""]):
+                entities = [e for e in all if str(e.fields.get("kind", "")) == kind] if kind else all
+                if not entities:
+                    continue
+                fields = []
+                for f in t.field_names(kind or None):
+                    if f == "kind":
+                        continue
+                    filled = sum(1 for e in entities if e.fields.get(f) not in (None, "", [], {}))
+                    fields.append(FieldCoverage(field=f, required=f in required, filled=filled, share=round(filled / len(entities), 3)))
+                out.append(TypeCoverage(type=type, kind=kind, total=len(entities),
+                                        unlinked=sum(1 for e in entities if not counts.get(e.id)), fields=fields))
         return CoverageOut(type=inp.type, types=out)
     return run
 
@@ -134,9 +141,9 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="quality_get_coverage",
             version=1,
             group="Data quality",
-            description=("Returns, per entity type, how many active entities there are, how many of them have no "
-                         "relationship at all, and for each of the type's fields how many carry a value and the "
-                         "share, with required fields marked; one type when named. Use when the user asks what is "
+            description=("Returns, per entity type and kind, how many active entities there are, how many of them "
+                         "have no relationship at all, and for each of the kind's fields how many carry a value and "
+                         "the share, with required fields marked; one type when named. Use when the user asks what is "
                          "missing, how complete the graph is, or which fields the sources do not give. Reads the "
                          "graph by type"),
             input_model=TypeIn,

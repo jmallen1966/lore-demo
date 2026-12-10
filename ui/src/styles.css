@@ -312,3 +312,5 @@ button.link:hover { color: var(--text); }
 .signing-in { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
 .who button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
 .who button:hover { color: var(--text); }
+.coverage-kind { margin-left: 12px; }
+.coverage-kind summary { cursor: pointer; }
