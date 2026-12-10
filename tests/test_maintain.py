@@ -44,7 +44,7 @@ def test_a_retirement_is_proposed_with_what_it_takes_out_then_stands_through_a_l
     assert before >= 1 and hit["id"] in [r["other_id"] for r in d.run(model(), "explore_get_entity", {"entity_id": other["id"]})["relationships"]]
     out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "status": "retired"})
     assert out["title"] == f"Retire {hit['name']}" and out["preview"]["change"] == "status"
-    assert out["preview"]["from_value"] == "active" and out["preview"]["to_value"] == "retired" and out["preview"]["links"] == before
+    assert out["preview"]["changes"] == [{"field": "status", "from_value": "active", "to_value": "retired"}] and out["preview"]["links"] == before
     assert graph.get_entity(SCOPE, hit["id"]).fields["status"] == "active"           # nothing moved yet
     done = commit(d, person(), out)
     assert done["change"] == "status" and done["status"] == "retired" and done["source"] == "human"
@@ -69,14 +69,29 @@ def test_a_field_set_this_way_is_the_persons_and_the_preview_shows_the_value_it_
     was = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})["fields"].get("tier", "")
     out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "field": "tier", "value": "0"})
     assert out["title"] == f"Set tier of {hit['name']} to 0"
-    assert out["preview"] == {"entity_id": hit["id"], "type": "Service", "name": hit["name"], "change": "field", "field": "tier",
-                              "from_value": str(was), "to_value": "0", "links": graph.link_counts(SCOPE, [hit["id"]])[hit["id"]]}
+    assert out["preview"] == {"entity_id": hit["id"], "type": "Service", "name": hit["name"], "change": "fields",
+                              "changes": [{"field": "tier", "from_value": str(was), "to_value": "0"}],
+                              "links": graph.link_counts(SCOPE, [hit["id"]])[hit["id"]]}
     done = commit(d, person(), out)
-    assert done["field"] == "tier" and done["value"] == "0" and done["status"] == "active"
+    assert done["fields"] == {"tier": "0"} and done["status"] == "active"
     card = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})
     assert card["fields"]["tier"] == "0" and card["field_sources"]["tier"] == "human"
     d.run(admin(), "ingest_run_load", CMDB)
     assert d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})["fields"]["tier"] == "0"
+    # several fields in one proposal, each shown old and new, one commit
+    out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "fields": {"description": "Scores card payments for fraud.", "tier": "1", "repo": "git://cards/fraud"}})
+    assert out["title"] == f"Set description, tier and repo of {hit['name']}"
+    assert out["preview"]["changes"] == [{"field": "description", "from_value": "Synthetic item 2", "to_value": "Scores card payments for fraud."},
+                                         {"field": "tier", "from_value": "0", "to_value": "1"},
+                                         {"field": "repo", "from_value": "", "to_value": "git://cards/fraud"}]
+    done = commit(d, person(), out)
+    assert done["fields"] == {"description": "Scores card payments for fraud.", "tier": "1", "repo": "git://cards/fraud"}
+    card = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})
+    assert card["fields"]["description"] == "Scores card payments for fraud." and card["fields"]["tier"] == "1"
+    assert {card["field_sources"][f] for f in ("description", "tier", "repo")} == {"human"}
+    with pytest.raises(OperationError) as e:
+        d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "fields": {"tier": "1", "category": "x"}})   # one already so
+    assert e.value.code == "nothing_to_change"
 
 
 def test_the_change_is_one_thing_on_an_entity_that_exists_and_a_committed_change_binds_to_the_entity_as_it_was():

@@ -340,18 +340,18 @@ def known_field(schema: Schema, e: EntityRecord, field: str) -> None:
 
 
 def correct(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Scope, e: EntityRecord,
-            field: str, value: str) -> Corrected:
-    """A person's correction of one field: recorded under the source "human", which every trust order puts first,
-    beside the fields the person set before."""
-    known_field(schema, e, field)
+            changes: dict[str, str]) -> dict[str, str]:
+    """A person's correction of one or more fields: recorded under the source "human", which every trust order puts
+    first, beside the fields the person set before. Returns every field the person has set, these included."""
+    for field in changes:
+        known_field(schema, e, field)
     gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
     mine = {k: _text(e.fields[k]) for k, s in gave.items() if s == HUMAN and k in e.fields}
-    mine[field] = value
+    mine.update(changes)
     if "kind" in e.fields:
         mine["kind"] = str(e.fields["kind"])
     graph.upsert_entity(scope, e.id, e.type, mine, HUMAN, e.id, _now(), order(trust_table(workspace), e.type))
-    return Corrected(entity_id=e.id, field=field, value=value, source=HUMAN,
-                     fields={k: v for k, v in mine.items() if k != "kind"})
+    return {k: v for k, v in mine.items() if k != "kind"}
 
 
 def update_field(graph: GraphStore, workspace: ObjectStore, schema: Schema):
@@ -361,7 +361,8 @@ def update_field(graph: GraphStore, workspace: ObjectStore, schema: Schema):
         e = graph.get_entity(scope, inp.entity_id)
         if e is None:
             raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
-        return correct(graph, workspace, schema, scope, e, inp.field, inp.value)
+        mine = correct(graph, workspace, schema, scope, e, {inp.field: inp.value})
+        return Corrected(entity_id=e.id, field=inp.field, value=inp.value, source=HUMAN, fields=mine)
     return run
 
 

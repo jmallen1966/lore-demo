@@ -14,10 +14,18 @@ function clock(stamp: string): string {
   return stamp.length >= 13 ? `${stamp.slice(9, 11)}:${stamp.slice(11, 13)} UTC` : stamp;
 }
 
-/** A preview value in words: numbers as they are, lists of counted things as "name n", maps as "key n". */
+/** A preview value in words: numbers as they are, lists of counted things as "name n", changes as "field: old →
+ *  new", maps as "key n". */
 function words(v: unknown): string {
-  if (Array.isArray(v)) return v.map((x) => (x && typeof x === "object" && "target" in (x as object)
-    ? `${(x as { target: string }).target} ${(x as { count: number }).count}` : String(x))).join(", ");
+  if (Array.isArray(v)) return v.map((x) => {
+    if (x && typeof x === "object" && "target" in (x as object)) return `${(x as { target: string }).target} ${(x as { count: number }).count}`;
+    if (x && typeof x === "object" && "from_value" in (x as object)) {
+      const c = x as { field: string; from_value: string; to_value: string };
+      return `${c.field.replace(/_/g, " ")}: ${c.from_value || "nothing"} → ${c.to_value}`;
+    }
+    if (x && typeof x === "object" && "name" in (x as object)) return (x as { name: string }).name;
+    return String(x);
+  }).join("; ");
   if (v && typeof v === "object") return Object.entries(v as Record<string, unknown>).map(([k, n]) => `${k} ${String(n)}`).join(", ");
   return String(v);
 }

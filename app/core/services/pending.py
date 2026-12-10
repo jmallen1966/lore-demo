@@ -60,7 +60,12 @@ def describe(operation: str, arguments: dict[str, Any], names: dict[str, str]) -
             return f"Retire {who}"
         if arguments.get("status") == "active":
             return f"Bring {who} back"
-        return f"Set {arguments.get('field', '')} of {who} to {arguments.get('value', '')}"
+        names_of = [str(k) for k in arguments.get("fields", {}) or {}] + ([str(arguments["field"])] if arguments.get("field") else [])
+        if len(names_of) == 1 and arguments.get("field"):
+            return f"Set {arguments['field']} of {who} to {arguments.get('value', '')}"
+        if len(names_of) == 1:
+            return f"Set {names_of[0]} of {who} to {(arguments.get('fields') or {}).get(names_of[0], '')}"
+        return f"Set {', '.join(names_of[:-1])} and {names_of[-1]} of {who}" if names_of else f"Change {who}"
     if operation == "maintain_create_entity":
         return f"Create {arguments.get('kind', '')} {str(arguments.get('type', '')).lower()} {arguments.get('name', '')}".replace("  ", " ")
     if operation == "maintain_delete_relationship":
