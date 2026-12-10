@@ -13,6 +13,17 @@ def tool_reply(name):
                       blocks=[{"type": "tool_use", "id": "c1", "name": name, "input": {}}])
 
 
+def test_the_turns_usage_is_summed_over_its_calls():
+    provider = FakeProvider([
+        ModelReply(text="", tool_calls=[ToolCall("c1", "nope_get_thing", {})], stop_reason="tool_use", blocks=[],
+                   usage={"input": 100, "output": 10, "cache_read": 80, "cache_written": 20}),
+        ModelReply(text="done", tool_calls=[], stop_reason="end_turn", blocks=[], usage={"input": 120, "output": 5, "cache_read": 100}),
+    ])
+    reply = Assistant(provider, InMemoryConversationStore()).run("c", "hi")
+    assert reply.usage == {"calls": 2, "input": 220, "output": 15, "cache_read": 180, "cache_written": 20, "cleared": 0}
+    assert reply.to_dict()["usage"]["calls"] == 2
+
+
 def test_plain_reply_is_stored_and_returned():
     store = InMemoryConversationStore()
     a = Assistant(FakeProvider([text_reply("hello")]), store)

@@ -8,6 +8,7 @@ the reply; so the panel can show what is happening while the run goes on. No bus
 from __future__ import annotations
 
 import json
+import logging
 import queue
 import threading
 from pathlib import Path
@@ -19,10 +20,13 @@ from pydantic import BaseModel
 
 from ..shared import config
 from .claude import ClaudeProvider
+
 from .conversation import InMemoryConversationStore
 from .fake import FakeProvider
 from .loop import Assistant, NoTools
 from .mcp_tools import MCPTools, http_connect
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")   # names, sizes and timings only
 
 
 def build_provider():

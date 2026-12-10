@@ -33,6 +33,7 @@ def test_coverage_counts_each_fields_presence_per_type_and_the_entities_without_
 def test_duplicates_are_the_undecided_pairs_across_sources_with_the_judgement_when_one_waits():
     d, graph, work = two_payments()
     out = d.run(assistant(), "quality_list_duplicates", {})
+    assert out["total"] == 1 and d.run(assistant(), "quality_list_duplicates", {"type": "Service", "limit": 1})["total"] == 1
     assert out["duplicates"] == [{"type": "Service", "rule": ["kind", "name"], "judgement": "",
                                   "a": {"id": "p1", "name": "payments-api", "kind": "technical", "sources": ["servicenow"]},
                                   "b": {"id": "p2", "name": "Payments API", "kind": "technical", "sources": ["itsi"]}}]

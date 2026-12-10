@@ -28,7 +28,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation
+from ..registry import NamedError, Operation, OutputBudget
 from ..schema import Schema
 from .pending import mine as pending_mine
 from .review import _all as all_proposals
@@ -388,6 +388,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             risk_tier="direct",
             audit_event="work_listed",
             display_hint="work",
+            output_budget=OutputBudget(limit=1000),
             errors=(NamedError("invalid_input", "The kind is not pending, merge, confirm or rejects."),),
             handler=list_work(graph, workspace),
         ),

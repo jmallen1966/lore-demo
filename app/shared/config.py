@@ -48,6 +48,11 @@ def assistant_model() -> str:
     return get("LORE_ASSISTANT_MODEL", "claude-sonnet-5-5")
 
 
+def assistant_effort() -> str:
+    """How hard the model thinks per call: low, medium or high. Medium until the evaluation set says otherwise."""
+    return get("LORE_ASSISTANT_EFFORT", "medium")
+
+
 def assistant_max_tokens() -> int:
     return int(get("LORE_ASSISTANT_MAX_TOKENS", "16384"))   # a mapping draft is one large tool call
 

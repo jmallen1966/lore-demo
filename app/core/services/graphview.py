@@ -22,7 +22,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import EntityRecord, GraphStore, Link, Scope
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation
+from ..registry import NamedError, Operation, OutputBudget
 from .work import _confirmations, _state
 
 CONTAINS = "BELONGS_TO"
@@ -321,6 +321,7 @@ def explore_get_graph(graph: GraphStore, workspace: ObjectStore) -> Operation:
         risk_tier="direct",
         audit_event="graph_viewed",
         display_hint="graph",
+        output_budget=OutputBudget(limit=300),
         errors=(NamedError("no_such_entity", "No entity has that id."),),
         handler=get_graph(graph, workspace),
     )

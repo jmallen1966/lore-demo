@@ -20,6 +20,12 @@ def test_the_request_carries_the_whole_list_with_deferred_tools_flagged_and_the_
     assert "defer_loading" not in req["tools"][1] and req["tools"][2]["defer_loading"] is True
     assert req["system"] == [{"type": "text", "text": "be brief", "cache_control": {"type": "ephemeral"}}]
     assert req["cache_control"] == {"type": "ephemeral"}
+    assert req["context_management"] == {"edits": [{"type": "clear_tool_uses_20250919",
+                                                    "trigger": {"type": "input_tokens", "value": 30_000},
+                                                    "keep": {"type": "tool_uses", "value": 10},
+                                                    "clear_at_least": {"type": "input_tokens", "value": 5_000}}]}
+    assert req["output_config"] == {"effort": "medium"} and req["betas"] == ["context-management-2025-06-27"]
+    assert request_for("m", 1, [], [core], None, "low")["output_config"] == {"effort": "low"}
     # nothing deferred: no search tool, the list as it is
     assert [t["name"] for t in request_for("m", 100, [], [core], None)["tools"]] == ["explore_get_entity"]
     assert "system" not in request_for("m", 100, [], [core], None)

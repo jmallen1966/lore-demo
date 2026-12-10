@@ -21,7 +21,7 @@ from ..ports.objectstore import ObjectStore
 from .review import Proposal, open_proposals, open_proposals_among, unjudged_pairs
 from .trust import trust_table
 from .work import Conflict, ConfirmationOut, confirmation_of, conflicts, latest_records
-from ..registry import NamedError, Operation
+from ..registry import NamedError, Operation, OutputBudget
 from ..schema import Schema
 
 
@@ -217,6 +217,7 @@ def explore_search_entities(graph: GraphStore, schema: Schema, workspace: Object
         risk_tier="direct",
         audit_event="entities_searched",
         display_hint="entities",
+        output_budget=OutputBudget(limit=200),
         errors=(NamedError("no_such_type", "The type is not in the schema; the message lists the types."),),
         handler=search_entities(graph, schema, workspace),
     )

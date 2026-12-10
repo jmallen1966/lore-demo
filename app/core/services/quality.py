@@ -13,7 +13,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation
+from ..registry import NamedError, Operation, OutputBudget
 from ..schema import Schema
 from .explore import Entity, SearchOut
 from .review import list_candidates
@@ -25,6 +25,10 @@ SCAN = 100_000          # entities looked at per type; a named port method repla
 class TypeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: str = Field(default="", description="One entity type of the schema; blank for every type.")
+
+
+class PageIn(TypeIn):
+    limit: int = Field(default=20, ge=1, le=200, description="How many to return; the total found is reported.")
 
 
 class FieldCoverage(BaseModel):
@@ -98,24 +102,25 @@ class Duplicate(BaseModel):
 
 class DuplicatesOut(BaseModel):
     type: str
+    total: int                      # pairs found, of which up to `limit` are listed
     duplicates: list[Duplicate]
 
 
 def list_duplicates(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     inner = list_candidates(graph, workspace, schema)
 
-    def run(ctx: RequestContext, inp: TypeIn) -> DuplicatesOut:
-        found = inner(ctx, inp)
-        return DuplicatesOut(type=inp.type, duplicates=[
+    def run(ctx: RequestContext, inp: PageIn) -> DuplicatesOut:
+        found = inner(ctx, TypeIn(type=inp.type))
+        return DuplicatesOut(type=inp.type, total=len(found.candidates), duplicates=[
             Duplicate(type=c.type, rule=c.rule, a=Twin(id=c.a.id, name=c.a.name, kind=c.a.kind, sources=c.a.sources),
                       b=Twin(id=c.b.id, name=c.b.name, kind=c.b.kind, sources=c.b.sources),
                       judgement=c.proposal.judgement if c.proposal else "")
-            for c in found.candidates])
+            for c in found.candidates[:inp.limit]])
     return run
 
 
 def list_stale(graph: GraphStore, schema: Schema):
-    def run(ctx: RequestContext, inp: TypeIn) -> SearchOut:
+    def run(ctx: RequestContext, inp: PageIn) -> SearchOut:
         _type(schema, inp.type)
         scope = Scope(ctx.client_id, ctx.scope)
         stale = []
@@ -130,7 +135,7 @@ def list_stale(graph: GraphStore, schema: Schema):
             Entity(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")), name=str(e.fields.get("name", "")),
                    status=str(e.fields.get("status", "")), source_keys=list(e.fields.get("source_keys", [])),
                    source_names=list(e.fields.get("source_names", [])), links=counts.get(e.id, 0))
-            for e in stale])
+            for e in stale[:inp.limit]])
     return run
 
 
@@ -167,7 +172,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          "named. Use when the user asks what is duplicated or which entities may be one thing. "
                          "Deciding is the reviewer's, on the canvas; this only lists. Reads the graph by the match "
                          "rules"),
-            input_model=TypeIn,
+            input_model=PageIn,
+            output_budget=OutputBudget(limit=200),
             output_model=DuplicatesOut,
             kind="read",
             risk_tier="direct",
@@ -186,7 +192,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          "named. Use when the user asks what is stale, what has gone from the sources, or what "
                          "still depends on something that is gone. The canvas lists them as cards. Reads the "
                          "graph by type, retired included"),
-            input_model=TypeIn,
+            input_model=PageIn,
+            output_budget=OutputBudget(limit=200),
             output_model=SearchOut,
             kind="read",
             risk_tier="direct",

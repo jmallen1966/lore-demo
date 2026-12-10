@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 import uuid
 from typing import Any, Callable, Protocol
@@ -9,6 +10,8 @@ from typing import Any, Callable, Protocol
 from .conversation import ConversationStore
 from .provider import Message, ModelProvider, ToolCall, ToolDef, ToolResult
 from .reply import Reply
+
+log = logging.getLogger("lore.assistant")
 
 
 class ToolRunner(Protocol):
@@ -48,17 +51,26 @@ class Assistant:
         trace: list[dict] = []
         views: list[dict] = []
         actions: list[dict] = []
+        usage: dict[str, int] = {"calls": 0, "input": 0, "output": 0, "cache_read": 0, "cache_written": 0, "cleared": 0}
+
+        def done(text: str) -> Reply:
+            log.info("turn conversation=%s calls=%d input=%d output=%d cache_read=%d cache_written=%d cleared=%d steps=%d",
+                     conversation_id, usage["calls"], usage["input"], usage["output"], usage["cache_read"],
+                     usage["cache_written"], usage["cleared"], sum(1 for t in trace if "tool" in t))
+            return Reply(text=text, views=views, actions=actions, trace=trace, usage=dict(usage))
+
         for _ in range(self.max_iterations):
             tools = self.tools.tools()
             reply = self.provider.complete(history, tools, system=self.system)
+            _count(usage, reply.usage)
             msg = reply.as_message()
             self.store.append(conversation_id, msg)
             history.append(msg)
             if reply.stop_reason == "max_tokens":
                 trace.append({"event": "max_tokens"})      # the reply was cut off; the panel shows what there is
             if reply.stop_reason != "tool_use" or not reply.tool_calls:
-                return Reply(text=reply.text or ("My reply was cut off before it finished." if reply.stop_reason
-                                                 == "max_tokens" else ""), views=views, actions=actions, trace=trace)
+                return done(reply.text or ("My reply was cut off before it finished." if reply.stop_reason
+                                           == "max_tokens" else ""))
             results = []
             by_name = {t.name: t for t in tools}
             for call in reply.tool_calls:
@@ -86,8 +98,15 @@ class Assistant:
         history.append(Message(role="user", text="Stop here. In one or two sentences, say what you did and what "
                                                  "is left; the user will tell you whether to go on."))
         reply = self.provider.complete(history, [], system=self.system)
+        _count(usage, reply.usage)
         self.store.append(conversation_id, reply.as_message())
-        return Reply(text=reply.text, views=views, actions=actions, trace=trace)
+        return done(reply.text)
+
+
+def _count(total: dict[str, int], usage: dict[str, int]) -> None:
+    total["calls"] += 1
+    for key in ("input", "output", "cache_read", "cache_written", "cleared"):
+        total[key] += int(usage.get(key, 0))
 
 
 def action_for(content: str) -> dict | None:
