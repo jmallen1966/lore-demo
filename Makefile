@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app ui ui-dev assistant-serve mcp-serve api-serve
+.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app ui ui-dev assistant-serve mcp-serve api-serve box-build box-up box-down box-reset box-config
 
 setup:
 	test -d .venv || python3 -m venv .venv
@@ -56,3 +56,21 @@ serve: web
 
 upload-lake:
 	$(LORE) upload-lake
+
+# Lore in a box (deploy/box): the two images with the stores Lore brings, settings in deploy/box/lore.env.
+BOX := docker compose --project-directory deploy/box --env-file deploy/box/lore.env
+
+box-build:
+	$(BOX) build
+
+box-up: box-build
+	$(BOX) up -d --wait
+
+box-down:
+	$(BOX) down
+
+box-reset:           # stops it and drops the graph and the records
+	$(BOX) down -v
+
+box-config:          # every setting in effect, with the secrets hidden
+	$(BOX) config

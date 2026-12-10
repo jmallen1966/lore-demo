@@ -11,3 +11,4 @@ logs/
 *.egg-info/
 ui/node_modules/
 ui/dist/
+deploy/box/lore.env

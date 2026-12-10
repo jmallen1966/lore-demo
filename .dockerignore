@@ -1,0 +1,19 @@
+# What the images never carry: environments, caches, data, the engine and the old web demo, secrets.
+.git
+.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+.pytest_cache
+*.egg-info
+logs
+data
+seed
+engine
+web
+scripts
+docs
+tests
+ui/dist
+.env
+deploy/box/lore.env

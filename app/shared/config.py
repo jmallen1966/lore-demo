@@ -96,3 +96,29 @@ def s3() -> dict[str, str | None]:
 
 def api_port() -> int:
     return int(get("LORE_API_PORT", "8030"))
+
+
+def bind() -> str:
+    """The address the services listen on: this machine only by default; 0.0.0.0 inside a container."""
+    return get("LORE_BIND", "127.0.0.1")
+
+
+def assistant_port() -> int:
+    return int(get("LORE_ASSISTANT_PORT", "8010"))
+
+
+def api_url() -> str:
+    """Where the assistant's page forwards the canvas's operation calls: the core's HTTP API."""
+    return get("LORE_API_URL", "http://127.0.0.1:8030")
+
+
+def ui_dir() -> str:
+    """The panel's built page, served by the assistant under /lore-ui/ when the folder exists."""
+    return get("LORE_UI_DIR", "ui/dist")
+
+
+def mcp_allowed_hosts() -> list[str]:
+    """Host names, with port, the MCP server accepts requests for besides this machine's own: how the assistant
+    names it inside a container network (deploy/box sets core:8020). Space separated; empty keeps the SDK's
+    localhost-only guard."""
+    return get("LORE_MCP_ALLOWED_HOSTS", "").split()

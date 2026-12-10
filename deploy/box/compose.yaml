@@ -1,0 +1,76 @@
+# Lore for the testers: the two images with the stores Lore brings, FalkorDB for the graph and RustFS for the
+# records. One file of settings, lore.env (copy lore.env.example). At a client the stores, the model route and
+# the sign-in are theirs and only the two images and lore.env change; see README.md.
+#   make box-up      build the images and start everything; the panel is at http://127.0.0.1:8088/lore-ui/
+#   make box-down    stop it; the data stays in the volumes
+
+name: lore-box
+
+services:
+  graph:
+    image: falkordb/falkordb:v4.18.3
+    restart: unless-stopped
+    volumes: ["graph:/var/lib/falkordb/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  objects:
+    image: rustfs/rustfs:1.0.1
+    restart: unless-stopped
+    env_file: [lore.env]
+    environment:
+      RUSTFS_ACCESS_KEY: ${LORE_S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${LORE_S3_SECRET_KEY}
+      RUSTFS_REGION: ${LORE_S3_REGION:-us-east-1}
+    volumes: ["objects:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:9000/health || exit 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  lake-init:       # makes the bucket once the store answers, then exits
+    image: lore-core
+    env_file: [lore.env]
+    environment:
+      LORE_S3_ENDPOINT: http://objects:9000
+    command: ["python", "deploy/box/make-bucket.py"]
+    depends_on:
+      objects: { condition: service_healthy }
+
+  core:
+    image: lore-core
+    build: { context: ../.., dockerfile: deploy/box/Dockerfile, target: core }
+    restart: unless-stopped
+    env_file: [lore.env]
+    environment:
+      LORE_OBJECT_STORE: s3
+      LORE_S3_ENDPOINT: http://objects:9000
+      LORE_GRAPH_STORE: falkordb
+      LORE_FALKORDB_HOST: graph
+      LORE_FALKORDB_PORT: "6379"
+      LORE_MCP_ALLOWED_HOSTS: core:8020
+    depends_on:
+      graph: { condition: service_healthy }
+      lake-init: { condition: service_completed_successfully }
+
+  assistant:
+    image: lore-assistant
+    build: { context: ../.., dockerfile: deploy/box/Dockerfile, target: assistant }
+    restart: unless-stopped
+    env_file: [lore.env]
+    environment:
+      LORE_ASSISTANT_PROVIDER: claude
+      LORE_MCP_URL: http://core:8020/mcp
+      LORE_API_URL: http://core:8030
+    ports:
+      - "${LORE_BOX_BIND:-127.0.0.1}:${LORE_BOX_PORT:-8088}:8010"
+    depends_on:
+      core: { condition: service_healthy }
+
+volumes:
+  graph:
+  objects:

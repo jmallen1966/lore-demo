@@ -12,6 +12,7 @@ dependencies = [
   "boto3",
   "falkordb>=1.0",
   "fastapi>=0.110",
+  "httpx",
   "mcp>=2.3",
   "pyyaml>=6",
   "uvicorn>=0.29",
