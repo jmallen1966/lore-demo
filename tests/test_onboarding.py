@@ -70,7 +70,6 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "review_propose_match",
                                                      "review_get_matches",
                                                      "review_list_work",
-                                                     "review_update_field",
                                                      "review_delete_confirmation",
                                                      "admin_get_workspace",
                                                      "admin_list_decisions",
@@ -82,8 +81,9 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "quality_get_coverage",
                                                      "quality_list_duplicates",
                                                      "quality_list_stale"]),
-                            ("dev-viewer", explore), ("dev-editor", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity",
-                                                      "quality_get_coverage", "quality_list_duplicates", "quality_list_stale"])]:
+                            ("dev-viewer", explore + ["review_list_work"]),
+                            ("dev-editor", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity",
+                                                      "review_list_work", "quality_get_coverage", "quality_list_duplicates", "quality_list_stale"])]:
         runner = MCPTools(http_connect(mcp_url, token=token))
         try:
             assert [t.name for t in runner.tools()] == expected, token

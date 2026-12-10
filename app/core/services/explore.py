@@ -177,6 +177,7 @@ def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore
         name="explore_get_entity",
         version=1,
         group="Explore",
+        loading="core",
         description=("Returns everything the graph holds about one entity: its type, kind, name, status, when it "
                      "was last seen, the source keys and names it was loaded under, every field it carries with "
                      "the source that gave it, the schema's fields no source has given, every relationship in "
@@ -202,6 +203,7 @@ def explore_search_entities(graph: GraphStore, schema: Schema, workspace: Object
         name="explore_search_entities",
         version=1,
         group="Explore",
+        loading="core",
         description=("Finds entities in the graph by name, by the name a source gives them, or by a source's own "
                      "id for them, such as a ServiceNow sys_id: each with its type, kind, status and the source "
                      "keys and names it was loaded under, paired by position, and how many links it has. Also "

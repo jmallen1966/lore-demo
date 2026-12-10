@@ -8,7 +8,7 @@ from typing import Any, Callable, Literal
 from pydantic import BaseModel
 
 from ...shared.context import RequestContext
-from .roles import GROUP_PREFIX, READ_VERBS, WRITE_VERBS, roles_for
+from .roles import GROUPS, PREFIXES, READ_VERBS, WRITE_VERBS, roles_for
 
 Handler = Callable[[RequestContext, Any], BaseModel]
 
@@ -42,14 +42,14 @@ class Operation:
     excluded_roles: frozenset[str] = field(default_factory=frozenset)
     exposure: Literal["model", "panel"] = "model"   # panel: never listed to or callable by a model (architecture 5.1)
     preview: Handler | None = None                  # confirm tier: what the operation would do, without doing it
+    loading: Literal["core", "deferred"] = "deferred"   # core: always in the model's list; deferred: found by search
 
     def __post_init__(self) -> None:
-        prefix = GROUP_PREFIX.get(self.group)
-        if prefix is None:
+        if self.group not in GROUPS:
             raise ValueError(f"{self.name}: unknown group {self.group!r}")
         parts = self.name.split("_")
-        if len(parts) < 3 or parts[0] != prefix:
-            raise ValueError(f"{self.name}: tool names are <group>_<verb>_<thing>; group prefix is {prefix!r}")
+        if len(parts) < 3 or parts[0] not in PREFIXES:
+            raise ValueError(f"{self.name}: tool names are <prefix>_<verb>_<thing>; the prefix is one of {', '.join(PREFIXES)}")
         verbs = READ_VERBS if self.kind == "read" else WRITE_VERBS
         if parts[1] not in verbs:
             raise ValueError(f"{self.name}: a {self.kind} verb must be one of {', '.join(verbs)}")

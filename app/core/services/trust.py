@@ -118,7 +118,8 @@ def operations(workspace: ObjectStore, schema: Schema) -> list[Operation]:
         Operation(
             name="admin_get_trust",
             version=1,
-            group="Administration",
+            group="Settings",
+            loading="deferred",
             description=("Returns, per entity type, the sources in order of trust: the one whose value stands for "
                          "a field when several sources give it, at every load and every approved match. A type "
                          "with no order keeps the first source to give a field. Read it when the user asks which "
@@ -135,7 +136,8 @@ def operations(workspace: ObjectStore, schema: Schema) -> list[Operation]:
         Operation(
             name="admin_update_trust",
             version=1,
-            group="Administration",
+            group="Settings",
+            loading="deferred",
             description=("Sets, for one entity type, the sources in order of trust, most trusted first. From then "
                          "on a field of that type, its name included, comes from the most trusted source that gave "
                          "it: a more trusted source overwrites at its next load, a less trusted one only fills "

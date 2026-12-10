@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from .operation import NamedError, Operation, OutputBudget
-from .roles import ROLES, ROLE_GROUPS, roles_for
+from .roles import GROUPS, ROLES, ROLE_GROUPS, roles_for
 
-__all__ = ["NamedError", "Operation", "OutputBudget", "ROLES", "ROLE_GROUPS", "Registry", "roles_for"]
+__all__ = ["NamedError", "Operation", "OutputBudget", "GROUPS", "ROLES", "ROLE_GROUPS", "Registry", "roles_for"]
 
 
 class Registry:

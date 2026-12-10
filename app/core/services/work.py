@@ -371,7 +371,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_list_work",
             version=1,
-            group="Review",
+            group="My work",
+            loading="core",
             description=("What waits on a person, as one list: the person's own pending actions to commit or "
                          "cancel (pending), match proposals to decide (merge), entities to "
                          "confirm, a critical service nobody has confirmed or one that changed since a person "
@@ -393,7 +394,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_delete_work",
             version=1,
-            group="Review",
+            group="Match decisions",
+            loading="deferred",
             description=("A person dismisses a work item: it leaves the list until its cause changes. Writes "
                          "workspace/work/dismissed.json."),
             input_model=DismissIn,
@@ -409,17 +411,18 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_update_field",
             version=1,
-            group="Review",
-            description=("A person sets a field's value on an entity: recorded under the source \"human\", which "
-                         "heads every trust order, so it stands through later loads until the person changes it. "
-                         "Call it only when the user names the entity, the field and the value they want; "
-                         "the value is recorded as theirs. Writes the graph."),
+            group="Confirm",
+            loading="deferred",
+            description=("The panel's conflict row: the person picks a source's value for a field, recorded under "
+                         "the source \"human\", which heads every trust order, so it stands through later loads. "
+                         "A model proposes a field change with maintain_update_entity instead. Writes the graph."),
             input_model=CorrectIn,
             output_model=Corrected,
             kind="write",
             risk_tier="direct",
             audit_event="field_corrected",
             display_hint="entity",
+            exposure="panel",
             errors=(NamedError("no_such_entity", "No entity has that id."),
                     NamedError("no_such_field", "The entity's type has no such field.")),
             handler=update_field(graph, workspace, schema),
@@ -427,7 +430,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_approve_entity",
             version=1,
-            group="Review",
+            group="Confirm",
+            loading="deferred",
             description=("A person confirms an entity is right as it stands: its fields and its links, under their "
                          "name and the time. The entity shows it until a load changes a field or a link, when the "
                          "confirmation lapses and the entity returns to the work list. Writes "
@@ -445,7 +449,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_delete_confirmation",
             version=1,
-            group="Review",
+            group="Confirm",
+            loading="deferred",
             description=("Withdraws an entity's confirmation at the user's word, so the entity is unconfirmed again "
                          "and, if it is a critical service, returns to the work list. Says who had confirmed it and "
                          "when. Deletes workspace/confirmations/<entity id>.json."),

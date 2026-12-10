@@ -264,7 +264,8 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
         Operation(
             name="admin_get_workspace",
             version=1,
-            group="Administration",
+            group="Audit",
+            loading="deferred",
             description=("Returns what Lore holds for a source or dataset, or for everything when none is named: "
                          "per dataset, how many profiles, mapping drafts, previews and approvals are saved, whether "
                          "a mapping is active, and how many loads have run; the number of batch records; and the "
@@ -283,7 +284,8 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
         Operation(
             name="admin_list_decisions",
             version=1,
-            group="Administration",
+            group="Audit",
+            loading="deferred",
             description=("Returns what people have set in the graph by hand, which the sources cannot undo: the "
                          "entities a person retired, the fields a person corrected with their values, and the "
                          "relationships a person removed with both ends and the sources that still give them. "
@@ -301,7 +303,8 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
         Operation(
             name="admin_delete_mappings",
             version=1,
-            group="Administration",
+            group="Reset",
+            loading="deferred",
             description=("Deletes the mapping work for a source or dataset, or for every source when none is "
                          "named: drafts, previews, approvals and active pointers, and the saved profiles when "
                          "asked. Loads and the graph stay. Afterwards the dataset has no mapping and is onboarded "
@@ -320,7 +323,8 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
         Operation(
             name="admin_delete_loads",
             version=1,
-            group="Administration",
+            group="Reset",
+            loading="deferred",
             description=("Deletes the loads of a source or dataset, or of every source when none is named, and "
                          "with them the batch records when everything goes. Mappings and the graph stay, so a "
                          "run loads the dataset again from its active mapping. Only after the user has confirmed, "
@@ -339,7 +343,8 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
         Operation(
             name="admin_delete_graph",
             version=1,
-            group="Administration",
+            group="Reset",
+            loading="deferred",
             description=("Empties the graph: every entity and relationship, whatever source loaded it, and with "
                          "them the match proposals, which are about those entities. Mappings, loads and the lake's "
                          "sources stay, so a batch run rebuilds the graph from the active mappings. Only when the "

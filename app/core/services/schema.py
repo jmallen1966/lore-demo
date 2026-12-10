@@ -29,6 +29,7 @@ def explore_get_schema(workspace: ObjectStore) -> Operation:
         name="explore_get_schema",
         version=1,
         group="Explore",
+        loading="core",
         description=("Returns the standard schema: every entity type with its description, kinds, fields (required, "
                      "allowed values) and match identifiers; every relationship type with what it connects, in which "
                      "direction, and the properties a link may carry; the system fields no mapping can target; and "

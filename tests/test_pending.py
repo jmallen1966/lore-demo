@@ -48,7 +48,7 @@ def small_stack(tier="confirm", with_preview=False):
         runs.append((c.user_id, i.entity_id, i.value))
         return Done(entity_id=i.entity_id, value=i.value)
     r = Registry()
-    r.register(Operation(name="review_update_thing", version=1, group="Review", description="d", input_model=ThingIn,
+    r.register(Operation(name="review_update_thing", version=1, group="Match", description="d", input_model=ThingIn,
                          output_model=Done, kind="write", risk_tier=tier, audit_event="thing_updated", display_hint="h",
                          handler=handler, preview=(lambda c, i: Would(would=f"set {i.entity_id} to {i.value}")) if with_preview else None))
     actions = PendingActions(work, graph)
@@ -128,7 +128,7 @@ def test_the_review_tier_is_still_refused_and_confirm_without_the_wiring_too():
     with pytest.raises(TierNotSupported, match="review tier is not built yet"):
         d.run(ctx(), "review_update_thing", {"entity_id": "e1"})
     r = Registry()
-    r.register(Operation(name="review_update_thing", version=1, group="Review", description="d", input_model=ThingIn,
+    r.register(Operation(name="review_update_thing", version=1, group="Match", description="d", input_model=ThingIn,
                          output_model=Done, kind="write", risk_tier="confirm", audit_event="e", display_hint="h",
                          handler=lambda c, i: Done(entity_id=i.entity_id, value="")))
     with pytest.raises(TierNotSupported, match="not wired"):

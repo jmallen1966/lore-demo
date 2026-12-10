@@ -19,7 +19,7 @@ def test_health_counts_the_registry():
 def test_a_viewer_runs_a_read_through_the_dispatcher():
     r = run("explore_get_status", "dev-viewer")
     assert r.status_code == 200 and r.json()["graph"] == "empty" and r.json()["entities"] == {}
-    assert [g["group"] for g in r.json()["tools"]] == ["Explore", "Decisions"]      # every role decides its own proposals
+    assert [g["group"] for g in r.json()["tools"]] == ["Explore", "My work"]        # every role decides its own proposals
 
 
 def test_the_bearer_header_works_for_api_clients():

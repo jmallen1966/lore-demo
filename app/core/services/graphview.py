@@ -307,6 +307,7 @@ def explore_get_graph(graph: GraphStore, workspace: ObjectStore) -> Operation:
         name="explore_get_graph",
         version=1,
         group="Explore",
+        loading="core",
         description=("A picture of the graph for the canvas, kept small. Without an entity: the estate, lines of "
                      "business and business services, with counts of what sits beneath. With an entity: its blast "
                      "radius, what depends on it and what it is part of, level by level up to the line of business (up), "

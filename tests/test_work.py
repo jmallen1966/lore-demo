@@ -113,9 +113,9 @@ def test_a_persons_correction_settles_a_conflict_and_stands_through_later_loads(
         with pytest.raises(OperationError) as err:
             d.run(ctx(), "review_update_field", bad)
         assert err.value.code == code
-    # the assistant may set a field at the person's word; it is recorded as the signed-in person's own
-    d.run(ctx(agent="assistant"), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "3"})
-    assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["field_sources"]["tier"] == "human"
+    # the conflict row is the person's own act in the panel; a model proposes a field change with maintain_update_entity
+    with pytest.raises(NotAuthorized):
+        d.run(ctx(agent="assistant"), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "3"})
     for role in ("viewer", "editor"):
         with pytest.raises(NotAuthorized):
             d.run(ctx(role), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "3"})

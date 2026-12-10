@@ -16,15 +16,18 @@ def make(name, group="Explore", kind="read", **more):
 
 def test_name_must_carry_the_group_prefix_and_a_verb_from_the_list():
     make("explore_get_entity")
-    make("review_approve_proposal", group="Review", kind="write")
+    make("review_approve_proposal", group="Match decisions", kind="write")
     with pytest.raises(ValueError):
         make("get_entity")                                 # no group
     with pytest.raises(ValueError):
         make("explore_fetch_entity")                       # verb not in the list
     with pytest.raises(ValueError):
         make("explore_create_entity", kind="read")         # write verb on a read
+    make("review_list_work", group="My work")               # a tool keeps its prefix when its group label changes
     with pytest.raises(ValueError):
-        make("maintain_get_entity", group="Explore")       # prefix does not match the group
+        make("nope_get_entity")                            # prefix not in the list
+    with pytest.raises(ValueError):
+        make("explore_get_entity", group="Browsing")       # unknown group
 
 
 def test_duplicate_names_are_refused():
@@ -36,7 +39,9 @@ def test_duplicate_names_are_refused():
 
 def test_allowed_roles_come_from_the_group_minus_exclusions():
     assert make("explore_get_entity").allowed_roles == {"viewer", "editor", "reviewer", "administrator"}
-    assert make("review_get_proposal", group="Review").allowed_roles == {"reviewer", "administrator"}
+    assert make("review_get_proposal", group="Match").allowed_roles == {"reviewer", "administrator"}
+    assert make("admin_get_workspace", group="Audit").allowed_roles == {"reviewer", "administrator"}
+    assert make("admin_delete_graph", group="Reset", kind="write").allowed_roles == {"administrator"}
 
 
 def test_panel_only_operations_are_left_out_of_a_model_tool_list():
@@ -44,6 +49,6 @@ def test_panel_only_operations_are_left_out_of_a_model_tool_list():
     r = Registry()
     r.register(make("explore_get_entity"))
     r.register(make("mapping_approve_draft", group="Mapping", kind="write", exposure="panel"))
-    assert make("explore_get_entity").exposure == "model"
+    assert make("explore_get_entity").exposure == "model" and make("explore_get_entity").loading == "deferred"
     assert [o.name for o in r.for_roles(("administrator",))] == ["explore_get_entity", "mapping_approve_draft"]
     assert [o.name for o in r.for_model(("administrator",))] == ["explore_get_entity"]

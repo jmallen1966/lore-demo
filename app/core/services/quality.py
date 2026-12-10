@@ -141,6 +141,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="quality_get_coverage",
             version=1,
             group="Data quality",
+            loading="core",
             description=("Returns, per entity type and kind, how many active entities there are, how many of them "
                          "have no relationship at all, and for each of the kind's fields how many carry a value and "
                          "the share, with required fields marked; one type when named. Use when the user asks what is "
@@ -159,6 +160,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="quality_list_duplicates",
             version=1,
             group="Data quality",
+            loading="core",
             description=("Returns the pairs of entities across sources that the schema's match rules say look like "
                          "the same thing and nobody has decided: both entities with their sources, the rule that "
                          "paired them, and the assistant's judgement when one waits on a person; one type when "
@@ -178,6 +180,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="quality_list_stale",
             version=1,
             group="Data quality",
+            loading="core",
             description=("Returns the entities a source has stopped reporting: retired by a load, not by a person, "
                          "oldest first, each with how many active entities still point at it; one type when "
                          "named. Use when the user asks what is stale, what has gone from the sources, or what "

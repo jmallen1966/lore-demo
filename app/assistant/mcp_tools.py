@@ -98,7 +98,8 @@ class MCPTools:
     def tools(self) -> list[ToolDef]:
         result = self._call(lambda s: s.list_tools())
         return [ToolDef(t.name, t.description or "", t.input_schema, kind=(t.meta or {}).get("kind", "read"),
-                        display_hint=(t.meta or {}).get("display_hint", "")) for t in result.tools]
+                        display_hint=(t.meta or {}).get("display_hint", ""),
+                        loading=(t.meta or {}).get("loading", "core")) for t in result.tools]
 
     def run(self, call: ToolCall, *, idempotency_key: str) -> ToolResult:
         try:

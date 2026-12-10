@@ -43,7 +43,7 @@ We are refactoring a tab-based prototype into the design in `docs/architecture.m
 # Conventions
 
 * One definition per operation in the registry. See "Operation registry" in the architecture doc for the fields.
-* Tool names are `<group>_<verb>_<thing>` and are permanent once released. Verbs come from the fixed list under "Tool contract".
+* Tool names are `<prefix>_<verb>_<thing>` and are permanent once released; the prefix is one of the fixed list in `app/core/registry/roles.py`, the group is a separate label. Verbs come from the fixed list under "Tool contract". Every operation says whether it is core or deferred; a new area is deferred.
 * Tool schemas are flat: no unions or alternative shapes.
 * A tool is done when it meets the seven-part tool contract and the evaluation gate passes.
 * Where a query cannot be expressed with existing port operations, add a named port method with a conformance test. Do not loop over single reads.

@@ -277,7 +277,8 @@ def operations(pending: PendingActions) -> list[Operation]:
         Operation(
             name="review_approve_action",
             version=1,
-            group="Decisions",
+            group="My work",
+            loading="core",
             description=("The person who asked for a pending action commits it: the operation runs as them, once, "
                          "if nothing it touches changed and its time has not run out. Panel only."),
             input_model=ActionIn,
@@ -293,7 +294,8 @@ def operations(pending: PendingActions) -> list[Operation]:
         Operation(
             name="review_delete_action",
             version=1,
-            group="Decisions",
+            group="My work",
+            loading="core",
             description="The person who asked for a pending action cancels it. Panel only.",
             input_model=ActionIn,
             output_model=Decided,
@@ -308,7 +310,8 @@ def operations(pending: PendingActions) -> list[Operation]:
         Operation(
             name="review_list_actions",
             version=1,
-            group="Decisions",
+            group="My work",
+            loading="core",
             description="The person's own pending actions, oldest first: what each would do and when it expires. Panel only.",
             input_model=NoArgs,
             output_model=ActionsOut,

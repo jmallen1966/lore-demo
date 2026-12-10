@@ -1,25 +1,35 @@
-"""Roles, capability groups, and which groups each role is granted (architecture.md, sections 9 and 12)."""
+"""Roles, capability groups, and which groups each role is granted (architecture.md, sections 9 and 12).
+
+A group is the label a role is granted and the heading a person sees; a tool's name prefix is permanent and names
+the family the tool was born in. The two are kept apart so a tool can change group without changing name."""
 from __future__ import annotations
 
 ROLES = ("viewer", "editor", "reviewer", "administrator")
 
-# group label -> the prefix its tool names carry
-GROUP_PREFIX = {
-    "Explore": "explore",
-    "Maintain": "maintain",
-    "Review": "review",
-    "Mapping": "mapping",
-    "Ingest": "ingest",
-    "Data quality": "quality",
-    "Administration": "admin",
-    "Decisions": "review",      # a person's own pending actions: every role commits or cancels what it proposed
+# the prefixes a tool name may carry; permanent once released
+PREFIXES = ("explore", "maintain", "review", "mapping", "ingest", "quality", "admin")
+
+# group -> one line on what a person does with it; the order is the order the status canvas shows them
+GROUPS: dict[str, str] = {
+    "Explore": "Find and understand what is in the graph",
+    "My work": "What waits on you, and the proposals you commit or cancel",
+    "Maintain": "Change entities and relationships by hand, each change confirmed by you",
+    "Match": "Find and propose the same thing recorded twice across sources",
+    "Match decisions": "Decide a proposed match",
+    "Confirm": "Attest an entity's values and settle conflicts between sources",
+    "Data quality": "See gaps, duplicates and stale data",
+    "Mapping": "Connect a source and define how it maps",
+    "Ingest": "Load a dataset through its active mapping",
+    "Reset": "Empty the workspace or the graph, whole or in part",
+    "Settings": "The trust order per entity type",
+    "Audit": "What the workspace holds and what people decided by hand",
 }
 
 ROLE_GROUPS: dict[str, frozenset[str]] = {
-    "viewer": frozenset({"Explore", "Decisions"}),
-    "editor": frozenset({"Explore", "Maintain", "Data quality", "Decisions"}),
-    "reviewer": frozenset({"Explore", "Review", "Data quality", "Decisions"}),
-    "administrator": frozenset({"Explore", "Maintain", "Mapping", "Ingest", "Review", "Data quality", "Administration", "Decisions"}),
+    "viewer": frozenset({"Explore", "My work"}),
+    "editor": frozenset({"Explore", "My work", "Maintain", "Data quality"}),
+    "reviewer": frozenset({"Explore", "My work", "Match", "Match decisions", "Confirm", "Data quality", "Audit"}),
+    "administrator": frozenset(GROUPS),
 }
 
 READ_VERBS = ("get", "list", "search", "find", "count", "preview")

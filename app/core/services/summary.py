@@ -61,6 +61,7 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
         name="explore_count_entities",
         version=1,
         group="Explore",
+        loading="core",
         description=("What the graph holds: how many entities of each type, by kind, which sources loaded them, "
                      "and when the last load ran. Use when the user asks what is in the graph, what Lore knows, "
                      "or how much of something there is; the canvas shows one row per type. Reads the graph and "

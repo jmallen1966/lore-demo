@@ -354,7 +354,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_list_candidates",
             version=1,
-            group="Review",
+            group="Match",
+            loading="deferred",
             description=("Lists pairs of entities that may be one thing loaded from two sources: of one type, "
                          "equal under one of the schema's match rules (names compared ignoring case and "
                          "punctuation), from different sources, not yet decided by a person and not marked as "
@@ -374,7 +375,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_propose_match",
             version=1,
-            group="Review",
+            group="Match",
+            loading="deferred",
             description=("Records your judgement on whether two entities are one thing: same, different or "
                          "unsure, with a one-line reason drawn from their names, fields and links. Nothing is "
                          "merged: a person decides each proposal in the panel. Refused when the pair is already "
@@ -395,7 +397,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_get_matches",
             version=1,
-            group="Review",
+            group="Match",
+            loading="deferred",
             description=("The match proposals: those still proposed unless a status is named, or those touching "
                          "one entity. Each says who judged it, how and why, and who decided it. Use when asked "
                          "what is waiting for review or what was decided about an entity. Reads "
@@ -411,7 +414,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_approve_match",
             version=1,
-            group="Review",
+            group="Match decisions",
+            loading="deferred",
             description=("A person approves a match proposal, or matches two entities by hand: the second joins "
                          "the first, with its source keys, fields and links. Writes the proposal in "
                          "workspace/matches/ and the graph."),
@@ -429,7 +433,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_reject_match",
             version=1,
-            group="Review",
+            group="Match decisions",
+            loading="deferred",
             description=("A person rejects a match proposal, or parts two entities by hand: each is marked as not "
                          "the other, so the pair is never proposed again. Writes the proposal in "
                          "workspace/matches/ and the marks in the graph."),
@@ -447,7 +452,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
         Operation(
             name="review_delete_match",
             version=1,
-            group="Review",
+            group="Match decisions",
+            loading="deferred",
             description=("A person splits one source's record out of a merged entity into an entity of its own, "
                          "with the fields and links that source gave; the two are then not the same. Writes the "
                          "graph and a rejected proposal in workspace/matches/."),

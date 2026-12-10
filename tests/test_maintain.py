@@ -175,7 +175,8 @@ def test_administrators_list_what_people_decided_and_the_card_carries_its_remove
     assert card["removed"] == [{"type": "DEPENDS_ON", "direction": "in", "other_id": other["id"], "other_type": "Service",
                                 "other_name": other["name"], "sources": ["servicenow"]}]
     assert d.run(model(), "explore_get_entity", {"entity_id": other["id"]})["removed"][0]["direction"] == "out"
-    for role in ("viewer", "editor", "reviewer"):
+    assert d.run(model(role="reviewer"), "admin_list_decisions", {})["removed"] == 1     # a reviewer may audit too
+    for role in ("viewer", "editor"):
         with pytest.raises(NotAuthorized):
             d.run(model(role=role), "admin_list_decisions", {})
 

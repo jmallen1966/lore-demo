@@ -344,42 +344,49 @@ A tool is done when all seven exist and the evaluation gate passes (section 16).
 
 Rules:
 
-- Naming. `<group>_<verb>_<thing>` at creation, for example explore_get_entity. The name is then permanent, even if the tool's group label later changes. Verbs: get, list, search, find, count, preview (read); create, update, delete, submit, approve, reject, propose, run, export (write).
+- Naming. `<prefix>_<verb>_<thing>` at creation, for example explore_get_entity; the prefix comes from a fixed list and names the family the tool was born in. The name is then permanent, even if the tool's group label later changes: the registry keeps prefix and group apart. Verbs: get, list, search, find, count, preview (read); create, update, delete, submit, approve, reject, propose, run, export (write).
 - Schemas stay simple. Flat objects, enums, required fields. No unions or alternative shapes, which weaker models handle worst. A lint check enforces this.
 - One clear action per tool. Keep the count down by not mirroring every endpoint, not by packing different actions into one tool.
-- No hidden tools. A tool that needs prior state returns a state error. The tool list does not change with conversation state.
+- No hidden tools. A tool that needs prior state returns a state error. The tool list does not change with conversation state. What may vary is how much of the list sits in the prompt: each operation is marked core (always in the prompt) or deferred (declared to the provider with its full list but loaded into the prompt only when the provider's tool search finds it). The list the model may call from is the same either way.
 - Behavior that spans tools is enforced in the core, not described. "Validated data by default" and "proposer is not approver" are code.
 - Guidance on when and how to use a tool lives in its description. A client's own agent never sees a system prompt of ours.
 
 ## 12. Capability groups
 
-A group is a label on each tool. It is used for role grants, documentation, and organizing evaluation. It is not an endpoint and not a loading unit.
+A group is a label on each tool. It is used for role grants, the status canvas's table of contents, documentation, and organizing evaluation. It is not an endpoint and not a loading unit; a tool's name prefix is not its group.
 
-- The MCP server has one endpoint and returns one static tool list per role.
+- The MCP server has one endpoint and returns one static tool list per role, each tool carrying its group and whether it is core or deferred.
 - Group by what the user is trying to do, not by data type or technical layer.
-- Each group has a one-line description that does not overlap with any other.
+- Each group has a one-line description that does not overlap with any other (`app/core/registry/roles.py`).
 - Parameter names, output shapes, and error shapes are the same across groups.
-- On-demand loading is deferred. Revisit when any role's list passes roughly forty tools, and then use tool search in the model provider or MCP client rather than lists that vary with state.
+- Loading. The model provider sends the whole list; core tools are in the prompt, deferred tools are flagged `defer_loading` and found by the provider's tool search (BM25) when the conversation needs them. Explore, My work, Maintain and Data quality are core; everything else, and every new area, is deferred. The system prompt and the tool list are cached, so a turn's prefix is reused by the next. Adopted on 2026-12-10 when the administrator's list reached 38 tools: the prompt went from about 20k tokens to under 9k.
 
 ### Starting set
 
-| Group | Purpose | Example tools |
-|---|---|---|
-| Explore | Find and understand what is in the graph | explore_search, explore_get_entity, explore_get_neighbors, explore_find_path, explore_list_entities, explore_count, explore_get_history, explore_get_schema |
-| Maintain | Change entities and relationships by hand | maintain_create_entity, maintain_update_entity, maintain_delete_relationship |
-| Review | Decide on proposed changes; match entities across sources | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject, review_list_candidates, review_propose_match, review_get_matches, review_approve_match, review_reject_match, review_delete_match, review_list_work, review_delete_work, review_update_field, review_approve_entity, review_delete_confirmation, review_list_actions, review_approve_action, review_delete_action |
-| Mapping | Connect a source and define how it maps | See section 13 |
-| Ingest | Load a dataset through its active mapping | See section 13 |
-| Data quality | See gaps, duplicates, and stale data | quality_list_duplicates, quality_get_coverage, quality_list_stale |
-| Administration | Schema changes, roles, audit, exports; reset the workspace and graph, whole or in part; the trust order per entity type | admin_propose_schema_change, admin_search_audit_log, admin_export, admin_get_workspace, admin_delete_mappings, admin_delete_loads, admin_delete_graph, admin_get_trust, admin_update_trust |
+| Group | Loading | Purpose | Tools |
+|---|---|---|---|
+| Explore | core | Find and understand what is in the graph | explore_get_status, explore_get_schema, explore_search_entities, explore_get_entity, explore_count_entities, explore_get_graph; later explore_get_neighbors, explore_find_path, explore_list_entities, explore_get_history |
+| My work | core | What waits on the person, and the proposals they commit or cancel | review_list_work, review_list_actions, review_approve_action, review_delete_action (the last three panel-only) |
+| Maintain | core | Change entities and relationships by hand, each change confirmed by the person | maintain_update_entity, maintain_delete_relationship, maintain_create_entity |
+| Match | deferred | Find and propose the same thing recorded twice across sources | review_list_candidates, review_propose_match, review_get_matches |
+| Match decisions | deferred | Decide a proposed match (all panel-only) | review_approve_match, review_reject_match, review_delete_match, review_delete_work |
+| Confirm | deferred | Attest an entity's values and settle conflicts between sources | review_update_field (panel-only), review_approve_entity (panel-only), review_delete_confirmation |
+| Data quality | core | See gaps, duplicates, and stale data | quality_get_coverage, quality_list_duplicates, quality_list_stale |
+| Mapping | deferred | Connect a source and define how it maps | See section 13 |
+| Ingest | deferred | Load a dataset through its active mapping | See section 13 |
+| Reset | deferred | Empty the workspace or the graph, whole or in part | admin_delete_mappings, admin_delete_loads, admin_delete_graph |
+| Settings | deferred | The trust order per entity type; later roles and schema changes | admin_get_trust, admin_update_trust; later admin_propose_schema_change |
+| Audit | deferred | What the workspace holds and what people decided by hand; later the audit log and exports | admin_get_workspace, admin_list_decisions; later admin_search_audit_log, admin_export |
+
+A new area gets one group for its reads and proposals and, where someone decides, an "<area> decisions" group that is panel-only, as Match and Match decisions are. That pairing keeps Lore's own identity on the proposing side by construction.
 
 | Role | Groups |
 |---|---|
-| Viewer | Explore |
-| Editor | Explore, Maintain, Data quality |
-| Reviewer | Explore, Review, Data quality |
-| Administrator | Explore, Mapping, Ingest, Review, Administration |
-| Lore | Explore, Review (section 14: its context always names an agent, so the Review tools a person decides with are out of its reach) |
+| Viewer | Explore, My work |
+| Editor | Explore, My work, Maintain, Data quality |
+| Reviewer | Explore, My work, Match, Match decisions, Confirm, Data quality, Audit |
+| Administrator | every group |
+| Lore | the groups of the role it acts for, minus every panel-only tool (section 14: its context always names an agent) |
 
 explore_count and explore_list_entities take a typed filter, so questions such as "how many" and "which have no owner" are answered by the database, not by the model paging and counting.
 

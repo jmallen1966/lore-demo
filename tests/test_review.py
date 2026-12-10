@@ -107,8 +107,8 @@ def test_a_person_matches_by_hand_and_splits_again():
 
 def test_a_viewer_or_editor_sees_none_of_the_review_tools():
     d, _, _ = two_payments()
-    for roles in (("viewer",), ("editor",)):
-        assert not any(op.name.startswith("review_") for op in d.registry.for_roles(roles))
+    for roles in (("viewer",), ("editor",)):                   # only their own work list and proposals
+        assert {op.name for op in d.registry.for_roles(roles) if op.name.startswith("review_")} == {"review_list_work"}
     assert {op.name for op in d.registry.for_roles(("reviewer",)) if op.name.startswith("review_")} == {
         "review_list_candidates", "review_propose_match", "review_get_matches", "review_approve_match",
         "review_reject_match", "review_delete_match", "review_list_work", "review_delete_work", "review_update_field", "review_approve_entity",

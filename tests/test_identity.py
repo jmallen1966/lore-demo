@@ -27,7 +27,7 @@ def test_stub_refuses_to_load_outside_development(monkeypatch):
 def test_a_signed_in_viewer_sees_tools_and_is_audited_by_name(mcp_url):
     runner = MCPTools(http_connect(mcp_url, token="dev-viewer"))
     try:
-        assert [t.name for t in runner.tools()] == ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity", "explore_count_entities", "explore_get_graph"]
+        assert [t.name for t in runner.tools()] == ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity", "explore_count_entities", "explore_get_graph", "review_list_work"]
         r = runner.run(ToolCall("c1", "explore_get_status", {}), idempotency_key="k")
         assert not r.is_error
     finally:
@@ -88,7 +88,7 @@ def test_runner_reconnects_when_the_server_restarts():
         http.should_exit = True
         t.join(timeout=10)
         http, t = start()
-        assert [x.name for x in runner.tools()] == ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity", "explore_count_entities", "explore_get_graph"]
+        assert [x.name for x in runner.tools()] == ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity", "explore_count_entities", "explore_get_graph", "review_list_work"]
     finally:
         runner.close()
         http.should_exit = True
