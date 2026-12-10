@@ -10,7 +10,7 @@ from app.core.ports.identity import IdentityProvider
 from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
-from app.core.services import admin, onboarding, review, trust, work
+from app.core.services import admin, onboarding, pending, review, trust, work
 from app.core.services.explore import explore_get_entity, explore_search_entities
 from app.core.services.schema import explore_get_schema
 from app.adapters.fakes.graph import InMemoryGraphStore
@@ -38,7 +38,10 @@ def build_graph_store() -> GraphStore:
     return InMemoryGraphStore(load_schema())
 
 
-def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None) -> Registry:
+def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None,
+                   actions: pending.PendingActions | None = None) -> Registry:
+    """Every operation. `actions`, when given, adds the panel's pending-action operations; the same object goes to
+    the Dispatcher, which creates the actions they decide."""
     graph = graph if graph is not None else InMemoryGraphStore(load_schema())
     r = Registry()
     r.register(explore_get_status(graph, r))
@@ -57,12 +60,16 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
         r.register(op)
     for op in trust.operations(workspace, load_schema()):
         r.register(op)
+    if actions is not None:
+        for op in pending.operations(actions):
+            r.register(op)
     return r
 
 
 sources, workspace = build_object_stores()
 graph = build_graph_store()
-registry = build_registry(sources, workspace, graph)
+actions = pending.PendingActions(workspace, graph)
+registry = build_registry(sources, workspace, graph, actions)
 audit = InMemoryAuditSink()
 
 
@@ -76,7 +83,7 @@ def build_identity() -> IdentityProvider:
 
 
 identity = build_identity()
-dispatcher = Dispatcher(registry, audit)
+dispatcher = Dispatcher(registry, audit, actions)
 
 
 def context_for(token: str, *, channel: str, calling_agent: str = ""):

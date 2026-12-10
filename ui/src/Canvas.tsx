@@ -17,6 +17,7 @@ import { Candidates, CandidatesData } from "./views/Candidates";
 import { Trust, TrustData } from "./views/Trust";
 import { Templates, TemplatesData } from "./views/Templates";
 import { Work, WorkData } from "./views/Work";
+import { Pending, PendingData } from "./views/Pending";
 import { Graph, GraphData } from "./views/Graph";
 import { GraphView, GraphViewData, GraphArgs } from "./views/GraphView";
 import { Generic } from "./views/Generic";
@@ -129,6 +130,7 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "trust": return <Trust data={data as TrustData} />;
     case "templates": return <Templates data={data as TemplatesData} load={load} />;
     case "work": return <Work data={data as WorkData} act={act} onView={onView} />;
+    case "pending": return <Pending data={data as PendingData} act={act} />;
     case "counts": {
       const list = (type: string) => onView?.(
         { kind: "entities", operation: "explore_search_entities", arguments: { query: "", type, limit: 200 } },

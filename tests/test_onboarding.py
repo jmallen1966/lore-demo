@@ -1,16 +1,31 @@
 from app.adapters.fakes.audit import InMemoryAuditSink
+from app.adapters.fakes.graph import InMemoryGraphStore
 from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.assistant.mcp_tools import MCPTools, http_connect
 from app.assistant.provider import ToolCall
 from app.core.dispatcher import Dispatcher
 from app.core.ports.graph import Scope
 from app.core.services.onboarding import Draft, _with_status
+from app.core.services.pending import PendingActions
 from app.shared.context import RequestContext
 from app.wiring import build_registry
 
 
 def admin():
     return RequestContext(user_id="a", roles=("administrator",), client_id="c", channel="t")
+
+
+def stack(lake, work, graph=None, audit=None):
+    """The registry and dispatcher with pending actions wired, as app/wiring.py has them."""
+    graph = graph if graph is not None else InMemoryGraphStore()
+    actions = PendingActions(work, graph)
+    return Dispatcher(build_registry(lake, work, graph, actions), audit or InMemoryAuditSink(), actions)
+
+
+def commit(d, c, name, args):
+    """A confirm-tier call as the person makes it: proposed, then committed by the same person in the panel."""
+    out = d.run(c, name, args)
+    return d.run(c, "review_approve_action", {"action_id": out["pending_action"]})["result"]
 
 
 def test_list_sources_mirrors_the_lake_layout():
@@ -22,7 +37,7 @@ def test_list_sources_mirrors_the_lake_layout():
                 "slack/channels/C1.json", "slack/channels/C2.json",
                 "stray.txt", "itsi/notes.md"]:
         lake.seed(key, b"12345")
-    out = Dispatcher(build_registry(lake, InMemoryObjectStore()), InMemoryAuditSink()).run(admin(), "mapping_list_sources", {})
+    out = stack(lake, InMemoryObjectStore()).run(admin(), "mapping_list_sources", {})
     assert [s["name"] for s in out["sources"]] == ["servicenow", "slack", "workday"]   # stray keys never reported
     cmdb = out["sources"][0]["datasets"][0]
     assert cmdb["name"] == "cmdb" and cmdb["layout"] == "snapshots" and cmdb["template"] is True
@@ -92,7 +107,7 @@ def lake_with_servicenow():
 
 def test_profile_reads_the_newest_snapshot_and_caches_it():
     lake, work = lake_with_servicenow(), InMemoryObjectStore()
-    d = Dispatcher(build_registry(lake, work), InMemoryAuditSink())
+    d = stack(lake, work)
     out = d.run(admin(), "mapping_get_source_profile", {"source": "servicenow", "dataset": "cmdb"})
     assert out["snapshot"] == "cmdb-20261203T174531Z" and [t["name"] for t in out["tables"]] == ["cmdb_ci_appl",
                                                                                                  "sys_user_group"]
@@ -107,7 +122,7 @@ def test_profile_reads_the_newest_snapshot_and_caches_it():
 
 def test_profile_of_a_flat_dataset_and_a_named_snapshot():
     lake, work = lake_with_servicenow(), InMemoryObjectStore()
-    d = Dispatcher(build_registry(lake, work), InMemoryAuditSink())
+    d = stack(lake, work)
     slack = d.run(admin(), "mapping_get_source_profile", {"source": "slack", "dataset": "channels"})
     assert slack["snapshot"] == "" and slack["tables"][0]["rows"] == 1
     members = next(c for c in slack["tables"][0]["columns"] if c["name"] == "members")
@@ -121,7 +136,7 @@ def test_profile_errors_name_what_exists():
     import pytest
 
     from app.shared.errors import OperationError
-    d = Dispatcher(build_registry(lake_with_servicenow(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(lake_with_servicenow(), InMemoryObjectStore())
     with pytest.raises(OperationError) as e:
         d.run(admin(), "mapping_get_source_profile", {"source": "servicenow", "dataset": "nope"})
     assert e.value.code == "no_such_dataset"
@@ -133,7 +148,7 @@ def test_profile_errors_name_what_exists():
 def test_a_stale_cached_profile_is_recomputed():
     lake, work = lake_with_servicenow(), InMemoryObjectStore()
     work.put("profiles/servicenow/cmdb/cmdb-20261203T174531Z.json", b'{"old": "shape"}')
-    out = Dispatcher(build_registry(lake, work), InMemoryAuditSink()).run(
+    out = stack(lake, work).run(
         admin(), "mapping_get_source_profile", {"source": "servicenow", "dataset": "cmdb"})
     assert out["tables"][0]["name"] == "cmdb_ci_appl"
     assert b"columns_with_values" in work.get("profiles/servicenow/cmdb/cmdb-20261203T174531Z.json")
@@ -159,7 +174,7 @@ CMDB = {"source": "servicenow", "dataset": "cmdb"}
 
 def test_a_mapping_draft_is_checked_saved_and_read_back():
     work = InMemoryObjectStore()
-    d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
+    d = stack(nested_lake(), work)
     draft = d.run(admin(), "mapping_create_draft", cmdb_mapping())
     assert (draft["source"], draft["dataset"], draft["status"]) == ("servicenow", "cmdb", "draft")
     assert draft["problems"] == [] and draft["checked_against"] == "cmdb-20261208T000000Z"
@@ -170,7 +185,7 @@ def test_a_mapping_draft_is_checked_saved_and_read_back():
 
 
 def test_the_shipped_templates_are_listed_with_what_each_produces():
-    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(nested_lake(), InMemoryObjectStore())
     out = d.run(admin(), "mapping_list_templates", {})
     assert [(t["source"], t["dataset"], t["relationships"]) for t in out["templates"]] == [("itsi", "services", 2), ("servicenow", "cmdb", 9)]
     itsi, cmdb = out["templates"]
@@ -182,7 +197,7 @@ def test_the_source_template_is_read_checked_against_the_snapshot_and_shown_as_a
     import pytest
 
     from app.shared.errors import OperationError
-    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(nested_lake(), InMemoryObjectStore())
     out = d.run(admin(), "mapping_get_source_template", CMDB)
     assert (out["status"], out["version"], out["checked_against"]) == ("template", "", "cmdb-20261208T000000Z")
     assert out["problems"] == [] and out["mapping"]["entities"][0]["route"]["values"]["cmdb_ci_appl"] == "Service/technical"
@@ -194,7 +209,7 @@ def test_the_source_template_is_read_checked_against_the_snapshot_and_shown_as_a
 
 
 def test_a_draft_carries_the_checkers_notes():
-    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(nested_lake(), InMemoryObjectStore())
     m = cmdb_mapping()
     m["entities"][0]["where"]["in"] = ["1", "3"]                    # 3, in maintenance: none in the sample
     draft = d.run(admin(), "mapping_create_draft", m)
@@ -206,7 +221,7 @@ def test_a_dataset_has_one_mapping_so_a_second_create_is_refused():
     import pytest
 
     from app.shared.errors import OperationError
-    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(nested_lake(), InMemoryObjectStore())
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     with pytest.raises(OperationError) as e:
         d.run(admin(), "mapping_create_draft", cmdb_mapping())
@@ -214,7 +229,7 @@ def test_a_dataset_has_one_mapping_so_a_second_create_is_refused():
 
 
 def test_a_draft_with_problems_is_still_saved_and_names_them():
-    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(nested_lake(), InMemoryObjectStore())
     broken = cmdb_mapping()
     broken["relationships"][0]["properties"] = {"role": "boss"}
     broken["entities"][2]["fields"][1]["target"] = "label"          # the Agreement's measures
@@ -227,7 +242,7 @@ def test_a_draft_with_problems_is_still_saved_and_names_them():
 
 def test_an_update_saves_the_next_version_and_checks_it_again_keeping_the_old_one():
     work = InMemoryObjectStore()
-    d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
+    d = stack(nested_lake(), work)
     broken = cmdb_mapping()
     broken["entities"][2]["fields"][1]["target"] = "label"
     first = d.run(admin(), "mapping_create_draft", broken)
@@ -245,7 +260,7 @@ def test_an_update_or_read_of_a_dataset_without_a_draft_says_so():
     import pytest
 
     from app.shared.errors import OperationError
-    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(nested_lake(), InMemoryObjectStore())
     with pytest.raises(OperationError) as e:
         d.run(admin(), "mapping_update_draft", cmdb_mapping())
     assert e.value.code == "no_such_draft"
@@ -256,7 +271,7 @@ def test_an_update_or_read_of_a_dataset_without_a_draft_says_so():
 
 def test_a_preview_dry_runs_the_draft_and_marks_the_version_tested_until_the_next_update():
     work = InMemoryObjectStore()
-    d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
+    d = stack(nested_lake(), work)
     draft = d.run(admin(), "mapping_create_draft", cmdb_mapping())
     out = d.run(admin(), "mapping_preview_draft", CMDB)
     assert (out["source"], out["dataset"], out["version"], out["status"], out["snapshot"]) == (
@@ -284,7 +299,7 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
 
     from app.shared.errors import NotAuthorized, OperationError
     work = InMemoryObjectStore()
-    d = Dispatcher(build_registry(nested_lake(), work), InMemoryAuditSink())
+    d = stack(nested_lake(), work)
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c1", channel="web")
     first = d.run(admin(), "mapping_create_draft", cmdb_mapping())
     with pytest.raises(OperationError) as e:
@@ -330,18 +345,18 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     from app.shared.errors import OperationError
     from app.adapters.fakes.graph import InMemoryGraphStore
     work, graph = InMemoryObjectStore(), InMemoryGraphStore()
-    d = Dispatcher(build_registry(nested_lake(), work, graph), InMemoryAuditSink())
+    d = stack(nested_lake(), work, graph)
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
     draft = d.run(admin(), "mapping_create_draft", cmdb_mapping())
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "ingest_run_load", CMDB)
+        commit(d, admin(), "ingest_run_load", CMDB)
     assert e.value.code == "no_active_mapping" and "draft" in str(e.value)
     with pytest.raises(OperationError) as e:
         d.run(admin(), "ingest_get_load", CMDB)
     assert e.value.code == "no_such_run"
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    run = d.run(admin(), "ingest_run_load", CMDB)
+    run = commit(d, admin(), "ingest_run_load", CMDB)
     assert (run["status"], run["snapshot"], run["mapping_version"], run["started_by"]) == (
         "applied", "cmdb-20261208T000000Z", draft["version"], admin().user_id)
     assert (run["created"], run["updated"], run["linked"], run["unresolved_ends"], run["retired"]) == (24, 0, 30, 3, 0)
@@ -353,7 +368,7 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     assert len(ci07.id) == 32 and ci07.id != "ci07"                 # the core's id, never the source's
     owned = [l for l in graph.all_links(scope) if l[0] == "OWNED_BY"]
     assert len(owned) == 14 and owned[0][3]["role"] == "support"    # ci19's link had no entity at its from end
-    again = d.run(admin(), "ingest_run_load", CMDB)           # a second run finds everything by source key
+    again = commit(d, admin(), "ingest_run_load", CMDB)           # a second run finds everything by source key
     assert (again["created"], again["updated"], again["retired"]) == (0, 24, 0) and again["run_id"] > run["run_id"]
     assert graph.find_by_source_key(scope, "servicenow", "ci07") == ci07.id
     assert sorted(i.key for i in work.list("loads/servicenow/cmdb/")) == sorted(
@@ -386,27 +401,27 @@ def test_a_batch_runs_every_active_mapping_or_the_datasets_named_and_skips_what_
     lake.seed("servicenow/cmdb/cmdb-20261201T000000Z/cmdb.json", lake.get("servicenow/cmdb/cmdb-20261208T000000Z/cmdb.json"))
     lake.seed("jira/projects/projects.json", b"[]")
     work, graph = InMemoryObjectStore(), InMemoryGraphStore()
-    d = Dispatcher(build_registry(lake, work, graph), InMemoryAuditSink())
+    d = stack(lake, work, graph)
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
     with pytest.raises(OperationError) as e:
         d.run(admin(), "ingest_get_batch", {})
     assert e.value.code == "no_such_batch"
-    empty = d.run(admin(), "ingest_run_batch", {})                    # nothing active yet: nothing runs, nothing skipped
+    empty = commit(d, admin(), "ingest_run_batch", {})                    # nothing active yet: nothing runs, nothing skipped
     assert (empty["chosen"], empty["runs"], empty["skipped"]) == ("all active", [], [])
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
-    named = d.run(admin(), "ingest_run_batch", {"datasets": [CMDB, {"source": "jira", "dataset": "projects"}]})
+    named = commit(d, admin(), "ingest_run_batch", {"datasets": [CMDB, {"source": "jira", "dataset": "projects"}]})
     assert named["chosen"] == "named" and named["runs"] == []
     assert [(k["dataset"], k["reason"]) for k in named["skipped"]] == [("cmdb", "no_active_mapping"),
                                                                        ("projects", "no_such_draft")]
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    batch = d.run(admin(), "ingest_run_batch", {})
+    batch = commit(d, admin(), "ingest_run_batch", {})
     assert batch["chosen"] == "all active" and batch["skipped"] == [] and len(batch["runs"]) == 1
     run = batch["runs"][0]
     assert (run["source"], run["dataset"], run["snapshot"], run["status"]) == ("servicenow", "cmdb",
                                                                                "cmdb-20261208T000000Z", "applied")
     assert graph.count(Scope(admin().client_id, admin().scope)) == {"Agreement": 2, "Contact": 3, "Service": 19}
-    older = d.run(admin(), "ingest_run_batch", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
+    older = commit(d, admin(), "ingest_run_batch", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
                                                               {**CMDB, "snapshot": "nope"}]})
     assert [r["snapshot"] for r in older["runs"]] == ["cmdb-20261201T000000Z"]      # the snapshot chosen, not the newest
     assert [(k["snapshot"], k["reason"]) for k in older["skipped"]] == [("nope", "no_such_snapshot")]
@@ -416,7 +431,7 @@ def test_a_batch_runs_every_active_mapping_or_the_datasets_named_and_skips_what_
     assert sorted(i.key for i in work.list("batches/")) == [f"batches/{b}.json" for b in
                                                             sorted((empty["batch_id"], named["batch_id"],
                                                                     batch["batch_id"], older["batch_id"]))]
-    one = d.run(admin(), "ingest_run_load", {**CMDB, "snapshot": "cmdb-20261201T000000Z"})
+    one = commit(d, admin(), "ingest_run_load", {**CMDB, "snapshot": "cmdb-20261201T000000Z"})
     assert one["snapshot"] == "cmdb-20261201T000000Z"
 
 
@@ -431,13 +446,13 @@ def test_a_run_whose_apply_fails_keeps_its_load_and_says_so():
             raise RuntimeError("down")
 
     work = InMemoryObjectStore()
-    d = Dispatcher(build_registry(nested_lake(), work, Refusing()), InMemoryAuditSink())
+    d = stack(nested_lake(), work, Refusing())
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "ingest_run_load", CMDB)
+        commit(d, admin(), "ingest_run_load", CMDB)
     assert e.value.code == "apply_failed" and "RuntimeError" in str(e.value) and "down" not in str(e.value)
     run = d.run(admin(), "ingest_get_load", CMDB)
     assert (run["status"], run["error"], run["entities"]) == ("loaded", "RuntimeError", 24)
@@ -447,7 +462,7 @@ def test_a_preview_refuses_a_draft_that_still_has_problems():
     import pytest
 
     from app.shared.errors import OperationError
-    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(nested_lake(), InMemoryObjectStore())
     broken = cmdb_mapping()
     broken["entities"][2]["fields"][1]["target"] = "label"
     d.run(admin(), "mapping_create_draft", broken)
@@ -463,7 +478,7 @@ def test_draft_errors_name_what_is_wrong():
     import pytest
 
     from app.shared.errors import InvalidInput, OperationError
-    d = Dispatcher(build_registry(nested_lake(), InMemoryObjectStore()), InMemoryAuditSink())
+    d = stack(nested_lake(), InMemoryObjectStore())
     with pytest.raises(OperationError) as e:
         d.run(admin(), "mapping_create_draft", {**cmdb_mapping(), "dataset": "nope"})
     assert e.value.code == "no_such_dataset"
@@ -503,11 +518,11 @@ def test_the_rows_a_run_rejected_are_listed_by_reason_with_the_values_the_reason
     lake = InMemoryObjectStore(read_only=True)
     lake.seed("servicenow/cmdb/cmdb-20261208T000000Z/cmdb.json", json.dumps(items).encode())
     work = InMemoryObjectStore()
-    d = Dispatcher(build_registry(lake, work), InMemoryAuditSink())
+    d = stack(lake, work)
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(admin(), "mapping_approve_draft", CMDB)
-    run = d.run(admin(), "ingest_run_load", CMDB)
+    run = commit(d, admin(), "ingest_run_load", CMDB)
     assert run["rejected"] == 2 and {r["reason"] for r in run["rejects"]} == {
         "Service/offering: name required and empty", "Agreement/sla: sla_percent = high is not a number"}
     rejects = d.run(admin(), "ingest_list_rejects", CMDB)                    # the rows behind the counts

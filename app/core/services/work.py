@@ -30,12 +30,13 @@ from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 from ..schema import Schema
+from .pending import mine as pending_mine
 from .review import _all as all_proposals
 from .trust import HUMAN, order, trust_table
 
 DISMISSED = "work/dismissed.json"
 CONFIRMATIONS = "confirmations/"    # one record per confirmed entity, by id
-KINDS = ("merge", "confirm", "rejects")
+KINDS = ("pending", "merge", "confirm", "rejects")
 CRITICAL = 2                        # a service of this tier or above is asked for a confirmation
 SCAN = 100_000          # entities looked at for conflicts; a named port method replaces this when graphs grow
 
@@ -186,13 +187,13 @@ def delete_confirmation(graph: GraphStore, workspace: ObjectStore):
 
 class WorkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: str = Field(default="", description="One kind only: merge, confirm or rejects; every kind when blank.")
+    kind: str = Field(default="", description="One kind only: pending, merge, confirm or rejects; every kind when blank.")
     limit: int = Field(default=100, ge=1, le=1000, description="At most this many items.")
 
 
 class WorkItem(BaseModel):
     item_id: str
-    kind: str                       # merge, conflict or rejects
+    kind: str                       # pending, merge, confirm or rejects
     subject_id: str                 # the entity's id, or source/dataset for rejects
     subject_name: str
     type: str                       # the entity type, blank for rejects
@@ -223,8 +224,13 @@ def _dismissed(workspace: ObjectStore) -> dict[str, dict[str, str]]:
     return json.loads(raw) if raw else {}
 
 
-def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope) -> list[WorkItem]:
+def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope, user_id: str = "") -> list[WorkItem]:
     items: list[WorkItem] = []
+    for a in pending_mine(workspace, user_id):     # the person's own decisions, first: they expire
+        items.append(WorkItem(item_id=f"pending:{a.id}", kind="pending", subject_id=a.id, subject_name=a.title, type="",
+                              title=a.title, detail=f"asked for at {a.created_at[9:11]}:{a.created_at[11:13]} UTC, "
+                                                    f"open until {a.expires_at[9:11]}:{a.expires_at[11:13]}",
+                              since=a.created_at, tier=0))
     _, entities = graph.search(scope, "", limit=SCAN)
     by_id = {e.id: e for e in entities}
     for p in all_proposals(workspace):
@@ -278,7 +284,7 @@ def list_work(graph: GraphStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: WorkIn) -> WorkOut:
         if inp.kind and inp.kind not in KINDS:
             raise OperationError("invalid_input", f"The kind is one of {', '.join(KINDS)}.")
-        items = _items(graph, workspace, Scope(ctx.client_id, ctx.scope))
+        items = _items(graph, workspace, Scope(ctx.client_id, ctx.scope), ctx.user_id)
         counts = {k: sum(1 for i in items if i.kind == k) for k in KINDS}
         chosen = sorted((i for i in items if not inp.kind or i.kind == inp.kind),
                         key=lambda i: (KINDS.index(i.kind), i.tier, i.since, i.item_id))
@@ -353,7 +359,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="review_list_work",
             version=1,
             group="Review",
-            description=("What waits on a person, as one list: match proposals to decide (merge), entities to "
+            description=("What waits on a person, as one list: the person's own pending actions to commit or "
+                         "cancel (pending), match proposals to decide (merge), entities to "
                          "confirm, a critical service nobody has confirmed or one that changed since a person "
                          "confirmed it (confirm), and rows the newest load of a dataset rejected, by reason "
                          "(rejects). Each item names its subject and why it is "
@@ -367,7 +374,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             risk_tier="direct",
             audit_event="work_listed",
             display_hint="work",
-            errors=(NamedError("invalid_input", "The kind is not merge, confirm or rejects."),),
+            errors=(NamedError("invalid_input", "The kind is not pending, merge, confirm or rejects."),),
             handler=list_work(graph, workspace),
         ),
         Operation(

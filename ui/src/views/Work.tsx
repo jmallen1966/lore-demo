@@ -1,4 +1,5 @@
-// What waits on a person, as one list: merges to decide, fields sources disagree on, rows a load keeps rejecting.
+// What waits on a person, as one list: decisions the assistant left to them, merges to decide, fields sources disagree
+// on, rows a load keeps rejecting.
 // Each row opens where the decision is made; a row can be dismissed until its cause changes.
 import { useState } from "react";
 import { ViewRef } from "../api";
@@ -8,11 +9,13 @@ export type WorkItem = { item_id: string; kind: string; subject_id: string; subj
 export type WorkData = { kind: string; total: number; counts: Record<string, number>; items: WorkItem[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
-const HEADING: Record<string, string> = { merge: "Merges to decide", conflict: "Fields the sources disagree on",
-  confirm: "Entities to confirm", rejects: "Rows a load keeps rejecting" };
+const HEADING: Record<string, string> = { pending: "Decisions waiting on you", merge: "Merges to decide",
+  conflict: "Fields the sources disagree on", confirm: "Entities to confirm", rejects: "Rows a load keeps rejecting" };
 
-/** The view a row opens: the entity card for a merge or a conflict, the rejected rows for rejects. */
+/** The view a row opens: the decisions for a pending action, the entity card for a merge or a conflict, the rejected
+ *  rows for rejects. */
 function target(i: WorkItem): ViewRef {
+  if (i.kind === "pending") return { kind: "pending", operation: "review_list_actions", arguments: {} };
   if (i.kind === "rejects") {
     return { kind: "rejects", operation: "ingest_list_rejects", arguments: { source: i.source, dataset: i.dataset, reason: i.reason } };
   }
@@ -43,7 +46,7 @@ function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRe
 
 export function Work({ data, act, onView }: { data: WorkData; act: Act; onView?: (view: ViewRef, said: string) => void }) {
   const kinds = Object.keys(HEADING).filter((k) => data.items.some((i) => i.kind === k));
-  const counts = Object.entries(data.counts).map(([k, n]) => `${n} ${k === "rejects" ? "rejects" : k + (n === 1 ? "" : "s")}`).join(" · ");
+  const counts = Object.entries(data.counts).map(([k, n]) => `${n} ${k === "rejects" ? "rejects" : k === "pending" ? "pending" : k + (n === 1 ? "" : "s")}`).join(" · ");
   return (
     <div className="profile work">
       <p className="hint">work{data.kind ? ` · ${data.kind}` : ""} · {counts}{data.items.length < data.total ? ` · first ${data.items.length} shown` : ""}</p>

@@ -41,6 +41,7 @@ class Operation:
     errors: tuple[NamedError, ...] = ()
     excluded_roles: frozenset[str] = field(default_factory=frozenset)
     exposure: Literal["model", "panel"] = "model"   # panel: never listed to or callable by a model (architecture 5.1)
+    preview: Handler | None = None                  # confirm tier: what the operation would do, without doing it
 
     def __post_init__(self) -> None:
         prefix = GROUP_PREFIX.get(self.group)

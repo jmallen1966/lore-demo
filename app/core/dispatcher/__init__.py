@@ -15,12 +15,16 @@ from ...shared.errors import (AuditFailed, InvalidContext, InvalidInput, LoreErr
                               TierNotSupported, UnknownOperation)
 from ..ports.audit import AuditRecord, AuditSink
 from ..registry import Registry
+from ..services.pending import PendingAction, PendingActions
 
 
 class Dispatcher:
-    def __init__(self, registry: Registry, audit: AuditSink):
+    def __init__(self, registry: Registry, audit: AuditSink, pending: PendingActions | None = None):
         self.registry = registry
         self.audit = audit
+        self.pending = pending
+        if pending is not None:
+            pending.dispatcher = self
 
     def run(self, ctx: RequestContext, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         op = self.registry.get(name)
@@ -46,22 +50,43 @@ class Dispatcher:
             fields = sorted({str(err["loc"][0]) for err in e.errors() if err.get("loc")})
             self._audit(ctx, name, "invalid", op.audit_event, targets, {"problems": len(e.errors())})
             raise InvalidInput(f"{name}: invalid input" + (f" in {', '.join(fields)}" if fields else "")) from None
-        # 4. enforce the risk tier
+        # 4. enforce the risk tier: confirm writes a pending action and returns its preview; the person commits it
+        if op.risk_tier == "confirm" and self.pending is not None:
+            action = self._guarded(ctx, name, op, targets, lambda: self.pending.create(ctx, op, inp))
+            self._audit(ctx, name, "proposed", op.audit_event, targets, {"action_id": action.id})
+            return {"pending_action": action.id, "operation": name, "title": action.title, "preview": action.preview,
+                    "expires_at": action.expires_at}
         if op.risk_tier != "direct":
             self._audit(ctx, name, "tier_not_supported", op.audit_event, targets)
-            raise TierNotSupported(f"{name} is {op.risk_tier} tier; pending actions are not built yet")
+            raise TierNotSupported(f"{name} is {op.risk_tier} tier; " + (
+                "pending actions are not wired" if op.risk_tier == "confirm" else "the review tier is not built yet"))
         # 5. execute
+        out = self._guarded(ctx, name, op, targets, lambda: op.handler(ctx, inp))
+        # 6. audit
+        self._audit(ctx, name, "ok", op.audit_event, targets)
+        return out.model_dump()
+
+    def commit(self, ctx: RequestContext, action: PendingAction) -> dict[str, Any]:
+        """Runs a pending action's operation as the person committing it, on the same path, audited as committed.
+        Called by review_approve_action once the action's rules have been checked."""
+        op = self.registry.get(action.operation)
+        if op is None:
+            raise UnknownOperation(f"no operation named {action.operation}")
+        targets = _target_ids(action.arguments)
+        inp = op.input_model.model_validate(action.arguments)
+        out = self._guarded(ctx, action.operation, op, targets, lambda: op.handler(ctx, inp))
+        self._audit(ctx, action.operation, "committed", op.audit_event, targets, {"action_id": action.id})
+        return out.model_dump()
+
+    def _guarded(self, ctx: RequestContext, name: str, op, targets: tuple[str, ...], work):
         try:
-            out = op.handler(ctx, inp)
+            return work()
         except LoreError:
             self._audit(ctx, name, "failed", op.audit_event, targets)
             raise
         except Exception as e:
             self._audit(ctx, name, "failed", op.audit_event, targets, {"error": type(e).__name__})
             raise OperationFailed(f"{name} failed: {type(e).__name__}") from e
-        # 6. audit
-        self._audit(ctx, name, "ok", op.audit_event, targets)
-        return out.model_dump()
 
     def _audit(self, ctx: RequestContext, name: str, outcome: str, event: str, targets: tuple[str, ...] = (),
                detail: dict | None = None) -> None:

@@ -172,6 +172,41 @@ def delete_graph(workspace: ObjectStore, graph: GraphStore):
     return run
 
 
+class DeletePreview(BaseModel):
+    """What a delete would remove, counted but untouched: shown to the person before they commit."""
+    source: str
+    dataset: str
+    would_delete: int
+    by_area: dict[str, int]
+
+
+def preview_mappings(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: DeleteMappingsIn) -> DeletePreview:
+        _check(inp)
+        by = {area: len(_keys(workspace, area, inp)) for area in MAPPING_AREAS + (("profiles",) if inp.profiles else ())}
+        return DeletePreview(source=inp.source, dataset=inp.dataset, would_delete=sum(by.values()), by_area=by)
+    return run
+
+
+def preview_loads(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: ScopeIn) -> DeletePreview:
+        _check(inp)
+        keys = _keys(workspace, "loads", inp)
+        by = {"loads": _runs(keys), "objects": len(keys)}
+        if not inp.source:
+            by["batches"] = len(workspace.list("batches/"))
+        return DeletePreview(source=inp.source, dataset=inp.dataset, would_delete=by["objects"] + by.get("batches", 0), by_area=by)
+    return run
+
+
+def preview_graph(workspace: ObjectStore, graph: GraphStore):
+    def run(ctx: RequestContext, inp: NoArgs) -> DeletePreview:
+        by = {"entities": sum(graph.count(Scope(ctx.client_id, ctx.scope)).values()),
+              "matches": len(workspace.list("matches/")), "confirmations": len(workspace.list("confirmations/"))}
+        return DeletePreview(source="", dataset="", would_delete=sum(by.values()), by_area=by)
+    return run
+
+
 def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
     scope_errors = (NamedError("scope_invalid", "A dataset was named without its source."),)
     return [
@@ -206,7 +241,8 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             input_model=DeleteMappingsIn,
             output_model=Deleted,
             kind="write",
-            risk_tier="direct",
+            risk_tier="confirm",
+            preview=preview_mappings(workspace),
             audit_event="mappings_deleted",
             display_hint="workspace",
             errors=scope_errors,
@@ -224,7 +260,8 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             input_model=ScopeIn,
             output_model=Deleted,
             kind="write",
-            risk_tier="direct",
+            risk_tier="confirm",
+            preview=preview_loads(workspace),
             audit_event="loads_deleted",
             display_hint="workspace",
             errors=scope_errors,
@@ -242,7 +279,8 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             input_model=NoArgs,
             output_model=Deleted,
             kind="write",
-            risk_tier="direct",
+            risk_tier="confirm",
+            preview=preview_graph(workspace, graph),
             audit_event="graph_deleted",
             display_hint="workspace",
             handler=delete_graph(workspace, graph),

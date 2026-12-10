@@ -68,7 +68,8 @@ export function Assistant({ token, onViews, say, folded, onFold }: { token: stri
     try {
       const reply = await sendMessage(conversationId.current, text, token, onStep);
       setTurns((t) => [...t, { role: "assistant", text: reply.text, steps: [...seen] }]);
-      onViews(reply.views);
+      // a decision the assistant could not take: the canvas shows it, with the person's buttons
+      onViews(reply.actions?.length ? [...reply.views, { kind: "pending", operation: "review_list_actions", arguments: {} }] : reply.views);
     } catch (err) {
       setTurns((t) => [...t, { role: "assistant", text: String(err), error: true, steps: [...seen] }]);
     } finally {

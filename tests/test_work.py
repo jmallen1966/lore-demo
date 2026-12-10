@@ -10,6 +10,7 @@ from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.core.dispatcher import Dispatcher
 from app.core.ports.graph import Scope
 from app.core.schema import load
+from app.core.services.pending import PendingActions
 from app.core.services.review import Proposal, _save
 from app.shared.context import RequestContext
 from app.shared.errors import NotAuthorized, OperationError
@@ -24,7 +25,13 @@ def ctx(role="administrator", agent=""):
 
 def stack():
     graph, work = InMemoryGraphStore(load()), InMemoryObjectStore()
-    return Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph), InMemoryAuditSink()), graph, work
+    actions = PendingActions(work, graph)
+    return Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph, actions), InMemoryAuditSink(), actions), graph, work
+
+
+def commit(d, c, name, args):
+    out = d.run(c, name, args)
+    return d.run(c, "review_approve_action", {"action_id": out["pending_action"]})["result"]
 
 
 def load_of(work, source, dataset, run, entities, rejects=()):
@@ -55,7 +62,7 @@ def test_the_list_holds_merges_confirmations_and_rejects_most_critical_first_and
                          b_name="Auth", b_sources=["itsi"], rule=["name"], judgement="same", reason="same name",
                          judged_by="dev-administrator via assistant", status="proposed", created="20261209T100000Z"))
     out = d.run(ctx("reviewer"), "review_list_work", {})
-    assert out["counts"] == {"merge": 1, "confirm": 1, "rejects": 1} and out["total"] == 3
+    assert out["counts"] == {"pending": 0, "merge": 1, "confirm": 1, "rejects": 1} and out["total"] == 3
     kinds = [(i["kind"], i["subject_name"]) for i in out["items"]]
     assert kinds == [("merge", "auth"), ("confirm", "payments-api"), ("rejects", "itsi/services")]   # the tier 2 service asks to be confirmed
     merge, confirm, rejects = out["items"]
@@ -168,4 +175,4 @@ def test_a_person_confirms_an_entity_and_the_confirmation_lapses_when_it_changes
     with pytest.raises(NotAuthorized):
         d.run(ctx("viewer"), "review_approve_entity", {"entity_id": "e1"})
     d.run(ctx("reviewer"), "review_approve_entity", {"entity_id": "e1"})
-    assert d.run(ctx(), "admin_delete_graph", {})["confirmations"] == 1 and not work.get("confirmations/e1.json")
+    assert commit(d, ctx(), "admin_delete_graph", {})["confirmations"] == 1 and not work.get("confirmations/e1.json")

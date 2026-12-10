@@ -6,8 +6,11 @@ from app.core.dispatcher import Dispatcher
 from app.core.registry import ROLES, Operation, Registry
 from app.shared.context import RequestContext
 from app.shared.errors import (AuditFailed, InvalidContext, InvalidInput, NotAuthorized, OperationFailed,
-                               TierNotSupported, UnknownOperation)
+                               TierNotSupported, UnknownOperation, OperationError)
 from app.adapters.fakes.objectstore import InMemoryObjectStore
+from app.adapters.fakes.graph import InMemoryGraphStore
+from app.core.services.pending import PendingActions
+from app.core.schema import load
 from app.wiring import build_registry
 
 
@@ -33,12 +36,14 @@ def op(name, group="Explore", kind="read", tier="direct", handler=None, input_mo
 
 def test_role_matrix_every_role_against_every_operation():
     """Nothing runs without a grant, and every attempt is audited either way."""
-    registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
+    work, graph = InMemoryObjectStore(), InMemoryGraphStore(load())
+    actions = PendingActions(work, graph)
+    registry = build_registry(InMemoryObjectStore(read_only=True), work, graph, actions)
     assert len(registry) >= 2
     for role in ROLES:
         for operation in registry.all():
             audit = InMemoryAuditSink()
-            d = Dispatcher(registry, audit)
+            d = Dispatcher(registry, audit, actions)
             if role in operation.allowed_roles and operation.exposure == "panel":
                 with pytest.raises(NotAuthorized):          # the test context carries a calling agent
                     d.run(ctx(role), operation.name, {})
@@ -46,9 +51,9 @@ def test_role_matrix_every_role_against_every_operation():
             elif role in operation.allowed_roles:
                 try:
                     d.run(ctx(role), operation.name, {})
-                except InvalidInput:
-                    pass                      # past authorization; this operation needs input
-                assert audit.records[-1].outcome in ("ok", "invalid")
+                except (InvalidInput, OperationError):
+                    pass                      # past authorization; this operation needs input, or state it lacks
+                assert audit.records[-1].outcome in ("ok", "invalid", "failed", "proposed")   # proposed: a confirm-tier write
             else:
                 with pytest.raises(NotAuthorized):
                     d.run(ctx(role), operation.name, {})

@@ -3,7 +3,7 @@ export type ViewRef = { kind: string; operation: string; arguments: Record<strin
 export type Reply = {
   text: string;
   views: ViewRef[];
-  actions: { ref: string; label: string }[];
+  actions: { id: string; operation: string; title: string; preview: Record<string, unknown>; expires_at: string }[];
   trace: Record<string, unknown>[];
 };
 

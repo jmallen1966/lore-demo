@@ -365,7 +365,7 @@ A group is a label on each tool. It is used for role grants, documentation, and 
 |---|---|---|
 | Explore | Find and understand what is in the graph | explore_search, explore_get_entity, explore_get_neighbors, explore_find_path, explore_list_entities, explore_count, explore_get_history, explore_get_schema |
 | Maintain | Change entities and relationships by hand | maintain_create_entity, maintain_update_entity, maintain_delete_relationship |
-| Review | Decide on proposed changes; match entities across sources | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject, review_list_candidates, review_propose_match, review_get_matches, review_approve_match, review_reject_match, review_delete_match, review_list_work, review_delete_work, review_update_field, review_approve_entity, review_delete_confirmation |
+| Review | Decide on proposed changes; match entities across sources | review_list_batches, review_get_exceptions, review_get_proposal, review_approve, review_reject, review_list_candidates, review_propose_match, review_get_matches, review_approve_match, review_reject_match, review_delete_match, review_list_work, review_delete_work, review_update_field, review_approve_entity, review_delete_confirmation, review_list_actions, review_approve_action, review_delete_action |
 | Mapping | Connect a source and define how it maps | See section 13 |
 | Ingest | Load a dataset through its active mapping | See section 13 |
 | Data quality | See gaps, duplicates, and stale data | quality_list_duplicates, quality_get_coverage, quality_list_stale |
@@ -426,7 +426,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | mapping_update_draft | Write | Applies edits to a draft |
 | mapping_preview_draft | Read | Dry run against the sample; writes nothing to the graph |
 | mapping_approve_draft | Write, panel only | Makes a tested version the dataset's active mapping; a person's act after seeing the preview |
-| ingest_run_load | Write, confirm tier | Starts a sync using the active mapping; returns a run ID |
+| ingest_run_load | Write, confirm tier | Proposes a load with the active mapping: a pending action with the mapping's preview counts; committed in the panel, it runs and returns the run |
 | ingest_get_load | Read | Progress and outcome of a run |
 | ingest_list_rejects | Read | The rows a run rejected, with the values the reason names |
 | explore_count_entities | Read | What the graph holds by type, kind and source, and the last load |
@@ -436,6 +436,9 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | review_update_field | Write | A person's correction of a field, asked for through the assistant and recorded under the source human, which heads every trust order |
 | review_approve_entity | Write | A person confirms an entity as it stands; the confirmation lapses when a field or a link changes and the entity returns to the work list |
 | review_delete_confirmation | Write | Withdraws an entity's confirmation at the user's word, through the assistant |
+| review_list_actions | Read, panel only | The person's own pending actions: what each would do and when it expires; also a kind in the work list |
+| review_approve_action | Write, panel only | The person who asked commits a pending action: it runs as them, once, audited as committed; void if expired or anything it touches changed |
+| review_delete_action | Write, panel only | The person who asked cancels a pending action |
 
 ### Flow
 

@@ -47,6 +47,7 @@ class Assistant:
         history.append(user)
         trace: list[dict] = []
         views: list[dict] = []
+        actions: list[dict] = []
         for _ in range(self.max_iterations):
             tools = self.tools.tools()
             reply = self.provider.complete(history, tools, system=self.system)
@@ -57,7 +58,7 @@ class Assistant:
                 trace.append({"event": "max_tokens"})      # the reply was cut off; the panel shows what there is
             if reply.stop_reason != "tool_use" or not reply.tool_calls:
                 return Reply(text=reply.text or ("My reply was cut off before it finished." if reply.stop_reason
-                                                 == "max_tokens" else ""), views=views, trace=trace)
+                                                 == "max_tokens" else ""), views=views, actions=actions, trace=trace)
             results = []
             by_name = {t.name: t for t in tools}
             for call in reply.tool_calls:
@@ -70,6 +71,9 @@ class Assistant:
                 emit({"event": "step", "status": "done", **step})
                 tool = by_name.get(call.name)
                 if tool and not result.is_error:
+                    action = action_for(result.content)
+                    if action:
+                        actions.append(action)
                     view = view_for(tool, call.arguments, result.content, by_name)
                     if view:
                         views.append(view)
@@ -83,7 +87,20 @@ class Assistant:
                                                  "is left; the user will tell you whether to go on."))
         reply = self.provider.complete(history, [], system=self.system)
         self.store.append(conversation_id, reply.as_message())
-        return Reply(text=reply.text, views=views, trace=trace)
+        return Reply(text=reply.text, views=views, actions=actions, trace=trace)
+
+
+def action_for(content: str) -> dict | None:
+    """A pending action a confirm-tier tool returned: its id, for display, and what it would do. The panel shows
+    the decision; the id commits nothing by itself, since nothing a model can call accepts it."""
+    try:
+        out = json.loads(content)
+    except ValueError:
+        return None
+    if not isinstance(out, dict) or not out.get("pending_action"):
+        return None
+    return {"id": str(out["pending_action"]), "operation": str(out.get("operation", "")), "title": str(out.get("title", "")),
+            "preview": out.get("preview") if isinstance(out.get("preview"), dict) else {}, "expires_at": str(out.get("expires_at", ""))}
 
 
 def view_for(tool: ToolDef, arguments: dict, content: str, by_name: dict[str, ToolDef]) -> dict | None:
