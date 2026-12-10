@@ -16,7 +16,7 @@ type GEdge = { type: string; from_id: string; to_id: string; role: string };
 export type GraphViewData = { focus: string; focus_name: string; up: number; down: number; nodes: GNode[]; edges: GEdge[] };
 export type GraphArgs = { entity_id?: string; up?: number; down?: number; open?: string[] };
 
-const W = 200, H = 56, GAP_X = 24, GAP_Y = 48;
+const W = 150, H = 76, R = 36, GAP_X = 16, GAP_Y = 40;   // R: the circle's height, where edges attach
 
 type Data = { node: GNode; focused: boolean };
 
@@ -25,11 +25,11 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
   const [, colour] = lookOf(node.type, node.kind);
   if (node.role === "group") {
     return (
-      <div className="bubble group" style={{ borderColor: colour }} title={`${node.names.join(", ")}${node.members > node.names.length ? ", …" : ""} · click to open`}>
+      <div className="bubble group" title={`${node.names.join(", ")}${node.members > node.names.length ? ", …" : ""} · click to open`}>
         <Handle type="target" position={Position.Top} className="port" />
-        <div className="bubble-row"><i className="card-dot" style={{ background: colour }} /><span className="bubble-name">{node.name}</span></div>
-        <div className="bubble-row small">{node.names.join(", ")}{node.members > node.names.length ? ", …" : ""}</div>
-        <Handle type="source" position={Position.Bottom} className="port" />
+        <div className="bubble-circle" style={{ borderColor: colour, color: colour }}>+{node.members}</div>
+        <div className="bubble-name">{node.name}</div>
+        <Handle type="source" position={Position.Bottom} className="port" style={{ top: R, bottom: "auto" }} />
       </div>
     );
   }
@@ -37,18 +37,14 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
   const check = node.confirmed === "current" ? `confirmed by ${node.confirmed_by} on ${when}`
     : node.confirmed === "lapsed" ? `confirmed by ${node.confirmed_by} on ${when}, changed since` : "not confirmed by anyone";
   return (
-    <div className={`bubble${focused ? " focused" : ""}`} style={{ borderColor: colour }} title={`${node.name}: ${facts(node)}`}>
+    <div className={`bubble${focused ? " focused" : ""}`} title={`${node.name}: ${facts(node)}`}>
       <Handle type="target" position={Position.Top} className="port" />
-      <div className="bubble-row">
-        <i className="card-dot" style={{ background: colour }} />
-        <span className="bubble-name">{node.name || node.id}</span>
+      <div className="bubble-circle" style={{ background: colour, borderColor: colour }}>
         <span className={`bubble-check ${node.confirmed || "none"}`} title={check}>{node.confirmed ? "✓" : "○"}</span>
-        {node.signals > 0 && <span className="bubble-sig" title={`${node.signals} signal${node.signals === 1 ? "" : "s"}`}>{node.signals}</span>}
       </div>
-      <div className="bubble-row small">
-        <span className="bubble-owner" title={node.owner ? `owned by ${node.owner}` : "no owner recorded"}>{node.owner || (node.type === "Service" ? "no owner" : "")}</span>
-      </div>
-      <Handle type="source" position={Position.Bottom} className="port" />
+      <div className="bubble-name">{node.name || node.id}</div>
+      {focused && <div className="bubble-owner" title={node.owner ? `owned by ${node.owner}` : "no owner recorded"}>{node.owner || "no owner"}</div>}
+      <Handle type="source" position={Position.Bottom} className="port" style={{ top: R, bottom: "auto" }} />
     </div>
   );
 }
