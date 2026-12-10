@@ -39,9 +39,7 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
   return (
     <div className={`bubble${focused ? " focused" : ""}`} title={`${node.name}: ${facts(node)}`}>
       <Handle type="target" position={Position.Top} className="port" />
-      <div className="bubble-circle" style={{ background: colour, borderColor: colour }}>
-        <span className={`bubble-check ${node.confirmed || "none"}`} title={check}>{node.confirmed ? "✓" : "○"}</span>
-      </div>
+      <div className={`bubble-circle ${node.confirmed || "none"}`} style={{ borderColor: colour, background: node.confirmed ? colour : "transparent" }} title={check} />
       <div className="bubble-name">{node.name || node.id}</div>
       {focused && <div className="bubble-owner" title={node.owner ? `owned by ${node.owner}` : "no owner recorded"}>{node.owner || "no owner"}</div>}
       <Handle type="source" position={Position.Bottom} className="port" style={{ top: R, bottom: "auto" }} />
@@ -156,7 +154,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
       </div>
       <div className="graph-legend">
         {seen.map(([label, colour]) => <span key={label}><i className="card-dot" style={{ background: colour }} />{label}</span>)}
-        <span className="hint"><b className="bubble-check current">✓</b> confirmed · <b className="bubble-check lapsed">✓</b> changed since · <b className="bubble-check none">○</b> not confirmed{focused ? " · line: contains · arrow: depends on" : ""}</span>
+        <span className="hint"><i className="legend-circle current" /> confirmed · <i className="legend-circle lapsed" /> changed since · <i className="legend-circle none" /> not confirmed{focused ? " · line: contains · arrow: depends on" : ""}</span>
       </div>
     </div>
   );
