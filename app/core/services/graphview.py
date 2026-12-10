@@ -1,15 +1,18 @@
 """explore_get_graph: a controlled picture of the graph for the canvas, never too many nodes.
 
-The frame is containment: BELONGS_TO, as a line of business holds business services, an offering belongs to its
-business service, and a technical service holds the platforms, applications and machines that deliver it; and the
-one step a CMDB models the other way round, a business service or offering DEPENDS_ON the technical services that
-deliver it, which the frame reads as those services sitting beneath it. Without a
-focus the view is the estate: the lines of business, then each level below while the whole stays under the limit,
-with counts on the last level for what is beneath. With a focus the view is its chain up to the line of business
-(always, it is one path), and through a lens: its children one level down with counts (contains), what it depends
-on, level by level down the dependency layers while the view stays under the limit, and what depends on it
-(depends), who owns it (owns), or its signals (signals). Clicking a node moves the focus, which is how a person drills
-up and down a level at a time.
+Without a focus the view is the estate: the lines of business, then each level beneath while the whole stays under
+the limit, with counts on the last level for what is beneath. Beneath is containment, BELONGS_TO, plus the one step
+a CMDB models the other way round, a business service or offering DEPENDS_ON the technical services that deliver it.
+
+With a focus the picture is a dependency neighbourhood, which is what blast radius needs. Above the focus is its
+impact: what depends on it, DEPENDS_ON against the arrow, walked level by level up to the business. Below it are its
+dependencies, DEPENDS_ON along the arrow, walked a couple of levels. Every dependency among the drawn nodes is drawn,
+so a shared platform shows the other services that ride on it. Each level is bounded per kind: past the width, the
+rest of a kind at that level is one group node with a count and the top names, and the walk goes on through the
+grouped members, so the offerings and business services at the top are always the true roll-up. The focus and the
+impact side also carry their containment chain up, the business service and line of business, as frame edges. Each
+node carries its counts of dependents and dependencies, its owner and how many signals it has, so the picture reads
+without opening cards. Clicking a node moves the focus, a group opens in place.
 """
 from __future__ import annotations
 
@@ -21,12 +24,10 @@ from ..ports.graph import EntityRecord, GraphStore, Link, Scope
 from ..registry import NamedError, Operation
 
 CONTAINS = "BELONGS_TO"
-DELIVERS = "DEPENDS_ON"              # from a business service or offering down to what delivers it
-FRAME = (CONTAINS, DELIVERS)
+DEPENDS = "DEPENDS_ON"
+FRAME = (CONTAINS, DEPENDS)
 BUSINESS = ("business", "offering")
-LENSES = {"contains": FRAME, "depends": ("DEPENDS_ON",), "owns": ("OWNED_BY",), "signals": ("HAS",)}
 UP = 6                      # levels of containment walked up at most; the chain is one path, so this is cheap
-DOWN = 4                    # levels of dependencies walked down at most: technical to technical, platform, infrastructure
 SCAN = 100_000
 
 
@@ -34,10 +35,13 @@ class GraphIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     entity_id: str = Field(default="", description="The entity in focus; blank for the estate: lines of business "
                                                    "and business services.")
-    lens: str = Field(default="contains", description="What to show around the focus: contains (one level down, "
-                                                      "the default), depends (what it depends on, down the layers, and "
-                                                      "what depends on it), owns or signals. Ignored without a focus.")
-    limit: int = Field(default=40, ge=5, le=200, description="At most this many nodes.")
+    up: int = Field(default=8, ge=0, le=8, description="Levels of impact drawn above the focus: what depends on it, "
+                                                       "then what depends on those, up to the business.")
+    down: int = Field(default=2, ge=0, le=8, description="Levels of dependencies drawn below the focus.")
+    width: int = Field(default=8, ge=1, le=50, description="Nodes drawn per kind at one level; the rest become one "
+                                                           "group node with a count.")
+    open: list[str] = Field(default_factory=list, description="Group node ids to draw in full this time.")
+    limit: int = Field(default=80, ge=5, le=300, description="At most this many nodes in all.")
 
 
 class Node(BaseModel):
@@ -46,9 +50,16 @@ class Node(BaseModel):
     kind: str
     name: str
     tier: str = ""
-    role: str                       # focus, up (the chain above it), down (one level below), base (the estate), lens
-    below: int = 0                  # entities beneath it that are not drawn
-    more: int = 0                   # of its own children or lens neighbours, how many the limit left out
+    role: str                       # focus, up (impact or the chain above), down (a dependency), base (the estate),
+                                    # group (the rest of a kind at one level)
+    level: int = 0                  # rows from the focus: positive above it, negative below; the estate counts down
+    dependents: int = 0             # how many depend on it in the graph, drawn or not
+    dependencies: int = 0           # how many it depends on
+    owner: str = ""                 # the owning team, or person when no team owns it
+    signals: int = 0
+    members: int = 0                # a group: how many it stands for
+    names: list[str] = Field(default_factory=list)   # a group: the top members by tier and name
+    below: int = 0                  # the estate: entities beneath that are not drawn
 
 
 class Edge(BaseModel):
@@ -56,21 +67,30 @@ class Edge(BaseModel):
     from_id: str
     to_id: str
     role: str                       # frame: a containment step, drawn parent above child (BELONGS_TO: the parent is the
-                                    # to end; DEPENDS_ON: the from end); lens: as the relationship runs, with its name
+                                    # to end; DEPENDS_ON: the from end); depends: a dependency, along the arrow
 
 
 class GraphViewOut(BaseModel):
     focus: str                      # the focus id, blank for the estate
     focus_name: str
-    lens: str
+    up: int
+    down: int
     nodes: list[Node]
     edges: list[Edge]
 
 
-def _node(e: EntityRecord, role: str) -> Node:
+def _name(e: EntityRecord) -> str:
+    return str(e.fields.get("name", ""))
+
+
+def _rank(e: EntityRecord) -> tuple[str, str]:
+    return (str(e.fields.get("tier") or "~"), _name(e))        # a tier sorts before none; "1 - ..." before "2 - ..."
+
+
+def _node(e: EntityRecord, role: str, level: int = 0) -> Node:
     f = e.fields
-    return Node(id=e.id, type=e.type, kind=str(f.get("kind", "")), name=str(f.get("name", "")), tier=str(f.get("tier", "")),
-                role=role)
+    return Node(id=e.id, type=e.type, kind=str(f.get("kind", "")), name=_name(e), tier=str(f.get("tier") or ""),
+                role=role, level=level)
 
 
 def _active(l: Link) -> bool:
@@ -82,30 +102,20 @@ def _business(e: EntityRecord) -> bool:
 
 
 def _below(parent: EntityRecord, l: Link) -> bool:
-    """Whether the link puts its far end one level beneath the entity in the frame."""
+    """Whether the link puts its far end one level beneath the entity in the estate."""
     if l.type == CONTAINS:
         return l.direction == "in"
     return l.direction == "out" and _business(parent) and l.other.type == "Service" and not _business(l.other)
 
 
-def _above(child: EntityRecord, l: Link) -> bool:
-    if l.type == CONTAINS:
-        return l.direction == "out"
-    return l.direction == "in" and _business(l.other) and child.type == "Service" and not _business(child)
-
-
-def _frame(graph: GraphStore, scope: Scope, of: list[EntityRecord], down: bool) -> dict[str, list[tuple[Link, EntityRecord]]]:
-    """Each entity's frame links one level down (its children) or up (its parents), with the far end, by name."""
+def _children(graph: GraphStore, scope: Scope, of: list[EntityRecord]) -> dict[str, list[tuple[Link, EntityRecord]]]:
+    """Each entity's estate links one level down, with the far end, by name."""
     out = {}
     links = graph.links(scope, [e.id for e in of], types=FRAME)
     for e in of:
-        mine = [l for l in links.get(e.id, []) if _active(l) and (_below(e, l) if down else _above(e, l))]
-        out[e.id] = sorted(((l, l.other) for l in mine), key=lambda x: str(x[1].fields.get("name", "")))
+        mine = [l for l in links.get(e.id, []) if _active(l) and _below(e, l)]
+        out[e.id] = sorted(((l, l.other) for l in mine), key=lambda x: _name(x[1]))
     return out
-
-
-def _children(graph: GraphStore, scope: Scope, of: list[EntityRecord]) -> dict[str, list[tuple[Link, EntityRecord]]]:
-    return _frame(graph, scope, of, down=True)
 
 
 class _View:
@@ -114,37 +124,31 @@ class _View:
         self.nodes: dict[str, Node] = {}
         self.edges: list[Edge] = []
 
-    def add(self, e: EntityRecord, role: str) -> Node:
+    def add(self, e: EntityRecord, role: str, level: int = 0) -> Node:
         if e.id not in self.nodes:
-            self.nodes[e.id] = _node(e, role)
+            self.nodes[e.id] = _node(e, role, level)
         return self.nodes[e.id]
 
     def edge(self, type: str, from_id: str, to_id: str, role: str) -> None:
-        if not any(x.type == type and x.from_id == from_id and x.to_id == to_id for x in self.edges):
+        if from_id != to_id and not any(x.type == type and x.from_id == from_id and x.to_id == to_id for x in self.edges):
             self.edges.append(Edge(type=type, from_id=from_id, to_id=to_id, role=role))
 
     def frame_edge(self, e: EntityRecord, l: Link) -> None:
         self.edge(l.type, *((e.id, l.other.id) if l.direction == "out" else (l.other.id, e.id)), "frame")
 
-    def lens_edge(self, e: EntityRecord, l: Link) -> None:
-        self.edge(l.type, *((e.id, l.other.id) if l.direction == "out" else (l.other.id, e.id)), "lens")
-
     def room(self) -> int:
         return self.limit - len(self.nodes)
-
-    def counts_below(self, graph: GraphStore, scope: Scope, of: list[EntityRecord]) -> None:
-        for id, kids in _children(graph, scope, of).items():
-            self.nodes[id].below = len(kids)
 
 
 def _estate(graph: GraphStore, scope: Scope, v: _View) -> None:
     _, lobs = graph.search(scope, "", type="LineOfBusiness", limit=SCAN)
-    level = sorted(lobs, key=lambda e: str(e.fields.get("name", "")))
+    level = sorted(lobs, key=_name)
     if not level:                                                   # no lines of business loaded: business services
         _, services = graph.search(scope, "", type="Service", limit=SCAN)
-        level = sorted((e for e in services if e.fields.get("kind") == "business"), key=lambda e: str(e.fields.get("name", "")))
+        level = sorted((e for e in services if e.fields.get("kind") == "business"), key=_name)
     for e in level[: v.limit]:
         v.add(e, "base")
+    depth = 0
     while level:
         kids = _children(graph, scope, level)
         next_level = list({k.id: k for e in level for _, k in kids.get(e.id, [])}.values())
@@ -152,87 +156,145 @@ def _estate(graph: GraphStore, scope: Scope, v: _View) -> None:
             for e in level:                                         # the next level would crowd it: counts instead
                 v.nodes[e.id].below = len(kids.get(e.id, []))
             return
+        depth -= 1
         for e in level:
             for l, k in kids.get(e.id, []):
-                v.add(k, "base")
+                v.add(k, "base", depth)
                 v.frame_edge(e, l)
         level = next_level
 
 
-def _focus(graph: GraphStore, scope: Scope, v: _View, e: EntityRecord, lens: str) -> None:
-    focus = v.add(e, "focus")
-    level = [e]                                                     # up: the chain to the line of business, which may
-    for _ in range(UP):                                             # fan where several offerings run on one service
-        parents = _frame(graph, scope, level, down=False)
-        above = []
-        for c in level:
-            for l, pa in parents.get(c.id, []):
-                if pa.id not in v.nodes and v.room() <= 0:
-                    continue
-                if pa.id not in v.nodes:
-                    above.append(pa)
-                v.add(pa, "up")
-                v.frame_edge(c, l)
-        if not above:
-            break
-        level = above
-    if lens == "contains":
-        kids = _children(graph, scope, [e]).get(e.id, [])
-        shown = kids[: max(v.room(), 0)]
-        focus.more = len(kids) - len(shown)
-        for l, k in shown:
-            v.add(k, "down")
-            v.frame_edge(e, l)
-        v.counts_below(graph, scope, [k for _, k in shown])
-        return
-    shown = []
-    for l in (l for l in graph.links(scope, [e.id], types=LENSES[lens]).get(e.id, []) if _active(l)):
-        if l.other.id in v.nodes or v.room() > 0:
-            v.add(l.other, "lens")
-            v.lens_edge(e, l)
-            shown.append(l)
-        else:
-            focus.more += 1
-    if lens == "depends":
-        _dependencies(graph, scope, v, [l.other for l in shown if l.direction == "out"])
+class _Walk:
+    """The dependency neighbourhood of a focus: reached entities, their links, and which hide inside a group."""
+
+    def __init__(self, graph: GraphStore, scope: Scope, v: _View, inp: GraphIn):
+        self.graph, self.scope, self.v, self.inp = graph, scope, v, inp
+        self.reached: dict[str, EntityRecord] = {}
+        self.links: dict[str, dict[str, list[Link]]] = {}           # entity id -> relationship type -> its links
+        self.hidden: dict[str, str] = {}                            # member id -> its group node id
+
+    def read(self, of: list[EntityRecord], type: str) -> None:
+        """One bulk read of the entities' links of one type, for those not read yet."""
+        ids = [e.id for e in of if type not in self.links.get(e.id, {})]
+        got = self.graph.links(self.scope, ids, types=(type,)) if ids else {}
+        for id in ids:
+            self.links.setdefault(id, {})[type] = [l for l in got.get(id, []) if _active(l)]
+
+    def of(self, id: str, type: str) -> list[Link]:
+        return self.links.get(id, {}).get(type, [])
+
+    def walk(self, start: EntityRecord, direction: str, levels: int) -> None:
+        """Level by level from the focus: "in" climbs to what depends on it, "out" descends to what it depends on.
+        Each level is bounded per kind by the width, the rest grouped; the walk goes on through grouped members."""
+        sign, role = (1, "up") if direction == "in" else (-1, "down")
+        level = [start]
+        for i in range(1, levels + 1):
+            self.read(level, DEPENDS)
+            found = {l.other.id: l.other for e in level for l in self.of(e.id, DEPENDS) if l.direction == direction}
+            new = [e for id, e in found.items() if id not in self.reached and id != start.id]
+            if not new:
+                return
+            by_kind: dict[tuple[str, str], list[EntityRecord]] = {}
+            for e in sorted(new, key=_rank):
+                by_kind.setdefault((e.type, str(e.fields.get("kind", ""))), []).append(e)
+            drawn, groups = [], []
+            for (type, kind), members in by_kind.items():
+                gid = f"{role}{i}:{type}:{kind}"
+                if len(members) <= self.inp.width or gid in self.inp.open:
+                    drawn += members
+                else:
+                    drawn += members[: self.inp.width]
+                    groups.append((gid, type, kind, members[self.inp.width:]))
+            if len(drawn) + len(groups) > self.v.room():
+                return                                              # the level would crowd it: the counts tell
+            for e in new:
+                self.reached[e.id] = e
+            for e in drawn:
+                self.v.add(e, role, sign * i)
+            for gid, type, kind, rest in groups:
+                label = f"{len(rest)} more {_label(type, kind)}"
+                self.v.nodes[gid] = Node(id=gid, type=type, kind=kind, name=label, role="group", level=sign * i,
+                                         members=len(rest), names=[_name(e) for e in rest[:3]])
+                for e in rest:
+                    self.hidden[e.id] = gid
+            level = new
+
+    def chain_up(self) -> None:
+        """The containment chain above the focus and its impact side, BELONGS_TO up to the line of business."""
+        level = [self.reached[id] for id, n in self.v.nodes.items() if n.role in ("focus", "up") and id in self.reached]
+        for _ in range(UP):
+            self.read(level, CONTAINS)
+            above = []
+            for c in level:
+                for l in self.of(c.id, CONTAINS):
+                    if l.direction != "out":
+                        continue
+                    if l.other.id not in self.v.nodes and self.v.room() <= 0:
+                        continue
+                    if l.other.id not in self.v.nodes:
+                        above.append(l.other)
+                        self.reached[l.other.id] = l.other
+                    self.v.add(l.other, "up", self.v.nodes[c.id].level + 1)
+                    self.v.frame_edge(c, l)
+            if not above:
+                return
+            level = above
+
+    def finish(self) -> None:
+        """Every dependency among the drawn nodes, groups included; counts, owner and signals on each real node."""
+        real = [self.reached[id] for id in self.v.nodes if id in self.reached]
+        members = [self.reached[id] for id in self.hidden]
+        self.read(real + members, DEPENDS)                          # the frontier's links too, for its counts
+        shown = lambda id: self.hidden.get(id, id) if (self.hidden.get(id, id) in self.v.nodes) else ""   # noqa: E731
+        for e in real + members:
+            ls = self.of(e.id, DEPENDS)
+            if e.id in self.v.nodes:
+                self.v.nodes[e.id].dependents = len([l for l in ls if l.direction == "in"])
+                self.v.nodes[e.id].dependencies = len([l for l in ls if l.direction == "out"])
+            for l in ls:
+                if l.direction == "out" and shown(l.other.id):
+                    self.v.edge(DEPENDS, shown(e.id), shown(l.other.id), "depends")
+        for id, ls in self.graph.links(self.scope, [e.id for e in real], types=("OWNED_BY", "HAS")).items():
+            owners = [l.other for l in ls if l.type == "OWNED_BY" and l.direction == "out" and _active(l)]
+            teams = [o for o in owners if o.fields.get("kind") == "team"]
+            self.v.nodes[id].owner = _name((teams or owners)[0]) if owners else ""
+            self.v.nodes[id].signals = len([l for l in ls if l.type == "HAS" and l.direction == "out" and _active(l)])
+        depends = {(e.from_id, e.to_id) for e in self.v.edges if e.role == "depends"}
+        self.v.edges = [e for e in self.v.edges                      # a delivering service's own instance: one line
+                        if not (e.role == "frame" and e.type == CONTAINS and (e.to_id, e.from_id) in depends)]
 
 
-def _dependencies(graph: GraphStore, scope: Scope, v: _View, level: list[EntityRecord]) -> None:
-    """Down the dependency layers from what the focus depends on: each level's own dependencies, while they fit, with
-    every dependency among the drawn nodes drawn, so a chain such as an application on a platform on its hosts
-    reads as one. The level that would crowd the view gets counts of what is beneath instead."""
-    for _ in range(DOWN):
-        links = graph.links(scope, [e.id for e in level], types=("DEPENDS_ON",))
-        deps = {e.id: sorted((l for l in links.get(e.id, []) if l.direction == "out" and _active(l)),
-                             key=lambda l: str(l.other.fields.get("name", ""))) for e in level}
-        new = list({l.other.id: l.other for e in level for l in deps[e.id] if l.other.id not in v.nodes}.values())
-        if len(new) > v.room():
-            for e in level:
-                v.nodes[e.id].below = len([l for l in deps[e.id] if l.other.id not in v.nodes])
-            return
-        for e in level:
-            for l in deps[e.id]:
-                v.add(l.other, "lens")
-                v.lens_edge(e, l)
-        if not new:
-            return
-        level = new
+LABELS = {("Service", "business"): "business services", ("Service", "offering"): "offerings",
+          ("Service", "technical"): "technical services", ("Service", "platform"): "platforms",
+          ("Service", "infrastructure"): "infrastructure", ("LineOfBusiness", ""): "lines of business"}
+
+
+def _label(type: str, kind: str) -> str:
+    return LABELS.get((type, kind), f"{kind} {type}".strip().lower() + "s")
+
+
+def _focus(graph: GraphStore, scope: Scope, v: _View, e: EntityRecord, inp: GraphIn) -> None:
+    v.add(e, "focus")
+    w = _Walk(graph, scope, v, inp)
+    w.reached[e.id] = e
+    w.walk(e, "in", inp.up)
+    w.walk(e, "out", inp.down)
+    w.chain_up()
+    w.finish()
 
 
 def get_graph(graph: GraphStore):
     def run(ctx: RequestContext, inp: GraphIn) -> GraphViewOut:
         scope = Scope(ctx.client_id, ctx.scope)
-        if inp.lens not in LENSES:
-            raise OperationError("invalid_input", f"The lens is not one of {', '.join(LENSES)}.")
         v = _View(inp.limit)
         if not inp.entity_id:
             _estate(graph, scope, v)
-            return GraphViewOut(focus="", focus_name="", lens="contains", nodes=list(v.nodes.values()), edges=v.edges)
+            return GraphViewOut(focus="", focus_name="", up=0, down=0, nodes=list(v.nodes.values()), edges=v.edges)
         e = graph.get_entity(scope, inp.entity_id)
         if e is None:
             raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
-        _focus(graph, scope, v, e, inp.lens)
-        return GraphViewOut(focus=e.id, focus_name=str(e.fields.get("name", "")), lens=inp.lens,
+        _focus(graph, scope, v, e, inp)
+        return GraphViewOut(focus=e.id, focus_name=_name(e), up=inp.up, down=inp.down,
                             nodes=list(v.nodes.values()), edges=v.edges)
     return run
 
@@ -243,19 +305,18 @@ def explore_get_graph(graph: GraphStore) -> Operation:
         version=1,
         group="Explore",
         description=("A picture of the graph for the canvas, kept small. Without an entity: the estate, lines of "
-                     "business and business services, with counts of what sits beneath. With an entity: its chain up "
-                     "to the line of business and, by lens, what it contains one level down (contains), what it "
-                     "depends on down the layers, technical services, platforms, infrastructure, and what depends on "
-                     "it (depends), who owns it (owns), or its signals (signals). Use "
-                     "when the user asks to see the graph, the map, where something sits, what is under it, or what "
-                     "depends on it. The person then drills by clicking nodes. Reads the graph."),
+                     "business and business services, with counts of what sits beneath. With an entity: its blast "
+                     "radius, what depends on it level by level up to the offerings and business services it would "
+                     "take down (up), and what it depends on (down), with each node's owner, signal count and "
+                     "dependency counts. Use when the user asks what breaks if something fails, what depends on it, "
+                     "what it runs on, where it sits, or to see the graph or the map. The person then drills by "
+                     "clicking nodes. Reads the graph."),
         input_model=GraphIn,
         output_model=GraphViewOut,
         kind="read",
         risk_tier="direct",
         audit_event="graph_viewed",
         display_hint="graph",
-        errors=(NamedError("no_such_entity", "No entity has that id."),
-                NamedError("invalid_input", "The lens is not contains, depends, owns or signals.")),
+        errors=(NamedError("no_such_entity", "No entity has that id."),),
         handler=get_graph(graph),
     )

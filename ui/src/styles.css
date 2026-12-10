@@ -279,18 +279,26 @@ button.link:hover { color: var(--text); }
 .graph-area .react-flow__controls { box-shadow: none; }
 .graph-area .react-flow__controls button { background: var(--panel); border-color: var(--line); color: var(--text); fill: var(--text); }
 .graph-area .react-flow__edge-path { stroke: var(--line); stroke-width: 1.5; }
-.graph-area .react-flow__edge.rel.lens .react-flow__edge-path { stroke: var(--muted); stroke-dasharray: 5 4; }
-.graph-area .react-flow__edge-text { fill: var(--muted); font-size: 10px; }
-.graph-area .react-flow__edge-textbg { fill: var(--navy); }
+.graph-area .react-flow__edge.rel.depends .react-flow__edge-path { stroke: var(--muted); stroke-dasharray: 5 4; }
 .graph-area .react-flow__arrowhead polyline { stroke: var(--muted); fill: var(--muted); }
-.bubble { display: flex; align-items: center; gap: 8px; width: 180px; height: 44px; padding: 0 12px; box-sizing: border-box; cursor: pointer;
-  background: var(--panel); border: 1.5px solid var(--line); border-radius: 22px; color: var(--text); font-size: 13px; }
+.bubble { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 200px; height: 56px; padding: 0 12px; box-sizing: border-box;
+  cursor: pointer; background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; color: var(--text); font-size: 13px; }
 .bubble.focused { background: var(--raised); box-shadow: 0 0 0 3px rgba(240, 160, 60, 0.35); }
+.bubble.group { border-style: dashed; background: transparent; }
 .bubble:hover { background: var(--raised); }
+.bubble .bubble-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bubble .bubble-row.small { font-size: 11px; color: var(--muted); justify-content: space-between; overflow: hidden; white-space: nowrap; }
 .bubble .bubble-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.bubble .bubble-note { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.bubble .bubble-owner { overflow: hidden; text-overflow: ellipsis; }
+.bubble .bubble-note { white-space: nowrap; flex-shrink: 0; margin-left: 8px; }
+.bubble .bubble-sig { flex-shrink: 0; min-width: 16px; height: 16px; padding: 0 5px; border-radius: 8px; background: #0891b2; color: #fff; font-size: 10px;
+  line-height: 16px; text-align: center; }
 .bubble .port { opacity: 0; width: 1px; height: 1px; min-width: 1px; min-height: 1px; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.stepper .clear { padding: 2px 8px; }
+.stepper b { min-width: 14px; text-align: center; }
 .graph-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.graph-legend .hint { margin-left: auto; }
 .graph-legend .card-dot { margin-right: 6px; }
 .canvas-body.filled:has(.graph-view) { display: flex; flex-direction: column; }
 .canvas-body.filled:has(.graph-view) .graph-view { flex: 1; }

@@ -18,7 +18,7 @@ import { Trust, TrustData } from "./views/Trust";
 import { Templates, TemplatesData } from "./views/Templates";
 import { Work, WorkData } from "./views/Work";
 import { Graph, GraphData } from "./views/Graph";
-import { GraphView, GraphViewData } from "./views/GraphView";
+import { GraphView, GraphViewData, GraphArgs } from "./views/GraphView";
 import { Generic } from "./views/Generic";
 
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
@@ -102,7 +102,7 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
   const open = (id: string, name: string) => onView?.(
     { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
   const graph = (id: string, name: string) => onView?.(
-    { kind: "graph", operation: "explore_get_graph", arguments: { entity_id: id, lens: "contains" } }, `I opened the graph around ${name} on the canvas.`);
+    { kind: "graph", operation: "explore_get_graph", arguments: { entity_id: id } }, `I opened the graph around ${name} on the canvas.`);
   switch (kind) {
     case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
     case "profile": return <Profile data={data as ProfileData} />;
@@ -135,11 +135,8 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
       return <Graph data={data as GraphData} list={onView ? list : undefined} />;
     }
     case "graph": {
-      const focus = (id: string, name: string, lens: string) => onView?.(
-        { kind: "graph", operation: "explore_get_graph", arguments: id ? { entity_id: id, lens } : {} },
-        id ? `I moved the graph to ${name} on the canvas${lens === "contains" ? "" : `, looking at what it ${lens === "depends" ? "depends on" : lens === "owns" ? "is owned by" : "measures"}`}.`
-           : "I moved the graph back to the estate on the canvas.");
-      return <GraphView data={data as GraphViewData} focus={onView ? focus : undefined} open={open} />;
+      const go = (args: GraphArgs, say: string) => onView?.({ kind: "graph", operation: "explore_get_graph", arguments: args }, say);
+      return <GraphView data={data as GraphViewData} go={onView ? go : undefined} open={open} />;
     }
     default: return <Generic data={data} />;
   }

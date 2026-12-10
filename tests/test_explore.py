@@ -107,7 +107,7 @@ def test_the_graph_is_counted_by_type_kind_and_source_and_a_type_can_be_listed_w
         d.run(viewer(), "explore_search_entities", {"query": " "})
 
 
-def test_the_graph_view_shows_the_estate_then_a_focus_with_its_chain_up_and_a_lens_never_past_the_limit():
+def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_and_dependencies_down():
     graph = InMemoryGraphStore(load())
     scope = Scope("c", "all")
     up = lambda id, type, fields, src="servicenow": graph.upsert_entity(scope, id, type, fields, src, id, "r1")   # noqa: E731
@@ -118,65 +118,71 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_chain_up_and_a_le
     up("off", "Service", {"kind": "offering", "name": "Card Acceptance - Online"})
     up("ts", "Service", {"kind": "technical", "name": "payments-api", "tier": "2 - somewhat critical"})
     up("ts2", "Service", {"kind": "technical", "name": "fraud-scoring"})
+    up("mp", "Service", {"kind": "technical", "name": "Managed PostgreSQL"})
+    up("j1", "Service", {"kind": "technical", "name": "recon-batch"})
+    up("j2", "Service", {"kind": "technical", "name": "reporting_job"})
     up("db", "Service", {"kind": "platform", "name": "payments-db"})
-    up("old", "Service", {"kind": "platform", "name": "old-db"})
     up("host", "Service", {"kind": "infrastructure", "name": "pgsql-prod-01"})
     up("team", "Contact", {"kind": "team", "name": "Payments SRE"}, "workday")
     up("sig", "Signal", {"kind": "kpi", "name": "Error rate"}, "itsi")
-    for t, f, to in [("BELONGS_TO", "bs", "lob"), ("BELONGS_TO", "bs2", "lob2"), ("BELONGS_TO", "ts", "bs"), ("BELONGS_TO", "ts2", "bs"),
-                     ("BELONGS_TO", "db", "ts"), ("BELONGS_TO", "old", "ts"), ("DEPENDS_ON", "ts", "ts2"), ("DEPENDS_ON", "ts", "db"),
-                     ("DEPENDS_ON", "ts2", "db"), ("DEPENDS_ON", "db", "host"), ("OWNED_BY", "ts", "team"), ("HAS", "ts", "sig"),
-                     ("BELONGS_TO", "off", "bs"), ("DEPENDS_ON", "off", "ts")]:   # the offering runs on payments-api
+    for t, f, to in [("BELONGS_TO", "bs", "lob"), ("BELONGS_TO", "bs2", "lob2"), ("BELONGS_TO", "off", "bs"), ("BELONGS_TO", "db", "mp"),
+                     ("DEPENDS_ON", "off", "ts"), ("DEPENDS_ON", "off", "ts2"), ("DEPENDS_ON", "ts", "ts2"), ("DEPENDS_ON", "ts", "db"),
+                     ("DEPENDS_ON", "ts2", "db"), ("DEPENDS_ON", "mp", "db"), ("DEPENDS_ON", "j1", "db"), ("DEPENDS_ON", "j2", "db"),
+                     ("DEPENDS_ON", "db", "host"), ("OWNED_BY", "ts", "team"), ("HAS", "ts", "sig")]:
         graph.link(scope, t, f, to, {}, "r1")
     d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), graph), InMemoryAuditSink())
-    # the estate: lines of business, then business services since they fit, then counts since the next level would not
+    # the estate: lines of business, business services, the offering since it fits, then counts since its services would not
     out = d.run(viewer(), "explore_get_graph", {"limit": 5})
-    assert out["focus"] == "" and [(n["name"], n["role"], n["below"]) for n in out["nodes"]] == [
-        ("Lending", "base", 0), ("Payments", "base", 0), ("Loans", "base", 0), ("Card Acceptance", "base", 3)]
+    assert out["focus"] == "" and [(n["name"], n["role"], n["level"], n["below"]) for n in out["nodes"]] == [
+        ("Lending", "base", 0, 0), ("Payments", "base", 0, 0), ("Loans", "base", -1, 0), ("Card Acceptance", "base", -1, 0),
+        ("Card Acceptance - Online", "base", -2, 2)]
     assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
-        ("BELONGS_TO", "bs2", "lob2", "frame"), ("BELONGS_TO", "bs", "lob", "frame")]
-    # a focus: its chain up, its children with counts beneath, and the limit on the children
+        ("BELONGS_TO", "bs2", "lob2", "frame"), ("BELONGS_TO", "bs", "lob", "frame"), ("BELONGS_TO", "off", "bs", "frame")]
+    # a host's blast radius: the database on it, everything on the database, the offering those deliver, rolled up to
+    # the business service and line of business; the delivering service's own instance is one line, not two
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "host"})
+    assert (out["focus"], out["focus_name"], out["up"], out["down"]) == ("host", "pgsql-prod-01", 8, 2)
+    assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [
+        ("host", "focus", 0), ("db", "up", 1), ("ts", "up", 2), ("mp", "up", 2), ("ts2", "up", 2), ("j1", "up", 2), ("j2", "up", 2),
+        ("off", "up", 3), ("bs", "up", 4), ("lob", "up", 5)]                     # payments-api first: it has a tier
+    assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
+        ("BELONGS_TO", "off", "bs", "frame"), ("BELONGS_TO", "bs", "lob", "frame"),
+        ("DEPENDS_ON", "db", "host", "depends"), ("DEPENDS_ON", "ts", "ts2", "depends"), ("DEPENDS_ON", "ts", "db", "depends"),
+        ("DEPENDS_ON", "mp", "db", "depends"), ("DEPENDS_ON", "ts2", "db", "depends"), ("DEPENDS_ON", "j1", "db", "depends"),
+        ("DEPENDS_ON", "j2", "db", "depends"), ("DEPENDS_ON", "off", "ts2", "depends"), ("DEPENDS_ON", "off", "ts", "depends")]
+    by = {n["id"]: n for n in out["nodes"]}
+    assert (by["db"]["dependents"], by["db"]["dependencies"], by["host"]["dependents"]) == (5, 1, 1)
+    assert (by["ts"]["owner"], by["ts"]["signals"], by["ts"]["tier"], by["db"]["owner"]) == ("Payments SRE", 1, "2 - somewhat critical", "")
+    # past the width, the rest of a kind at a level is one group; the walk still goes through its members, so the
+    # offering above them is drawn, and their dependencies show on the group
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "host", "width": 2})
+    assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [
+        ("host", "focus", 0), ("db", "up", 1), ("ts", "up", 2), ("mp", "up", 2), ("up2:Service:technical", "group", 2),
+        ("off", "up", 3), ("bs", "up", 4), ("lob", "up", 5)]
+    group = out["nodes"][4]
+    assert (group["name"], group["members"], group["names"]) == ("3 more technical services", 3, ["fraud-scoring", "recon-batch", "reporting_job"])
+    assert [(e["from_id"], e["to_id"]) for e in out["edges"]][2:] == [
+        ("db", "host"), ("ts", "up2:Service:technical"), ("ts", "db"), ("mp", "db"), ("off", "up2:Service:technical"), ("off", "ts"),
+        ("up2:Service:technical", "db")]
+    opened = d.run(viewer(), "explore_get_graph", {"entity_id": "host", "width": 2, "open": ["up2:Service:technical"]})
+    assert [n["id"] for n in opened["nodes"]] == ["host", "db", "ts", "mp", "ts2", "j1", "j2", "off", "bs", "lob"]
+    # the limit stops a level that would crowd the view; the counts still tell
+    tight = d.run(viewer(), "explore_get_graph", {"entity_id": "host", "limit": 5})
+    assert [n["id"] for n in tight["nodes"]][:2] == ["host", "db"] and "ts" not in [n["id"] for n in tight["nodes"]]
+    assert {n["id"]: n["dependents"] for n in tight["nodes"]}["db"] == 5
+    # a service: its offering above with the chain, its dependencies below down to the host
     out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts"})
-    assert (out["focus"], out["focus_name"], out["lens"]) == ("ts", "payments-api", "contains")
-    assert [(n["id"], n["role"], n["below"], n["more"]) for n in out["nodes"]] == [
-        ("ts", "focus", 0, 0), ("bs", "up", 0, 0), ("off", "up", 0, 0), ("lob", "up", 0, 0), ("old", "down", 0, 0), ("db", "down", 0, 0)]
-    assert out["nodes"][0]["tier"] == "2 - somewhat critical" and out["nodes"][0]["kind"] == "technical"
-    assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
-        ("BELONGS_TO", "ts", "bs", "frame"), ("DEPENDS_ON", "off", "ts", "frame"),        # up through the offering too
-        ("BELONGS_TO", "bs", "lob", "frame"), ("BELONGS_TO", "off", "bs", "frame"),
-        ("BELONGS_TO", "old", "ts", "frame"), ("BELONGS_TO", "db", "ts", "frame")]
-    tight = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "limit": 5})
-    assert [n["id"] for n in tight["nodes"]] == ["ts", "bs", "off", "lob", "old"] and tight["nodes"][0]["more"] == 1
-    tighter = d.run(viewer(), "explore_get_graph", {"entity_id": "bs", "limit": 5})
-    assert [(n["id"], n["role"], n["below"]) for n in tighter["nodes"]] == [
-        ("bs", "focus", 0), ("lob", "up", 0), ("off", "down", 1), ("ts2", "down", 0), ("ts", "down", 2)]
-    # depends: the chain, what depends on the focus, and what it depends on down the layers, with every dependency
-    # among the drawn nodes, so the platform sits under the service that uses it and the host under the platform
-    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "depends"})
-    assert [(n["id"], n["role"]) for n in out["nodes"]] == [("ts", "focus"), ("bs", "up"), ("off", "up"), ("lob", "up"),
-                                                            ("ts2", "lens"), ("db", "lens"), ("host", "lens")]
-    assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]][4:] == [
-        ("DEPENDS_ON", "ts", "ts2", "lens"), ("DEPENDS_ON", "ts", "db", "lens"), ("DEPENDS_ON", "ts2", "db", "lens"),
-        ("DEPENDS_ON", "db", "host", "lens")]
-    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts2", "lens": "depends"})
-    assert [(e["type"], e["from_id"], e["to_id"]) for e in out["edges"]][2:] == [
-        ("DEPENDS_ON", "ts2", "db"), ("DEPENDS_ON", "ts", "ts2"), ("DEPENDS_ON", "db", "host")]      # what depends on it too
-    tight = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "depends", "limit": 6})
-    assert [(n["id"], n["below"], n["more"]) for n in tight["nodes"]] == [
-        ("ts", 0, 0), ("bs", 0, 0), ("off", 0, 0), ("lob", 0, 0), ("ts2", 0, 0), ("db", 1, 0)]     # the host would crowd it
-    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "owns"})["nodes"]][4:] == ["team"]
-    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "signals"})["nodes"]][4:] == ["sig"]
-    # a retired child is not drawn or counted
-    for id in ("lob", "lob2", "bs", "bs2", "off", "ts", "ts2", "db", "host"):
+    assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [
+        ("ts", "focus", 0), ("off", "up", 1), ("ts2", "down", -1), ("db", "down", -1), ("host", "down", -2), ("bs", "up", 2), ("lob", "up", 3)]
+    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "down": 1})["nodes"]] == ["ts", "off", "ts2", "db", "bs", "lob"]
+    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "up": 0})["nodes"]] == ["ts", "ts2", "db", "host"]
+    # a retired entity is not drawn or counted
+    for id in ("lob", "lob2", "bs", "bs2", "off", "ts", "ts2", "mp", "j1", "db", "host"):
         e = graph.get_entity(scope, id)
         graph.upsert_entity(scope, id, e.type, {k: v for k, v in e.fields.items() if k in ("kind", "name", "tier")}, "servicenow", id, "r2")
-    assert graph.retire(scope, "servicenow", "r2") == 1                               # old-db
-    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts"})
-    assert [n["id"] for n in out["nodes"]] == ["ts", "bs", "off", "lob", "db"]
-    assert [n["below"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "bs"})["nodes"]][-1] == 1
+    assert graph.retire(scope, "servicenow", "r2") == 1                               # reporting_job
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "host"})
+    assert "j2" not in [n["id"] for n in out["nodes"]] and {n["id"]: n["dependents"] for n in out["nodes"]}["db"] == 4
     with pytest.raises(OperationError) as err:
         d.run(viewer(), "explore_get_graph", {"entity_id": "nope"})
     assert err.value.code == "no_such_entity"
-    with pytest.raises(OperationError) as err:
-        d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "everything"})
-    assert err.value.code == "invalid_input"
