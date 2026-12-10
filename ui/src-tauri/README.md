@@ -20,6 +20,12 @@ The window opens on the sign-in screen: the server address (the front door, or `
 Vite dev server runs on this machine) and, until the identity provider exists, which dev user you are. Both are
 remembered; "Sign out" in the header forgets them.
 
+## In the tray
+
+The window lives in the tray: closing it hides it, a click on the tray icon or "Open Lore" on its menu brings it
+back, and Ctrl+Shift+L (Cmd+Shift+L on a Mac) brings it to the front from anywhere with the cursor in the message
+box. "Quit Lore" on the tray menu ends it.
+
 ## Installers
 
     npm run desktop:build

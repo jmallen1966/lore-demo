@@ -41,6 +41,17 @@ export function App() {
   // the chat folds to a strip and the strip brings it back; the canvas always stays open
   const fold = () => setFolded((f) => !f);
 
+  // the desktop shell's hotkey brings the window up and asks for the cursor in the message box
+  useEffect(() => {
+    if (!DESKTOP) return;
+    let off: (() => void) | undefined;
+    import("@tauri-apps/api/event").then(({ listen }) => listen("lore:focus", () => {
+      setFolded(false);
+      setTimeout(() => document.querySelector<HTMLInputElement>(".assistant input")?.focus(), 50);
+    })).then((unlisten) => { off = unlisten; });
+    return () => off?.();
+  }, []);
+
   const drag = (e: React.MouseEvent) => {
     if (folded) return;
     e.preventDefault();
