@@ -106,8 +106,19 @@ class NotThis(BaseModel):
     name: str
 
 
+class RemovedRel(BaseModel):
+    """A relationship of this entity a person removed; kept out of the links and the pictures."""
+    type: str
+    direction: str
+    other_id: str
+    other_type: str
+    other_name: str
+    sources: list[str]
+
+
 class EntityOut(Entity):
     status_by: str                  # "human" while a person's retirement stands, else ""
+    removed: list[RemovedRel]       # relationships a person removed
     last_seen_run: str
     fields: dict[str, Any]          # every schema field the entity carries, beyond kind and name
     field_sources: dict[str, str]   # which source gave each field, name and kind included
@@ -136,11 +147,17 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
                               sources=list(l.properties.get("sources", [])),
                               properties={k: v for k, v in l.properties.items() if k not in ("last_seen_run", "sources")})
                  for l in graph.neighbours(scope, inp.entity_id)]
+        removed = [RemovedRel(type=l.type, direction="out" if l.a.id == e.id else "in",
+                              other_id=l.b.id if l.a.id == e.id else l.a.id,
+                              other_type=l.b.type if l.a.id == e.id else l.a.type,
+                              other_name=str((l.b if l.a.id == e.id else l.a).fields.get("name", "")),
+                              sources=[str(s) for s in l.properties.get("sources", [])])
+                   for l in graph.removed_links(scope, [e.id])]
         kind = str(e.fields.get("kind", ""))
         known = schema.entity_types[e.type].field_names(kind or None) if e.type in schema.entity_types else []
         gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
         return EntityOut(id=e.id, type=e.type, kind=kind, name=str(e.fields.get("name", "")),
-                         status=str(e.fields.get("status", "")), status_by=str(e.fields.get("status_by", "")),
+                         status=str(e.fields.get("status", "")), status_by=str(e.fields.get("status_by", "")), removed=removed,
                          last_seen_run=str(e.fields.get("last_seen_run", "")),
                          source_keys=list(e.fields.get("source_keys", [])),
                          source_names=list(e.fields.get("source_names", [])),

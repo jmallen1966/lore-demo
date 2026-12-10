@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import GraphStore, Scope
+from .trust import HUMAN
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
 
@@ -207,6 +208,56 @@ def preview_graph(workspace: ObjectStore, graph: GraphStore):
     return run
 
 
+class NoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class DecidedEntity(BaseModel):
+    id: str
+    type: str
+    kind: str
+    name: str
+    status: str
+    retired_by_person: bool
+    fields: dict[str, str]          # the fields a person set, with their values
+
+
+class RemovedRelationship(BaseModel):
+    type: str
+    from_id: str
+    from_name: str
+    to_id: str
+    to_name: str
+    sources: list[str]              # the sources that still give it
+
+
+class DecisionsOut(BaseModel):
+    retired: int
+    corrected: int
+    removed: int
+    entities: list[DecidedEntity]
+    relationships: list[RemovedRelationship]
+
+
+def list_decisions(graph: GraphStore):
+    def run(ctx: RequestContext, inp: NoIn) -> DecisionsOut:
+        scope = Scope(ctx.client_id, ctx.scope)
+        entities = []
+        for e in graph.decided_entities(scope):
+            gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+            mine = {k: str(e.fields[k]) for k, s in gave.items() if s == HUMAN and k in e.fields and k != "kind"}
+            entities.append(DecidedEntity(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")),
+                                          name=str(e.fields.get("name", "")), status=str(e.fields.get("status", "")),
+                                          retired_by_person=e.fields.get("status_by") == HUMAN, fields=mine))
+        links = [RemovedRelationship(type=l.type, from_id=l.a.id, from_name=str(l.a.fields.get("name", "")), to_id=l.b.id,
+                                     to_name=str(l.b.fields.get("name", "")), sources=[str(s) for s in l.properties.get("sources", [])])
+                 for l in graph.removed_links(scope)]
+        return DecisionsOut(retired=sum(1 for e in entities if e.retired_by_person),
+                            corrected=sum(1 for e in entities if e.fields), removed=len(links),
+                            entities=entities, relationships=links)
+    return run
+
+
 def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
     scope_errors = (NamedError("scope_invalid", "A dataset was named without its source."),)
     return [
@@ -228,6 +279,24 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             display_hint="workspace",
             errors=scope_errors,
             handler=get_workspace(workspace, graph),
+        ),
+        Operation(
+            name="admin_list_decisions",
+            version=1,
+            group="Administration",
+            description=("Returns what people have set in the graph by hand, which the sources cannot undo: the "
+                         "entities a person retired, the fields a person corrected with their values, and the "
+                         "relationships a person removed with both ends and the sources that still give them. "
+                         "Use when the user asks what has been changed by hand, what is retired or removed by a "
+                         "person, or why something does not show. Reads the marks on the graph's nodes and "
+                         "relationships"),
+            input_model=NoIn,
+            output_model=DecisionsOut,
+            kind="read",
+            risk_tier="direct",
+            audit_event="decisions_read",
+            display_hint="decisions",
+            handler=list_decisions(graph),
         ),
         Operation(
             name="admin_delete_mappings",

@@ -8,6 +8,7 @@ type Relationship = { type: string; direction: string; other_id: string; other_t
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; status_by: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
   missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[];
+  removed: { type: string; direction: string; other_id: string; other_type: string; other_name: string; sources: string[] }[];
   trust: string[]; conflicts: { field: string; values: { source: string; value: string }[]; current: string }[];
   confirmation: { by: string; at: string; changed: string[] } | null };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
@@ -190,6 +191,21 @@ export function Entity({ data, open, act, me, graph }: { data: EntityData; open?
             ))}
           </div>
         ))}
+        {data.removed.length > 0 && (
+          <div>
+            <div className="card-slot">removed by a person</div>
+            {data.removed.map((r) => (
+              <div key={"gone" + r.type + r.direction + r.other_id} className="card-row card-link muted" role="button" tabIndex={0}
+                   onClick={() => open?.(r.other_id, r.other_name)}
+                   onKeyDown={(e) => e.key === "Enter" && open?.(r.other_id, r.other_name)}>
+                <i className="card-dot" style={{ background: lookOf(r.other_type)[1] }} />
+                <span className="card-linkname">{REL[r.type] || r.type.toLowerCase().replace(/_/g, " ")}{r.direction === "in" ? " (from)" : ""} · {r.other_name || r.other_id}</span>
+                <span className="card-tag">{r.sources.map(source).join(" · ")}</span>
+                <span className="card-chev">›</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <details className="card-section card-system">

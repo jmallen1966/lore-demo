@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields, merge_props, split_props
+from app.core.ports.graph import EntityRecord, Link, RemovedLink, Scope, fold_name, merge_fields, merge_props, split_props
 
 if TYPE_CHECKING:
     from app.core.schema import Schema
@@ -149,6 +149,21 @@ class InMemoryGraphStore:
         sources = list(dict.fromkeys(old.get("sources", []) + ([source] if source else [])))
         held = {"status": "removed", "status_by": "human"} if old.get("status_by") == "human" else {}
         self._links[(scope, type, from_id, to_id)] = {**properties, "last_seen_run": run_id, "sources": sources, **held}
+
+    def decided_entities(self, scope: Scope) -> list[EntityRecord]:
+        out = [EntityRecord(id=id, type=t, fields=dict(props)) for (s, id), (t, props) in self._nodes.items()
+               if s == scope and (props.get("status_by") == "human"
+                                  or any(str(f).endswith(":human") for f in props.get("field_sources", [])))]
+        return sorted(out, key=lambda e: str(e.fields.get("name", "")))
+
+    def removed_links(self, scope: Scope, ids: Sequence[str] = ()) -> list[RemovedLink]:
+        out = []
+        for (s, t, f, to), props in self._links.items():
+            if s == scope and props.get("status") == "removed" and (not ids or f in ids or to in ids):
+                a, b = self.get_entity(scope, f), self.get_entity(scope, to)
+                if a is not None and b is not None:
+                    out.append(RemovedLink(type=t, a=a, b=b, properties=dict(props)))
+        return sorted(out, key=lambda l: (l.type, str(l.a.fields.get("name", ""))))
 
     def remove_link(self, scope: Scope, type: str, from_id: str, to_id: str) -> None:
         props = self._links.get((scope, type, from_id, to_id))

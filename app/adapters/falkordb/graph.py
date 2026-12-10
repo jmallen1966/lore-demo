@@ -8,7 +8,7 @@ import threading
 from collections.abc import Sequence
 from typing import Any
 
-from app.core.ports.graph import EntityRecord, Link, Scope, fold_name, merge_fields, merge_props, split_props
+from app.core.ports.graph import EntityRecord, Link, RemovedLink, Scope, fold_name, merge_fields, merge_props, split_props
 from app.core.schema import Schema
 
 SYSTEM = ("id", "client_id", "domain", "status", "status_by", "last_seen_run", "source_keys", "source_names",
@@ -233,6 +233,23 @@ class FalkorGraphStore:
                            {**where, "p": {**_flat(properties), "last_seen_run": run_id, "sources": sources, **held}})
         if not rows or not rows[0][0]:
             raise KeyError(f"link {type}: both ends must exist in the scope")
+
+    def decided_entities(self, scope: Scope) -> list[EntityRecord]:
+        rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND (n.status_by = 'human' "
+                           "OR any(f IN n.field_sources WHERE f ENDS WITH ':human')) "
+                           "RETURN labels(n)[0], properties(n) ORDER BY n.name",
+                           {"c": scope.client_id, "d": scope.domain})
+        return [EntityRecord(id=props["id"], type=t, fields=_fields(props)) for t, props in rows]
+
+    def removed_links(self, scope: Scope, ids: Sequence[str] = ()) -> list[RemovedLink]:
+        touching = "AND (a.id IN $ids OR b.id IN $ids) " if ids else ""
+        rows = self._query("MATCH (a)-[r]->(b) WHERE a.client_id = $c AND a.domain = $d AND b.client_id = $c "
+                           f"AND b.domain = $d AND r.status = 'removed' {touching}"
+                           "RETURN type(r), labels(a)[0], properties(a), labels(b)[0], properties(b), properties(r) "
+                           "ORDER BY type(r), a.name", {"c": scope.client_id, "d": scope.domain, "ids": list(ids)})
+        return [RemovedLink(type=rel, a=EntityRecord(id=pa["id"], type=ta, fields=_fields(pa)),
+                            b=EntityRecord(id=pb["id"], type=tb, fields=_fields(pb)), properties=_fields(pr, drop=()))
+                for rel, ta, pa, tb, pb, pr in rows]
 
     def remove_link(self, scope: Scope, type: str, from_id: str, to_id: str) -> None:
         rel = self._rel(type)

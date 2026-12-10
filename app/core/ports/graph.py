@@ -132,6 +132,15 @@ class Link:
     properties: dict[str, Any]      # the relationship's properties, last_seen_run included
 
 
+@dataclass(frozen=True)
+class RemovedLink:
+    """A relationship a person removed: kept with both ends, so what people decided can be listed and undone."""
+    type: str
+    a: EntityRecord                 # the from end
+    b: EntityRecord                 # the to end
+    properties: dict[str, Any]
+
+
 class GraphStore(Protocol):
     def find_by_source_key(self, scope: Scope, source: str, key: str) -> str | None:
         """The core id of the entity loaded from this source record, or None."""
@@ -155,6 +164,16 @@ class GraphStore(Protocol):
         """One relationship of this type between the two entities, with exactly these properties, last seen in
         `run_id`, and `source` among its sources. A second call for the same ends and type updates it rather than
         adding another; a relationship a person removed (remove_link) stays removed through it."""
+        ...
+
+    def decided_entities(self, scope: Scope) -> list[EntityRecord]:
+        """Every entity a person has set by hand: retired by a person (status_by = "human"), or carrying a field a
+        person corrected (a field_sources entry under "human"). Retired ones included. By name."""
+        ...
+
+    def removed_links(self, scope: Scope, ids: Sequence[str] = ()) -> list[RemovedLink]:
+        """The relationships a person removed, all of them or those touching the ids given, with both ends;
+        by type, then the from end's name."""
         ...
 
     def remove_link(self, scope: Scope, type: str, from_id: str, to_id: str) -> None:

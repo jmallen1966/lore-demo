@@ -73,6 +73,7 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "review_update_field",
                                                      "review_delete_confirmation",
                                                      "admin_get_workspace",
+                                                     "admin_list_decisions",
                                                      "admin_delete_mappings",
                                                      "admin_delete_loads",
                                                      "admin_delete_graph",

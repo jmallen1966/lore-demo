@@ -132,6 +132,30 @@ def test_a_persons_removal_of_a_relationship_stands_through_loads_and_leaves_it_
         store.remove_link(B, "DEPENDS_ON", "api", "db")
 
 
+def test_what_people_decided_is_listed_retired_entities_corrected_fields_and_removed_links(store):
+    store.upsert_entity(A, "api", "Service", {"kind": "technical", "name": "payments-api"}, "sn", "1", "r1")
+    store.upsert_entity(A, "db", "Service", {"kind": "technical", "name": "payments-db"}, "sn", "2", "r1")
+    store.upsert_entity(A, "web", "Service", {"kind": "technical", "name": "checkout-web"}, "sn", "3", "r1")
+    store.upsert_entity(A, "old", "Service", {"kind": "technical", "name": "old-thing"}, "sn", "4", "r1")
+    store.upsert_entity(B, "api", "Service", {"kind": "technical", "name": "other"}, "sn", "1", "r1")
+    store.link(A, "DEPENDS_ON", "api", "db", {}, "r1", "sn")
+    store.link(A, "DEPENDS_ON", "web", "api", {}, "r1", "sn")
+    store.link(A, "DEPENDS_ON", "web", "db", {}, "r1", "sn")
+    assert store.decided_entities(A) == [] and store.removed_links(A) == []
+    store.set_status(A, "old", "retired")
+    store.upsert_entity(A, "web", "Service", {"kind": "technical", "tier": "1"}, "human", "web", "r-h", ("human", "sn"))
+    store.retire(A, "sn", "r9")                                                     # a source-retired entity is not a decision
+    assert [e.id for e in store.decided_entities(A)] == ["web", "old"]
+    assert store.decided_entities(A)[1].fields["status_by"] == "human" and store.decided_entities(A)[0].fields["tier"] == "1"
+    store.remove_link(A, "DEPENDS_ON", "api", "db")
+    store.remove_link(A, "DEPENDS_ON", "web", "db")
+    got = store.removed_links(A)
+    assert [(l.type, l.a.id, l.b.id) for l in got] == [("DEPENDS_ON", "web", "db"), ("DEPENDS_ON", "api", "db")]
+    assert got[0].properties["status"] == "removed" and got[0].properties["sources"] == ["sn"] and got[1].b.fields["name"] == "payments-db"
+    assert [(l.a.id, l.b.id) for l in store.removed_links(A, ["api"])] == [("api", "db")]
+    assert store.removed_links(A, ["nope"]) == [] and store.removed_links(B) == [] and store.decided_entities(B) == []
+
+
 def test_clear_empties_one_scope_and_leaves_the_other(store):
     store.upsert_entity(A, "a1", "Service", {"kind": "technical", "name": "a"}, "sn", "1", "r1")
     store.upsert_entity(A, "a2", "Service", {"kind": "technical", "name": "b"}, "sn", "2", "r1")

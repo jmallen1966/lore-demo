@@ -139,3 +139,27 @@ def test_a_removal_is_proposed_with_both_ends_and_the_sources_then_the_link_is_o
     with pytest.raises(OperationError) as e:
         d.run(model(), "maintain_delete_relationship", args)                             # already out
     assert e.value.code == "no_such_relationship"
+
+
+def test_administrators_list_what_people_decided_and_the_card_carries_its_removed_relationships():
+    d, work, graph = loaded()
+    hit = d.run(model(), "explore_search_entities", {"query": "thing-02"})["entities"][0]
+    other = d.run(model(), "explore_search_entities", {"query": "thing-03"})["entities"][0]
+    third = d.run(model(), "explore_search_entities", {"query": "thing-04"})["entities"][0]
+    assert d.run(model(), "admin_list_decisions", {}) == {"retired": 0, "corrected": 0, "removed": 0, "entities": [], "relationships": []}
+    graph.link(SCOPE, "DEPENDS_ON", other["id"], hit["id"], {}, "r-test", "servicenow")
+    commit(d, person(), d.run(model(), "maintain_delete_relationship", {"type": "DEPENDS_ON", "from_id": other["id"], "to_id": hit["id"]}))
+    commit(d, person(), d.run(model(), "maintain_update_entity", {"entity_id": third["id"], "status": "retired"}))
+    commit(d, person(), d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "field": "tier", "value": "0"}))
+    out = d.run(model(), "admin_list_decisions", {})
+    assert (out["retired"], out["corrected"], out["removed"]) == (1, 1, 1)
+    assert [(e["name"], e["retired_by_person"], e["fields"]) for e in out["entities"]] == [(hit["name"], False, {"tier": "0"}), (third["name"], True, {})]
+    assert out["relationships"] == [{"type": "DEPENDS_ON", "from_id": other["id"], "from_name": other["name"], "to_id": hit["id"],
+                                     "to_name": hit["name"], "sources": ["servicenow"]}]
+    card = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})
+    assert card["removed"] == [{"type": "DEPENDS_ON", "direction": "in", "other_id": other["id"], "other_type": "Service",
+                                "other_name": other["name"], "sources": ["servicenow"]}]
+    assert d.run(model(), "explore_get_entity", {"entity_id": other["id"]})["removed"][0]["direction"] == "out"
+    for role in ("viewer", "editor", "reviewer"):
+        with pytest.raises(NotAuthorized):
+            d.run(model(role=role), "admin_list_decisions", {})
