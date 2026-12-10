@@ -19,7 +19,7 @@ def loaded():
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    commit(d, admin(), "ingest_run_batch", {})
+    d.run(admin(), "ingest_run_batch", {})
     for key in ["profiles/itsi/services/s1.json", "drafts/itsi/services/v1.json", "drafts/itsi/services/v2.json",
                 "previews/itsi/services/v2.json", "approvals/itsi/services/v2.json", "active/itsi/services.json",
                 "loads/itsi/services/r1/run.json", "loads/itsi/services/r1/entities.jsonl",
@@ -102,7 +102,7 @@ def test_deleting_the_graph_empties_it_with_its_match_proposals_and_leaves_the_r
     assert graph.count(Scope("c", "all")) == {} and graph.all_links(Scope("c", "all")) == []
     assert {o.key for o in work.list("") if not o.key.startswith("pending/")} == before   # the committed action's record stays
     assert d.run(admin(), "admin_get_workspace", {})["entities"] == {}
-    assert commit(d, admin(), "ingest_run_batch", {"datasets": [CMDB]})["runs"][0]["created"] == 24   # rebuilt from the lake
+    assert d.run(admin(), "ingest_run_batch", {"datasets": [CMDB]})["runs"][0]["created"] == 24   # rebuilt from the lake
 
 
 def test_no_model_sees_the_delete_tools_without_the_administrator_role():

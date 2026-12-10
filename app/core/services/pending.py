@@ -54,9 +54,6 @@ class PendingAction(BaseModel):
 def describe(operation: str, arguments: dict[str, Any]) -> str:
     """The action in a few words, for the panel and the work list."""
     where = "/".join(str(arguments[k]) for k in ("source", "dataset") if arguments.get(k))
-    snap = f" snapshot {arguments['snapshot']}" if arguments.get("snapshot") else ""
-    if operation == "ingest_run_load":
-        return f"Load {where}{snap} into the graph"
     if operation == "admin_delete_graph":
         return "Empty the graph"
     if operation == "admin_delete_loads":

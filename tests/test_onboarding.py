@@ -349,14 +349,14 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
     draft = d.run(admin(), "mapping_create_draft", cmdb_mapping())
     with pytest.raises(OperationError) as e:
-        commit(d, admin(), "ingest_run_load", CMDB)
+        d.run(admin(), "ingest_run_load", CMDB)
     assert e.value.code == "no_active_mapping" and "draft" in str(e.value)
     with pytest.raises(OperationError) as e:
         d.run(admin(), "ingest_get_load", CMDB)
     assert e.value.code == "no_such_run"
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    run = commit(d, admin(), "ingest_run_load", CMDB)
+    run = d.run(admin(), "ingest_run_load", CMDB)
     assert (run["status"], run["snapshot"], run["mapping_version"], run["started_by"]) == (
         "applied", "cmdb-20261208T000000Z", draft["version"], admin().user_id)
     assert (run["created"], run["updated"], run["linked"], run["unresolved_ends"], run["retired"]) == (24, 0, 30, 3, 0)
@@ -368,7 +368,7 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     assert len(ci07.id) == 32 and ci07.id != "ci07"                 # the core's id, never the source's
     owned = [l for l in graph.all_links(scope) if l[0] == "OWNED_BY"]
     assert len(owned) == 14 and owned[0][3]["role"] == "support"    # ci19's link had no entity at its from end
-    again = commit(d, admin(), "ingest_run_load", CMDB)           # a second run finds everything by source key
+    again = d.run(admin(), "ingest_run_load", CMDB)           # a second run finds everything by source key
     assert (again["created"], again["updated"], again["retired"]) == (0, 24, 0) and again["run_id"] > run["run_id"]
     assert graph.find_by_source_key(scope, "servicenow", "ci07") == ci07.id
     assert sorted(i.key for i in work.list("loads/servicenow/cmdb/")) == sorted(
@@ -406,22 +406,22 @@ def test_a_batch_runs_every_active_mapping_or_the_datasets_named_and_skips_what_
     with pytest.raises(OperationError) as e:
         d.run(admin(), "ingest_get_batch", {})
     assert e.value.code == "no_such_batch"
-    empty = commit(d, admin(), "ingest_run_batch", {})                    # nothing active yet: nothing runs, nothing skipped
+    empty = d.run(admin(), "ingest_run_batch", {})                    # nothing active yet: nothing runs, nothing skipped
     assert (empty["chosen"], empty["runs"], empty["skipped"]) == ("all active", [], [])
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
-    named = commit(d, admin(), "ingest_run_batch", {"datasets": [CMDB, {"source": "jira", "dataset": "projects"}]})
+    named = d.run(admin(), "ingest_run_batch", {"datasets": [CMDB, {"source": "jira", "dataset": "projects"}]})
     assert named["chosen"] == "named" and named["runs"] == []
     assert [(k["dataset"], k["reason"]) for k in named["skipped"]] == [("cmdb", "no_active_mapping"),
                                                                        ("projects", "no_such_draft")]
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    batch = commit(d, admin(), "ingest_run_batch", {})
+    batch = d.run(admin(), "ingest_run_batch", {})
     assert batch["chosen"] == "all active" and batch["skipped"] == [] and len(batch["runs"]) == 1
     run = batch["runs"][0]
     assert (run["source"], run["dataset"], run["snapshot"], run["status"]) == ("servicenow", "cmdb",
                                                                                "cmdb-20261208T000000Z", "applied")
     assert graph.count(Scope(admin().client_id, admin().scope)) == {"Agreement": 2, "Contact": 3, "Service": 19}
-    older = commit(d, admin(), "ingest_run_batch", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
+    older = d.run(admin(), "ingest_run_batch", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
                                                               {**CMDB, "snapshot": "nope"}]})
     assert [r["snapshot"] for r in older["runs"]] == ["cmdb-20261201T000000Z"]      # the snapshot chosen, not the newest
     assert [(k["snapshot"], k["reason"]) for k in older["skipped"]] == [("nope", "no_such_snapshot")]
@@ -431,7 +431,7 @@ def test_a_batch_runs_every_active_mapping_or_the_datasets_named_and_skips_what_
     assert sorted(i.key for i in work.list("batches/")) == [f"batches/{b}.json" for b in
                                                             sorted((empty["batch_id"], named["batch_id"],
                                                                     batch["batch_id"], older["batch_id"]))]
-    one = commit(d, admin(), "ingest_run_load", {**CMDB, "snapshot": "cmdb-20261201T000000Z"})
+    one = d.run(admin(), "ingest_run_load", {**CMDB, "snapshot": "cmdb-20261201T000000Z"})
     assert one["snapshot"] == "cmdb-20261201T000000Z"
 
 
@@ -452,7 +452,7 @@ def test_a_run_whose_apply_fails_keeps_its_load_and_says_so():
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
     with pytest.raises(OperationError) as e:
-        commit(d, admin(), "ingest_run_load", CMDB)
+        d.run(admin(), "ingest_run_load", CMDB)
     assert e.value.code == "apply_failed" and "RuntimeError" in str(e.value) and "down" not in str(e.value)
     run = d.run(admin(), "ingest_get_load", CMDB)
     assert (run["status"], run["error"], run["entities"]) == ("loaded", "RuntimeError", 24)
@@ -522,7 +522,7 @@ def test_the_rows_a_run_rejected_are_listed_by_reason_with_the_values_the_reason
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(admin(), "mapping_approve_draft", CMDB)
-    run = commit(d, admin(), "ingest_run_load", CMDB)
+    run = d.run(admin(), "ingest_run_load", CMDB)
     assert run["rejected"] == 2 and {r["reason"] for r in run["rejects"]} == {
         "Service/offering: name required and empty", "Agreement/sla: sla_percent = high is not a number"}
     rejects = d.run(admin(), "ingest_list_rejects", CMDB)                    # the rows behind the counts

@@ -609,34 +609,6 @@ def run_ingest(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore):
     return run
 
 
-class RunPreview(BaseModel):
-    """What a load would do, from the active mapping's own preview: shown to the person before they commit."""
-    source: str
-    dataset: str
-    snapshot: str                   # the snapshot named, or "newest"
-    mapping_version: str
-    entities: int
-    relationships: int
-    rejected: int
-    by_target: list[EntityCount]
-
-
-def preview_ingest(workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: RunIn) -> RunPreview:
-        draft = _with_status(workspace, _current(workspace, inp.source, inp.dataset))
-        if draft.status != "active":
-            raise OperationError("no_active_mapping", f"The {inp.source}/{inp.dataset} mapping is {draft.status}; "
-                                                      "only an approved mapping loads data. Preview it and approve "
-                                                      "it in the panel first.")
-        raw = workspace.get(_preview_key(draft))
-        p = PreviewOut.model_validate_json(raw) if raw else None
-        return RunPreview(source=inp.source, dataset=inp.dataset, snapshot=inp.snapshot or "newest",
-                          mapping_version=draft.version, entities=p.entities if p else 0,
-                          relationships=p.relationships if p else 0, rejected=p.rejected if p else 0,
-                          by_target=[EntityCount(target=c.target, count=c.count, sample=[]) for c in p.by_target] if p else [])
-    return run
-
-
 class BatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     datasets: list[RunIn] = Field(default_factory=list,
@@ -948,13 +920,11 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                          "relationships linked, and entities the run no longer sees retired. Refuses while the "
                          "mapping is not active. Only when the user asks for a run; the preview is for seeing what "
                          "a mapping would do. Writes workspace/loads/<source>/<dataset>/<run id>/ in the lake, with "
-                         "entities.jsonl, relationships.jsonl, rejects.jsonl and run.json, then loads the graph. "
-                         "Returns a pending action with what the load would do; the person commits it in the panel."),
+                         "entities.jsonl, relationships.jsonl, rejects.jsonl and run.json, then loads the graph."),
             input_model=RunIn,
             output_model=Run,
             kind="write",
-            risk_tier="confirm",
-            preview=preview_ingest(workspace),
+            risk_tier="direct",
             audit_event="ingest_run",
             display_hint="run",
             errors=(NamedError("no_such_draft", "The dataset has no mapping."),
@@ -978,7 +948,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             input_model=BatchIn,
             output_model=Batch,
             kind="write",
-            risk_tier="confirm",
+            risk_tier="direct",
             audit_event="ingest_batch_run",
             display_hint="batch",
             handler=run_batch(sources, workspace, graph),

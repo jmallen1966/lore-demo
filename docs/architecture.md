@@ -426,7 +426,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | mapping_update_draft | Write | Applies edits to a draft |
 | mapping_preview_draft | Read | Dry run against the sample; writes nothing to the graph |
 | mapping_approve_draft | Write, panel only | Makes a tested version the dataset's active mapping; a person's act after seeing the preview |
-| ingest_run_load | Write, confirm tier | Proposes a load with the active mapping: a pending action with the mapping's preview counts; committed in the panel, it runs and returns the run |
+| ingest_run_load | Write | Runs the active mapping over a snapshot, writes the load to the lake and applies it to the graph; repeatable, so direct tier |
 | ingest_get_load | Read | Progress and outcome of a run |
 | ingest_list_rejects | Read | The rows a run rejected, with the values the reason names |
 | explore_count_entities | Read | What the graph holds by type, kind and source, and the last load |

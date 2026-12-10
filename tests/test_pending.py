@@ -135,43 +135,35 @@ def test_the_review_tier_is_still_refused_and_confirm_without_the_wiring_too():
         Dispatcher(r, InMemoryAuditSink()).run(ctx(), "review_update_thing", {"entity_id": "e1"})
 
 
-def test_the_load_run_proposes_with_the_mappings_counts_and_commits_as_the_person_and_shows_in_their_work():
+def test_a_delete_proposes_with_what_it_would_remove_and_commits_as_the_person_and_shows_in_their_work():
     work, graph = InMemoryObjectStore(), InMemoryGraphStore()
     d = stack(nested_lake(), work, graph)
     person = RequestContext(user_id="a", roles=("administrator",), client_id="c", channel="web")
     model = RequestContext(user_id="a", roles=("administrator",), client_id="c", channel="mcp", calling_agent="assistant")
-    with pytest.raises(OperationError) as e:
-        d.run(model, "ingest_run_load", CMDB)                               # no proposal without an active mapping
-    assert e.value.code == "no_such_draft" and work.list("pending/") == []
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
-    with pytest.raises(OperationError) as e:
-        d.run(model, "ingest_run_load", CMDB)                               # nor with a mapping nobody approved
-    assert e.value.code == "no_active_mapping" and work.list("pending/") == []
-    previewed = d.run(admin(), "mapping_preview_draft", CMDB)
+    d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    out = d.run(model, "ingest_run_load", CMDB)
-    assert out["title"] == "Load servicenow/cmdb into the graph"
-    assert out["preview"]["mapping_version"] == previewed["version"] and out["preview"]["snapshot"] == "newest"
-    assert out["preview"]["entities"] == previewed["entities"] and out["preview"]["by_target"][0]["count"] == previewed["by_target"][0]["count"]
-    assert graph.count(SCOPE) == {}
+    run = d.run(model, "ingest_run_load", CMDB)                             # a load runs when called: direct tier
+    loaded = sum(graph.count(SCOPE).values())
+    assert run["status"] == "applied" and loaded > 0 and work.list("pending/") == []
+    # the admin deletes preview what they would remove, and remove nothing until committed
+    out = d.run(model, "admin_delete_graph", {})
+    assert out["title"] == "Empty the graph" and out["preview"]["by_area"]["entities"] == loaded
+    assert sum(graph.count(SCOPE).values()) == loaded
     work_list = d.run(person, "review_list_work", {})
     assert work_list["counts"]["pending"] == 1 and work_list["items"][0]["kind"] == "pending"
-    assert work_list["items"][0]["title"] == "Load servicenow/cmdb into the graph" and "open until" in work_list["items"][0]["detail"]
+    assert work_list["items"][0]["title"] == "Empty the graph" and "open until" in work_list["items"][0]["detail"]
     assert d.run(RequestContext(user_id="b", roles=("administrator",), client_id="c", channel="web"), "review_list_work", {})["counts"]["pending"] == 0
-    run = d.run(person, "review_approve_action", {"action_id": out["pending_action"]})["result"]
-    assert run["status"] == "applied" and run["started_by"] == "a" and sum(graph.count(SCOPE).values()) > 0
+    done = d.run(person, "review_approve_action", {"action_id": out["pending_action"]})
+    assert done["state"] == "committed" and sum(graph.count(SCOPE).values()) == 0
     assert d.run(person, "review_list_work", {})["counts"]["pending"] == 0
-    # the admin delete previews count what they would remove, and remove nothing until committed
-    out = d.run(model, "admin_delete_graph", {})
-    assert out["title"] == "Empty the graph" and out["preview"]["by_area"]["entities"] == sum(graph.count(SCOPE).values())
-    assert sum(graph.count(SCOPE).values()) > 0
     out = d.run(model, "admin_delete_loads", CMDB)
-    assert out["preview"]["by_area"]["loads"] == 1 and work.list("loads/")
-    # a second approval of the mapping changes what the load is bound to: a waiting load proposal goes void
-    waiting = d.run(model, "ingest_run_load", CMDB)["pending_action"]
+    assert out["title"] == "Delete the loads of servicenow/cmdb" and out["preview"]["by_area"]["loads"] == 1 and work.list("loads/")
+    # a second approval of the mapping changes what a dataset's action is bound to: the waiting proposal goes void
+    waiting = out["pending_action"]
     d.run(admin(), "mapping_update_draft", {**cmdb_mapping()})
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
     with pytest.raises(OperationError) as e:
         d.run(person, "review_approve_action", {"action_id": waiting})
-    assert e.value.code == "action_void"
+    assert e.value.code == "action_void" and work.list("loads/")
