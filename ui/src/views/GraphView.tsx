@@ -34,14 +34,14 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
   }
   const when = node.confirmed_at ? node.confirmed_at.slice(0, 10) : "";
   const check = node.confirmed === "current" ? `confirmed by ${node.confirmed_by} on ${when}`
-    : node.confirmed === "lapsed" ? `confirmed by ${node.confirmed_by} on ${when}, changed since` : "";
+    : node.confirmed === "lapsed" ? `confirmed by ${node.confirmed_by} on ${when}, changed since` : "not confirmed by anyone";
   return (
     <div className={`bubble${focused ? " focused" : ""}`} style={{ borderColor: colour }} title={`${label}${node.tier ? ` · tier ${node.tier}` : ""}`}>
       <Handle type="target" position={Position.Top} className="port" />
       <div className="bubble-row">
         <i className="card-dot" style={{ background: colour }} />
         <span className="bubble-name">{node.name || node.id}</span>
-        {check && <span className={`bubble-check ${node.confirmed}`} title={check}>✓</span>}
+        <span className={`bubble-check ${node.confirmed || "none"}`} title={check}>{node.confirmed ? "✓" : "○"}</span>
         {node.signals > 0 && <span className="bubble-sig" title={`${node.signals} signal${node.signals === 1 ? "" : "s"}`}>{node.signals}</span>}
       </div>
       <div className="bubble-row small">
@@ -158,7 +158,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
       </div>
       <div className="graph-legend">
         {seen.map(([label, colour]) => <span key={label}><i className="card-dot" style={{ background: colour }} />{label}</span>)}
-        {focused && <span className="hint">✓ confirmed · line: contains · arrow: depends on</span>}
+        <span className="hint"><b className="bubble-check current">✓</b> confirmed · <b className="bubble-check lapsed">✓</b> changed since · <b className="bubble-check none">○</b> not confirmed{focused ? " · line: contains · arrow: depends on" : ""}</span>
       </div>
     </div>
   );
