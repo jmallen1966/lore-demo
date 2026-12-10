@@ -430,7 +430,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | ingest_get_load | Read | Progress and outcome of a run |
 | ingest_list_rejects | Read | The rows a run rejected, with the values the reason names |
 | explore_count_entities | Read | What the graph holds by type, kind and source, and the last load |
-| explore_get_graph | Read | A controlled picture of the graph: the estate, or an entity's chain up and one lens (contains, depends, owns, signals), never past a node limit |
+| explore_get_graph | Read | A controlled picture of the graph: the estate, or an entity's chain up and one lens (contains, depends down the layers to infrastructure, owns, signals), never past a node limit |
 | review_list_work | Read | What waits on a person: merges to decide, entities to confirm, rows a load keeps rejecting; computed, with dismissals as its only state |
 | review_delete_work | Write | A person dismisses a work item until its cause changes |
 | review_update_field | Write | A person's correction of a field, asked for through the assistant and recorded under the source human, which heads every trust order |

@@ -7,8 +7,9 @@ deliver it, which the frame reads as those services sitting beneath it. Without 
 focus the view is the estate: the lines of business, then each level below while the whole stays under the limit,
 with counts on the last level for what is beneath. With a focus the view is its chain up to the line of business
 (always, it is one path), and through a lens: its children one level down with counts (contains), what it depends
-on and what depends on it (depends), who owns it (owns), or its signals (signals). Clicking a node moves the focus,
-which is how a person drills up and down a level at a time.
+on, level by level down the dependency layers while the view stays under the limit, and what depends on it
+(depends), who owns it (owns), or its signals (signals). Clicking a node moves the focus, which is how a person drills
+up and down a level at a time.
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ FRAME = (CONTAINS, DELIVERS)
 BUSINESS = ("business", "offering")
 LENSES = {"contains": FRAME, "depends": ("DEPENDS_ON",), "owns": ("OWNED_BY",), "signals": ("HAS",)}
 UP = 6                      # levels of containment walked up at most; the chain is one path, so this is cheap
+DOWN = 4                    # levels of dependencies walked down at most: technical to technical, platform, infrastructure
 SCAN = 100_000
 
 
@@ -33,7 +35,8 @@ class GraphIn(BaseModel):
     entity_id: str = Field(default="", description="The entity in focus; blank for the estate: lines of business "
                                                    "and business services.")
     lens: str = Field(default="contains", description="What to show around the focus: contains (one level down, "
-                                                      "the default), depends, owns or signals. Ignored without a focus.")
+                                                      "the default), depends (what it depends on, down the layers, and "
+                                                      "what depends on it), owns or signals. Ignored without a focus.")
     limit: int = Field(default=40, ge=5, le=200, description="At most this many nodes.")
 
 
@@ -123,6 +126,9 @@ class _View:
     def frame_edge(self, e: EntityRecord, l: Link) -> None:
         self.edge(l.type, *((e.id, l.other.id) if l.direction == "out" else (l.other.id, e.id)), "frame")
 
+    def lens_edge(self, e: EntityRecord, l: Link) -> None:
+        self.edge(l.type, *((e.id, l.other.id) if l.direction == "out" else (l.other.id, e.id)), "lens")
+
     def room(self) -> int:
         return self.limit - len(self.nodes)
 
@@ -179,12 +185,38 @@ def _focus(graph: GraphStore, scope: Scope, v: _View, e: EntityRecord, lens: str
             v.frame_edge(e, l)
         v.counts_below(graph, scope, [k for _, k in shown])
         return
-    links = [l for l in graph.links(scope, [e.id], types=LENSES[lens]).get(e.id, []) if _active(l)]
-    shown = links[: max(v.room(), 0)]
-    focus.more = len(links) - len(shown)
-    for l in shown:
-        v.add(l.other, "lens")
-        v.edge(l.type, *((e.id, l.other.id) if l.direction == "out" else (l.other.id, e.id)), "lens")
+    shown = []
+    for l in (l for l in graph.links(scope, [e.id], types=LENSES[lens]).get(e.id, []) if _active(l)):
+        if l.other.id in v.nodes or v.room() > 0:
+            v.add(l.other, "lens")
+            v.lens_edge(e, l)
+            shown.append(l)
+        else:
+            focus.more += 1
+    if lens == "depends":
+        _dependencies(graph, scope, v, [l.other for l in shown if l.direction == "out"])
+
+
+def _dependencies(graph: GraphStore, scope: Scope, v: _View, level: list[EntityRecord]) -> None:
+    """Down the dependency layers from what the focus depends on: each level's own dependencies, while they fit, with
+    every dependency among the drawn nodes drawn, so a chain such as an application on a platform on its hosts
+    reads as one. The level that would crowd the view gets counts of what is beneath instead."""
+    for _ in range(DOWN):
+        links = graph.links(scope, [e.id for e in level], types=("DEPENDS_ON",))
+        deps = {e.id: sorted((l for l in links.get(e.id, []) if l.direction == "out" and _active(l)),
+                             key=lambda l: str(l.other.fields.get("name", ""))) for e in level}
+        new = list({l.other.id: l.other for e in level for l in deps[e.id] if l.other.id not in v.nodes}.values())
+        if len(new) > v.room():
+            for e in level:
+                v.nodes[e.id].below = len([l for l in deps[e.id] if l.other.id not in v.nodes])
+            return
+        for e in level:
+            for l in deps[e.id]:
+                v.add(l.other, "lens")
+                v.lens_edge(e, l)
+        if not new:
+            return
+        level = new
 
 
 def get_graph(graph: GraphStore):
@@ -213,7 +245,8 @@ def explore_get_graph(graph: GraphStore) -> Operation:
         description=("A picture of the graph for the canvas, kept small. Without an entity: the estate, lines of "
                      "business and business services, with counts of what sits beneath. With an entity: its chain up "
                      "to the line of business and, by lens, what it contains one level down (contains), what it "
-                     "depends on and what depends on it (depends), who owns it (owns), or its signals (signals). Use "
+                     "depends on down the layers, technical services, platforms, infrastructure, and what depends on "
+                     "it (depends), who owns it (owns), or its signals (signals). Use "
                      "when the user asks to see the graph, the map, where something sits, what is under it, or what "
                      "depends on it. The person then drills by clicking nodes. Reads the graph."),
         input_model=GraphIn,

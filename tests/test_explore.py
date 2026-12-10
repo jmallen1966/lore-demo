@@ -120,11 +120,12 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_chain_up_and_a_le
     up("ts2", "Service", {"kind": "technical", "name": "fraud-scoring"})
     up("db", "Service", {"kind": "platform", "name": "payments-db"})
     up("old", "Service", {"kind": "platform", "name": "old-db"})
+    up("host", "Service", {"kind": "infrastructure", "name": "pgsql-prod-01"})
     up("team", "Contact", {"kind": "team", "name": "Payments SRE"}, "workday")
     up("sig", "Signal", {"kind": "kpi", "name": "Error rate"}, "itsi")
     for t, f, to in [("BELONGS_TO", "bs", "lob"), ("BELONGS_TO", "bs2", "lob2"), ("BELONGS_TO", "ts", "bs"), ("BELONGS_TO", "ts2", "bs"),
                      ("BELONGS_TO", "db", "ts"), ("BELONGS_TO", "old", "ts"), ("DEPENDS_ON", "ts", "ts2"), ("DEPENDS_ON", "ts", "db"),
-                     ("OWNED_BY", "ts", "team"), ("HAS", "ts", "sig"),
+                     ("DEPENDS_ON", "ts2", "db"), ("DEPENDS_ON", "db", "host"), ("OWNED_BY", "ts", "team"), ("HAS", "ts", "sig"),
                      ("BELONGS_TO", "off", "bs"), ("DEPENDS_ON", "off", "ts")]:   # the offering runs on payments-api
         graph.link(scope, t, f, to, {}, "r1")
     d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), graph), InMemoryAuditSink())
@@ -149,17 +150,24 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_chain_up_and_a_le
     tighter = d.run(viewer(), "explore_get_graph", {"entity_id": "bs", "limit": 5})
     assert [(n["id"], n["role"], n["below"]) for n in tighter["nodes"]] == [
         ("bs", "focus", 0), ("lob", "up", 0), ("off", "down", 1), ("ts2", "down", 0), ("ts", "down", 2)]
-    # lenses draw the chain and the fan, both directions, with the edge as it is in the graph
+    # depends: the chain, what depends on the focus, and what it depends on down the layers, with every dependency
+    # among the drawn nodes, so the platform sits under the service that uses it and the host under the platform
     out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "depends"})
-    assert [(n["id"], n["role"]) for n in out["nodes"]] == [("ts", "focus"), ("bs", "up"), ("off", "up"), ("lob", "up"), ("ts2", "lens"), ("db", "lens")]
+    assert [(n["id"], n["role"]) for n in out["nodes"]] == [("ts", "focus"), ("bs", "up"), ("off", "up"), ("lob", "up"),
+                                                            ("ts2", "lens"), ("db", "lens"), ("host", "lens")]
     assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]][4:] == [
-        ("DEPENDS_ON", "ts", "ts2", "lens"), ("DEPENDS_ON", "ts", "db", "lens")]
+        ("DEPENDS_ON", "ts", "ts2", "lens"), ("DEPENDS_ON", "ts", "db", "lens"), ("DEPENDS_ON", "ts2", "db", "lens"),
+        ("DEPENDS_ON", "db", "host", "lens")]
     out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts2", "lens": "depends"})
-    assert [(e["type"], e["from_id"], e["to_id"]) for e in out["edges"]][2:] == [("DEPENDS_ON", "ts", "ts2")]     # what depends on it
+    assert [(e["type"], e["from_id"], e["to_id"]) for e in out["edges"]][2:] == [
+        ("DEPENDS_ON", "ts2", "db"), ("DEPENDS_ON", "ts", "ts2"), ("DEPENDS_ON", "db", "host")]      # what depends on it too
+    tight = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "depends", "limit": 6})
+    assert [(n["id"], n["below"], n["more"]) for n in tight["nodes"]] == [
+        ("ts", 0, 0), ("bs", 0, 0), ("off", 0, 0), ("lob", 0, 0), ("ts2", 0, 0), ("db", 1, 0)]     # the host would crowd it
     assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "owns"})["nodes"]][4:] == ["team"]
     assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "lens": "signals"})["nodes"]][4:] == ["sig"]
     # a retired child is not drawn or counted
-    for id in ("lob", "lob2", "bs", "bs2", "off", "ts", "ts2", "db"):
+    for id in ("lob", "lob2", "bs", "bs2", "off", "ts", "ts2", "db", "host"):
         e = graph.get_entity(scope, id)
         graph.upsert_entity(scope, id, e.type, {k: v for k, v in e.fields.items() if k in ("kind", "name", "tier")}, "servicenow", id, "r2")
     assert graph.retire(scope, "servicenow", "r2") == 1                               # old-db

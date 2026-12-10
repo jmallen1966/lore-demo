@@ -1,9 +1,9 @@
 // A controlled picture of the graph: the estate, or a focus with its chain up and one lens. Click a node to move the
-// focus to it, double click to open its card. Containment runs top to bottom, so a line of business sits at the top.
+// focus to it, double click to open its card. The picture reads top to bottom by kind: lines of business, business
+// services, offerings, technical services, platforms, infrastructure, then everything else.
 import { useEffect, useMemo } from "react";
 import { ReactFlow, Background, Controls, Handle, Position, useNodesState, useEdgesState, MarkerType,
   type Node as FlowNode, type Edge as FlowEdge, type NodeProps } from "@xyflow/react";
-import dagre from "@dagrejs/dagre";
 import "@xyflow/react/dist/style.css";
 import { lookOf, REL } from "./Entity";
 
@@ -32,28 +32,57 @@ function Bubble({ data }: NodeProps<FlowNode<Data>>) {
 }
 const TYPES = { bubble: Bubble };
 
-/** Dagre lays the picture out top to bottom. A frame edge is drawn parent above child: BELONGS_TO runs child → parent
- *  in the graph, so it is turned round; a DEPENDS_ON frame edge already runs parent → child. Lens edges keep their
- *  direction and carry their name. */
-const parentChild = (e: GEdge): [string, string] => e.type === "BELONGS_TO" ? [e.to_id, e.from_id] : [e.from_id, e.to_id];
+/** Every edge as parent above child. A frame edge is containment: BELONGS_TO runs child → parent in the graph, so it
+ *  is turned round; a DEPENDS_ON frame edge already runs parent → child. A lens edge keeps its direction. */
+const parentChild = (e: GEdge): [string, string] => e.role === "frame" && e.type === "BELONGS_TO" ? [e.to_id, e.from_id] : [e.from_id, e.to_id];
+
+const BANDS = ["LineOfBusiness", "Service:business", "Service:offering", "Service:technical", "Service:platform", "Service:infrastructure"];
+const bandOf = (n: GNode) => { const i = BANDS.indexOf(`${n.type}:${n.kind}`); return i >= 0 ? i : BANDS.indexOf(n.type) >= 0 ? BANDS.indexOf(n.type) : BANDS.length; };
+const GAP_X = 24, GAP_Y = 56;
+
+/** Rows by kind: each node sits in its kind's band, and a chain inside one band, a technical service that depends on
+ *  another, stacks as sub-rows by the longest such chain above it. Within a row, nodes sit under the mean position of
+ *  their parents in the rows above, so lines stay short; then the row is spread evenly and centred. */
 function layout(data: GraphViewData): [FlowNode<Data>[], FlowEdge[]] {
-  const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: "TB", nodesep: 24, ranksep: 56 });
-  for (const n of data.nodes) g.setNode(n.id, { width: W, height: H });
-  for (const e of data.edges) { const [a, b] = e.role === "frame" ? parentChild(e) : [e.from_id, e.to_id]; g.setEdge(a, b); }
-  dagre.layout(g);
-  const nodes = data.nodes.map((n) => {
-    const p = g.node(n.id);
-    return { id: n.id, type: "bubble", position: { x: p.x - W / 2, y: p.y - H / 2 }, data: { node: n, focused: n.id === data.focus } };
+  const byId = new Map(data.nodes.map((n) => [n.id, n]));
+  const pairs = data.edges.map(parentChild).filter(([a, b]) => byId.has(a) && byId.has(b) && a !== b);
+  const parents = new Map<string, string[]>();
+  for (const [a, b] of pairs) parents.set(b, [...(parents.get(b) || []), a]);
+  const depth = new Map<string, number>();                     // sub-row: longest chain of same-band parents, cycles cut
+  const depthOf = (id: string, seen: Set<string>): number => {
+    if (depth.has(id)) return depth.get(id)!;
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const band = bandOf(byId.get(id)!);
+    const d = Math.max(0, ...(parents.get(id) || []).filter((p) => bandOf(byId.get(p)!) === band).map((p) => depthOf(p, seen) + 1));
+    depth.set(id, d);
+    return d;
+  };
+  for (const n of data.nodes) depthOf(n.id, new Set());
+  const rowKey = (n: GNode) => bandOf(n) * 1000 + depth.get(n.id)!;
+  const rowKeys = Array.from(new Set(data.nodes.map(rowKey))).sort((a, b) => a - b);
+  const x = new Map<string, number>();
+  const placed: FlowNode<Data>[] = [];
+  rowKeys.forEach((key, row) => {
+    const members = data.nodes.filter((n) => rowKey(n) === key).map((n, i) => {
+      const above = (parents.get(n.id) || []).filter((p) => x.has(p));
+      return { n, i, mean: above.length ? above.reduce((s, p) => s + x.get(p)!, 0) / above.length : NaN };
+    });
+    members.sort((a, b) => (isNaN(a.mean) ? (isNaN(b.mean) ? a.i - b.i : 1) : isNaN(b.mean) ? -1 : a.mean - b.mean || a.i - b.i));
+    members.forEach((m, i) => {
+      const left = (i - (members.length - 1) / 2) * (W + GAP_X);
+      x.set(m.n.id, left);
+      placed.push({ id: m.n.id, type: "bubble", position: { x: left, y: row * (H + GAP_Y) }, data: { node: m.n, focused: m.n.id === data.focus } });
+    });
   });
   const edges = data.edges.map((e) => {
     const frame = e.role === "frame";
-    const [source, target] = frame ? parentChild(e) : [e.from_id, e.to_id];
+    const [source, target] = parentChild(e);
     return { id: `${e.type}:${e.from_id}:${e.to_id}`, source, target,
       label: frame ? "" : REL[e.type] || e.type.toLowerCase(), className: `rel ${frame ? "frame" : "lens"}`,
       markerEnd: frame ? undefined : { type: MarkerType.ArrowClosed, width: 14, height: 14 } };
   });
-  return [nodes, edges];
+  return [placed, edges];
 }
 
 export function GraphView({ data, focus, open }: { data: GraphViewData; focus?: (id: string, name: string, lens: string) => void;
