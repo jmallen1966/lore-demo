@@ -69,7 +69,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token)}</Guard>}
       </div>
     </main>
   );
@@ -97,7 +97,7 @@ class Guard extends Component<{ children: ReactNode }, { message: string | null 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
-function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load) {
+function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load, me?: string) {
   const open = (id: string, name: string) => onView?.(
     { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
   switch (kind) {
@@ -119,7 +119,7 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "batch": return <Batch data={data as BatchData} />;
     case "workspace": return <Workspace data={data as WorkspaceData} />;
     case "entities": return <Entities data={data as EntitiesData} act={act} open={open} load={load} />;
-    case "entity": return <Entity data={data as EntityData} act={act} open={open} />;
+    case "entity": return <Entity data={data as EntityData} act={act} open={open} me={me} />;
     case "matches": return <Matches data={data as MatchesData} act={act} />;
     case "candidates": return <Candidates data={data as CandidatesData} act={act} />;
     case "trust": return <Trust data={data as TrustData} />;

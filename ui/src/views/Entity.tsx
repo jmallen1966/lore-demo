@@ -65,7 +65,7 @@ function SplitOff({ data, source, act }: { data: EntityData; source: string; act
 }
 
 /** A person's confirmation that the entity is right, and the button that gives or renews it. */
-function Confirmed({ data, act }: { data: EntityData; act?: Act }) {
+function Confirmed({ data, act, me }: { data: EntityData; act?: Act; me?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const c = data.confirmation;
@@ -75,49 +75,32 @@ function Confirmed({ data, act }: { data: EntityData; act?: Act }) {
     try { await act("review_approve_entity", { entity_id: data.id }, `I confirmed ${data.name} in the panel.`); }
     catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
-  const button = act && <span className="action"><button className="quiet" disabled={busy} onClick={confirm}>{c ? "Confirm again" : "Confirm"}</button>{error && <span className="error"> {error}</span>}</span>;
+  const button = act && <span className="action"><button className="quiet" disabled={busy} onClick={confirm}>Confirm</button>{error && <span className="error"> {error}</span>}</span>;
+  const by = c && (c.by === me ? "you" : c.by);
   if (!c) return <div className="card-from">Nobody has confirmed this yet {button}</div>;
-  if (c.changed.length === 0) return <div className="card-from">Confirmed by {c.by}, {when(c.at)} {button}</div>;
-  return <div className="card-from warn">Changed since {c.by} confirmed it on {when(c.at)}: {c.changed.map(words).join(", ")} {button}</div>;
+  if (c.changed.length === 0) return <div className="card-from">Confirmed by {by}, {when(c.at)}</div>;
+  return <div className="card-from warn">Changed since {by} confirmed it on {when(c.at)}: {c.changed.map(words).join(", ")} {button}</div>;
 }
 
-/** Two sources disagree on a field: each value with its source, and a pick that records the person's value. */
-function Conflicts({ data, act }: { data: EntityData; act: Act }) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const use = async (field: string, value: string) => {
-    setBusy(field); setError(null);
-    try { await act("review_update_field", { entity_id: data.id, field, value }, `I set ${words(field)} of ${data.name} to "${value}" in the panel.`); }
-    catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(null); }
-  };
+/** Where another source gives a different value for a field, that value sits on the row as text. The value in use
+ *  is what the trust order chose; a person who wants the other asks the assistant to set it. The name's other
+ *  values are the Also called pills, so they are not repeated. */
+function Others({ data, field }: { data: EntityData; field: string }) {
+  const c = (data.conflicts ?? []).find((x) => x.field === field);
+  if (!c) return null;
   return (
-    <div className="card-section card-ask">
-      <div className="card-question">The sources disagree. Which value is right?</div>
-      {data.conflicts.map((c) => (
-        <div key={c.field} className="card-row conflict">
-          <span className="card-key">{words(c.field)}</span>
-          <span className="card-val">
-            {c.values.map((v) => (
-              <span key={v.source} className="conflict-value">
-                {v.value || <i className="muted">(empty)</i>} <span className="card-tag">{source(v.source)}</span>
-                {v.source === c.current ? <span className="muted small"> · in use</span>
-                  : <button type="button" className="link" disabled={busy === c.field} onClick={() => use(c.field, v.value)}>use this</button>}
-              </span>
-            ))}
-          </span>
-        </div>
+    <span className="card-others">
+      {c.values.filter((v) => v.source !== c.current).map((v) => (
+        <span key={v.source} className="muted small">{" · "}{source(v.source)} says {v.value || "(empty)"}</span>
       ))}
-      <div className="card-why">The value you pick is recorded as yours and stands through later loads.</div>
-      {error && <div className="error">{error}</div>}
-    </div>
+    </span>
   );
 }
 
-export function Entity({ data, open, act }: { data: EntityData; open?: (id: string, name: string) => void; act?: Act }) {
+export function Entity({ data, open, act, me }: { data: EntityData; open?: (id: string, name: string) => void; act?: Act; me?: string }) {
   const [label, colour] = lookOf(data.type, data.kind);
   const rank = (x: string) => { const i = (data.trust ?? []).indexOf(x); return i < 0 ? (data.trust ?? []).length : i; };
   const sources = Array.from(new Set(data.source_keys.map((k) => k.split(":")[0]))).sort((a, b) => rank(a) - rank(b));
-  const trusted = sources.length > 1 && (data.trust ?? []).length > 0;
   const also = data.source_names
     .map((n, i) => ({ name: n, source: data.source_keys[i]?.split(":")[0] ?? "" }))
     .filter((a, i, all) => a.name && a.name !== data.name && all.findIndex((b) => b.name === a.name) === i);
@@ -140,8 +123,8 @@ export function Entity({ data, open, act }: { data: EntityData; open?: (id: stri
         <div className="card-type" style={{ color: colour }}>{label}{data.status !== "active" ? ` · ${data.status}` : ""}</div>
         <div className="card-name">{data.name}</div>
         {description && <div className="card-desc">{description}</div>}
-        <div className="card-from">From {sources.map(source).join(", ")}{trusted ? " (most trusted first)" : ""} · last seen {when(data.last_seen_run)}</div>
-        <Confirmed data={data} act={act} />
+        <div className="card-from">From {sources.map(source).join(", ")} · last seen {when(data.last_seen_run)}</div>
+        <Confirmed data={data} act={act} me={me} />
       </div>
 
       {(also.length > 0 || data.not_this.length > 0) && (
@@ -174,19 +157,16 @@ export function Entity({ data, open, act }: { data: EntityData; open?: (id: stri
         );
       })}
 
-      {act && (data.conflicts ?? []).length > 0 && <Conflicts data={data} act={act} />}
-
       <div className="card-section">
         <div className="card-label">Fields</div>
         {fields.map(([k, v]) => (
           <div key={k} className="card-row">
-            <span className="card-key">{words(k)}</span><span className="card-val">{show(v)}</span>
+            <span className="card-key">{words(k)}</span>
+            <span className="card-val">{show(v)}<Others data={data} field={k} /></span>
             {sources.length > 1 && data.field_sources[k] && <span className="card-tag">{source(data.field_sources[k])}</span>}
           </div>
         ))}
-        {data.missing.map((k) => (
-          <div key={k} className="card-row"><span className="card-key">{words(k)}</span><span className="card-missing">tbd</span></div>
-        ))}
+        {data.missing.length > 0 && <div className="card-missing">No source gives {data.missing.map(words).join(", ")}</div>}
       </div>
 
       <div className="card-section">

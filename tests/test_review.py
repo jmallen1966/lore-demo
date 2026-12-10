@@ -111,4 +111,5 @@ def test_a_viewer_or_editor_sees_none_of_the_review_tools():
         assert not any(op.name.startswith("review_") for op in d.registry.for_roles(roles))
     assert {op.name for op in d.registry.for_roles(("reviewer",)) if op.name.startswith("review_")} == {
         "review_list_candidates", "review_propose_match", "review_get_matches", "review_approve_match",
-        "review_reject_match", "review_delete_match", "review_list_work", "review_delete_work", "review_update_field", "review_approve_entity"}
+        "review_reject_match", "review_delete_match", "review_list_work", "review_delete_work", "review_update_field", "review_approve_entity",
+        "review_delete_confirmation"}

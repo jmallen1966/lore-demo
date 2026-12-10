@@ -80,7 +80,8 @@ def test_status_lists_an_administrators_onboarding_tools_too():
     assert [t["name"] for t in out["tools"][2]["tools"]] == ["ingest_run_load", "ingest_run_batch", "ingest_get_batch", "ingest_get_load", "ingest_list_rejects"]
     assert [t["name"] for t in out["tools"][3]["tools"]] == ["review_list_candidates", "review_propose_match", "review_get_matches",
                                                             "review_approve_match", "review_reject_match", "review_delete_match",
-                                                            "review_list_work", "review_delete_work", "review_update_field", "review_approve_entity"]
+                                                            "review_list_work", "review_delete_work", "review_update_field", "review_approve_entity",
+                                                            "review_delete_confirmation"]
     assert [t["name"] for t in out["tools"][4]["tools"]] == ["admin_get_workspace", "admin_delete_mappings", "admin_delete_loads", "admin_delete_graph", "admin_get_trust", "admin_update_trust"]
     assert all(t["description"] and not t["description"].endswith(".") for g in out["tools"] for t in g["tools"])
 

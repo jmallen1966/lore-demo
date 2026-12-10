@@ -1,9 +1,9 @@
 """What waits on a person: one list across kinds, computed from where each thing already lives.
 
-A merge to decide is an open match proposal (workspace/matches/). A conflict is a field two sources give an entity
-different values for, where the trust order picked one silently: computed from the graph's entities with several
-sources and the per-source values in the newest load of each dataset (workspace/loads/). Rows a load keeps rejecting
-are the newest run's rejects by reason. Nothing is copied into a queue: the list is recomputed on every read, and
+A merge to decide is an open match proposal (workspace/matches/). Rows a load keeps rejecting are the newest run's
+rejects by reason. Where two sources give an entity different values for a field, the trust order's pick stands and
+nothing asks: the entity read carries the other sources' values (conflicts, from the newest load of each dataset
+under workspace/loads/) so the card can show them on the row with a pick. Nothing is copied into a queue: the list is recomputed on every read, and
 the only state of its own is the dismissals, workspace/work/dismissed.json, keyed by item id. An item's id is made
 from its kind, its subject and its cause, so a conflict whose values change comes back after a dismissal.
 
@@ -35,7 +35,7 @@ from .trust import HUMAN, order, trust_table
 
 DISMISSED = "work/dismissed.json"
 CONFIRMATIONS = "confirmations/"    # one record per confirmed entity, by id
-KINDS = ("merge", "conflict", "confirm", "rejects")
+KINDS = ("merge", "confirm", "rejects")
 CRITICAL = 2                        # a service of this tier or above is asked for a confirmation
 SCAN = 100_000          # entities looked at for conflicts; a named port method replaces this when graphs grow
 
@@ -161,11 +161,32 @@ def approve_entity(graph: GraphStore, workspace: ObjectStore):
     return run
 
 
+class Withdrawn(BaseModel):
+    entity_id: str
+    was_by: str                     # who had confirmed it
+    was_at: str
+
+
+def delete_confirmation(graph: GraphStore, workspace: ObjectStore):
+    """A person withdraws the entity's confirmation, through the assistant: the entity is unconfirmed again."""
+    def run(ctx: RequestContext, inp: ConfirmIn) -> Withdrawn:
+        scope = Scope(ctx.client_id, ctx.scope)
+        if graph.get_entity(scope, inp.entity_id) is None:
+            raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
+        raw = workspace.get(f"{CONFIRMATIONS}{inp.entity_id}.json")
+        if not raw:
+            raise OperationError("not_confirmed", f"Nobody has confirmed {inp.entity_id}; there is nothing to withdraw.")
+        c = Confirmation.model_validate_json(raw)
+        workspace.delete(f"{CONFIRMATIONS}{inp.entity_id}.json")
+        return Withdrawn(entity_id=inp.entity_id, was_by=c.by, was_at=c.at)
+    return run
+
+
 # ---------- the list
 
 class WorkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: str = Field(default="", description="One kind only: merge, conflict or rejects; every kind when blank.")
+    kind: str = Field(default="", description="One kind only: merge, confirm or rejects; every kind when blank.")
     limit: int = Field(default=100, ge=1, le=1000, description="At most this many items.")
 
 
@@ -213,18 +234,6 @@ def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope) -> list[Work
         items.append(WorkItem(item_id=f"merge:{p.proposal_id}", kind="merge", subject_id=p.a_id, subject_name=p.a_name,
                               type=p.type, title=f"Are {p.a_name} and {p.b_name} the same {p.type.lower()}?",
                               detail=p.reason, since=p.created, tier=_tier(a.fields) if a else 9))
-    records = latest_records(workspace)
-    for e in entities:
-        if len({k.split(":")[0] for k in e.fields.get("source_keys", [])} - {HUMAN}) < 2:
-            continue
-        for c in conflicts(e, records):
-            cause = hashlib.sha1("|".join(f"{v.source}={v.value}" for v in c.values).encode()).hexdigest()[:8]
-            says = " · ".join(f"{v.source} says {v.value or '(empty)'}" for v in c.values)
-            items.append(WorkItem(item_id=f"conflict:{e.id}:{c.field}:{cause}", kind="conflict", subject_id=e.id,
-                                  subject_name=str(e.fields.get("name", "")), type=e.type,
-                                  title=f"{str(e.fields.get('name', ''))}: sources disagree on {c.field.replace('_', ' ')}",
-                                  detail=f"{says}; {c.current} stands by trust", since=str(e.fields.get("last_seen_run", "")),
-                                  tier=_tier(e.fields), field=c.field))
     confirmed = _confirmations(workspace)
     counts = graph.link_counts(scope, [i for i in confirmed if i in by_id]) if confirmed else {}
     for id, c in confirmed.items():
@@ -344,11 +353,10 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="review_list_work",
             version=1,
             group="Review",
-            description=("What waits on a person, as one list: match proposals to decide (merge), fields two "
-                         "sources give different values for, where trust picked one (conflict), entities to confirm, "
-                         "a critical service nobody has confirmed or one that changed since a person confirmed it "
-                         "(confirm), and rows the newest load of a dataset rejected, by reason (rejects). Each item "
-                         "names its subject and why it is "
+            description=("What waits on a person, as one list: match proposals to decide (merge), entities to "
+                         "confirm, a critical service nobody has confirmed or one that changed since a person "
+                         "confirmed it (confirm), and rows the newest load of a dataset rejected, by reason "
+                         "(rejects). Each item names its subject and why it is "
                          "there, most critical first. Use when the user asks what needs them, what is waiting, or "
                          "what to work on; the canvas shows the list and each row opens where the decision is "
                          "made. Deciding, dismissing and correcting are the person's acts in the panel. Reads the "
@@ -359,7 +367,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             risk_tier="direct",
             audit_event="work_listed",
             display_hint="work",
-            errors=(NamedError("invalid_input", "The kind is not merge, conflict, confirm or rejects."),),
+            errors=(NamedError("invalid_input", "The kind is not merge, confirm or rejects."),),
             handler=list_work(graph, workspace),
         ),
         Operation(
@@ -384,14 +392,14 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             group="Review",
             description=("A person sets a field's value on an entity: recorded under the source \"human\", which "
                          "heads every trust order, so it stands through later loads until the person changes it. "
-                         "Settles a conflict. Writes the graph."),
+                         "Call it only when the user names the entity, the field and the value they want; "
+                         "the value is recorded as theirs. Writes the graph."),
             input_model=CorrectIn,
             output_model=Corrected,
             kind="write",
             risk_tier="direct",
             audit_event="field_corrected",
             display_hint="entity",
-            exposure="panel",
             errors=(NamedError("no_such_entity", "No entity has that id."),
                     NamedError("no_such_field", "The entity's type has no such field.")),
             handler=update_field(graph, workspace, schema),
@@ -413,5 +421,22 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             exposure="panel",
             errors=(NamedError("no_such_entity", "No entity has that id."),),
             handler=approve_entity(graph, workspace),
+        ),
+        Operation(
+            name="review_delete_confirmation",
+            version=1,
+            group="Review",
+            description=("Withdraws an entity's confirmation at the user's word, so the entity is unconfirmed again "
+                         "and, if it is a critical service, returns to the work list. Says who had confirmed it and "
+                         "when. Deletes workspace/confirmations/<entity id>.json."),
+            input_model=ConfirmIn,
+            output_model=Withdrawn,
+            kind="write",
+            risk_tier="direct",
+            audit_event="confirmation_withdrawn",
+            display_hint="entity",
+            errors=(NamedError("no_such_entity", "No entity has that id."),
+                    NamedError("not_confirmed", "Nobody has confirmed the entity.")),
+            handler=delete_confirmation(graph, workspace),
         ),
     ]

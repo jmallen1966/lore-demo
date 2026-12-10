@@ -256,8 +256,6 @@ button.link:hover { color: var(--text); }
 .work-row:last-child { border-bottom: none; }
 .work-main { min-width: 0; }
 .work-row .card-why { margin-bottom: 0; }
-.conflict-value { display: inline-block; margin-right: 16px; }
-.conflict-value button.link { margin-left: 6px; }
 
 /* back and forward over the views the canvas has shown */
 .head-title { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }

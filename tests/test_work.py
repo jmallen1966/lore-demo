@@ -46,7 +46,7 @@ def two_sources(graph, work):
     return sn, it
 
 
-def test_the_list_holds_merges_conflicts_and_rejects_most_critical_first_and_a_dismissal_hides_one():
+def test_the_list_holds_merges_confirmations_and_rejects_most_critical_first_and_a_dismissal_hides_one():
     d, graph, work = stack()
     two_sources(graph, work)
     graph.upsert_entity(SCOPE, "e2", "Service", {"kind": "technical", "name": "auth"}, "servicenow", "ci2", "r1")
@@ -55,29 +55,22 @@ def test_the_list_holds_merges_conflicts_and_rejects_most_critical_first_and_a_d
                          b_name="Auth", b_sources=["itsi"], rule=["name"], judgement="same", reason="same name",
                          judged_by="dev-administrator via assistant", status="proposed", created="20261209T100000Z"))
     out = d.run(ctx("reviewer"), "review_list_work", {})
-    assert out["counts"] == {"merge": 1, "conflict": 2, "confirm": 1, "rejects": 1} and out["total"] == 5
+    assert out["counts"] == {"merge": 1, "confirm": 1, "rejects": 1} and out["total"] == 3
     kinds = [(i["kind"], i["subject_name"]) for i in out["items"]]
-    assert kinds == [("merge", "auth"), ("conflict", "payments-api"), ("conflict", "payments-api"), ("confirm", "payments-api"),
-                     ("rejects", "itsi/services")]              # the tier 2 service nobody has confirmed asks for it
-    merge, name, tier, _, rejects = out["items"]
+    assert kinds == [("merge", "auth"), ("confirm", "payments-api"), ("rejects", "itsi/services")]   # the tier 2 service asks to be confirmed
+    merge, confirm, rejects = out["items"]
     assert merge["title"] == "Are auth and Auth the same service?" and merge["item_id"] == "merge:p1"
-    assert {name["field"], tier["field"]} == {"name", "tier"}
-    tier = next(i for i in out["items"] if i["field"] == "tier")
-    assert tier["detail"] == "servicenow says 2 - somewhat critical · itsi says 1 - critical; servicenow stands by trust"
-    assert (tier["tier"], tier["type"]) == (2, "Service")
+    assert (confirm["tier"], confirm["type"], confirm["title"]) == (2, "Service", "payments-api has not been confirmed")
     assert rejects["title"] == "2 rows of itsi/services rejected: x = 9 is not routed" and rejects["reason"] == "x = 9 is not routed"
     assert [i["kind"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "rejects"})["items"]] == ["rejects"]
     with pytest.raises(OperationError) as e:
-        d.run(ctx("reviewer"), "review_list_work", {"kind": "gaps"})
+        d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})          # the trust order's pick is not work
     assert e.value.code == "invalid_input"
-    # a person dismisses the tier conflict; it stays out until the values change
-    gone = d.run(ctx(), "review_delete_work", {"item_id": tier["item_id"]})
+    # a person dismisses the confirmation ask; it stays out
+    gone = d.run(ctx(), "review_delete_work", {"item_id": confirm["item_id"]})
     assert gone["by"] == "dev-administrator" and work.get("work/dismissed.json")
-    assert [i["field"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})["items"]] == ["name"]
-    graph.upsert_entity(SCOPE, "e1", "Service", {"kind": "technical", "name": "Payments API", "tier": "3 - low"}, "itsi", "k1", "r3",
-                        ["servicenow", "itsi"])
+    assert d.run(ctx("reviewer"), "review_list_work", {"kind": "confirm"})["items"] == []
     load_of(work, "itsi", "services", "r3", [("Service/technical", "k1", {"kind": "technical", "name": "Payments API", "tier": "3 - low"})])
-    assert {i["field"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})["items"]} == {"name", "tier"}
     assert d.run(ctx("reviewer"), "review_list_work", {})["counts"]["rejects"] == 0     # the newest run rejected nothing
     with pytest.raises(OperationError) as e:
         d.run(ctx(), "review_delete_work", {"item_id": "merge:nope"})
@@ -107,15 +100,15 @@ def test_a_persons_correction_settles_a_conflict_and_stands_through_later_loads(
     e = graph.get_entity(SCOPE, "e1")
     assert (e.fields["name"], e.fields["tier"]) == ("Payments API", "1 - critical")
     assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["conflicts"] == []
-    assert d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})["total"] == 0
     for bad, code in (({"entity_id": "nope", "field": "tier", "value": "1"}, "no_such_entity"),
                       ({"entity_id": "e1", "field": "colour", "value": "red"}, "no_such_field"),
                       ({"entity_id": "e1", "field": "kind", "value": "business"}, "no_such_field")):
         with pytest.raises(OperationError) as err:
             d.run(ctx(), "review_update_field", bad)
         assert err.value.code == code
-    with pytest.raises(NotAuthorized):                            # correcting is a person's act, not an agent's
-        d.run(ctx(agent="assistant"), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "3"})
+    # the assistant may set a field at the person's word; it is recorded as the signed-in person's own
+    d.run(ctx(agent="assistant"), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "3"})
+    assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["field_sources"]["tier"] == "human"
     for role in ("viewer", "editor"):
         with pytest.raises(NotAuthorized):
             d.run(ctx(role), "review_update_field", {"entity_id": "e1", "field": "tier", "value": "3"})
@@ -164,6 +157,15 @@ def test_a_person_confirms_an_entity_and_the_confirmation_lapses_when_it_changes
     assert err.value.code == "no_such_entity"
     with pytest.raises(NotAuthorized):                            # confirming is a person's act, not an agent's
         d.run(ctx(agent="assistant"), "review_approve_entity", {"entity_id": "e1"})
+    # withdrawing is the assistant's, at the person's word: the entity is unconfirmed and back on the list
+    gone = d.run(ctx(agent="assistant"), "review_delete_confirmation", {"entity_id": "e1"})
+    assert (gone["was_by"], gone["entity_id"]) == ("dev-administrator", "e1") and not work.get("confirmations/e1.json")
+    assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["confirmation"] is None
+    assert d.run(ctx("reviewer"), "review_list_work", {})["counts"]["confirm"] == 1
+    with pytest.raises(OperationError) as err:
+        d.run(ctx(), "review_delete_confirmation", {"entity_id": "e1"})
+    assert err.value.code == "not_confirmed"
     with pytest.raises(NotAuthorized):
         d.run(ctx("viewer"), "review_approve_entity", {"entity_id": "e1"})
+    d.run(ctx("reviewer"), "review_approve_entity", {"entity_id": "e1"})
     assert d.run(ctx(), "admin_delete_graph", {})["confirmations"] == 1 and not work.get("confirmations/e1.json")
