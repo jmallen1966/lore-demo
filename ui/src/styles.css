@@ -315,17 +315,24 @@ button.link:hover { color: var(--text); }
 .coverage-kind { margin-left: 12px; }
 .coverage-kind summary { cursor: pointer; }
 
-/* incidents: the tickets table and the four records side by side */
+/* incidents: the tickets table, and the records as tabs with a merged timeline first */
 .pick-row { cursor: pointer; }
 .pick-row:hover { background: var(--raised); }
 .nowrap { white-space: nowrap; }
 .plain { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
-.incident-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-top: 8px; }
-.incident-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
-.incident-card.missing { color: var(--muted); border-style: dashed; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 8px 0 10px; flex-wrap: wrap; }
+.tab { background: none; border: none; border-bottom: 2px solid transparent; color: var(--text); font: inherit; font-size: 14px;
+  padding: 6px 12px; cursor: pointer; margin-bottom: -1px; }
+.tab:hover { background: var(--raised); }
+.tab.on { border-bottom-color: var(--text); font-weight: 600; }
+.tab.off { color: var(--muted); }
 .incident-head { margin: 4px 0 2px; }
-.incident-card .grid.narrow { margin: 6px 0; font-size: 13px; }
-.incident-card .grid.narrow th, .incident-card .grid.narrow td { padding: 3px 8px 3px 0; border-bottom: none; }
+.incident-day { font-size: 12px; color: var(--muted); font-weight: 600; margin: 10px 0 2px; }
+.incident-facts { margin: 6px 0; font-size: 13px; }
+.incident-facts th, .incident-facts td { padding: 3px 8px 3px 0; border-bottom: none; }
 .incident-entry { font-size: 13px; padding: 3px 0; border-bottom: 1px solid var(--line); }
 .incident-entry:last-child { border-bottom: none; }
+.incident-entry .nowrap { margin-right: 6px; }
 .incident-by { font-weight: 600; }
+.incident-tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; margin-right: 6px; background: var(--raised); color: var(--muted); }
+.tag-servicenow { color: #2a6f4e; } .tag-itsi { color: #7a4f9e; } .tag-pagerduty { color: #1f6f8b; } .tag-slack { color: #a4552c; }

@@ -696,4 +696,4 @@ The prototype's purpose was a common, living runbook per problem, carrying the e
 - Approved knowledge goes to the graph: a caveat on an Action, a Rule, an owner, and later a thin Runbook node that points at the Signals and Actions it orders. The graph holds approved state only, as section 8 says.
 - Everything in a record is text written by people and systems at the time. It is untrusted data to every tool and every prompt: shown, never followed.
 
-Built so far: `incident_list_tickets` and `incident_get_records` (reads; reviewer and administrator), with the tickets table and the four-record incident view on the canvas.
+Built so far: `incident_list_tickets` and `incident_get_records` (reads; reviewer and administrator), with the tickets table and the incident view on the canvas: a merged timeline across the sources first, then one tab per source.
