@@ -29,3 +29,10 @@ def test_the_request_carries_the_whole_list_with_deferred_tools_flagged_and_the_
     # nothing deferred: no search tool, the list as it is
     assert [t["name"] for t in request_for("m", 100, [], [core], None)["tools"]] == ["explore_get_entity"]
     assert "system" not in request_for("m", 100, [], [core], None)
+
+
+def test_a_one_off_call_carries_no_cache_markers():
+    from app.assistant.claude import request_for
+    r = request_for("m", 10, [Message(role="user", text="hi")], [], "sys", "low", cache=False)
+    assert "cache_control" not in r and r["system"] == [{"type": "text", "text": "sys"}]
+    assert r["output_config"] == {"effort": "low"} and "tools" not in r

@@ -2,7 +2,8 @@
 // and tagged by source, so the story reads top to bottom; then one tab per source with its facts and its own
 // timeline. The runbook and the post-mortem are documents: their text shows in full and their timeline is the
 // page's history. A missing source is a greyed tab that says why. Everything is plain text as the sources gave it.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Replay, ReplayData } from "./Replay";
 
 type Fact = { name: string; value: string };
 type Entry = { at: string; by: string; text: string };
@@ -82,7 +83,47 @@ function One({ r }: { r: Record }) {
   );
 }
 
-export function Incident({ data }: { data: IncidentData }) {
+type Load = (operation: string, args: { [name: string]: unknown }) => Promise<unknown>;
+type Act = (operation: string, args: { [name: string]: unknown }, said?: string) => Promise<void>;
+export type Write = (ask: { number?: string; all?: boolean; rerun?: boolean }, onProgress?: (job: { done: number; total: number }) => void)
+  => Promise<{ failed: { number: string; why: string }[] }>;
+type ReplayState = { status: "loading" } | { status: "none" } | { status: "writing" } | { status: "error"; message: string }
+  | { status: "ready"; data: ReplayData };
+
+// The incident's replay: what a model wrote from these records, step by step, for a reviewer to decide. None yet
+// means a button that asks the assistant service to write one (a single model call, a minute or two).
+function ReplayTab({ number, load, act, write }: { number: string; load?: Load; act?: Act; write?: Write }) {
+  const [state, setState] = useState<ReplayState>({ status: "loading" });
+  const fetchReplay = () => {
+    if (!load) { setState({ status: "none" }); return; }
+    load("incident_get_replay", { number })
+      .then((d) => setState({ status: "ready", data: d as ReplayData }))
+      .catch((e) => {
+        const message = String((e as Error).message ?? e);
+        setState(message.includes("No replay") ? { status: "none" } : { status: "error", message });
+      });
+  };
+  useEffect(fetchReplay, [number]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const writeIt = async (rerun: boolean) => {
+    if (!write) return;
+    setState({ status: "writing" });
+    try {
+      const r = await write({ number, rerun });
+      if (r.failed.length) setState({ status: "error", message: r.failed[0].why }); else fetchReplay();
+    } catch (e) { setState({ status: "error", message: String((e as Error).message ?? e) }); }
+  };
+  const decide: Act | undefined = act && (async (op, args, said) => { await act(op, args, said); fetchReplay(); });
+  if (state.status === "loading") return <p className="hint">…</p>;
+  if (state.status === "writing") return <p className="hint">Writing the replay from the records: one model call, a minute or two…</p>;
+  if (state.status === "error") return <p className="hint error">{state.message}</p>;
+  if (state.status === "none") return (
+    <p className="card-why">No replay has been written for {number} yet.
+      {write && <> <button type="button" onClick={() => writeIt(false)}>Write the replay</button></>}</p>
+  );
+  return <Replay data={state.data} act={decide} again={write ? () => writeIt(true) : undefined} />;
+}
+
+export function Incident({ data, load, act, write }: { data: IncidentData; load?: Load; act?: Act; write?: Write }) {
   const [tab, setTab] = useState("all");
   const ticket = data.records.find((r) => r.source === "servicenow");
   const current = data.records.find((r) => r.source === tab);
@@ -91,6 +132,7 @@ export function Incident({ data }: { data: IncidentData }) {
       <p className="hint">{data.number}{ticket?.title && ` · ${ticket.title}`}</p>
       <div className="tabs" role="tablist">
         <button role="tab" className={`tab${tab === "all" ? " on" : ""}`} aria-selected={tab === "all"} onClick={() => setTab("all")}>All</button>
+        <button role="tab" className={`tab${tab === "replay" ? " on" : ""}`} aria-selected={tab === "replay"} onClick={() => setTab("replay")}>Replay</button>
         {data.records.map((r) => (
           <button key={r.source} role="tab" className={`tab${tab === r.source ? " on" : ""}${r.found ? "" : " off"}`}
                   aria-selected={tab === r.source} title={r.found ? r.id : `not found: ${r.note}`} onClick={() => setTab(r.source)}>
@@ -98,7 +140,9 @@ export function Incident({ data }: { data: IncidentData }) {
           </button>
         ))}
       </div>
-      {tab === "all" ? <All records={data.records} /> : current && <One r={current} />}
+      {tab === "all" ? <All records={data.records} />
+        : tab === "replay" ? <ReplayTab number={data.number} load={load} act={act} write={write} />
+        : current && <One r={current} />}
     </div>
   );
 }

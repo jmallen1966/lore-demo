@@ -1,5 +1,5 @@
 import { Component, ReactNode, useEffect, useState } from "react";
-import { runOperation, ViewRef } from "./api";
+import { runOperation, writeReplays, ViewRef } from "./api";
 import { Sources } from "./views/Sources";
 import { Profile, ProfileData } from "./views/Profile";
 import { Schema, SchemaData } from "./views/Schema";
@@ -22,7 +22,8 @@ import { Decisions, DecisionsData } from "./views/Decisions";
 import { Coverage, CoverageData } from "./views/Coverage";
 import { Duplicates, DuplicatesData } from "./views/Duplicates";
 import { Tickets, TicketsData } from "./views/Tickets";
-import { Incident, IncidentData } from "./views/Incident";
+import { Incident, IncidentData, Write } from "./views/Incident";
+import { Replay, ReplayData } from "./views/Replay";
 import { Graph, GraphData } from "./views/Graph";
 import { GraphView, GraphViewData, GraphArgs } from "./views/GraphView";
 import { Generic } from "./views/Generic";
@@ -57,6 +58,8 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
     setFetched((n) => n + 1);
     if (said) onSaid?.(said);
   };
+  // The replay job, run by the assistant service as the signed-in user; the view asks for it and follows it.
+  const write: Write = (ask, onProgress) => writeReplays(ask, token, onProgress);
 
   return (
     <main className="canvas">
@@ -76,7 +79,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token, write)}</Guard>}
       </div>
     </main>
   );
@@ -105,7 +108,8 @@ class Guard extends Component<{ children: ReactNode }, { message: string | null 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
-function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load, me?: string) {
+function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load, me?: string,
+                write?: Write) {
   const open = (id: string, name: string) => onView?.(
     { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
   const graph = (id: string, name: string) => onView?.(
@@ -142,9 +146,10 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "tickets": {
       const pick = (number: string) => onView?.(
         { kind: "incident", operation: "incident_get_records", arguments: { number } }, `I opened ${number} on the canvas.`);
-      return <Tickets data={data as TicketsData} pick={onView ? pick : undefined} />;
+      return <Tickets data={data as TicketsData} pick={onView ? pick : undefined} load={load} write={write} />;
     }
-    case "incident": return <Incident data={data as IncidentData} />;
+    case "incident": return <Incident data={data as IncidentData} load={load} act={act} write={write} />;
+    case "replay": return <Replay data={data as ReplayData} act={act} />;
     case "counts": {
       const list = (type: string) => onView?.(
         { kind: "entities", operation: "explore_search_entities", arguments: { query: "", type, limit: 200 } },

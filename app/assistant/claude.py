@@ -35,18 +35,20 @@ CLEAR_OLD_RESULTS = {"type": "clear_tool_uses_20250919",
 
 
 def request_for(model: str, max_tokens: int, messages: list[Message], tools: list[ToolDef],
-                system: str | None, effort: str = "medium") -> dict[str, Any]:
+                system: str | None, effort: str = "medium", cache: bool = True) -> dict[str, Any]:
     """The request body: the whole static tool list, deferred tools flagged and the search tool beside them when
     there are any, the system prompt and the tool list cached, the cache marker on the last message, old tool
-    results cleared past the trigger, and the effort."""
+    results cleared past the trigger, and the effort. `cache=False` is for a one-off call whose content no later
+    call reuses (a job's single call): no cache markers, since a cache write costs more than a plain read."""
     request: dict[str, Any] = {"model": model, "max_tokens": max_tokens,
                                "messages": [_to_api(m) for m in messages],
-                               "cache_control": {"type": "ephemeral"},
                                "context_management": {"edits": [dict(CLEAR_OLD_RESULTS)]},
                                "output_config": {"effort": effort},
                                "betas": list(BETAS)}
+    if cache:
+        request["cache_control"] = {"type": "ephemeral"}
     if system:
-        request["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+        request["system"] = [{"type": "text", "text": system, **({"cache_control": {"type": "ephemeral"}} if cache else {})}]
     if tools:
         defs: list[dict[str, Any]] = [{"name": t.name, "description": t.description, "input_schema": t.input_schema,
                                        **({"defer_loading": True} if t.loading == "deferred" else {})} for t in tools]
@@ -58,18 +60,19 @@ def request_for(model: str, max_tokens: int, messages: list[Message], tools: lis
 
 class ClaudeProvider:
     def __init__(self, model: str | None = None, max_tokens: int | None = None, api_key: str | None = None,
-                 effort: str | None = None):
+                 effort: str | None = None, cache: bool = True):
         key = api_key or config.anthropic_api_key()
         if not key:
             raise RuntimeError("no API key: set LORE_ANTHROPIC_API_KEY")
         self.model = model or config.assistant_model()
         self.max_tokens = max_tokens or config.assistant_max_tokens()
         self.effort = effort or config.assistant_effort()
+        self.cache = cache
         self._client = anthropic.Anthropic(api_key=key)
 
     def complete(self, messages: list[Message], tools: list[ToolDef], *, system: str | None = None,
                  on_text: OnText | None = None) -> ModelReply:
-        request = request_for(self.model, self.max_tokens, messages, tools, system, self.effort)
+        request = request_for(self.model, self.max_tokens, messages, tools, system, self.effort, self.cache)
         with self._client.beta.messages.stream(**request) as stream:
             for piece in stream.text_stream:
                 if on_text:

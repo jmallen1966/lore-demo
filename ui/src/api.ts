@@ -57,6 +57,28 @@ export async function sendMessage(conversationId: string, text: string, token: s
   throw new Error("assistant: the stream ended without a reply");
 }
 
+export type ReplayJob = { job: string; total: number; done: number; failed: { number: string; why: string }[]; running: boolean };
+
+/** Asks the assistant service to write the replays of these incidents as the signed-in user, and follows the job
+ * until it ends; one replay is a single model call of a minute or two. */
+export type ReplayAsk = { number?: string; all?: boolean; rerun?: boolean };
+export async function writeReplays(ask: ReplayAsk, token: string, onProgress?: (job: ReplayJob) => void): Promise<ReplayJob> {
+  const r = await fetch(`${assistant}/replays`, { method: "POST", headers: headers(token), body: JSON.stringify(ask) });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail ?? `replay: ${r.status} ${r.statusText}`);
+  }
+  let job = (await r.json()) as ReplayJob;
+  while (job.running) {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const s = await fetch(`${assistant}/replays/${encodeURIComponent(job.job)}`, { headers: headers(token) });
+    if (!s.ok) throw new Error(`replay: ${s.status} ${s.statusText}`);
+    job = (await s.json()) as ReplayJob;
+    onProgress?.(job);
+  }
+  return job;
+}
+
 /** Runs a registered operation as the signed-in user: how the canvas resolves a view reference. */
 export async function runOperation(ref: ViewRef, token: string): Promise<unknown> {
   const r = await fetch(`${ops}/operations/${encodeURIComponent(ref.operation)}`, {

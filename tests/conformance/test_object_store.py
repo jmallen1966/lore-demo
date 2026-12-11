@@ -43,6 +43,19 @@ def test_put_get_list_delete(make):
     assert s.get("a/b.json") is None and [i.key for i in s.list("a/")] == ["a/c.json"]
 
 
+def test_head_gives_size_time_and_version_without_the_bytes(make):
+    s = make()
+    assert s.head("a/b.json") is None
+    s.put("a/b.json", b'{"x": 1}')
+    first = s.head("a/b.json")
+    assert first.key == "a/b.json" and first.size == 8 and first.modified and isinstance(first.version_id, str)
+    s.put("a/b.json", b'{"x": 22}')
+    second = s.head("a/b.json")
+    assert second.size == 9
+    if first.version_id:                      # a store that keeps versions gives each write its own
+        assert second.version_id and second.version_id != first.version_id
+
+
 def test_read_only_refuses_writes(make):
     s = make(read_only=True)
     with pytest.raises(ReadOnly):

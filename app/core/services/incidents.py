@@ -57,6 +57,7 @@ class TicketRow(BaseModel):
     short_description: str
     service: str                # the ticket's configuration item, by display name
     assignment_group: str
+    replay: str = ""            # the replay's status (proposed, approved, rejected), or "" when none is written
 
 
 class TicketsOut(BaseModel):
@@ -128,13 +129,15 @@ def _row(t: dict) -> TicketRow:
                      assignment_group=_s(t.get("assignment_group")))
 
 
-def list_tickets(sources: ObjectStore):
+def list_tickets(sources: ObjectStore, workspace: ObjectStore | None = None):
     def run(ctx: RequestContext, inp: ListIn) -> TicketsOut:
+        from . import replays
+        status = replays.statuses(workspace) if workspace is not None else {}
         rows = []
         for info in sources.list(TICKETS):
             t = _read(sources, info.key)
             if t is not None:
-                rows.append(_row(t))
+                rows.append(_row(t).model_copy(update={"replay": status.get(_s(t.get("number")), "")}))
         rows.sort(key=lambda r: r.opened_at, reverse=True)
         return TicketsOut(total=len(rows), tickets=rows[:inp.limit])
     return run
@@ -351,15 +354,16 @@ def get_records(sources: ObjectStore):
     return run
 
 
-def operations(sources: ObjectStore) -> list[Operation]:
+def operations(sources: ObjectStore, workspace: ObjectStore | None = None) -> list[Operation]:
     return [
         Operation(
             name="incident_list_tickets",
             version=1,
             group="Incidents",
             description=("Returns the incident tickets in the lake, newest first: number, when opened and resolved, "
-                         "state, priority, short description, the service and the assignment group, with the total. "
-                         "Use when the user asks which incidents there are, wants to pick one, or names a problem "
+                         "state, priority, short description, the service and the assignment group, and whether a "
+                         "replay has been written (its status, or blank), with the total. Use when the user asks "
+                         "which incidents there are, which have been replayed, wants to pick one, or names a problem "
                          "to find the incident for. The canvas shows them as a table and a row opens the incident. "
                          "Reads the lake's ServiceNow incidents"),
             input_model=ListIn,
@@ -369,7 +373,7 @@ def operations(sources: ObjectStore) -> list[Operation]:
             risk_tier="direct",
             audit_event="tickets_read",
             display_hint="tickets",
-            handler=list_tickets(sources),
+            handler=list_tickets(sources, workspace),
         ),
         Operation(
             name="incident_get_records",

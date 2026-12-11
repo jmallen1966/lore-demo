@@ -101,11 +101,11 @@ def test_the_tickets_are_listed_newest_first_with_the_total():
     assert out["tickets"][2] == {"number": "INC0010001", "opened_at": "2026-06-03T10:42:10-04:00",
                                  "resolved_at": "2026-07-02T09:59:00-04:00", "state": "Closed", "priority": "2 - High",
                                  "short_description": "thing-db connections above 90%", "service": "thing-scoring",
-                                 "assignment_group": "thing-sre"}
+                                 "assignment_group": "thing-sre", "replay": ""}
     with pytest.raises(NotAuthorized):
         d.run(who("editor"), "incident_list_tickets", {})
     by = {g["group"]: [t["name"] for t in g["tools"]] for g in d.run(who("reviewer"), "explore_get_status", {})["tools"]}
-    assert by["Incidents"] == ["incident_list_tickets", "incident_get_records"]
+    assert by["Incidents"][:2] == ["incident_list_tickets", "incident_get_records"]      # the replay's tools follow
 
 
 def test_the_runbook_is_the_version_in_force_when_the_ticket_was_opened():

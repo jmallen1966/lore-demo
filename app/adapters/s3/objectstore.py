@@ -32,6 +32,16 @@ class S3ObjectStore:
                 return None
             raise
 
+    def head(self, key: str) -> ObjectInfo | None:
+        try:
+            h = self._s3.head_object(Bucket=self.bucket, Key=self.prefix + key)
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
+                return None
+            raise
+        version = h.get("VersionId") or ""
+        return ObjectInfo(key, h["ContentLength"], h["LastModified"].isoformat(), "" if version == "null" else version)
+
     def list(self, prefix: str = "") -> list[ObjectInfo]:
         out = []
         for page in self._s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=self.prefix + prefix):

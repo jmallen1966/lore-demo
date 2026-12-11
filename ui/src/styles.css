@@ -338,3 +338,12 @@ button.link:hover { color: var(--text); }
 .tag-servicenow { color: #2a6f4e; } .tag-itsi { color: #7a4f9e; } .tag-pagerduty { color: #1f6f8b; } .tag-slack { color: #a4552c; }
 .incident-doc { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.45; background: var(--raised); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
 .tag-runbook { color: #6b6b1f; } .tag-postmortem { color: #5b5b5b; }
+
+/* replays: the timeline's kinds, a replay's standing, and the thread depth of a step */
+.tag-alert { color: #a33a2a; } .tag-check { color: #2a5a8a; } .tag-action { color: #1f6b3a; } .tag-caveat { color: #8a4a1f; }
+.tag-rule { color: #6b1f6b; } .tag-call { color: #4a4a8a; } .tag-result { color: #5b5b5b; }
+.tag-proposed { color: #8a6a1f; } .tag-approved { color: #1f6b3a; } .tag-rejected { color: #a33a2a; }
+.replay-actions { margin-left: 12px; } .replay-actions button { margin-left: 6px; }
+.replay-steps tr.depth-1 td:first-child { padding-left: 18px; } .replay-steps tr.depth-2 td:first-child { padding-left: 30px; }
+.replay-steps tr.depth-3 td:first-child { padding-left: 42px; }
+button.inline { margin-left: 8px; font-size: inherit; }

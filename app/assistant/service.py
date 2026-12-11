@@ -14,7 +14,7 @@ import threading
 from pathlib import Path
 from typing import Iterator
 
-from fastapi import FastAPI, Header
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -25,6 +25,7 @@ from .conversation import InMemoryConversationStore
 from .fake import FakeProvider
 from .loop import Assistant, NoTools
 from .mcp_tools import MCPTools, http_connect
+from .replays import ApiCore, Jobs, ReplayStarter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")   # names, sizes and timings only
 
@@ -38,6 +39,14 @@ def build_provider():
     raise RuntimeError(f"LORE_ASSISTANT_PROVIDER={name}: no such adapter yet")
 
 
+def build_replay_provider():
+    """The replay job's model: its own settings, since one call writes a whole replay."""
+    if config.assistant_provider() == "fake":
+        return FakeProvider()
+    return ClaudeProvider(model=config.replay_model(), max_tokens=config.replay_max_tokens(), effort=config.replay_effort(),
+                          cache=False)   # one call per incident, nothing a later call reuses
+
+
 SYSTEM_PROMPT = Path(__file__).with_name("prompts") / "system.md"
 
 
@@ -49,11 +58,13 @@ class Assistants:
         self.store = InMemoryConversationStore()
         self.system = SYSTEM_PROMPT.read_text().strip()
         self._by_token: dict[str, Assistant] = {}
+        self.jobs = Jobs(build_replay_provider())
 
     def for_token(self, token: str) -> Assistant:
         if token not in self._by_token:
             url = config.mcp_url()
             tools = MCPTools(http_connect(url, token or None)) if url else NoTools()
+            tools = ReplayStarter(tools, self.jobs, ApiCore(config.api_url(), token))
             self._by_token[token] = Assistant(self.provider, self.store, tools, system=self.system,
                                               max_iterations=config.assistant_max_iterations())
         return self._by_token[token]
@@ -63,8 +74,34 @@ class SendMessage(BaseModel):
     text: str
 
 
+class StartReplays(BaseModel):
+    number: str = ""
+    all: bool = False       # every incident ticket in the lake without a replay; with rerun, every one
+    rerun: bool = False
+
+
 app = FastAPI(title="Lore assistant")
 assistants = Assistants()
+
+
+@app.post("/replays")
+def start_replays(body: StartReplays, x_lore_token: str = Header(default="")) -> dict:
+    """The panel's way to start replays, on the same path as the assistant's tool: the core records and authorises
+    the request through incident_run_replay as the caller, then the job runs here for the incidents it named."""
+    core = ApiCore(config.api_url(), x_lore_token.strip())
+    try:
+        asked = core.run("incident_run_replay", {"number": body.number, "all": body.all, "rerun": body.rerun})
+    except RuntimeError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from None
+    return assistants.jobs.start(core, asked["numbers"])
+
+
+@app.get("/replays/{job_id}")
+def replay_job(job_id: str) -> dict:
+    state = assistants.jobs.status(job_id)
+    if state is None:
+        raise HTTPException(status_code=404, detail="no such job")
+    return state
 
 
 

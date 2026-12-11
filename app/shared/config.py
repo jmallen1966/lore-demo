@@ -57,6 +57,19 @@ def assistant_max_tokens() -> int:
     return int(get("LORE_ASSISTANT_MAX_TOKENS", "16384"))   # a mapping draft is one large tool call
 
 
+def replay_model() -> str:
+    """The model the replay job calls, one call per incident. A setting; the user picks it."""
+    return get("LORE_REPLAY_MODEL", "claude-opus-5-5")
+
+
+def replay_effort() -> str:
+    return get("LORE_REPLAY_EFFORT", "medium")
+
+
+def replay_max_tokens() -> int:
+    return int(get("LORE_REPLAY_MAX_TOKENS", "64000"))   # thinking counts toward the cap; the replay itself is a few thousand tokens
+
+
 def mcp_url() -> str | None:
     """Where the assistant finds the MCP server. Unset means no tools."""
     return os.environ.get("LORE_MCP_URL") or None
