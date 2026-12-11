@@ -7,7 +7,7 @@ from __future__ import annotations
 ROLES = ("viewer", "editor", "reviewer", "administrator")
 
 # the prefixes a tool name may carry; permanent once released
-PREFIXES = ("explore", "maintain", "review", "mapping", "ingest", "quality", "admin")
+PREFIXES = ("explore", "maintain", "review", "mapping", "ingest", "quality", "incident", "admin")
 
 # group -> one line on what a person does with it; the order is the order the status canvas shows them
 GROUPS: dict[str, str] = {
@@ -18,6 +18,7 @@ GROUPS: dict[str, str] = {
     "Match decisions": "Decide a proposed match",
     "Confirm": "Attest an entity's values and settle conflicts between sources",
     "Data quality": "See gaps, duplicates and stale data",
+    "Incidents": "Find an incident and bring its records together from every source",
     "Mapping": "Connect a source and define how it maps",
     "Ingest": "Load a dataset through its active mapping",
     "Reset": "Empty the workspace or the graph, whole or in part",
@@ -28,7 +29,7 @@ GROUPS: dict[str, str] = {
 ROLE_GROUPS: dict[str, frozenset[str]] = {
     "viewer": frozenset({"Explore", "My work"}),
     "editor": frozenset({"Explore", "My work", "Maintain", "Data quality"}),
-    "reviewer": frozenset({"Explore", "My work", "Match", "Match decisions", "Confirm", "Data quality", "Audit"}),
+    "reviewer": frozenset({"Explore", "My work", "Match", "Match decisions", "Confirm", "Data quality", "Incidents", "Audit"}),
     "administrator": frozenset(GROUPS),
 }
 

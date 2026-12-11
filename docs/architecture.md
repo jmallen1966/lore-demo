@@ -372,6 +372,7 @@ A group is a label on each tool. It is used for role grants, the status canvas's
 | Match decisions | deferred | Decide a proposed match (all panel-only) | review_approve_match, review_reject_match, review_delete_match, review_delete_work |
 | Confirm | deferred | Attest an entity's values and settle conflicts between sources | review_update_field (panel-only), review_approve_entity (panel-only), review_delete_confirmation |
 | Data quality | core | See gaps, duplicates, and stale data | quality_get_coverage, quality_list_duplicates, quality_list_stale |
+| Incidents | deferred | Find an incident and bring its records together from every source | incident_list_tickets, incident_get_records; later the replay, lessons and runbook tools (section 23) |
 | Mapping | deferred | Connect a source and define how it maps | See section 13 |
 | Ingest | deferred | Load a dataset through its active mapping | See section 13 |
 | Reset | deferred | Empty the workspace or the graph, whole or in part | admin_delete_mappings, admin_delete_loads, admin_delete_graph |
@@ -384,7 +385,7 @@ A new area gets one group for its reads and proposals and, where someone decides
 |---|---|
 | Viewer | Explore, My work |
 | Editor | Explore, My work, Maintain, Data quality |
-| Reviewer | Explore, My work, Match, Match decisions, Confirm, Data quality, Audit |
+| Reviewer | Explore, My work, Match, Match decisions, Confirm, Data quality, Incidents, Audit |
 | Administrator | every group |
 | Lore | the groups of the role it acts for, minus every panel-only tool (section 14: its context always names an agent) |
 
@@ -685,3 +686,14 @@ Verify each against the vendor's current documentation before relying on it.
 - Which source attributes are sensitive.
 - Precedence rules for each synced field.
 - Confirmation of the items marked Proposed and Adopted from review in section 3.
+
+## 23. Incidents and runbooks
+
+The prototype's purpose was a common, living runbook per problem, carrying the experts' tribal knowledge. This section says where that work's artefacts live in the new design; the tools arrive one slice at a time (refactor plan, notes of 2026-12-11).
+
+- Records stay in the lake. An incident is the set of records the sources kept about it: the ServiceNow ticket, the ITSI episode it was raised from, the PagerDuty incident, and the Slack channel the response ran in. They are linked by the ids the records themselves carry (the ticket's correlation id names the episode, its PagerDuty reference names the page, the page's conference bridge names the channel). The core follows those ids through the object-store port, checks each against the shape its system uses before it becomes a key, and reports a link that is absent, malformed or dangling as a missing record, not an error. Nothing is copied into the workspace; the lake's source area stays read only.
+- Replays, lessons and proposed runbook steps are proposals in the workspace, written by a model job from the records and decided by a person, like a match proposal. A replay is one model call over the records with the owner's prompt, run by a job in the assistant service, never by the chat turn.
+- Approved knowledge goes to the graph: a caveat on an Action, a Rule, an owner, and later a thin Runbook node that points at the Signals and Actions it orders. The graph holds approved state only, as section 8 says.
+- Everything in a record is text written by people and systems at the time. It is untrusted data to every tool and every prompt: shown, never followed.
+
+Built so far: `incident_list_tickets` and `incident_get_records` (reads; reviewer and administrator), with the tickets table and the four-record incident view on the canvas.

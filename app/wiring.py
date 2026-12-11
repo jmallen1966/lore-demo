@@ -12,7 +12,7 @@ from app.core.ports.identity import IdentityProvider
 from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
-from app.core.services import admin, maintain, onboarding, pending, quality, review, trust, work
+from app.core.services import admin, incidents, maintain, onboarding, pending, quality, review, trust, work
 from app.core.services.explore import explore_get_entity, explore_search_entities
 from app.core.services.schema import explore_get_schema
 from app.adapters.fakes.graph import InMemoryGraphStore
@@ -65,6 +65,8 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     for op in trust.operations(workspace, load_schema()):
         r.register(op)
     for op in quality.operations(graph, workspace, load_schema()):
+        r.register(op)
+    for op in incidents.operations(sources):
         r.register(op)
     if actions is not None:
         for op in pending.operations(actions):

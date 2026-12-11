@@ -314,3 +314,18 @@ button.link:hover { color: var(--text); }
 .who button:hover { color: var(--text); }
 .coverage-kind { margin-left: 12px; }
 .coverage-kind summary { cursor: pointer; }
+
+/* incidents: the tickets table and the four records side by side */
+.pick-row { cursor: pointer; }
+.pick-row:hover { background: var(--raised); }
+.nowrap { white-space: nowrap; }
+.plain { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+.incident-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-top: 8px; }
+.incident-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.incident-card.missing { color: var(--muted); border-style: dashed; }
+.incident-head { margin: 4px 0 2px; }
+.incident-card .grid.narrow { margin: 6px 0; font-size: 13px; }
+.incident-card .grid.narrow th, .incident-card .grid.narrow td { padding: 3px 8px 3px 0; border-bottom: none; }
+.incident-entry { font-size: 13px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.incident-entry:last-child { border-bottom: none; }
+.incident-by { font-weight: 600; }

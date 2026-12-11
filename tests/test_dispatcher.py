@@ -84,8 +84,8 @@ def test_status_lists_an_administrators_onboarding_tools_too():
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore())
     out = Dispatcher(registry, InMemoryAuditSink()).run(ctx("administrator"), "explore_get_status", {})
     by = {g["group"]: [t["name"] for t in g["tools"]] for g in out["tools"]}
-    assert list(by) == ["Explore", "My work", "Maintain", "Match", "Match decisions", "Confirm", "Data quality", "Mapping", "Ingest",
-                        "Reset", "Settings", "Audit"]                                           # the registry's group order
+    assert list(by) == ["Explore", "My work", "Maintain", "Match", "Match decisions", "Confirm", "Data quality", "Incidents", "Mapping",
+                        "Ingest", "Reset", "Settings", "Audit"]                                           # the registry's group order
     assert by["Maintain"] == ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity"]
     assert by["Mapping"][0] == "mapping_list_sources" and "mapping_approve_draft" in by["Mapping"]
     assert by["Ingest"] == ["ingest_run_load", "ingest_run_batch", "ingest_get_batch", "ingest_get_load", "ingest_list_rejects"]
@@ -95,6 +95,7 @@ def test_status_lists_an_administrators_onboarding_tools_too():
     assert by["Confirm"] == ["review_update_field", "review_approve_entity", "review_delete_confirmation"]
     assert by["Reset"] == ["admin_delete_mappings", "admin_delete_loads", "admin_delete_graph"]
     assert by["Settings"] == ["admin_get_trust", "admin_update_trust"] and by["Audit"] == ["admin_get_workspace", "admin_list_decisions"]
+    assert by["Incidents"] == ["incident_list_tickets", "incident_get_records"]
     assert all(t["description"] and not t["description"].endswith(".") for g in out["tools"] for t in g["tools"])
 
 
