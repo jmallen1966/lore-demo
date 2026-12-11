@@ -1,7 +1,9 @@
 # Hand-written seed for the synthetic incident history. Synthetic data.
 # Times are US Eastern (EDT, -04:00). Decisions use the fixed vocabulary in BRIEF.md.
-# `lore generate` copies fixed facts, key messages and team decisions from here and has a model
-# write the surrounding timeline, chat and telemetry.
+# The incident records in data/records/incidents/ were first written by a model from this file; that command is
+# gone (commit db3290c) and the records are now maintained by hand, so this file is the register of the planted
+# knowledge and the world's fixed facts, not a source the records are rebuilt from. `lore seed-sources` builds the
+# lake's four faux sources from the records.
 
 world:
   company: "a fictional payments company"
