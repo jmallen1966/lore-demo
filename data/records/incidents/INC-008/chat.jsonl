@@ -16,7 +16,7 @@
 {"at": "2026-07-22T13:57:50-04:00", "author": "Marco", "role": "database engineer", "text": "looking at pg_stat_activity, one sec"}
 {"at": "2026-07-22T13:58:40-04:00", "author": "Marco", "role": "database engineer", "text": "lots of idle sessions in there, about 120, all one user"}
 {"at": "2026-07-22T13:59:00-04:00", "author": "Priya", "role": "SRE", "text": "Cause recorded: idle sessions from reporting-job."}
-{"at": "2026-07-22T14:00:10-04:00", "author": "Ravi", "role": "SRE", "text": "runbook says we could bump the pool size or restart payments-api"}
+{"at": "2026-07-22T14:00:10-04:00", "author": "Ravi", "role": "SRE", "text": "options are bump the pool size or restart payments-api"}
 {"at": "2026-07-22T14:00:50-04:00", "author": "Priya", "role": "SRE", "text": "restart would drop in-flight payments, not keen"}
 {"at": "2026-07-22T14:01:30-04:00", "author": "Ravi", "role": "SRE", "text": "bumping pool is the other option, thoughts?"}
 {"at": "2026-07-22T14:03:30-04:00", "author": "Marco", "role": "database engineer", "text": "no. don't raise the pool"}
@@ -29,3 +29,5 @@
 {"at": "2026-07-22T14:10:00-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED payments-api connection pool saturated"}
 {"at": "2026-07-22T14:11:00-04:00", "author": "Ravi", "role": "SRE", "text": "error rate back to baseline"}
 {"at": "2026-07-22T14:12:00-04:00", "author": "Marco", "role": "database engineer", "text": "will follow up with the reporting team about the job"}
+{"at": "2026-07-22T14:12:40-04:00", "author": "Ravi", "role": "SRE", "text": "also the runbook still says raise the pool 25% for a primary. we should fix the runbook before someone does it at 3am"}
+{"at": "2026-07-22T14:13:10-04:00", "author": "Marco", "role": "database engineer", "text": "yes. put it in the follow-ups"}

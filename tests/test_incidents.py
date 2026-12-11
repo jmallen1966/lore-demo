@@ -70,6 +70,26 @@ def lake():
                      {"type": "message", "subtype": "channel_join", "user": "U000000001", "ts": "1782998139.000000", "text": "joined"},
                      {"type": "message", "user": "U000000001", "ts": "1782998140.000000", "text": "ack, looking"},
                      {"type": "message", "user": "U000000002", "ts": "1782998200.000000", "text": "rolling back"}]}).encode())
+    lake.seed("confluence/index.json", json.dumps([
+        {"id": "100000001", "title": "Runbook: thing-db connections", "file": "100000001-runbook-thing-db-connections.json",
+         "space": "SRE", "labels": ["runbook", "thing-db", "thing-api"], "version": 2, "updated": "2025-11-14T10:00:00-05:00"},
+        {"id": "100000002", "title": "Post-mortem INC0010001", "file": "100000002-post-mortem-inc0010001.json",
+         "space": "SRE", "labels": ["postmortem", "INC0010001", "final"], "version": 1, "updated": "2026-06-08T15:00:00-04:00"},
+        {"id": "100000003", "title": "bad", "file": "../workspace/x.json", "space": "SRE", "labels": ["postmortem", "INC0010003"],
+         "version": 1, "updated": ""}]).encode())
+    lake.seed("confluence/pages/100000001-runbook-thing-db-connections.json", json.dumps({
+        "id": "100000001", "title": "Runbook: thing-db connections", "space": {"key": "SRE"}, "labels": ["runbook", "thing-db", "thing-api"],
+        "version": {"number": 2, "when": "2025-11-14T10:00:00-05:00", "by": {"displayName": "Marco"}, "message": "threshold to 90"},
+        "history": {"versions": [
+            {"number": 1, "when": "2025-03-02T09:00:00-05:00", "by": {"displayName": "Lena"}, "message": "first version", "body": "1. Restart the replica."},
+            {"number": 2, "when": "2025-11-14T10:00:00-05:00", "by": {"displayName": "Marco"}, "message": "threshold to 90", "body": "1. Restart the replica.\n2. Raise the pool 25%."}]},
+        "body": {"storage": {"value": "1. Restart the replica.\n2. Raise the pool 25%."}}}).encode())
+    lake.seed("confluence/pages/100000002-post-mortem-inc0010001.json", json.dumps({
+        "id": "100000002", "title": "Post-mortem INC0010001", "space": {"key": "SRE"}, "labels": ["postmortem", "INC0010001", "final"],
+        "version": {"number": 1, "when": "2026-06-08T15:00:00-04:00", "by": {"displayName": "Ana"}, "message": "created"},
+        "history": {"versions": [{"number": 1, "when": "2026-06-08T15:00:00-04:00", "by": {"displayName": "Ana"}, "message": "created",
+                                  "body": "Summary: rolled back.\nAction items: update the runbook (open)."}]},
+        "body": {"storage": {"value": "Summary: rolled back.\nAction items: update the runbook (open)."}}}).encode())
     return lake
 
 
@@ -88,10 +108,21 @@ def test_the_tickets_are_listed_newest_first_with_the_total():
     assert by["Incidents"] == ["incident_list_tickets", "incident_get_records"]
 
 
+def test_the_runbook_is_the_version_in_force_when_the_ticket_was_opened():
+    lake2 = lake()
+    lake2.seed("servicenow/incidents/INC0010005.json",
+               json.dumps(ticket("INC0010005", "2025-06-01T10:00:00-04:00", page={})).encode())
+    out = stack(lake2, InMemoryObjectStore()).run(who("reviewer"), "incident_get_records", {"number": "INC0010005"})
+    rb = out["records"][4]
+    assert rb["found"] and rb["status"] == "v1, unchanged since 2025-03-02"
+    assert {f["name"]: f["value"] for f in rb["facts"]}["body"] == "1. Restart the replica."
+    assert rb["entries_total"] == 2                                                             # the whole history still shows
+
+
 def test_a_whole_chain_is_followed_ticket_to_episode_to_page_to_channel():
     out = stack(lake(), InMemoryObjectStore()).run(who("reviewer"), "incident_get_records", {"number": "INC0010001"})
-    assert out["missing"] == [] and [r["source"] for r in out["records"]] == ["servicenow", "itsi", "pagerduty", "slack"]
-    t, e, p, c = out["records"]
+    assert out["missing"] == [] and [r["source"] for r in out["records"]] == ["servicenow", "itsi", "pagerduty", "slack", "runbook", "postmortem"]
+    t, e, p, c, rb, pm = out["records"]
     assert t["found"] and t["id"] == "INC0010001" and t["people"] == ["Ravi", "Ana"] and t["key"] == "servicenow/incidents/INC0010001.json"
     assert [x["at"] for x in t["entries"]] == sorted(x["at"] for x in t["entries"]) and t["entries_total"] == 3
     assert t["entries"][0]["text"] == "created: state New; priority 3 - Moderate"            # activity, as field: to
@@ -106,19 +137,29 @@ def test_a_whole_chain_is_followed_ticket_to_episode_to_page_to_channel():
     assert [(x["by"], x["text"]) for x in c["entries"]] == [("PagerDuty", "Incident #4801 triggered"),
                                                              ("Ravi Menon", "ack, looking"), ("Ana Souza", "rolling back")]
     assert c["entries"][0]["at"] == "2026-07-02T13:15:28+00:00"                                 # Slack ts as a time
+    assert rb["id"] == "100000001" and rb["status"] == "v2, unchanged since 2025-11-14" and rb["entries_total"] == 2
+    assert rb["key"] == "confluence/pages/100000001-runbook-thing-db-connections.json"
+    facts = {f["name"]: f["value"] for f in rb["facts"]}
+    assert facts["version at the time"] == "v2" and facts["age at the incident"] == "6 months" and facts["body"].endswith("25%.")
+    assert rb["entries"][0]["text"] == "v1: first version" and rb["people"] == ["Lena", "Marco"]
+    assert pm["id"] == "100000002" and pm["status"] == "final" and pm["people"] == ["Ana"]
+    assert {f["name"]: f["value"] for f in pm["facts"]}["body"].startswith("Summary")
 
 
 def test_a_link_that_is_absent_or_malformed_is_a_missing_record_not_a_key():
     d = stack(lake(), InMemoryObjectStore())
     out = d.run(who("administrator"), "incident_get_records", {"number": "INC0010002"})
-    assert out["missing"] == ["pagerduty", "slack"]
+    assert out["missing"] == ["pagerduty", "slack", "postmortem"]                              # the runbook still names thing-db
+    assert out["records"][5]["note"] == "nobody wrote a post-mortem for this ticket"
     p, c = out["records"][2], out["records"][3]
     assert not p["found"] and p["note"] == "the link's id is not in the shape this system uses" and p["key"] == ""
     assert not c["found"] and c["note"] == "the record before it carries no link"
     assert out["records"][1]["found"]                                                          # the episode still is
     out = d.run(who("administrator"), "incident_get_records", {"number": "INC0010003"})
-    assert out["missing"] == ["itsi"] and out["records"][1]["note"] == "the record before it carries no link"
+    assert out["missing"] == ["itsi", "runbook", "postmortem"] and out["records"][1]["note"] == "the record before it carries no link"
+    assert out["records"][4]["note"] == "no runbook page names this incident's service"          # the CI alone names no page
     assert out["records"][2]["found"] and out["records"][3]["found"]
+    assert out["records"][5]["note"].startswith("the index names the page by a file")              # the index row with a bad file
     lake2 = lake()
     lake2.seed("servicenow/incidents/INC0010004.json",
                json.dumps(ticket("INC0010004", "2026-08-01T00:00:00-04:00", episode="99999999-2222-3333-4444-555555555555")).encode())
@@ -129,8 +170,8 @@ def test_a_link_that_is_absent_or_malformed_is_a_missing_record_not_a_key():
 def test_the_timeline_is_paged_per_record_and_bad_numbers_are_refused():
     d = stack(lake(), InMemoryObjectStore())
     out = d.run(who("reviewer"), "incident_get_records", {"number": "INC0010001", "limit": 1, "offset": 1})
-    t, e, p, c = out["records"]
-    assert [len(r["entries"]) for r in out["records"]] == [1, 1, 1, 1] and [t["entries_total"], c["entries_total"]] == [3, 3]
+    t, e, p, c, rb, pm = out["records"]
+    assert [len(r["entries"]) for r in out["records"]] == [1, 1, 1, 1, 1, 0] and [t["entries_total"], c["entries_total"]] == [3, 3]
     assert c["entries"][0]["text"] == "ack, looking" and e["entries"][0]["text"] == "created: by policy"
     with pytest.raises(OperationError) as err:
         d.run(who("reviewer"), "incident_get_records", {"number": "../workspace/x"})

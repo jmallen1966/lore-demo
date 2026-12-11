@@ -1,0 +1,11 @@
+{
+  "title": "Post-mortem: INC0010002 ledger-db-2 connections exhausted",
+  "space": "SRE",
+  "labels": ["postmortem", "INC0010002", "payments-api", "ledger-db-2"],
+  "ticket": "INC0010002",
+  "created": "2026-06-15T10:30:00-04:00",
+  "updated": "2026-06-16T09:10:00-04:00",
+  "by": "Ravi",
+  "status": "final",
+  "file": "INC-002.md"
+}

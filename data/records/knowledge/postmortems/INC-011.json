@@ -1,0 +1,11 @@
+{
+  "title": "Post-mortem: INC0010011 payment errors 7% after payments-api v5.34.0",
+  "space": "SRE",
+  "labels": ["postmortem", "INC0010011", "payments-api", "payments-db"],
+  "ticket": "INC0010011",
+  "created": "2026-08-17T15:30:00-04:00",
+  "updated": "2026-08-19T10:00:00-04:00",
+  "by": "Priya",
+  "status": "final",
+  "file": "INC-011.md"
+}

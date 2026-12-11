@@ -336,3 +336,5 @@ button.link:hover { color: var(--text); }
 .incident-by { font-weight: 600; }
 .incident-tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; margin-right: 6px; background: var(--raised); color: var(--muted); }
 .tag-servicenow { color: #2a6f4e; } .tag-itsi { color: #7a4f9e; } .tag-pagerduty { color: #1f6f8b; } .tag-slack { color: #a4552c; }
+.incident-doc { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.45; background: var(--raised); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+.tag-runbook { color: #6b6b1f; } .tag-postmortem { color: #5b5b5b; }

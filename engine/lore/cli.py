@@ -109,8 +109,8 @@ def cmd_seed_itsi(args: argparse.Namespace) -> int:
 
 
 def cmd_seed_sources(args: argparse.Namespace) -> int:
-    from .collection import itsi, pagerduty, servicenow, slack
-    for mod in (servicenow, itsi, pagerduty, slack):
+    from .collection import confluence, itsi, pagerduty, servicenow, slack
+    for mod in (servicenow, itsi, pagerduty, slack, confluence):
         print(mod.__name__.rsplit(".", 1)[-1], mod.seed())
     return 0
 
@@ -138,7 +138,7 @@ def cmd_load_estate(args: argparse.Namespace) -> int:
 COMMANDS: dict[str, tuple] = {
     "seed-estate": (cmd_seed_estate, "write one pull of the estate feeds (CMDB, ITSI, Workday, PagerDuty) into the lake"),
     "load-estate": (cmd_load_estate, "map each estate source's newest pull through its adapter and check the load"),
-    "seed-sources": (cmd_seed_sources, "write every faux source (ServiceNow, ITSI, PagerDuty, Slack) into the lake"),
+    "seed-sources": (cmd_seed_sources, "write every faux source (ServiceNow, ITSI, PagerDuty, Slack, Confluence) into the lake"),
     "seed-itsi": (cmd_seed_itsi, "write the demo episodes into the faux ITSI in the lake"),
     "seed-servicenow": (cmd_seed_servicenow, "write the demo tickets into the faux ServiceNow in the lake"),
     "upload-lake": (cmd_upload_lake, "copy data/records/ into the RustFS (S3) lake"),

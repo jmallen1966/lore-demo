@@ -1,6 +1,7 @@
 // One incident's records from every source, as tabs: All first, every source's entries merged into one time order
 // and tagged by source, so the story reads top to bottom; then one tab per source with its facts and its own
-// timeline. A missing source is a greyed tab that says why. Everything is plain text as the sources gave it.
+// timeline. The runbook and the post-mortem are documents: their text shows in full and their timeline is the
+// page's history. A missing source is a greyed tab that says why. Everything is plain text as the sources gave it.
 import { useState } from "react";
 
 type Fact = { name: string; value: string };
@@ -9,8 +10,11 @@ type Record = { source: string; found: boolean; note: string; key: string; id: s
   started: string; ended: string; people: string[]; facts: Fact[]; entries: Entry[]; entries_total: number };
 export type IncidentData = { number: string; missing: string[]; records: Record[] };
 
-const LABEL: { [source: string]: string } = { servicenow: "ServiceNow", itsi: "ITSI", pagerduty: "PagerDuty", slack: "Slack" };
-const KIND: { [source: string]: string } = { servicenow: "ticket", itsi: "episode", pagerduty: "incident", slack: "channel" };
+const LABEL: { [source: string]: string } = { servicenow: "ServiceNow", itsi: "ITSI", pagerduty: "PagerDuty", slack: "Slack",
+  runbook: "Runbook", postmortem: "Post-mortem" };
+const KIND: { [source: string]: string } = { servicenow: "ticket", itsi: "episode", pagerduty: "incident", slack: "channel",
+  runbook: "page", postmortem: "review" };
+const DOCUMENTS = new Set(["runbook", "postmortem"]);
 
 const label = (s: string) => LABEL[s] || s;
 const when = (iso: string) => (iso ? iso.replace("T", " ").slice(0, 16) : "");
@@ -23,10 +27,10 @@ function merged(records: Record[]): (Entry & { source: string })[] {
   return all.sort((a, b) => instant(a.at) - instant(b.at));
 }
 
-function Line({ e, source }: { e: Entry; source?: string }) {
+function Line({ e, source, full }: { e: Entry; source?: string; full?: boolean }) {
   return (
     <div className="incident-entry">
-      <span className="muted nowrap">{clock(e.at)}</span>
+      <span className="muted nowrap">{full ? when(e.at) : clock(e.at)}</span>
       {source && <span className={`incident-tag tag-${source}`}>{label(source)}</span>}
       <span className="incident-by">{e.by}</span> <span className="plain">{e.text}</span>
     </div>
@@ -34,13 +38,14 @@ function Line({ e, source }: { e: Entry; source?: string }) {
 }
 
 function All({ records }: { records: Record[] }) {
-  const lines = merged(records);
-  const shown = records.reduce((n, r) => n + r.entries.length, 0);
-  const total = records.reduce((n, r) => n + r.entries_total, 0);
+  const lines = merged(records.filter((r) => !DOCUMENTS.has(r.source)));   // a page's edit history is not the incident
+  const live = records.filter((r) => !DOCUMENTS.has(r.source));
+  const shown = live.reduce((n, r) => n + r.entries.length, 0);
+  const total = live.reduce((n, r) => n + r.entries_total, 0);
   let day = "";
   return (
     <div>
-      <p className="card-why">{total} entries from {records.filter((r) => r.found).length} sources{shown < total ? `, showing ${shown}` : ""}</p>
+      <p className="card-why">{total} entries from {live.filter((r) => r.found).length} sources{shown < total ? `, showing ${shown}` : ""}</p>
       {lines.map((e, i) => {
         const d = when(e.at).slice(0, 10);
         const head = d !== day ? <div key={`d${i}`} className="incident-day">{d}</div> : null;
@@ -53,23 +58,26 @@ function All({ records }: { records: Record[] }) {
 
 function One({ r }: { r: Record }) {
   if (!r.found) return <p className="card-why">No {label(r.source)} {KIND[r.source] || "record"} was found: {r.note}.</p>;
-  const long = (f: Fact) => f.value.length > 80;
+  const doc = DOCUMENTS.has(r.source) ? r.facts.find((f) => f.name === "body") : undefined;
+  const long = (f: Fact) => f !== doc && f.value.length > 80;
+  const rest = r.facts.filter((f) => f !== doc);
   return (
     <div>
       <div className="incident-head">{r.title}{r.status && <span className="muted"> · {r.status}</span>} <span className="muted">{r.id}</span></div>
       <div className="card-why">
         {when(r.started)}{r.ended && ` → ${when(r.ended)}`}{r.people.length > 0 && ` · ${r.people.join(", ")}`}
       </div>
-      {r.facts.some((f) => !long(f)) && (
+      {rest.some((f) => !long(f)) && (
         <table className="grid narrow incident-facts">
-          <tbody>{r.facts.filter((f) => !long(f)).map((f) => <tr key={f.name}><th>{f.name}</th><td>{f.value}</td></tr>)}</tbody>
+          <tbody>{rest.filter((f) => !long(f)).map((f) => <tr key={f.name}><th>{f.name}</th><td>{f.value}</td></tr>)}</tbody>
         </table>
       )}
-      {r.facts.filter(long).map((f) => (
+      {rest.filter(long).map((f) => (
         <details key={f.name} className="card-section"><summary className="card-slot">{f.name}</summary><p className="plain">{f.value}</p></details>
       ))}
-      <p className="card-why">timeline · {r.entries_total}{r.entries.length < r.entries_total ? ` · showing ${r.entries.length}` : ""}</p>
-      {r.entries.map((e, i) => <Line key={i} e={e} />)}
+      {doc && <pre className="incident-doc">{doc.value}</pre>}
+      <p className="card-why">{doc ? "history" : "timeline"} · {r.entries_total}{r.entries.length < r.entries_total ? ` · showing ${r.entries.length}` : ""}</p>
+      {r.entries.map((e, i) => <Line key={i} e={e} full={!!doc} />)}
     </div>
   );
 }

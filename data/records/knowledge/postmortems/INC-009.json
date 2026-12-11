@@ -1,0 +1,11 @@
+{
+  "title": "Post-mortem: INC0010009 payments-db degraded, payment errors 6%",
+  "space": "SRE",
+  "labels": ["postmortem", "INC0010009", "payments-api", "payments-db"],
+  "ticket": "INC0010009",
+  "created": "2026-08-03T09:15:00-04:00",
+  "updated": "2026-08-03T09:40:00-04:00",
+  "by": "Dana",
+  "status": "draft",
+  "file": "INC-009.md"
+}

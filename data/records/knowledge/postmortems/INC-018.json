@@ -1,0 +1,11 @@
+{
+  "title": "Post-mortem: INC0010018 recon-batch exhausted payments-db connections, failover at 02:41",
+  "space": "SRE",
+  "labels": ["postmortem", "INC0010018", "payments-api", "payments-db", "recon-batch"],
+  "ticket": "INC0010018",
+  "created": "2026-10-08T04:05:00-04:00",
+  "updated": "2026-10-12T10:15:00-04:00",
+  "by": "Ravi",
+  "status": "final",
+  "file": "INC-018.md"
+}

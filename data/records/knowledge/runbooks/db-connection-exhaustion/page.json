@@ -1,0 +1,11 @@
+{
+  "id": "db-connection-exhaustion",
+  "title": "Database connection exhaustion on payments services",
+  "space": "SRE",
+  "labels": ["runbook", "payments-api", "payments-db", "ledger-db-2", "payments-db-ro-1", "fraud-scoring"],
+  "versions": [
+    {"number": 5, "when": "2025-03-12T15:20:00-04:00", "by": "Lena", "message": "Rewrite after the March pool incident. Five steps, one decision per step.", "file": "v5.md"},
+    {"number": 6, "when": "2025-07-08T10:05:00-04:00", "by": "Tomas", "message": "Step 4: raise the pool by 25%, not 50%. SEV1 threshold 5% to match the error-rate alert.", "file": "v6.md"},
+    {"number": 7, "when": "2025-11-18T16:40:00-05:00", "by": "Mei", "message": "Add step 6, escalation: DBA on call for SEV1, owning team from the service catalog.", "file": "v7.md"}
+  ]
+}

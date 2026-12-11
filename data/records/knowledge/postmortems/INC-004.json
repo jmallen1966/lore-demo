@@ -1,0 +1,11 @@
+{
+  "title": "Post-mortem: INC0010004 payments-db primary degraded during the settlement window",
+  "space": "SRE",
+  "labels": ["postmortem", "INC0010004", "payments-api", "payments-db"],
+  "ticket": "INC0010004",
+  "created": "2026-06-25T14:00:00-04:00",
+  "updated": "2026-06-30T11:20:00-04:00",
+  "by": "Jun",
+  "status": "final",
+  "file": "INC-004.md"
+}

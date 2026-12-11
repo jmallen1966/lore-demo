@@ -6,6 +6,11 @@ one ticket and follows the ids the records themselves carry: the ticket's correl
 its pagerduty_incident id names the PagerDuty incident, and the PagerDuty incident's conference bridge names the
 Slack channel. Each of the four comes back found or missing, in one shape: who, when, a few facts, and a timeline
 of entries (work notes and comments, notable events and activity, log entries, messages) paged by limit and offset.
+Two more records come from the wiki: the runbook page for the incident's service as it stood when the ticket was
+opened (its version history as the timeline, the page text as a fact, so a reader sees how old it was and what it
+said), and the post-mortem written for the ticket, when the team wrote one. Both are found through the wiki's index
+by label, each read by the file the index names, which the pull built from the page's number and title; a service
+with no runbook page or an incident nobody reviewed is a missing record.
 
 Every id read from a record is untrusted data: it is checked against the shape its system uses before it becomes a
 key, and a link that is absent, malformed, or points at nothing in the lake is a missing record, not an error.
@@ -27,12 +32,15 @@ TICKETS = "servicenow/incidents/"
 EPISODES = "itsi/episodes/"
 PAGES = "pagerduty/incidents/"
 CHANNELS = "slack/channels/"
+WIKI_INDEX = "confluence/index.json"
+WIKI_PAGES = "confluence/pages/"
 
 # the shape each system's id takes; anything else is never used as a key
 TICKET_ID = re.compile(r"^INC\d{7,10}$")
 EPISODE_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 PAGE_ID = re.compile(r"^[A-Z0-9]{7,14}$")
 CHANNEL_ID = re.compile(r"^[CG][A-Z0-9]{8,12}$")
+WIKI_FILE = re.compile(r"^\d{6,12}-[a-z0-9-]{1,80}\.json$")   # the pull names a page by its number and title
 
 
 class ListIn(BaseModel):
@@ -75,7 +83,7 @@ class Entry(BaseModel):
 
 
 class Record(BaseModel):
-    source: str                 # servicenow, itsi, pagerduty, slack
+    source: str                 # servicenow, itsi, pagerduty, slack, runbook, postmortem
     found: bool
     note: str                   # when not found: why (no link, malformed id, not in the lake)
     key: str                    # the lake key read, "" when nothing was
@@ -93,7 +101,7 @@ class Record(BaseModel):
 class RecordsOut(BaseModel):
     number: str
     missing: list[str]          # the sources with no record found
-    records: list[Record]       # ticket, episode, page, channel, in that order
+    records: list[Record]       # ticket, episode, page, channel, runbook, post-mortem, in that order
 
 
 def _read(store: ObjectStore, key: str) -> dict | None:
@@ -228,6 +236,98 @@ def _channel(key: str, c: dict, inp: RecordsIn) -> Record:
                   people, facts, entries, inp)
 
 
+def _index(sources: ObjectStore) -> list[dict]:
+    body = sources.get(WIKI_INDEX)
+    try:
+        rows = json.loads(body) if body else []
+    except ValueError:
+        rows = []
+    return [r for r in rows if isinstance(r, dict) and isinstance(r.get("labels"), list)] if isinstance(rows, list) else []
+
+
+def _wiki_page(sources: ObjectStore, source: str, row: dict | None, note: str) -> tuple[Record | None, dict | None]:
+    """The page an index row names, by the file the pull gave it; the name is checked before it becomes a key."""
+    if row is None:
+        return _missing(source, note), None
+    file = row.get("file")
+    if not isinstance(file, str) or not WIKI_FILE.match(file):
+        return _missing(source, "the index names the page by a file that is not in the shape the pull writes"), None
+    page = _read(sources, WIKI_PAGES + file)
+    if page is None:
+        return _missing(source, f"{file} is not in the lake"), None
+    return None, page
+
+
+def _versions(page: dict) -> list[dict]:
+    history = page.get("history") if isinstance(page.get("history"), dict) else {}
+    vs = [v for v in history.get("versions") or [] if isinstance(v, dict)]
+    return sorted(vs, key=lambda v: _s(v.get("when")))
+
+
+def _editor(v: dict) -> str:
+    by = v.get("by")
+    return _s(by.get("displayName")) if isinstance(by, dict) else _s(by)
+
+
+def _age(when: str, at: str) -> str:
+    try:
+        days = (datetime.fromisoformat(at) - datetime.fromisoformat(when)).days
+    except ValueError:
+        return ""
+    return f"{days} days" if days < 60 else f"{days // 30} months"
+
+
+def _runbook(key: str, page: dict, opened: str, inp: RecordsIn) -> Record:
+    """The runbook as it stood when the ticket was opened: the last version edited before then."""
+    vs = _versions(page)
+    then = [v for v in vs if _s(v.get("when")) <= opened] or vs[:1]
+    v = then[-1] if then else {}
+    entries = [Entry(at=_s(x.get("when")), by=_editor(x), text=f"v{_s(x.get('number'))}: {_s(x.get('message'))}".rstrip(": "))
+               for x in vs]
+    space = page.get("space") if isinstance(page.get("space"), dict) else {}
+    facts = [("version at the time", f"v{_s(v.get('number'))}" if v else ""), ("edited", _s(v.get("when"))[:10]),
+             ("edited by", _editor(v) if v else ""), ("age at the incident", _age(_s(v.get("when")), opened) if v else ""),
+             ("space", _s(space.get("key"))), ("labels", ", ".join(_s(x) for x in page.get("labels") or [])),
+             ("body", _s(v.get("body")))]
+    return _found("runbook", key, _s(page.get("id")), _s(page.get("title")),
+                  f"v{_s(v.get('number'))}, unchanged since {_s(v.get('when'))[:10]}" if v else "",
+                  _s(v.get("when")), "", [_editor(x) for x in vs], facts, entries, inp)
+
+
+def _postmortem(key: str, page: dict, inp: RecordsIn) -> Record:
+    vs = _versions(page)
+    labels = [_s(x) for x in page.get("labels") or []]
+    status = next((x for x in labels if x in ("draft", "final")), "")
+    entries = [Entry(at=_s(x.get("when")), by=_editor(x), text=_s(x.get("message"))) for x in vs]
+    space = page.get("space") if isinstance(page.get("space"), dict) else {}
+    body = page.get("body") if isinstance(page.get("body"), dict) else {}
+    storage = body.get("storage") if isinstance(body.get("storage"), dict) else {}
+    facts = [("status", status), ("space", _s(space.get("key"))), ("labels", ", ".join(labels)),
+             ("body", _s(storage.get("value")))]
+    return _found("postmortem", key, _s(page.get("id")), _s(page.get("title")), status,
+                  _s(vs[0].get("when")) if vs else "", _s(vs[-1].get("when")) if len(vs) > 1 else "",
+                  [_editor(x) for x in vs], facts, entries, inp)
+
+
+def _knowledge(sources: ObjectStore, t: dict, e: dict | None, inp: RecordsIn) -> list[Record]:
+    """The runbook for the incident's service and the post-mortem for the ticket, through the wiki's index."""
+    rows = _index(sources)
+    names = set()
+    ci = t.get("cmdb_ci")
+    names.add((_s(ci.get("display_value")) if isinstance(ci, dict) else _s(ci)).lower())
+    if e:
+        names.add(_s(e.get("service")).lower())
+        names.update(_s(x).lower() for x in e.get("entities") or [])
+    names.discard("")
+    run = next((r for r in rows if "runbook" in r["labels"] and names & {_s(x).lower() for x in r["labels"]}), None)
+    miss, page = _wiki_page(sources, "runbook", run, "no runbook page names this incident's service")
+    runbook = miss or _runbook(WIKI_PAGES + run["file"], page, _s(t.get("opened_at")), inp)
+    pm = next((r for r in rows if "postmortem" in r["labels"] and _s(t.get("number")) in r["labels"]), None)
+    miss, page = _wiki_page(sources, "postmortem", pm, "nobody wrote a post-mortem for this ticket")
+    postmortem = miss or _postmortem(WIKI_PAGES + pm["file"], page, inp)
+    return [runbook, postmortem]
+
+
 def get_records(sources: ObjectStore):
     def run(ctx: RequestContext, inp: RecordsIn) -> RecordsOut:
         if not TICKET_ID.match(inp.number):
@@ -246,6 +346,7 @@ def get_records(sources: ObjectStore):
         slack = bridge.get("slack_channel") if isinstance(bridge.get("slack_channel"), dict) else {}
         miss, c = _follow(sources, "slack", CHANNELS, CHANNEL_ID, slack.get("id"))
         records.append(miss or _channel(CHANNELS + _s(slack.get("id")) + ".json", c, inp))
+        records += _knowledge(sources, t, e, inp)
         return RecordsOut(number=inp.number, missing=[r.source for r in records if not r.found], records=records)
     return run
 
@@ -276,10 +377,12 @@ def operations(sources: ObjectStore) -> list[Operation]:
             group="Incidents",
             description=("Returns one incident's records from every source, following the ids the records carry: "
                          "the ServiceNow ticket, the ITSI episode it was raised from, the PagerDuty incident, and the "
-                         "Slack channel the response ran in, each found or missing with why, and each with who, when, "
-                         "a few facts and its timeline of entries paged by limit and offset. Use when the user names or "
-                         "picks an incident and wants to see what happened. The canvas shows the four side by side. "
-                         "Reads the lake by the ticket number"),
+                         "Slack channel the response ran in, then the runbook page for its service as it stood at the "
+                         "time, with its version history and age, and the post-mortem written for it; each found or "
+                         "missing with why, and each with who, when, a few facts and its timeline of entries paged by "
+                         "limit and offset. Use when the user names or picks an incident and wants to see what "
+                         "happened, what the runbook said, or whether it was followed. The canvas shows them as tabs. "
+                         "Reads the lake by the ticket number and the wiki's index"),
             input_model=RecordsIn,
             output_model=RecordsOut,
             output_budget=OutputBudget(limit=500),

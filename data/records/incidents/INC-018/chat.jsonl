@@ -9,6 +9,8 @@
 {"at": "2026-10-08T02:16:40-04:00", "author": "Ravi", "role": "SRE", "text": "recon-batch started at 02:00 like every night, it's connected to payments-db"}
 {"at": "2026-10-08T02:19:00-04:00", "author": "Ravi", "role": "SRE", "text": "recon always uses a bunch of connections, but this feels heavier than usual"}
 {"at": "2026-10-08T02:19:30-04:00", "author": "Ravi", "role": "SRE", "text": "db log:\n02:18:41 FATAL: remaining connection slots are reserved for non-replication superuser connections\n02:18:44 FATAL: remaining connection slots are reserved for non-replication superuser connections\n02:18:52 FATAL: remaining connection slots are reserved for non-replication superuser connections\n02:19:01 FATAL: remaining connection slots are reserved for non-replication superuser connections"}
+{"at": "2026-10-08T02:21:30-04:00", "author": "Ravi", "role": "SRE", "text": "opened the runbook while i wait. step 4 says raise the pool 25% when the primary is saturated. marco has said twice never to do that. and nothing in it about recon at 02:00"}
+{"at": "2026-10-08T02:22:40-04:00", "author": "Ravi", "role": "SRE", "text": "page was last edited november last year. it's wrong, ignoring it"}
 {"at": "2026-10-08T02:24:40-04:00", "author": "Dana", "role": "SRE", "text": "hey, just joined. catching up"}
 {"at": "2026-10-08T02:25:30-04:00", "author": "Ravi", "role": "SRE", "text": "summary: pool full since 02:02, db connections over 90%, no deploy, reporting ruled out"}
 {"at": "2026-10-08T02:26:50-04:00", "author": "Dana", "role": "SRE", "text": "is fraud-scoring hammering the db? it calls payments-db"}

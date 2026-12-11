@@ -14,7 +14,7 @@
 {"at": "2026-06-03T10:52:30-04:00", "author": "Ravi", "role": "SRE", "text": "soon. working it", "thread_of": "2026-06-03T10:48:30-04:00"}
 {"at": "2026-06-03T10:52:40-04:00", "author": "Tomas", "role": "SRE", "text": "db disk latency is fine, 2-3 ms. replication looks clean too"}
 {"at": "2026-06-03T10:53:10-04:00", "author": "Marco", "role": "database engineer", "text": "here. reading the session list on payments-db"}
-{"at": "2026-06-03T10:55:00-04:00", "author": "Priya", "role": "SRE", "text": "runbook step 4 says raise the pool 25%. doing it"}
+{"at": "2026-06-03T10:55:00-04:00", "author": "Priya", "role": "SRE", "text": "runbook step 4, raise the pool 25%. doing it"}
 {"at": "2026-06-03T10:55:40-04:00", "author": "Ravi", "role": "SRE", "text": "hang on, is that what we did last time?"}
 {"at": "2026-06-03T10:56:30-04:00", "author": "Tomas", "role": "SRE", "text": "config change prepped, pool 200 -> 250, say go"}
 {"at": "2026-06-03T10:57:30-04:00", "author": "Marco", "role": "database engineer", "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."}

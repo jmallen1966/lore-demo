@@ -22,7 +22,7 @@
 {"at": "2026-06-24T16:28:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "ok noted. errors 8%, settlement traffic is in flight, this is a sev1"}
 {"at": "2026-06-24T16:29:10-04:00", "author": "Tom", "role": "SRE", "text": "recon-batch isn't until 02:00, not involved"}
 {"at": "2026-06-24T16:29:40-04:00", "author": "Mei", "role": "SRE", "text": "killing long queries? they're all just slow, they'd retry straight back in"}
-{"at": "2026-06-24T16:30:20-04:00", "author": "Ravi", "role": "SRE", "text": "runbook step 5 says fail over to the standby. standby is in sync"}
+{"at": "2026-06-24T16:30:20-04:00", "author": "Ravi", "role": "SRE", "text": "standby is in sync. fail over?"}
 {"at": "2026-06-24T16:30:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "do it"}
 {"at": "2026-06-24T16:31:10-04:00", "author": "Priya", "role": "senior SRE", "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements.", "thread_of": "2026-06-24T16:30:20-04:00"}
 {"at": "2026-06-24T16:31:45-04:00", "author": "Ravi", "role": "SRE", "text": "ok, holding off on any failover", "thread_of": "2026-06-24T16:30:20-04:00"}
@@ -60,7 +60,7 @@
 {"at": "2026-06-24T16:47:00-04:00", "author": "Mei", "role": "SRE", "text": "wait, has anyone paged the dba?"}
 {"at": "2026-06-24T16:47:20-04:00", "author": "Ravi", "role": "SRE", "text": "i thought jun did"}
 {"at": "2026-06-24T16:47:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "i thought it was automatic on sev1"}
-{"at": "2026-06-24T16:48:10-04:00", "author": "Tom", "role": "SRE", "text": "it isnt, the runbook says page them"}
+{"at": "2026-06-24T16:48:10-04:00", "author": "Tom", "role": "SRE", "text": "it isnt. someone has to page them"}
 {"at": "2026-06-24T16:48:40-04:00", "author": "Mei", "role": "SRE", "text": "paging now or jun?"}
 {"at": "2026-06-24T16:49:00-04:00", "author": "Ravi", "role": "SRE", "text": "opened a ticket with the storage provider"}
 {"at": "2026-06-24T16:49:30-04:00", "author": "Jun", "role": "Incident Commander", "text": "me"}

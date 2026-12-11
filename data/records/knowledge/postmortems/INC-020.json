@@ -1,0 +1,11 @@
+{
+  "title": "Post-mortem: INC0010020 checkout-gateway retry storm after redis-sessions failover",
+  "space": "SRE",
+  "labels": ["postmortem", "INC0010020", "checkout-gateway", "payments-api", "redis-sessions"],
+  "ticket": "INC0010020",
+  "created": "2026-10-23T11:00:00-04:00",
+  "updated": "2026-10-27T16:30:00-04:00",
+  "by": "Mei",
+  "status": "final",
+  "file": "INC-020.md"
+}
