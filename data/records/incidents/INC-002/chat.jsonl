@@ -16,12 +16,12 @@
 {"at": "2026-06-11T14:15:20-04:00", "author": "Tomas", "role": "Payments Eng", "text": "idle that long means something isn't handing them back"}
 {"at": "2026-06-11T14:16:10-04:00", "author": "Dana", "role": "Senior SRE", "text": "agree, that looks like the app side"}
 {"at": "2026-06-11T14:17:30-04:00", "author": "Ravi", "role": "SRE", "text": "ok so cause is recorded. now what do we do about it"}
-{"at": "2026-06-11T14:18:30-04:00", "author": "Mei", "role": "SRE", "text": "runbook says raise max_connections or fail over the db. neither feels great at 97%"}
+{"at": "2026-06-11T14:18:30-04:00", "author": "Mei", "role": "SRE", "text": "catalog says ledger-db-2 is a replica. step 3, restart it, replicas are safe. I'm doing it"}
 {"at": "2026-06-11T14:19:15-04:00", "author": "Tomas", "role": "Payments Eng", "text": "failover would drop in-flight writes too, i'd avoid that"}
 {"at": "2026-06-11T14:20:10-04:00", "author": "Ravi", "role": "SRE", "text": "write rate on ledger-db-2 is steady, around 400 commits/s, so it's busy"}
+{"at": "2026-06-11T14:20:40-04:00", "author": "Mei", "role": "SRE", "text": "restart cmd is typed, say go"}
 {"at": "2026-06-11T14:21:15-04:00", "author": "Dana", "role": "Senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
-{"at": "2026-06-11T14:21:15-04:00", "author": "Dana", "role": "senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
-{"at": "2026-06-11T14:22:00-04:00", "author": "Mei", "role": "SRE", "text": "got it, ok"}
+{"at": "2026-06-11T14:22:00-04:00", "author": "Mei", "role": "SRE", "text": "ok ok. stopping. did not know that"}
 {"at": "2026-06-11T14:23:20-04:00", "author": "Ravi", "role": "SRE", "text": "pool restart is done, watching connections"}
 {"at": "2026-06-11T14:24:40-04:00", "author": "Ravi", "role": "SRE", "text": "connections dropping on ledger-db-2"}
 {"at": "2026-06-11T14:26:00-04:00", "author": "Tomas", "role": "Payments Eng", "text": "error rate coming back down"}

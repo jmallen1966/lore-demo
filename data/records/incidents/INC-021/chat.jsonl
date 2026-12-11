@@ -1,0 +1,29 @@
+{"at": "2026-10-29T14:10:20-04:00", "author": "Marcus", "role": "Support", "text": "raised INC0010021, service desk bounced it to us. merchants say payout notification emails haven't arrived since this morning. 12 tickets"}
+{"at": "2026-10-29T14:12:00-04:00", "author": "Ravi", "role": "SRE", "text": "which emails exactly"}
+{"at": "2026-10-29T14:12:40-04:00", "author": "Marcus", "role": "Support", "text": "the \"your payout of X has been sent\" ones. payouts themselves went out fine"}
+{"at": "2026-10-29T14:14:10-04:00", "author": "Ravi", "role": "SRE", "text": "so notification-service. checking the email provider first"}
+{"at": "2026-10-29T14:16:30-04:00", "author": "Ravi", "role": "SRE", "text": "[image]"}
+{"at": "2026-10-29T14:16:50-04:00", "author": "Ravi", "role": "SRE", "text": "provider status page all green. no bounces, no rate limiting"}
+{"at": "2026-10-29T14:20:00-04:00", "author": "Ravi", "role": "SRE", "text": "notification-service pods are up, cpu idle, no errors in the log"}
+{"at": "2026-10-29T14:22:30-04:00", "author": "Marcus", "role": "Support", "text": "so where are the emails"}
+{"at": "2026-10-29T14:23:00-04:00", "author": "Ravi", "role": "SRE", "text": "dont know yet. maybe the provider is accepting and not sending, opening a case with them"}
+{"at": "2026-10-29T14:35:00-04:00", "author": "Marcus", "role": "Support", "text": "20 tickets now"}
+{"at": "2026-10-29T14:40:10-04:00", "author": "Ravi", "role": "SRE", "text": "provider says nothing received from us since 03:10"}
+{"at": "2026-10-29T14:41:00-04:00", "author": "Ravi", "role": "SRE", "text": "so its on our side"}
+{"at": "2026-10-29T14:52:20-04:00", "author": "Kwame", "role": "platform engineer", "text": "marcus pinged me. ravi, notification-service reads payout events off kafka-payments right?"}
+{"at": "2026-10-29T14:53:00-04:00", "author": "Ravi", "role": "SRE", "text": "yes"}
+{"at": "2026-10-29T14:55:40-04:00", "author": "Kwame", "role": "platform engineer", "text": "consumer group notification-service on kafka-payments has lag of 1.2M and climbing. no active members"}
+{"at": "2026-10-29T14:56:10-04:00", "author": "Ravi", "role": "SRE", "text": "since when"}
+{"at": "2026-10-29T14:57:00-04:00", "author": "Kwame", "role": "platform engineer", "text": "03:08. kafka-prod-02 was patched last night, the group never rebalanced after the broker came back"}
+{"at": "2026-10-29T14:58:30-04:00", "author": "Ravi", "role": "SRE", "text": "why no alert"}
+{"at": "2026-10-29T14:59:00-04:00", "author": "Kwame", "role": "platform engineer", "text": "theres no monitor on consumer lag. never has been"}
+{"at": "2026-10-29T15:20:00-04:00", "author": "Mei", "role": "SRE", "text": "joining, what is going on in here"}
+{"at": "2026-10-29T15:21:00-04:00", "author": "Ravi", "role": "SRE", "text": "notification emails 3h behind, kafka consumer stuck after patching. fixing"}
+{"at": "2026-10-29T15:22:30-04:00", "author": "Mei", "role": "SRE", "text": "does this need to be an incident incident"}
+{"at": "2026-10-29T15:23:00-04:00", "author": "Ravi", "role": "SRE", "text": "its a P4 ticket from support, leaving it there"}
+{"at": "2026-10-29T15:38:00-04:00", "author": "Kwame", "role": "platform engineer", "text": "restarting the notification-service consumer"}
+{"at": "2026-10-29T15:40:10-04:00", "author": "Kwame", "role": "platform engineer", "text": "members rejoined, lag draining, 40k/min"}
+{"at": "2026-10-29T15:45:00-04:00", "author": "Marcus", "role": "Support", "text": "emails are arriving, merchants confirming"}
+{"at": "2026-10-29T15:52:00-04:00", "author": "Ravi", "role": "SRE", "text": "lag 300k"}
+{"at": "2026-10-29T16:02:00-04:00", "author": "Kwame", "role": "platform engineer", "text": "lag 0"}
+{"at": "2026-10-29T16:04:00-04:00", "author": "Ravi", "role": "SRE", "text": "closing. consumer lag monitor in the backlog, again"}

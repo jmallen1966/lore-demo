@@ -4,23 +4,27 @@
 {"at": "2026-08-13T10:06:30-04:00", "author": "Mei", "role": "SRE", "text": "joining"}
 {"at": "2026-08-13T10:06:50-04:00", "author": "Mei", "role": "SRE", "text": "errors are all timeouts getting a connection, not db errors"}
 {"at": "2026-08-13T10:07:30-04:00", "author": "Ravi", "role": "SRE", "text": "error rate now 7%"}
-{"at": "2026-08-13T10:07:50-04:00", "author": "Tomas", "role": "Support", "text": "seeing merchant tickets about failed checkouts, a few so far"}
+{"at": "2026-08-13T10:07:50-04:00", "author": "Omar", "role": "Support", "text": "seeing merchant tickets about failed checkouts, a few so far"}
 {"at": "2026-08-13T10:08:10-04:00", "author": "Mei", "role": "SRE", "text": "is fraud-scoring hammering the db? checking"}
 {"at": "2026-08-13T10:08:40-04:00", "author": "Ravi", "role": "SRE", "text": "fraud-scoring call volume is normal, not it"}
 {"at": "2026-08-13T10:09:20-04:00", "author": "Priya", "role": "Incident Commander", "text": "joining as IC. ok we're tracking this as a major one"}
+{"at": "2026-08-13T10:09:40-04:00", "author": "Priya", "role": "Incident Commander", "text": "opened as P2 from the alert, bumping to P1"}
 {"at": "2026-08-13T10:10:00-04:00", "author": "Mei", "role": "SRE", "text": "db side: storage latency looks normal, replication clean"}
 {"at": "2026-08-13T10:10:40-04:00", "author": "Ravi", "role": "SRE", "text": "reporting-job any chance? it runs around now sometimes"}
 {"at": "2026-08-13T10:11:20-04:00", "author": "Mei", "role": "SRE", "text": "reporting_job has no sessions open. recon-batch isn't until 02:00. ruled out both"}
 {"at": "2026-08-13T10:12:10-04:00", "author": "Ravi", "role": "SRE", "text": "connections started climbing about 09:47, right after the deploy finished"}
 {"at": "2026-08-13T10:12:50-04:00", "author": "Mei", "role": "SRE", "text": "and they never go back down, request rate hasn't moved"}
+{"at": "2026-08-13T10:13:30-04:00", "author": "Ravi", "role": "SRE", "text": "deploy log:\n09:44:12 deploy payments-api v5.34.0 started (canary)\n09:45:30 canary healthy, promoting\n09:46:58 rollout complete, 12/12 pods on v5.34.0\n09:47:10 pool_in_use 41%\n09:52:10 pool_in_use 63%"}
 {"at": "2026-08-13T10:14:20-04:00", "author": "Priya", "role": "Incident Commander", "text": "ok noted. what are our options on payments-api"}
+{"at": "2026-08-13T10:14:50-04:00", "author": "Omar", "role": "Support", "text": "merchant email, verbatim: \"my customers cant pay!! third time this month, what are we paying you for\""}
 {"at": "2026-08-13T10:15:00-04:00", "author": "Ravi", "role": "SRE", "text": "v5.34.0 is the only change today. can't see anything else shipped"}
 {"at": "2026-08-13T10:15:40-04:00", "author": "Mei", "role": "SRE", "text": "restarting pods would only buy a few minutes, pool refills"}
 {"at": "2026-08-13T10:16:30-04:00", "author": "Priya", "role": "Incident Commander", "text": "ravi, can you prep the revert for v5.34.0"}
+{"at": "2026-08-13T10:16:50-04:00", "author": "Mei", "role": "SRE", "text": "+1"}
 {"at": "2026-08-13T10:17:20-04:00", "author": "Ravi", "role": "SRE", "text": "prepping, previous build is v5.33.2"}
 {"at": "2026-08-13T10:18:30-04:00", "author": "Ravi", "role": "SRE", "text": "revert rolling out now"}
 {"at": "2026-08-13T10:19:30-04:00", "author": "Mei", "role": "SRE", "text": "new pods coming up, pool usage dropping"}
-{"at": "2026-08-13T10:20:20-04:00", "author": "Tomas", "role": "Support", "text": "tickets slowing down"}
+{"at": "2026-08-13T10:20:20-04:00", "author": "Omar", "role": "Support", "text": "tickets slowing down"}
 {"at": "2026-08-13T10:21:30-04:00", "author": "Priya", "role": "Incident Commander", "text": "updates to leadership sent"}
 {"at": "2026-08-13T10:22:30-04:00", "author": "Dana", "role": "DBA", "text": "dba here, got the page. looking at payments-db"}
 {"at": "2026-08-13T10:23:20-04:00", "author": "Dana", "role": "DBA", "text": "connection count falling, nothing odd on the db side"}

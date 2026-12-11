@@ -5,28 +5,160 @@
 {"at": "2026-06-24T16:21:55-04:00", "author": "Ravi", "role": "SRE", "text": "no. nothing shipped to payments-api in days"}
 {"at": "2026-06-24T16:22:15-04:00", "author": "Mei", "role": "SRE", "text": "new clients flooding in? connection open rate looks flat to me"}
 {"at": "2026-06-24T16:22:40-04:00", "author": "Ravi", "role": "SRE", "text": "yeah flat. conns are just sitting there, queries are slow"}
+{"at": "2026-06-24T16:23:00-04:00", "author": "Mei", "role": "SRE", "text": "reporting_job ran early i think, i see ~40 sessions from a batch-ish user"}
 {"at": "2026-06-24T16:23:20-04:00", "author": "Tom", "role": "SRE", "text": "checking if reporting_job kicked off early"}
+{"at": "2026-06-24T16:23:50-04:00", "author": "Mei", "role": "SRE", "text": "yeah thats it, same as INC0010001. who can kill them"}
+{"at": "2026-06-24T16:24:10-04:00", "author": "Ravi", "role": "SRE", "text": "hold on, which user"}
 {"at": "2026-06-24T16:24:35-04:00", "author": "Jun", "role": "Incident Commander", "text": "jun here, taking IC. keep updates short"}
 {"at": "2026-06-24T16:25:10-04:00", "author": "Tom", "role": "SRE", "text": "reporting_job is idle, last run finished 15:40. not it"}
-{"at": "2026-06-24T16:25:45-04:00", "author": "Mei", "role": "SRE", "text": "fraud-scoring call volume is normal too. ruled out"}
+{"at": "2026-06-24T16:25:30-04:00", "author": "Mei", "role": "SRE", "text": "then whose are the 40?"}
+{"at": "2026-06-24T16:25:45-04:00", "author": "Tom", "role": "SRE", "text": "analyst_ro. those are always there, its the replica users mirrored in the view"}
+{"at": "2026-06-24T16:26:00-04:00", "author": "Mei", "role": "SRE", "text": "never mind then. fraud-scoring call volume is normal too, ruled out"}
 {"at": "2026-06-24T16:26:10-04:00", "author": "Ravi", "role": "SRE", "text": "restarting the payments-api pool would just reconnect into the same slow queries"}
 {"at": "2026-06-24T16:26:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "bump the pool size?"}
 {"at": "2026-06-24T16:26:55-04:00", "author": "Mei", "role": "SRE", "text": "wouldn't help, db is the bottleneck not the pool"}
 {"at": "2026-06-24T16:27:25-04:00", "author": "Ravi", "role": "SRE", "text": "storage latency on payments-db is over 180ms, was 2ms at 16:17. cpu is fine"}
-{"at": "2026-06-24T16:28:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "ok noted"}
+{"at": "2026-06-24T16:27:50-04:00", "author": "Jun", "role": "Incident Commander", "text": "ticket came in as P3 from the alert. bumping to P1"}
+{"at": "2026-06-24T16:28:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "ok noted. errors 8%, settlement traffic is in flight, this is a sev1"}
 {"at": "2026-06-24T16:29:10-04:00", "author": "Tom", "role": "SRE", "text": "recon-batch isn't until 02:00, not involved"}
 {"at": "2026-06-24T16:29:40-04:00", "author": "Mei", "role": "SRE", "text": "killing long queries? they're all just slow, they'd retry straight back in"}
-{"at": "2026-06-24T16:31:10-04:00", "author": "Priya", "role": "senior SRE", "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements."}
-{"at": "2026-06-24T16:31:45-04:00", "author": "Ravi", "role": "SRE", "text": "ok, holding off on any failover"}
+{"at": "2026-06-24T16:30:20-04:00", "author": "Ravi", "role": "SRE", "text": "runbook step 5 says fail over to the standby. standby is in sync"}
+{"at": "2026-06-24T16:30:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "do it"}
+{"at": "2026-06-24T16:31:10-04:00", "author": "Priya", "role": "senior SRE", "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements.", "thread_of": "2026-06-24T16:30:20-04:00"}
+{"at": "2026-06-24T16:31:45-04:00", "author": "Ravi", "role": "SRE", "text": "ok, holding off on any failover", "thread_of": "2026-06-24T16:30:20-04:00"}
+{"at": "2026-06-24T16:32:00-04:00", "author": "Jun", "role": "Incident Commander", "text": "priya, top level please. what's the constraint"}
+{"at": "2026-06-24T16:32:20-04:00", "author": "Priya", "role": "senior SRE", "text": "settlement window till 17:30. treasury ops have to approve a failover. asking them now"}
 {"at": "2026-06-24T16:33:20-04:00", "author": "Mei", "role": "SRE", "text": "treasury-ops has the request, waiting on their reply"}
+{"at": "2026-06-24T16:33:50-04:00", "author": "Rosa", "role": "Support", "text": "merchants reporting failed checkouts, 60+ tickets"}
+{"at": "2026-06-24T16:34:30-04:00", "author": "Jun", "role": "Incident Commander", "text": "rosa: canned response, degraded payments, no ETA"}
+{"at": "2026-06-24T16:34:50-04:00", "author": "Ravi", "role": "SRE", "text": "also tried the pool restart idea on one pod to be sure. no change"}
+{"at": "2026-06-24T16:35:10-04:00", "author": "Tom", "role": "SRE", "text": "latency 185ms"}
+{"at": "2026-06-24T16:35:40-04:00", "author": "Mei", "role": "SRE", "text": "told you"}
+{"at": "2026-06-24T16:36:00-04:00", "author": "Ravi", "role": "SRE", "text": "[image]"}
+{"at": "2026-06-24T16:36:30-04:00", "author": "Mei", "role": "SRE", "text": "lol that graph"}
+{"at": "2026-06-24T16:37:10-04:00", "author": "Tomas", "role": "SRE manager", "text": "what's the ETA? CFO office is asking"}
+{"at": "2026-06-24T16:37:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "none yet. waiting on treasury ops for failover approval"}
 {"at": "2026-06-24T16:38:00-04:00", "author": "Jun", "role": "Incident Commander", "text": "errors steady at 8%, no worse"}
+{"at": "2026-06-24T16:38:30-04:00", "author": "Tomas", "role": "SRE manager", "text": "k"}
+{"at": "2026-06-24T16:38:50-04:00", "author": "Rosa", "role": "Support", "text": "k"}
+{"at": "2026-06-24T16:39:20-04:00", "author": "Sam", "role": "Treasury Ops", "text": "seen your request. settlement batch is mid-run, pls hold, checking with the lead"}
+{"at": "2026-06-24T16:39:50-04:00", "author": "Mei", "role": "SRE", "text": "+1 thanks sam"}
+{"at": "2026-06-24T16:40:30-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: notification-service queue depth above 10k"}
+{"at": "2026-06-24T16:40:50-04:00", "author": "Tom", "role": "SRE", "text": "not us, ignore"}
+{"at": "2026-06-24T16:41:30-04:00", "author": "Rosa", "role": "Support", "text": "tickets at 90. anything new i can tell them"}
+{"at": "2026-06-24T16:41:50-04:00", "author": "Jun", "role": "Incident Commander", "text": "no"}
+{"at": "2026-06-24T16:42:00-04:00", "author": "Tom", "role": "SRE", "text": "[image]"}
+{"at": "2026-06-24T16:42:20-04:00", "author": "Tom", "role": "SRE", "text": "disk queue depth"}
+{"at": "2026-06-24T16:42:40-04:00", "author": "Ravi", "role": "SRE", "text": "slow query log is all plain inserts waiting on disk, nothing exotic"}
+{"at": "2026-06-24T16:43:10-04:00", "author": "Mei", "role": "SRE", "text": "so the volume itself"}
+{"at": "2026-06-24T16:43:30-04:00", "author": "Ravi", "role": "SRE", "text": "yes"}
+{"at": "2026-06-24T16:44:20-04:00", "author": "Jun", "role": "Incident Commander", "text": "silence rule: only post if something changes. status every 5 min from me"}
+{"at": "2026-06-24T16:44:50-04:00", "author": "Mei", "role": "SRE", "text": "k"}
 {"at": "2026-06-24T16:45:30-04:00", "author": "Tom", "role": "SRE", "text": "latency still around 190ms"}
+{"at": "2026-06-24T16:46:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: notification-service queue depth above 10k"}
+{"at": "2026-06-24T16:46:40-04:00", "author": "Rosa", "role": "Support", "text": "110 tickets"}
+{"at": "2026-06-24T16:47:00-04:00", "author": "Mei", "role": "SRE", "text": "wait, has anyone paged the dba?"}
+{"at": "2026-06-24T16:47:20-04:00", "author": "Ravi", "role": "SRE", "text": "i thought jun did"}
+{"at": "2026-06-24T16:47:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "i thought it was automatic on sev1"}
+{"at": "2026-06-24T16:48:10-04:00", "author": "Tom", "role": "SRE", "text": "it isnt, the runbook says page them"}
+{"at": "2026-06-24T16:48:40-04:00", "author": "Mei", "role": "SRE", "text": "paging now or jun?"}
 {"at": "2026-06-24T16:49:00-04:00", "author": "Ravi", "role": "SRE", "text": "opened a ticket with the storage provider"}
+{"at": "2026-06-24T16:49:30-04:00", "author": "Jun", "role": "Incident Commander", "text": "me"}
+{"at": "2026-06-24T16:50:10-04:00", "author": "Jun", "role": "Incident Commander", "text": "dba on call paged"}
+{"at": "2026-06-24T16:50:40-04:00", "author": "Tomas", "role": "SRE manager", "text": "25 min in and the dba wasnt paged? we'll talk after"}
+{"at": "2026-06-24T16:51:00-04:00", "author": "Jun", "role": "Incident Commander", "text": "yes. later"}
+{"at": "2026-06-24T16:52:00-04:00", "author": "Rosa", "role": "Support", "text": "merchant asking if they should switch acquirer. what do i say"}
+{"at": "2026-06-24T16:52:30-04:00", "author": "Jun", "role": "Incident Commander", "text": "say we expect recovery within the hour"}
 {"at": "2026-06-24T16:53:20-04:00", "author": "Dana", "role": "DBA", "text": "dana here, catching up"}
+{"at": "2026-06-24T16:53:50-04:00", "author": "Ravi", "role": "SRE", "text": "dana: primary storage latency 180-190ms since 16:17, standby in sync, failover blocked till treasury ops approve"}
+{"at": "2026-06-24T16:54:20-04:00", "author": "Ana", "role": "SRE", "text": "just saw this, whats going on"}
+{"at": "2026-06-24T16:54:40-04:00", "author": "Ravi", "role": "SRE", "text": "read the pins, ana"}
 {"at": "2026-06-24T16:55:00-04:00", "author": "Dana", "role": "DBA", "text": "confirm storage latency on payments-db. standby is in sync, lag under 1s"}
+{"at": "2026-06-24T16:55:20-04:00", "author": "Ana", "role": "SRE", "text": "ah ok. anything i can take"}
+{"at": "2026-06-24T16:55:40-04:00", "author": "Dana", "role": "DBA", "text": "anything in the array logs? or is that the vendor"}
+{"at": "2026-06-24T16:55:50-04:00", "author": "Jun", "role": "Incident Commander", "text": "comms with rosa pls"}
+{"at": "2026-06-24T16:56:00-04:00", "author": "Ravi", "role": "SRE", "text": "vendor case 00812345, waiting"}
+{"at": "2026-06-24T16:57:00-04:00", "author": "Ana", "role": "SRE", "text": "on it"}
+{"at": "2026-06-24T16:57:30-04:00", "author": "Jun", "role": "Incident Commander", "text": "status: errors 8%, latency 190, waiting treasury + vendor"}
+{"at": "2026-06-24T16:58:40-04:00", "author": "Mei", "role": "SRE", "text": "sam any news"}
+{"at": "2026-06-24T16:59:30-04:00", "author": "Sam", "role": "Treasury Ops", "text": "batch still running, lead says no"}
+{"at": "2026-06-24T17:00:10-04:00", "author": "Tomas", "role": "SRE manager", "text": "ETA please"}
+{"at": "2026-06-24T17:00:30-04:00", "author": "Jun", "role": "Incident Commander", "text": "17:30 at the latest, thats when the window closes"}
+{"at": "2026-06-24T17:01:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "ok"}
+{"at": "2026-06-24T17:01:40-04:00", "author": "Rosa", "role": "Support", "text": "ana i need something for the merchants"}
+{"at": "2026-06-24T17:02:10-04:00", "author": "Ana", "role": "SRE", "text": "drafting"}
+{"at": "2026-06-24T17:02:40-04:00", "author": "Arjun", "role": "DBA", "text": "joining, saw the page thread"}
+{"at": "2026-06-24T17:03:10-04:00", "author": "Dana", "role": "DBA", "text": "arjun, can you warm the standby cache before we flip, cold cache will hurt"}
+{"at": "2026-06-24T17:03:50-04:00", "author": "Arjun", "role": "DBA", "text": "no, pg_prewarm on a standby under load, i'd rather not"}
+{"at": "2026-06-24T17:04:20-04:00", "author": "Dana", "role": "DBA", "text": "it's fine, we did it in the drill"}
+{"at": "2026-06-24T17:04:50-04:00", "author": "Arjun", "role": "DBA", "text": "the drill had no traffic"}
+{"at": "2026-06-24T17:05:30-04:00", "author": "Jun", "role": "Incident Commander", "text": "take it to a thread please"}
+{"at": "2026-06-24T17:06:00-04:00", "author": "Dana", "role": "DBA", "text": "ok. i'll prewarm only the hot tables", "thread_of": "2026-06-24T17:03:10-04:00"}
+{"at": "2026-06-24T17:06:30-04:00", "author": "Arjun", "role": "DBA", "text": "fine, those 3 only", "thread_of": "2026-06-24T17:03:10-04:00"}
+{"at": "2026-06-24T17:07:10-04:00", "author": "Rosa", "role": "Support", "text": "tickets at 140"}
+{"at": "2026-06-24T17:07:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "status: errors 8%, waiting"}
+{"at": "2026-06-24T17:08:00-04:00", "author": "Tom", "role": "SRE", "text": "latency 192"}
+{"at": "2026-06-24T17:09:30-04:00", "author": "Lior", "role": "vendor", "text": "lior from the storage vendor on case 00812345. we see elevated latency on the array. can you confirm the serial?"}
+{"at": "2026-06-24T17:10:10-04:00", "author": "Ravi", "role": "SRE", "text": "ARR-7731"}
+{"at": "2026-06-24T17:10:40-04:00", "author": "Dana", "role": "DBA", "text": "thats the standby's array. primary is ARR-7729"}
+{"at": "2026-06-24T17:11:00-04:00", "author": "Ravi", "role": "SRE", "text": "sorry. ARR-7729"}
+{"at": "2026-06-24T17:11:30-04:00", "author": "Lior", "role": "vendor", "text": "thanks. looking"}
 {"at": "2026-06-24T17:12:00-04:00", "author": "Mei", "role": "SRE", "text": "still no word from treasury-ops, pinged again"}
+{"at": "2026-06-24T17:12:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "status: unchanged"}
+{"at": "2026-06-24T17:13:00-04:00", "author": "Tom", "role": "SRE", "text": "latency 191"}
+{"at": "2026-06-24T17:13:30-04:00", "author": "Mei", "role": "SRE", "text": "its not going to move tom"}
+{"at": "2026-06-24T17:13:50-04:00", "author": "Tom", "role": "SRE", "text": "jun said every 5"}
+{"at": "2026-06-24T17:14:10-04:00", "author": "Sam", "role": "Treasury Ops", "text": "lead is on the bridge with your IC"}
+{"at": "2026-06-24T17:15:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "which bridge"}
+{"at": "2026-06-24T17:15:20-04:00", "author": "Jun", "role": "Incident Commander", "text": "link in the channel topic"}
+{"at": "2026-06-24T17:16:20-04:00", "author": "Ana", "role": "SRE", "text": "merchant note posted to the portal"}
+{"at": "2026-06-24T17:17:00-04:00", "author": "Lior", "role": "vendor", "text": "one controller is degraded on ARR-7729, failing over to the second takes ~10 min and will spike latency further. your call"}
+{"at": "2026-06-24T17:17:40-04:00", "author": "Dana", "role": "DBA", "text": "no. we're about to fail over the db anyway, dont touch the array till we're off it"}
+{"at": "2026-06-24T17:18:10-04:00", "author": "Lior", "role": "vendor", "text": "understood, holding"}
+{"at": "2026-06-24T17:19:00-04:00", "author": "Rosa", "role": "Support", "text": "[image]"}
+{"at": "2026-06-24T17:19:20-04:00", "author": "Rosa", "role": "Support", "text": "thats the merchant portal status, merchants posting screenshots"}
+{"at": "2026-06-24T17:20:00-04:00", "author": "Jun", "role": "Incident Commander", "text": "moving the go/no-go to the bridge, back in a bit"}
+{"at": "2026-06-24T17:20:30-04:00", "author": "Tom", "role": "SRE", "text": "latency 188"}
+{"at": "2026-06-24T17:21:00-04:00", "author": "Rosa", "role": "Support", "text": "150 tickets"}
+{"at": "2026-06-24T17:22:00-04:00", "author": "Mei", "role": "SRE", "text": "mute the pool alert? its been renotifying every 10 min"}
+{"at": "2026-06-24T17:22:20-04:00", "author": "Ravi", "role": "SRE", "text": "leave it"}
+{"at": "2026-06-24T17:23:00-04:00", "author": "Jun", "role": "Incident Commander", "text": "status: on the bridge with treasury"}
+{"at": "2026-06-24T17:24:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "?"}
+{"at": "2026-06-24T17:24:30-04:00", "author": "Priya", "role": "senior SRE", "text": "on the bridge, nearly there"}
+{"at": "2026-06-24T17:25:30-04:00", "author": "Ravi", "role": "SRE", "text": "standby lag still 0"}
+{"at": "2026-06-24T17:26:00-04:00", "author": "Tom", "role": "SRE", "text": "latency 190"}
+{"at": "2026-06-24T17:27:30-04:00", "author": "Rosa", "role": "Support", "text": "160 tickets"}
+{"at": "2026-06-24T17:28:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "ETA"}
+{"at": "2026-06-24T17:28:20-04:00", "author": "Mei", "role": "SRE", "text": "minutes"}
+{"at": "2026-06-24T17:29:00-04:00", "author": "Sam", "role": "Treasury Ops", "text": "batch is done on our side"}
+{"at": "2026-06-24T17:30:00-04:00", "author": "Mei", "role": "SRE", "text": "sam does that mean approved"}
+{"at": "2026-06-24T17:30:40-04:00", "author": "Sam", "role": "Treasury Ops", "text": "lead is telling your IC now"}
+{"at": "2026-06-24T17:31:30-04:00", "author": "Ravi", "role": "SRE", "text": "ready to go on my side"}
 {"at": "2026-06-24T17:32:15-04:00", "author": "Mei", "role": "SRE", "text": "treasury-ops approved"}
+{"at": "2026-06-24T17:32:40-04:00", "author": "Jun", "role": "Incident Commander", "text": "go"}
+{"at": "2026-06-24T17:33:00-04:00", "author": "Dana", "role": "DBA", "text": "prewarm done on the 3 tables"}
 {"at": "2026-06-24T17:33:30-04:00", "author": "Ravi", "role": "SRE", "text": "starting failover now"}
 {"at": "2026-06-24T17:34:20-04:00", "author": "Ravi", "role": "SRE", "text": "failover done, new primary taking writes"}
+{"at": "2026-06-24T17:34:50-04:00", "author": "Arjun", "role": "DBA", "text": "promoted, replication reversed, old primary fenced"}
+{"at": "2026-06-24T17:35:00-04:00", "author": "Jun", "role": "Incident Commander", "text": "status: failed over 17:34, recovering"}
+{"at": "2026-06-24T17:35:30-04:00", "author": "Mei", "role": "SRE", "text": "pool draining"}
+{"at": "2026-06-24T17:36:10-04:00", "author": "Tom", "role": "SRE", "text": "errors 4%"}
+{"at": "2026-06-24T17:36:40-04:00", "author": "Ana", "role": "SRE", "text": "status page updated"}
 {"at": "2026-06-24T17:37:30-04:00", "author": "Tom", "role": "SRE", "text": "connections draining, errors dropping"}
+{"at": "2026-06-24T17:38:00-04:00", "author": "Lior", "role": "vendor", "text": "ok to work on the array now?"}
+{"at": "2026-06-24T17:38:20-04:00", "author": "Dana", "role": "DBA", "text": "yes, its yours. keep the case open"}
+{"at": "2026-06-24T17:39:00-04:00", "author": "Rosa", "role": "Support", "text": "no new tickets in 3 min"}
+{"at": "2026-06-24T17:39:30-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db-standby replication lag above 60s"}
+{"at": "2026-06-24T17:40:00-04:00", "author": "Mei", "role": "SRE", "text": "errors 1%"}
+{"at": "2026-06-24T17:40:30-04:00", "author": "Arjun", "role": "DBA", "text": "expected, the old primary is the standby now and it's fenced. ignore"}
 {"at": "2026-06-24T17:41:10-04:00", "author": "Jun", "role": "Incident Commander", "text": "error rate under 0.5%, calling it recovered"}
+{"at": "2026-06-24T17:41:40-04:00", "author": "Tomas", "role": "SRE manager", "text": "thanks all. post-incident review thursday"}
+{"at": "2026-06-24T17:42:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool alert cleared"}
+{"at": "2026-06-24T17:43:00-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-db connections above 90%"}
+{"at": "2026-06-24T17:44:00-04:00", "author": "Rosa", "role": "Support", "text": "sending the all-clear to merchants"}
+{"at": "2026-06-24T17:45:30-04:00", "author": "Priya", "role": "senior SRE", "text": "for the review: the treasury thing needs to be written down somewhere"}
+{"at": "2026-06-24T17:46:00-04:00", "author": "Jun", "role": "Incident Commander", "text": "add it to the review doc. i'll write the ticket up tomorrow"}
+{"at": "2026-06-24T17:47:00-04:00", "author": "Mei", "role": "SRE", "text": "going for food"}
+{"at": "2026-06-24T17:48:00-04:00", "author": "Dana", "role": "DBA", "text": "old primary stays fenced till the vendor is done"}
+{"at": "2026-06-24T17:49:00-04:00", "author": "Ravi", "role": "SRE", "text": "the pool number has been in a tab all day and i never want to see it again"}
+{"at": "2026-06-24T17:50:00-04:00", "author": "Jun", "role": "Incident Commander", "text": "monitoring till 18:00 then closing the channel"}

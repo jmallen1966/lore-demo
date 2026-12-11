@@ -5,7 +5,7 @@
 {"at": "2026-09-10T11:53:25-04:00", "author": "Mei", "role": "SRE", "text": "checking reporting-job first, it hogged connections before"}
 {"at": "2026-09-10T11:53:50-04:00", "author": "Mei", "role": "SRE", "text": "reporting_job has nothing open on ledger-db-2. not that"}
 {"at": "2026-09-10T11:54:30-04:00", "author": "Ravi", "role": "SRE", "text": "no deploy recently either, payments-api last went out 5 days ago"}
-{"at": "2026-09-10T11:55:40-04:00", "author": "Priya", "role": "Support", "text": "seeing customer tickets about failed payments, a few so far"}
+{"at": "2026-09-10T11:55:40-04:00", "author": "Ines", "role": "Support", "text": "seeing customer tickets about failed payments, a few so far"}
 {"at": "2026-09-10T11:56:30-04:00", "author": "Ravi", "role": "SRE", "text": "yep that fits. who owns the ledger-db-2 pager side?"}
 {"at": "2026-09-10T11:57:45-04:00", "author": "Mei", "role": "SRE", "text": "is recon-batch running? thought it was a heavy one"}
 {"at": "2026-09-10T11:58:10-04:00", "author": "Ravi", "role": "SRE", "text": "no, nightly at 02:00 eastern. ruled out"}
@@ -18,13 +18,15 @@
 {"at": "2026-09-10T12:03:50-04:00", "author": "Ravi", "role": "SRE", "text": "raising it just delays it, and idle kills could hit live payments"}
 {"at": "2026-09-10T12:04:30-04:00", "author": "Tomas", "role": "SRE manager", "text": "agree. anyone with history on this db?"}
 {"at": "2026-09-10T12:05:20-04:00", "author": "Mei", "role": "SRE", "text": "pinging dana, she did the ledger work"}
-{"at": "2026-09-10T12:06:30-04:00", "author": "Dana", "role": "senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
+{"at": "2026-09-10T12:06:30-04:00", "author": "Dana", "role": "senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead.", "thread_of": "2026-09-10T12:05:20-04:00"}
 {"at": "2026-09-10T12:06:50-04:00", "author": "Ravi", "role": "SRE", "text": "thanks dana, makes sense"}
+{"at": "2026-09-10T12:07:00-04:00", "author": "Ravi", "role": "SRE", "text": "wait, really? since april?", "thread_of": "2026-09-10T12:05:20-04:00"}
+{"at": "2026-09-10T12:07:15-04:00", "author": "Dana", "role": "senior SRE", "text": "yes. nobody filed the catalog change", "thread_of": "2026-09-10T12:05:20-04:00"}
 {"at": "2026-09-10T12:07:30-04:00", "author": "Mei", "role": "SRE", "text": "ack, checking which payments-api hosts to touch"}
 {"at": "2026-09-10T12:09:20-04:00", "author": "Ravi", "role": "SRE", "text": "payments-api connections to ledger-db-2 dropping fast"}
 {"at": "2026-09-10T12:10:30-04:00", "author": "Mei", "role": "SRE", "text": "ledger-db-2 down to 61%"}
-{"at": "2026-09-10T12:11:40-04:00", "author": "Priya", "role": "Support", "text": "no new failed payment tickets in the last few minutes"}
+{"at": "2026-09-10T12:11:40-04:00", "author": "Ines", "role": "Support", "text": "no new failed payment tickets in the last few minutes"}
 {"at": "2026-09-10T12:13:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED ledger-db-2 connections below 90%"}
 {"at": "2026-09-10T12:14:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "good. keep watching for 20 min before we close"}
 {"at": "2026-09-10T12:19:00-04:00", "author": "Ravi", "role": "SRE", "text": "error rate back to baseline, connections flat at low level"}
-{"at": "2026-09-10T12:34:00-04:00", "author": "Mei", "role": "SRE", "text": "still stable. writing up the follow-ups"}
+{"at": "2026-09-10T12:34:00-04:00", "author": "Mei", "role": "SRE", "text": "still stable. writing up the follow-ups. renamed the channel to ledger-db-2-leak-again so it's searchable"}

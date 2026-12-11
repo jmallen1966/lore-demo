@@ -1,0 +1,48 @@
+{
+ "incident": "INC-019",
+ "model": "hand-written",
+ "pagerduty": {
+  "number": 4819,
+  "id": "QHX3R7A"
+ },
+ "acknowledged": {
+  "at": "09:30:50",
+  "by": "Ravi"
+ },
+ "declared": {
+  "at": "09:36:30",
+  "by": "Ravi",
+  "severity": "SEV2"
+ },
+ "responders_added": [],
+ "engineer_notes": [
+  {
+   "at": "09:41:30",
+   "by": "Dmitri",
+   "text": "60 sessions on the replica, all the same unbounded export query, user merchant_portal. Not analytics."
+  },
+  {
+   "at": "09:46:00",
+   "by": "Ravi",
+   "text": "Cause: merchant-portal v3.8 export-all-transactions query without a date bound. Feature flag being turned off; replica not restarted."
+  },
+  {
+   "at": "10:24:00",
+   "by": "Mei",
+   "text": "Replica below 65%, lag normal, alert cleared. Flag stays off until a date bound and row cap ship."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "09:36:30",
+   "by": "Ravi",
+   "text": "SEV2 declared: payments-db-ro-1 connections at 94%, merchant reporting dashboards timing out. Investigating long-running sessions."
+  },
+  {
+   "at": "10:10:30",
+   "by": "Mei",
+   "text": "Export button disabled in merchant-portal; replica recovering and dashboards loading again."
+  }
+ ],
+ "problems": []
+}

@@ -5,10 +5,12 @@
 {"at": "2026-07-09T11:23:10-04:00", "author": "Mei", "role": "SRE", "text": "is reporting-job running? it hit the db around this time last week"}
 {"at": "2026-07-09T11:23:40-04:00", "author": "Tomas", "role": "DBA", "text": "checking reporting_job sessions now"}
 {"at": "2026-07-09T11:24:20-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payment error rate 2.4%"}
+{"at": "2026-07-09T11:24:50-04:00", "author": "alertbot", "role": "bot", "text": "WARNING: reporting_job lag above 15 min"}
 {"at": "2026-07-09T11:25:40-04:00", "author": "Aisha", "role": "Incident Commander", "text": "taking IC. Ravi on payments-api, Tomas on db, Mei on comms"}
 {"at": "2026-07-09T11:26:10-04:00", "author": "Mei", "role": "SRE", "text": "status page note drafted, holding until we know more"}
 {"at": "2026-07-09T11:27:20-04:00", "author": "Tomas", "role": "DBA", "text": "reporting_job has 3 sessions, all short. not it"}
 {"at": "2026-07-09T11:27:50-04:00", "author": "Dan", "role": "Data Eng", "text": "confirming reporting-job finished its run at 10:15 and is idle"}
+{"at": "2026-07-09T11:28:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: reporting_job lag above 15 min"}
 {"at": "2026-07-09T11:28:40-04:00", "author": "Priya", "role": "payments-api dev", "text": "joining. what are we seeing"}
 {"at": "2026-07-09T11:29:30-04:00", "author": "Ravi", "role": "SRE", "text": "priya: pool at 98%, db at 92% of max, errors at 2.4%. request rate is flat"}
 {"at": "2026-07-09T11:30:10-04:00", "author": "Tomas", "role": "DBA", "text": "could it be replication lag causing slow queries holding connections?"}
@@ -17,6 +19,10 @@
 {"at": "2026-07-09T11:32:50-04:00", "author": "Ravi", "role": "SRE", "text": "fraud-scoring connection count is steady, nothing unusual. not it"}
 {"at": "2026-07-09T11:33:30-04:00", "author": "Tomas", "role": "DBA", "text": "most of the connections are idle sessions coming from payments-api hosts"}
 {"at": "2026-07-09T11:34:20-04:00", "author": "Aisha", "role": "Incident Commander", "text": "ok. we are about 4 min from hitting max_connections. next step?"}
+{"at": "2026-07-09T11:35:10-04:00", "author": "Priya", "role": "payments-api dev", "text": "from a pod:\n11:33:02 WARN  pool exhausted, waiting 5000ms\n11:33:07 WARN  pool exhausted, waiting 5000ms\n11:33:12 WARN  pool exhausted, waiting 5000ms\n11:33:12 ERROR HikariPool-1 - Connection is not available, request timed out after 5000ms\n11:33:13 WARN  pool exhausted, waiting 5000ms\n11:33:14 ERROR HikariPool-1 - Connection is not available, request timed out after 5000ms"}
+{"at": "2026-07-09T11:35:40-04:00", "author": "Priya", "role": "payments-api dev", "text": "[image]"}
+{"at": "2026-07-09T11:36:30-04:00", "author": "Dan", "role": "Data Eng", "text": "unrelated but is the metrics dashboard still broken for anyone else or just me"}
+{"at": "2026-07-09T11:36:50-04:00", "author": "Mei", "role": "SRE", "text": "dan not now"}
 {"at": "2026-07-09T11:37:10-04:00", "author": "Ravi", "role": "SRE", "text": "previous version rolling out now, pods cycling"}
 {"at": "2026-07-09T11:39:20-04:00", "author": "Priya", "role": "payments-api dev", "text": "new pods are up and healthy"}
 {"at": "2026-07-09T11:41:30-04:00", "author": "Tomas", "role": "DBA", "text": "db connections dropping fast, now around 40% of max"}

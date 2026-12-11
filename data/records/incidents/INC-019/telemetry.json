@@ -1,0 +1,100 @@
+{
+  "payments-db-ro-1": [
+    {
+      "at": "2026-10-15T08:30:00-04:00",
+      "kind": "metric",
+      "text": "connections 38% of max_connections; replication lag 1 s"
+    },
+    {
+      "at": "2026-10-15T09:00:00-04:00",
+      "kind": "metric",
+      "text": "connections 64% of max_connections"
+    },
+    {
+      "at": "2026-10-15T09:28:00-04:00",
+      "kind": "metric",
+      "text": "connections 94% of max_connections; replication lag 45 s"
+    },
+    {
+      "at": "2026-10-15T09:40:00-04:00",
+      "kind": "log",
+      "text": "pg_stat_activity: 60 sessions usename=merchant_portal state=active, running 30-50 min, query SELECT * FROM transactions WHERE merchant_id = $1 ORDER BY created_at"
+    },
+    {
+      "at": "2026-10-15T09:50:00-04:00",
+      "kind": "metric",
+      "text": "replication lag 120 s; zero write transactions apart from replication apply"
+    },
+    {
+      "at": "2026-10-15T10:03:00-04:00",
+      "kind": "metric",
+      "text": "connections 80% of max_connections and falling"
+    },
+    {
+      "at": "2026-10-15T10:09:00-04:00",
+      "kind": "metric",
+      "text": "connections 58% of max_connections; replication lag 20 s"
+    },
+    {
+      "at": "2026-10-15T10:20:00-04:00",
+      "kind": "metric",
+      "text": "connections 41% of max_connections; replication lag 2 s"
+    }
+  ],
+  "merchant-portal": [
+    {
+      "at": "2026-10-15T08:40:00-04:00",
+      "kind": "log",
+      "text": "deploy merchant-portal v3.8 complete (feature export_all_transactions enabled)"
+    },
+    {
+      "at": "2026-10-15T08:55:00-04:00",
+      "kind": "metric",
+      "text": "export requests 0 -> 4 per minute"
+    },
+    {
+      "at": "2026-10-15T09:25:00-04:00",
+      "kind": "metric",
+      "text": "reporting dashboard p95 latency 1.2 s -> 30 s (timeout)"
+    },
+    {
+      "at": "2026-10-15T09:27:00-04:00",
+      "kind": "log",
+      "text": "ERROR report query timed out after 30000ms (replica)"
+    },
+    {
+      "at": "2026-10-15T09:58:00-04:00",
+      "kind": "log",
+      "text": "feature flag export_all_transactions set to off"
+    },
+    {
+      "at": "2026-10-15T10:05:00-04:00",
+      "kind": "metric",
+      "text": "reporting dashboard p95 latency 1.3 s"
+    }
+  ],
+  "payments-api": [
+    {
+      "at": "2026-10-15T09:30:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1,150 req/s (flat); connection pool 41% in use"
+    },
+    {
+      "at": "2026-10-15T09:35:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 0.1%; last deploy 3 days ago"
+    }
+  ],
+  "payments-db": [
+    {
+      "at": "2026-10-15T09:30:00-04:00",
+      "kind": "metric",
+      "text": "connections 48% of max_connections; storage latency 2 ms; replication errors 0"
+    },
+    {
+      "at": "2026-10-15T10:10:00-04:00",
+      "kind": "metric",
+      "text": "connections 47% of max_connections"
+    }
+  ]
+}

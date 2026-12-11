@@ -1,0 +1,51 @@
+{"at": "2026-10-22T19:40:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-api connection pool saturated. pool 97% in use; payments-db connections 55% of max_connections"}
+{"at": "2026-10-22T19:40:50-04:00", "author": "Mei", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-10-22T19:41:30-04:00", "author": "Mei", "role": "SRE", "text": "pool 97% but db is at 55%?? that's new"}
+{"at": "2026-10-22T19:42:10-04:00", "author": "Mei", "role": "SRE", "text": "error rate 3.1%, timeouts getting a connection"}
+{"at": "2026-10-22T19:43:00-04:00", "author": "Ana", "role": "SRE", "text": "joining. is the db fine?"}
+{"at": "2026-10-22T19:43:20-04:00", "author": "Mei", "role": "SRE", "text": "db is fine"}
+{"at": "2026-10-22T19:43:50-04:00", "author": "Ana", "role": "SRE", "text": "storage latency?"}
+{"at": "2026-10-22T19:44:10-04:00", "author": "Mei", "role": "SRE", "text": "2ms. db is fine"}
+{"at": "2026-10-22T19:44:40-04:00", "author": "Ana", "role": "SRE", "text": "reporting_job?"}
+{"at": "2026-10-22T19:45:00-04:00", "author": "Mei", "role": "SRE", "text": "nothing. db is FINE ana"}
+{"at": "2026-10-22T19:45:30-04:00", "author": "Ana", "role": "SRE", "text": "ok ok. then why is the pool full"}
+{"at": "2026-10-22T19:46:20-04:00", "author": "Mei", "role": "SRE", "text": "request rate on payments-api is 3x normal. 3,400 req/s"}
+{"at": "2026-10-22T19:46:50-04:00", "author": "Ana", "role": "SRE", "text": "marketing thing? its a thursday evening"}
+{"at": "2026-10-22T19:47:30-04:00", "author": "Priya", "role": "SRE", "text": "joining. no deploy to payments-api today, checked"}
+{"at": "2026-10-22T19:48:10-04:00", "author": "Mei", "role": "SRE", "text": "declaring sev2, errors 3%"}
+{"at": "2026-10-22T19:49:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "saw the page. ETA?"}
+{"at": "2026-10-22T19:49:20-04:00", "author": "Mei", "role": "SRE", "text": "we dont know whats causing it yet"}
+{"at": "2026-10-22T19:50:10-04:00", "author": "Priya", "role": "SRE", "text": "by caller: its all checkout-gateway. 3x its normal call rate, same number of checkouts though"}
+{"at": "2026-10-22T19:50:40-04:00", "author": "Ana", "role": "SRE", "text": "so its retrying"}
+{"at": "2026-10-22T19:51:30-04:00", "author": "Mei", "role": "SRE", "text": "scale payments-api? more pods more pool"}
+{"at": "2026-10-22T19:52:00-04:00", "author": "Priya", "role": "SRE", "text": "db would take it, 55%. but we'd be feeding a retry storm"}
+{"at": "2026-10-22T19:53:10-04:00", "author": "Ana", "role": "SRE", "text": "who owns checkout-gateway tonight"}
+{"at": "2026-10-22T19:53:40-04:00", "author": "Mei", "role": "SRE", "text": "paging them"}
+{"at": "2026-10-22T19:55:00-04:00", "author": "Kwame", "role": "platform engineer", "text": "hey, platform here. redis-prod-01 flipped to its replica at 19:37, anyone correlate that?"}
+{"at": "2026-10-22T19:55:30-04:00", "author": "Mei", "role": "SRE", "text": "19:37. alert fired 19:40"}
+{"at": "2026-10-22T19:56:00-04:00", "author": "Kwame", "role": "platform engineer", "text": "redis-sessions lost every session key on the flip. checkout-gateway gets a session miss and retries the auth"}
+{"at": "2026-10-22T19:56:40-04:00", "author": "Priya", "role": "SRE", "text": "with no backoff by the look of it"}
+{"at": "2026-10-22T19:57:10-04:00", "author": "Kwame", "role": "platform engineer", "text": "yeah. [image]"}
+{"at": "2026-10-22T19:57:30-04:00", "author": "Kwame", "role": "platform engineer", "text": "thats the retry counter"}
+{"at": "2026-10-22T19:58:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "ETA"}
+{"at": "2026-10-22T19:58:20-04:00", "author": "Mei", "role": "SRE", "text": "working it"}
+{"at": "2026-10-22T19:59:30-04:00", "author": "Ana", "role": "SRE", "text": "so do we scale or not", "thread_of": "2026-10-22T19:51:30-04:00"}
+{"at": "2026-10-22T19:59:50-04:00", "author": "Mei", "role": "SRE", "text": "no. kill the retry queue", "thread_of": "2026-10-22T19:51:30-04:00"}
+{"at": "2026-10-22T20:01:00-04:00", "author": "Kwame", "role": "platform engineer", "text": "checkout-gateway pods hold the retry queue in memory. a restart drops it"}
+{"at": "2026-10-22T20:01:40-04:00", "author": "Priya", "role": "SRE", "text": "do we lose real checkouts"}
+{"at": "2026-10-22T20:02:10-04:00", "author": "Kwame", "role": "platform engineer", "text": "the ones mid-retry, they're failing anyway"}
+{"at": "2026-10-22T20:03:00-04:00", "author": "Mei", "role": "SRE", "text": "ok. rolling restart of checkout-gateway, kwame can you"}
+{"at": "2026-10-22T20:03:30-04:00", "author": "Kwame", "role": "platform engineer", "text": "on it"}
+{"at": "2026-10-22T20:04:50-04:00", "author": "Ana", "role": "SRE", "text": "off topic but whos on call next week, the rota page is empty"}
+{"at": "2026-10-22T20:05:10-04:00", "author": "Priya", "role": "SRE", "text": "not now"}
+{"at": "2026-10-22T20:08:00-04:00", "author": "Kwame", "role": "platform engineer", "text": "restart done, all pods up"}
+{"at": "2026-10-22T20:09:30-04:00", "author": "Mei", "role": "SRE", "text": "request rate dropping, 2,100"}
+{"at": "2026-10-22T20:11:00-04:00", "author": "Mei", "role": "SRE", "text": "pool 80%"}
+{"at": "2026-10-22T20:12:40-04:00", "author": "Priya", "role": "SRE", "text": "errors 1%"}
+{"at": "2026-10-22T20:14:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-api connection pool saturated"}
+{"at": "2026-10-22T20:15:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "thanks. who writes it up"}
+{"at": "2026-10-22T20:15:20-04:00", "author": "Mei", "role": "SRE", "text": "me, tomorrow"}
+{"at": "2026-10-22T20:16:30-04:00", "author": "Kwame", "role": "platform engineer", "text": "backoff on the gateway retry goes in our backlog. and the redis flip itself, that was unplanned"}
+{"at": "2026-10-22T20:18:00-04:00", "author": "Ana", "role": "SRE", "text": "so checkout-gateway was the cause and the alert is on payments-api. ticket is going to look odd"}
+{"at": "2026-10-22T20:18:30-04:00", "author": "Mei", "role": "SRE", "text": "it always does"}
+{"at": "2026-10-22T20:29:00-04:00", "author": "Mei", "role": "SRE", "text": "stable 15 min, closing"}

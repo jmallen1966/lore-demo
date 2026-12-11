@@ -1,0 +1,9 @@
+{
+  "at": "2026-10-15T09:30:00-04:00",
+  "source": "pool-monitor",
+  "service": "merchant-portal",
+  "entity": "payments-db-ro-1",
+  "kpi": "db_connections_pct",
+  "title": "payments-db-ro-1 connections above 90%",
+  "details": "payments-db-ro-1 connections 94% of max_connections; replication lag 45 s"
+}

@@ -3,5 +3,9 @@
  "title": "ledger-db-2 connections exhausted",
  "start": "2026-09-10T11:50:00-04:00",
  "end": "2026-09-10T12:35:00-04:00",
- "service": "payments-api"
+ "service": "payments-api",
+ "links": [
+  "renamed_channel"
+ ],
+ "channel_name": "ledger-db-2-leak-again"
 }

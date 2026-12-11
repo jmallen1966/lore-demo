@@ -1,6 +1,6 @@
 {
  "number": "INC0010009",
- "state": "Closed",
+ "state": "Resolved",
  "opened_at": "2026-07-30T16:46:00-04:00",
  "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
  "short_description": "payments-db connections above 90%, payment error rate elevated",
@@ -11,10 +11,10 @@
  "assigned_to": "Ravi",
  "resolved_by": "Dana",
  "resolved_at": "2026-07-30T17:39:30-04:00",
- "closed_at": "2026-08-02T17:39:30-04:00",
- "close_code": "Workaround provided",
- "close_notes": "Alert fired at 16:45 for payments-db connections at 93% of max_connections with payment error rate at 5.2%, rising to 6% with customers seeing failed payments. Storage latency on the payments-db primary had risen from 2ms to 150ms from 16:42, and the data volume io queue was saturated. After treasury-ops approved at 17:30, the standby was promoted at 17:33, the error rate returned to baseline and the alert cleared at 17:39. The old primary was fenced off and a storage ticket was opened for the volume.",
- "problem_id": "PRB0040009",
- "problem_short_description": "Storage ticket open for the old payments-db primary data volume: io queue saturated and write latency rose from 2ms to 150ms",
+ "closed_at": "",
+ "close_code": "",
+ "close_notes": "",
+ "problem_id": "",
+ "problem_short_description": "",
  "caused_by": ""
 }

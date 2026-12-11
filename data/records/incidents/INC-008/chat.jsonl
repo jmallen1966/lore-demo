@@ -19,8 +19,10 @@
 {"at": "2026-07-22T14:00:10-04:00", "author": "Ravi", "role": "SRE", "text": "runbook says we could bump the pool size or restart payments-api"}
 {"at": "2026-07-22T14:00:50-04:00", "author": "Priya", "role": "SRE", "text": "restart would drop in-flight payments, not keen"}
 {"at": "2026-07-22T14:01:30-04:00", "author": "Ravi", "role": "SRE", "text": "bumping pool is the other option, thoughts?"}
-{"at": "2026-07-22T14:03:30-04:00", "author": "Marco", "role": "database engineer", "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."}
-{"at": "2026-07-22T14:03:30-04:00", "author": "Marco", "role": "database engineer", "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."}
+{"at": "2026-07-22T14:03:30-04:00", "author": "Marco", "role": "database engineer", "text": "no. don't raise the pool"}
+{"at": "2026-07-22T14:03:50-04:00", "author": "Marco", "role": "database engineer", "text": "remember what happened last time? tipped the database over"}
+{"at": "2026-07-22T14:04:10-04:00", "author": "Marco", "role": "database engineer", "text": "end the reporting job's idle sessions, thats all it needs"}
+{"at": "2026-07-22T14:04:30-04:00", "author": "Ravi", "role": "SRE", "text": "which last time?"}
 {"at": "2026-07-22T14:05:00-04:00", "author": "Priya", "role": "SRE", "text": "Ended the idle sessions left by reporting-job."}
 {"at": "2026-07-22T14:06:40-04:00", "author": "Ravi", "role": "SRE", "text": "connections dropping on payments-db"}
 {"at": "2026-07-22T14:08:10-04:00", "author": "Priya", "role": "SRE", "text": "pool usage under threshold"}

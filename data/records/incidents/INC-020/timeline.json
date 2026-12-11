@@ -1,0 +1,70 @@
+[
+  {
+    "at": "2026-10-22T19:37:10-04:00",
+    "text": "redis-prod-01 (redis-sessions) fails over to its replica; the replica holds no session keys"
+  },
+  {
+    "at": "2026-10-22T19:37:40-04:00",
+    "text": "checkout-gateway session misses begin; each authorization is retried against payments-api without backoff"
+  },
+  {
+    "at": "2026-10-22T19:39:00-04:00",
+    "text": "payments-api request rate triples; connection pool fills while payments-db stays at 55%"
+  },
+  {
+    "at": "2026-10-22T19:40:00-04:00",
+    "text": "Alert fired: payments-api connection pool saturated (97% in use)"
+  },
+  {
+    "at": "2026-10-22T19:40:20-04:00",
+    "text": "payments-sre on-call paged"
+  },
+  {
+    "at": "2026-10-22T19:40:50-04:00",
+    "text": "Mei acknowledges page and joins the incident channel"
+  },
+  {
+    "at": "2026-10-22T19:42:00-04:00",
+    "text": "Payment error rate 3.1%, timeouts acquiring connections"
+  },
+  {
+    "at": "2026-10-22T19:43:00-04:00",
+    "text": "payments-db checked repeatedly and found healthy"
+  },
+  {
+    "at": "2026-10-22T19:48:00-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-10-22T19:50:00-04:00",
+    "text": "Request rate by caller shows checkout-gateway at three times its normal rate with flat completed checkouts"
+  },
+  {
+    "at": "2026-10-22T19:55:00-04:00",
+    "text": "Kwame (platform) correlates the redis-prod-01 failover at 19:37"
+  },
+  {
+    "at": "2026-10-22T19:56:00-04:00",
+    "text": "Cause recorded: checkout-gateway retry storm after redis-sessions failover."
+  },
+  {
+    "at": "2026-10-22T20:03:00-04:00",
+    "text": "Rolling restart of checkout-gateway begun to drop the in-memory retry queue"
+  },
+  {
+    "at": "2026-10-22T20:08:00-04:00",
+    "text": "Restarted checkout-gateway pods."
+  },
+  {
+    "at": "2026-10-22T20:09:00-04:00",
+    "text": "payments-api request rate falling; pool draining"
+  },
+  {
+    "at": "2026-10-22T20:14:00-04:00",
+    "text": "Alert cleared: payments-api connection pool below threshold; error rate at baseline"
+  },
+  {
+    "at": "2026-10-22T20:30:00-04:00",
+    "text": "Incident closed after monitoring period"
+  }
+]

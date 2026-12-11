@@ -1,0 +1,20 @@
+{
+ "number": "INC0010021",
+ "state": "Closed",
+ "opened_at": "2026-10-29T14:10:00-04:00",
+ "opened_by": "Marcus",
+ "short_description": "Merchants not receiving payout notification emails",
+ "priority": "4 - Low",
+ "category": "Email",
+ "cmdb_ci": "notification-service",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Ravi",
+ "resolved_at": "2026-10-29T16:04:00-04:00",
+ "closed_at": "2026-11-01T16:04:00-04:00",
+ "close_code": "Workaround provided",
+ "close_notes": "restarted",
+ "problem_id": "",
+ "problem_short_description": "",
+ "caused_by": ""
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "at": "2026-10-29T02:40:00-04:00",
+    "text": "kafka-prod-02 restarted for planned OS patching"
+  },
+  {
+    "at": "2026-10-29T02:58:00-04:00",
+    "text": "kafka-prod-02 rejoins the kafka-payments cluster"
+  },
+  {
+    "at": "2026-10-29T03:08:00-04:00",
+    "text": "notification-service consumer group on kafka-payments drops to zero members and never rebalances"
+  },
+  {
+    "at": "2026-10-29T03:10:00-04:00",
+    "text": "Last payout notification email sent"
+  },
+  {
+    "at": "2026-10-29T10:30:00-04:00",
+    "text": "First merchant ticket about missing payout emails reaches the service desk"
+  },
+  {
+    "at": "2026-10-29T14:10:00-04:00",
+    "text": "Marcus (Support) raises INC0010021 by hand; routed to payments-sre"
+  },
+  {
+    "at": "2026-10-29T14:14:00-04:00",
+    "text": "First theory: the email provider; provider status and bounce logs checked"
+  },
+  {
+    "at": "2026-10-29T14:40:00-04:00",
+    "text": "Email provider confirms nothing received from notification-service since 03:10"
+  },
+  {
+    "at": "2026-10-29T14:55:00-04:00",
+    "text": "Kwame (platform) finds consumer lag of 1.2M messages and no active members"
+  },
+  {
+    "at": "2026-10-29T14:57:00-04:00",
+    "text": "Cause recorded: consumer group stuck after broker patching."
+  },
+  {
+    "at": "2026-10-29T15:38:00-04:00",
+    "text": "Restarted the notification-service consumer."
+  },
+  {
+    "at": "2026-10-29T15:40:00-04:00",
+    "text": "Consumer members rejoin; lag draining"
+  },
+  {
+    "at": "2026-10-29T15:45:00-04:00",
+    "text": "Delayed payout emails arriving at merchants"
+  },
+  {
+    "at": "2026-10-29T16:02:00-04:00",
+    "text": "Consumer lag back to zero"
+  },
+  {
+    "at": "2026-10-29T16:05:00-04:00",
+    "text": "Ticket resolved"
+  }
+]

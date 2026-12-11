@@ -3,5 +3,9 @@
  "title": "payments-api pool alert at 02:01",
  "start": "2026-08-06T02:01:00-04:00",
  "end": "2026-08-06T02:18:00-04:00",
- "service": "payments-api"
+ "service": "payments-api",
+ "links": [
+  "renamed_channel"
+ ],
+ "channel_name": "recon-batch-noise"
 }

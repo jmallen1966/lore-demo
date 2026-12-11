@@ -7,10 +7,8 @@ agree on people and times; the notes and status updates are the same ones synced
 """
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta
 
-from .. import config
 from . import estate, servicenow, slack, source
 
 PREFIX = "sources/pagerduty/incidents/"
@@ -72,22 +70,24 @@ def _sn_note(sn: dict, starts: str) -> str | None:
 def incident(incident_id: str) -> dict:
     fx = source.facts(incident_id)
     sn = servicenow.record(incident_id)
-    alert = json.loads((config.RECORDS_DIR / "incidents" / incident_id / "alert.json").read_text())
+    alert = source.alert(incident_id)   # None when no monitor caught it: the page carries the ticket's words
+    title = alert["title"] if alert else sn["short_description"]
+    service = alert["service"] if alert else (sn["cmdb_ci"]["display_value"] if isinstance(sn["cmdb_ci"], dict) else sn["cmdb_ci"])
     pd = fx["pagerduty"]
     triggered = _sn_note(sn, f"PagerDuty incident #{pd['number']}")
     acked = next(a for a in sn["activity"] if a["field"] == "assigned_to")
     oncall = acked["to"]
     group = sn["assignment_group"]
     paging = estate.paging_for(group)
-    channel = slack.channel_ref(incident_id)
+    channel = slack.channel_ref(incident_id)   # None when no channel was kept
     log = [
         {"type": "trigger_log_entry", "created_at": triggered, "agent": "ServiceNow integration",
          "summary": f"Triggered through the ServiceNow integration from {sn['number']}"},
         {"type": "notify_log_entry", "created_at": (datetime.fromisoformat(triggered) + timedelta(seconds=2)).isoformat(),
          "agent": "PagerDuty", "summary": f"Notified {oncall} ({group} primary on-call) by push and SMS",
          "user": _user(oncall), **paging},
-        {"type": "annotate_log_entry", "created_at": (datetime.fromisoformat(triggered) + timedelta(seconds=3)).isoformat(),
-         "agent": "Slack integration", "summary": f"Incident channel #{channel['name']} created"},
+        *([{"type": "annotate_log_entry", "created_at": (datetime.fromisoformat(triggered) + timedelta(seconds=3)).isoformat(),
+            "agent": "Slack integration", "summary": f"Incident channel #{channel['name']} created"}] if channel else []),
         {"type": "acknowledge_log_entry", "created_at": acked["at"], "agent": _user(oncall),
          "summary": f"Acknowledged by {oncall}"},
     ]
@@ -110,32 +110,33 @@ def incident(incident_id: str) -> dict:
     for c in sn.get("comments", []):
         log.append({"type": "status_update_log_entry", "created_at": c["at"], "agent": _user(c["by"]),
                     "summary": f"Status update: {c['text']}"})
-    log.append({"type": "resolve_log_entry", "created_at": sn["resolved_at"], "agent": _user(sn["resolved_by"]),
-                "summary": f"Resolved by {sn['resolved_by']}"})
+    if sn.get("resolved_at"):
+        log.append({"type": "resolve_log_entry", "created_at": sn["resolved_at"], "agent": _user(sn["resolved_by"]),
+                    "summary": f"Resolved by {sn['resolved_by']}"})
     log.sort(key=lambda e: e["created_at"])
     for n, e in enumerate(log, start=1):
         e["id"] = f"R{pd['id'][1:]}{n:02d}"
     return {
         "id": pd["id"],
         "incident_number": pd["number"],
-        "title": alert["title"],
-        "description": sn["description"],
-        "service": estate.pagerduty_service(alert["service"]) or {"summary": alert["service"]},
+        "title": title,
+        "description": sn.get("description", sn["short_description"]),
+        "service": estate.pagerduty_service(service) or {"summary": service},
         "escalation_policy": paging.get("escalation_policy") or {"summary": f"{group} escalation"},
         "urgency": "high" if sn["priority"][:1] in "12" else "low",
         "priority": {"summary": PRIORITY[sn["priority"][:1]]},
-        "status": "resolved",
+        "status": "resolved" if sn.get("resolved_at") else "acknowledged",
         "created_at": triggered,
         "acknowledged_at": acked["at"],
-        "resolved_at": sn["resolved_at"],
+        "resolved_at": sn.get("resolved_at") or None,
         "assignments": [{"assignee": _user(oncall), "at": acked["at"]}],
         "external_references": [{"system": "ServiceNow", "number": sn["number"]}],
-        "conference_bridge": {"slack_channel": channel},
+        **({"conference_bridge": {"slack_channel": channel}} if channel else {}),
         "log_entries": log,
     }
 
 
 def seed() -> dict:
     """Write every demo incident's PagerDuty incident into the faux PagerDuty in the lake."""
-    return source.seed(PREFIX, "incidents", source.incidents(".json"), incident,
+    return source.seed(PREFIX, "incidents", source.incidents(".json", without="no_page"), incident,
                        lambda inc: inc["id"], lambda inc: inc["created_at"])

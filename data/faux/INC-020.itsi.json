@@ -1,0 +1,159 @@
+{
+ "incident": "INC-020",
+ "model": "hand-written",
+ "readings": [
+  {
+   "at": "2026-10-22T19:00:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 48,
+   "target": "",
+   "text": "pool_in_use_pct=48"
+  },
+  {
+   "at": "2026-10-22T19:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 52,
+   "target": "",
+   "text": "pool_in_use_pct=52"
+  },
+  {
+   "at": "2026-10-22T19:38:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 70,
+   "target": "",
+   "text": "pool_in_use_pct=70"
+  },
+  {
+   "at": "2026-10-22T19:40:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 97,
+   "target": "",
+   "text": "pool_in_use_pct=97"
+  },
+  {
+   "at": "2026-10-22T19:50:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 98,
+   "target": "",
+   "text": "pool_in_use_pct=98"
+  },
+  {
+   "at": "2026-10-22T20:05:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 92,
+   "target": "",
+   "text": "pool_in_use_pct=92"
+  },
+  {
+   "at": "2026-10-22T20:10:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 80,
+   "target": "",
+   "text": "pool_in_use_pct=80"
+  },
+  {
+   "at": "2026-10-22T20:15:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 60,
+   "target": "",
+   "text": "pool_in_use_pct=60"
+  },
+  {
+   "at": "2026-10-22T20:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "pool_in_use_pct",
+   "value": 50,
+   "target": "",
+   "text": "pool_in_use_pct=50"
+  },
+  {
+   "at": "2026-10-22T19:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.2,
+   "target": "",
+   "text": "error_rate=0.2%"
+  },
+  {
+   "at": "2026-10-22T19:42:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 3.1,
+   "target": "",
+   "text": "error_rate=3.1%"
+  },
+  {
+   "at": "2026-10-22T20:12:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 1.0,
+   "target": "",
+   "text": "error_rate=1.0%"
+  },
+  {
+   "at": "2026-10-22T20:20:00-04:00",
+   "entity": "payments-api",
+   "kpi": "error_rate_pct",
+   "value": 0.3,
+   "target": "",
+   "text": "error_rate=0.3%"
+  },
+  {
+   "at": "2026-10-22T19:30:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1100,
+   "target": "",
+   "text": "request_rate=1100 rps"
+  },
+  {
+   "at": "2026-10-22T19:46:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 3400,
+   "target": "",
+   "text": "request_rate=3400 rps"
+  },
+  {
+   "at": "2026-10-22T20:09:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 2100,
+   "target": "",
+   "text": "request_rate=2100 rps"
+  },
+  {
+   "at": "2026-10-22T20:20:00-04:00",
+   "entity": "payments-api",
+   "kpi": "request_rate_rps",
+   "value": 1200,
+   "target": "",
+   "text": "request_rate=1200 rps"
+  },
+  {
+   "at": "2026-10-22T19:40:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 55,
+   "target": "payments-db",
+   "text": "db_connections_pct=55"
+  },
+  {
+   "at": "2026-10-22T20:00:00-04:00",
+   "entity": "payments-db",
+   "kpi": "db_connections_pct",
+   "value": 54,
+   "target": "payments-db",
+   "text": "db_connections_pct=54"
+  }
+ ],
+ "problems": []
+}

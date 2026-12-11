@@ -1,0 +1,66 @@
+{
+  "notification-service": [
+    {
+      "at": "2026-10-29T02:30:00-04:00",
+      "kind": "metric",
+      "text": "emails sent 180/min"
+    },
+    {
+      "at": "2026-10-29T03:10:00-04:00",
+      "kind": "metric",
+      "text": "emails sent 0/min"
+    },
+    {
+      "at": "2026-10-29T14:20:00-04:00",
+      "kind": "metric",
+      "text": "pods 3/3 ready; cpu 2%; error log empty"
+    },
+    {
+      "at": "2026-10-29T15:38:00-04:00",
+      "kind": "log",
+      "text": "INFO consumer restarted, joined group notification-service (3 members)"
+    },
+    {
+      "at": "2026-10-29T15:45:00-04:00",
+      "kind": "metric",
+      "text": "emails sent 2,400/min (backlog)"
+    },
+    {
+      "at": "2026-10-29T16:02:00-04:00",
+      "kind": "metric",
+      "text": "emails sent 220/min"
+    }
+  ],
+  "kafka-payments": [
+    {
+      "at": "2026-10-29T02:40:00-04:00",
+      "kind": "log",
+      "text": "kafka-prod-02: broker shutting down for maintenance"
+    },
+    {
+      "at": "2026-10-29T02:58:00-04:00",
+      "kind": "log",
+      "text": "kafka-prod-02: broker rejoined ISR for all partitions"
+    },
+    {
+      "at": "2026-10-29T03:08:00-04:00",
+      "kind": "metric",
+      "text": "consumer group notification-service: members 0, lag 1,200"
+    },
+    {
+      "at": "2026-10-29T14:55:00-04:00",
+      "kind": "metric",
+      "text": "consumer group notification-service: members 0, lag 1,210,000"
+    },
+    {
+      "at": "2026-10-29T15:40:00-04:00",
+      "kind": "metric",
+      "text": "consumer group notification-service: members 3, lag 1,050,000"
+    },
+    {
+      "at": "2026-10-29T16:02:00-04:00",
+      "kind": "metric",
+      "text": "consumer group notification-service: members 3, lag 0"
+    }
+  ]
+}

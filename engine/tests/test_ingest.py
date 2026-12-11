@@ -55,14 +55,14 @@ def _stub(monkeypatch, summary_fail=()):
 
 def test_find_copies_nothing(local_lake):
     found = ingest.find("servicenow", "2026-06-01")
-    assert len(found) == 18 and {t["status"] for t in found} == {"new"} and lake.keys(incidents.ZONE) == []
+    assert len(found) == 21 and {t["status"] for t in found} == {"new"} and lake.keys(incidents.ZONE) == []
 
 
 def test_pull_copies_as_is_and_ends_with_the_replay(local_lake, monkeypatch):
     _stub(monkeypatch)
     working = [t["number"] for t in ingest.find("servicenow", "2026-06-01") if t["opened_at"] < "2026-09"]
     r = incident_graph.pull("servicenow", "2026-06-01", working)
-    assert len(r["new"]) == 12 and len(r["not_selected"]) == 6 and not r["failed"]
+    assert len(r["new"]) == 12 and len(r["not_selected"]) == 9 and not r["failed"]
     rec = json.loads(lake.get(incidents.key("INC0010004")))
     src = servicenow.get_incident("INC0010004")
     assert rec == src                                                       # the ticket, exactly as pulled
@@ -78,7 +78,7 @@ def test_pull_again_brings_only_new_and_updated_and_keeps_fingerprints(local_lak
     src["work_notes"].append({"at": src["sys_updated_on"], "by": "Ravi", "text": "Storage provider ticket closed."})
     lake.put(f"{servicenow.PREFIX}INC0010014.json", json.dumps(src))
     r = incident_graph.pull("servicenow", "2026-06-01")
-    assert r["updated"] == ["INC0010014"] and len(r["new"]) == 12 and len(r["unchanged"]) == 5
+    assert r["updated"] == ["INC0010014"] and len(r["new"]) == 12 and len(r["unchanged"]) == 8
     assert json.loads(lake.get(incidents.key("INC0010014")))["work_notes"][-1]["text"].startswith("Storage")
     assert ingest.batch()["numbers"] == r["new"] + r["updated"]
 
@@ -135,13 +135,13 @@ def test_each_record_is_stamped_with_its_data_date_by_its_writer(local_lake, mon
 
 def test_remove_deletes_chosen_incidents_whole_and_updates_the_batch(local_lake, monkeypatch):
     _stub(monkeypatch)
-    incident_graph.pull("servicenow", "2026-09-20")                      # INC0010016, 17, 18
+    incident_graph.pull("servicenow", "2026-09-20", ["INC0010016", "INC0010017", "INC0010018"])
     assert [r["number"] for r in incidents.ingested()] == ["INC0010016", "INC0010017", "INC0010018"]
     assert ingest.remove(["INC0010017"]) == {"removed": ["INC0010017"]}
     assert lake.keys("incidents/INC0010017/") == []
     assert [r["number"] for r in incidents.ingested()] == ["INC0010016", "INC0010018"]
     assert ingest.batch()["numbers"] == ["INC0010016", "INC0010018"]
-    assert len(lake.keys(servicenow.PREFIX)) == 18                # the source is untouched
+    assert len(lake.keys(servicenow.PREFIX)) == 21                # the source is untouched
     assert {t["number"]: t["status"] for t in ingest.find("servicenow", "2026-09-20")}["INC0010017"] == "new"
     with pytest.raises(ValueError):
         ingest.remove(["../sources"])
@@ -149,7 +149,7 @@ def test_remove_deletes_chosen_incidents_whole_and_updates_the_batch(local_lake,
 
 def test_removing_every_incident_of_the_batch_forgets_it(local_lake, monkeypatch):
     _stub(monkeypatch)
-    incident_graph.pull("servicenow", "2026-10-01")                      # INC0010017, 18
+    incident_graph.pull("servicenow", "2026-10-01", ["INC0010017", "INC0010018"])
     ingest.remove(["INC0010017", "INC0010018"])
     assert ingest.batch() == {"pulled_at": None, "from": None, "numbers": []} and incidents.ingested() == []
 

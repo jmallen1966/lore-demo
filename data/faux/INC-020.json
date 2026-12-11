@@ -1,0 +1,61 @@
+{
+ "incident": "INC-020",
+ "model": "hand-written",
+ "pagerduty": {
+  "number": 4820,
+  "id": "QK7D2PM"
+ },
+ "acknowledged": {
+  "at": "19:40:50",
+  "by": "Mei"
+ },
+ "declared": {
+  "at": "19:48:10",
+  "by": "Mei",
+  "severity": "SEV2"
+ },
+ "responders_added": [
+  {
+   "at": "19:53:40",
+   "team": "platform",
+   "joined": "Kwame",
+   "joined_at": "19:55:00",
+   "by": "Mei"
+  }
+ ],
+ "engineer_notes": [
+  {
+   "at": "19:50:10",
+   "by": "Priya",
+   "text": "All excess calls are from checkout-gateway at 3x its normal rate with checkout volume unchanged: retries. Database healthy at 55%."
+  },
+  {
+   "at": "19:56:00",
+   "by": "Kwame",
+   "text": "redis-prod-01 failed over at 19:37; checkout-gateway lost its session keys and retries every authorization with no backoff."
+  },
+  {
+   "at": "20:03:00",
+   "by": "Mei",
+   "text": "Rolling restart of checkout-gateway to drop the in-memory retry queue. Not scaling payments-api: it would feed the storm."
+  },
+  {
+   "at": "20:14:10",
+   "by": "Mei",
+   "text": "Pool below 80%, error rate 1%, alert cleared. Backoff on the gateway retry and the unplanned redis failover to follow up."
+  }
+ ],
+ "status_updates": [
+  {
+   "at": "19:48:10",
+   "by": "Mei",
+   "text": "SEV2 declared: payments-api connection pool saturated, error rate 3%. Database healthy; cause under investigation."
+  },
+  {
+   "at": "20:14:10",
+   "by": "Mei",
+   "text": "checkout-gateway restarted after a retry storm that followed a redis-sessions failover. Errors back to baseline."
+  }
+ ],
+ "problems": []
+}

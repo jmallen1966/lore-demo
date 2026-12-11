@@ -20,8 +20,10 @@
 {"at": "2026-07-15T13:43:00-04:00", "author": "Dana", "role": "SRE", "text": "same pattern as last time"}
 {"at": "2026-07-15T13:44:20-04:00", "author": "Ravi", "role": "SRE", "text": "what are our options to free connections quickly?"}
 {"at": "2026-07-15T13:45:10-04:00", "author": "Dana", "role": "SRE", "text": "raising max_connections needs a restart too, so no"}
-{"at": "2026-07-15T13:46:20-04:00", "author": "Tomas", "role": "Senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
-{"at": "2026-07-15T13:46:20-04:00", "author": "Tomas", "role": "senior SRE", "text": "Don't restart ledger-db-2. It's been the primary since the April migration and the catalog was never fixed. Bounce the payments-api pool instead."}
+{"at": "2026-07-15T13:46:20-04:00", "author": "Tomas", "role": "Senior SRE", "text": "dont restart ledger-db-2!!"}
+{"at": "2026-07-15T13:46:40-04:00", "author": "Ravi", "role": "SRE", "text": "catalog says replica?"}
+{"at": "2026-07-15T13:46:55-04:00", "author": "Tomas", "role": "Senior SRE", "text": "ask dana. its been the primary since the april migration"}
+{"at": "2026-07-15T13:47:20-04:00", "author": "Dana", "role": "SRE", "text": "yep, catalog was never fixed after april. bounce the api pool instead"}
 {"at": "2026-07-15T13:48:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool restarted, watching connections"}
 {"at": "2026-07-15T13:50:10-04:00", "author": "Dana", "role": "SRE", "text": "connections dropping fast"}
 {"at": "2026-07-15T13:51:30-04:00", "author": "Marcus", "role": "Support", "text": "no new declined payment tickets"}

@@ -19,8 +19,7 @@
 {"at": "2026-09-17T14:38:00-04:00", "author": "Priya (SRE)", "role": "SRE", "text": "restart would drop in-flight payments, i'd rather not"}
 {"at": "2026-09-17T14:38:45-04:00", "author": "Tom (SRE)", "role": "SRE", "text": "fair. what about failing over to the standby?"}
 {"at": "2026-09-17T14:39:30-04:00", "author": "Priya (SRE)", "role": "SRE", "text": "same connection problem would follow, probably"}
-{"at": "2026-09-17T14:40:15-04:00", "author": "Marco (database engineer)", "role": "database engineer", "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."}
-{"at": "2026-09-17T14:40:15-04:00", "author": "Marco", "role": "database engineer", "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."}
+{"at": "2026-09-17T14:40:15-04:00", "author": "Marco (database engineer)", "role": "database engineer", "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions.", "thread_of": "2026-09-17T14:37:15-04:00"}
 {"at": "2026-09-17T14:41:00-04:00", "author": "Priya (SRE)", "role": "SRE", "text": "ok, getting the session list ready"}
 {"at": "2026-09-17T14:42:20-04:00", "author": "Marco (database engineer)", "role": "database engineer", "text": "done on my side, watching the count"}
 {"at": "2026-09-17T14:43:30-04:00", "author": "Tom (SRE)", "role": "SRE", "text": "db connections dropping"}

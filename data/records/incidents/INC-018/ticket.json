@@ -4,7 +4,7 @@
  "opened_at": "2026-10-08T02:03:00-04:00",
  "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
  "short_description": "payments-api connection pool saturated",
- "priority": "1 - Critical",
+ "priority": "3 - Moderate",
  "category": "Database",
  "cmdb_ci": "payments-db",
  "assignment_group": "payments-sre",
@@ -13,8 +13,8 @@
  "resolved_at": "2026-10-08T02:50:00-04:00",
  "closed_at": "2026-10-11T02:50:00-04:00",
  "close_code": "Workaround provided",
- "close_notes": "payments-api connection pool saturated at 92% with payments-db connections over 90% of max_connections; payment error rate reached 6% and customers saw failures. No payments-api deploy was found, the api pods and other callers were ruled out, and queries on the primary were slow with a deep disk queue. Payments-db was failed over to its standby, after which connections dropped and the error rate returned to baseline by 02:50. The dba on call was paged for follow-up on the old primary.",
- "problem_id": "PRB0040018",
- "problem_short_description": "Follow-up by dba on the degraded old primary payments-db",
+ "close_notes": "failover",
+ "problem_id": "",
+ "problem_short_description": "",
  "caused_by": ""
 }

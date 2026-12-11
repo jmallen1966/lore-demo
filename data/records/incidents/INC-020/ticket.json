@@ -1,0 +1,20 @@
+{
+ "number": "INC0010020",
+ "state": "Closed",
+ "opened_at": "2026-10-22T19:41:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-api connection pool saturated",
+ "priority": "2 - High",
+ "category": "Network",
+ "cmdb_ci": "checkout-gateway",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "",
+ "resolved_at": "2026-10-22T20:29:00-04:00",
+ "closed_at": "2026-10-25T20:29:00-04:00",
+ "close_code": "Solved (Permanently)",
+ "close_notes": "",
+ "problem_id": "",
+ "problem_short_description": "",
+ "caused_by": ""
+}

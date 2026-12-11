@@ -1,0 +1,9 @@
+{
+  "at": "2026-10-22T19:40:00-04:00",
+  "source": "pool-monitor",
+  "service": "checkout-gateway",
+  "entity": "payments-api",
+  "kpi": "pool_in_use_pct",
+  "title": "payments-api connection pool saturated",
+  "details": "payments-api pool 97% in use; payments-db connections 55% of max_connections"
+}

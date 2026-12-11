@@ -5,21 +5,25 @@
 {"at": "2026-06-03T10:44:50-04:00", "author": "Ravi", "role": "SRE", "text": "checking deploys now"}
 {"at": "2026-06-03T10:45:20-04:00", "author": "Priya", "role": "SRE", "text": "traffic looks flat to me, so not a load spike"}
 {"at": "2026-06-03T10:46:30-04:00", "author": "Ravi", "role": "SRE", "text": "last payments-api deploy was 6 days ago. so not that"}
-{"at": "2026-06-03T10:48:30-04:00", "author": "Dana", "role": "Support", "text": "merchants are reporting failed checkouts, a few dozen tickets so far"}
+{"at": "2026-06-03T10:48:30-04:00", "author": "Rosa", "role": "Support", "text": "merchants are reporting failed checkouts, a few dozen tickets so far"}
 {"at": "2026-06-03T10:49:10-04:00", "author": "Priya", "role": "SRE", "text": "could fraud-scoring be hammering the db? it calls payments-db"}
 {"at": "2026-06-03T10:50:30-04:00", "author": "Ravi", "role": "SRE", "text": "fraud-scoring volume is normal, ruling it out"}
 {"at": "2026-06-03T10:51:20-04:00", "author": "Priya", "role": "SRE", "text": "recon-batch then?"}
 {"at": "2026-06-03T10:51:50-04:00", "author": "Ravi", "role": "SRE", "text": "that only runs at 02:00, not it"}
+{"at": "2026-06-03T10:52:00-04:00", "author": "Rosa", "role": "Support", "text": "any ETA I can give merchants?", "thread_of": "2026-06-03T10:48:30-04:00"}
+{"at": "2026-06-03T10:52:30-04:00", "author": "Ravi", "role": "SRE", "text": "soon. working it", "thread_of": "2026-06-03T10:48:30-04:00"}
 {"at": "2026-06-03T10:52:40-04:00", "author": "Tomas", "role": "SRE", "text": "db disk latency is fine, 2-3 ms. replication looks clean too"}
 {"at": "2026-06-03T10:53:10-04:00", "author": "Marco", "role": "database engineer", "text": "here. reading the session list on payments-db"}
-{"at": "2026-06-03T10:55:00-04:00", "author": "Priya", "role": "SRE", "text": "should we restart payments-api pods?"}
-{"at": "2026-06-03T10:55:40-04:00", "author": "Ravi", "role": "SRE", "text": "they'd just reconnect into the same full db. holding off"}
+{"at": "2026-06-03T10:55:00-04:00", "author": "Priya", "role": "SRE", "text": "runbook step 4 says raise the pool 25%. doing it"}
+{"at": "2026-06-03T10:55:40-04:00", "author": "Ravi", "role": "SRE", "text": "hang on, is that what we did last time?"}
+{"at": "2026-06-03T10:56:30-04:00", "author": "Tomas", "role": "SRE", "text": "config change prepped, pool 200 -> 250, say go"}
 {"at": "2026-06-03T10:57:30-04:00", "author": "Marco", "role": "database engineer", "text": "Don't raise the pool. Last time that tipped the database over. End the reporting job's idle sessions."}
 {"at": "2026-06-03T10:58:20-04:00", "author": "Tomas", "role": "SRE", "text": "ok on it"}
+{"at": "2026-06-03T10:58:40-04:00", "author": "Tomas", "role": "SRE", "text": "dropping the pool change"}
 {"at": "2026-06-03T10:59:40-04:00", "author": "Ravi", "role": "SRE", "text": "connections dropping on payments-db"}
 {"at": "2026-06-03T11:00:30-04:00", "author": "Priya", "role": "SRE", "text": "pool in payments-api down to 70%"}
 {"at": "2026-06-03T11:02:10-04:00", "author": "Tomas", "role": "SRE", "text": "pool under 50% now"}
-{"at": "2026-06-03T11:03:30-04:00", "author": "Dana", "role": "Support", "text": "checkout tickets slowing down"}
+{"at": "2026-06-03T11:03:30-04:00", "author": "Rosa", "role": "Support", "text": "checkout tickets slowing down"}
 {"at": "2026-06-03T11:04:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-api connection pool saturated"}
 {"at": "2026-06-03T11:06:00-04:00", "author": "Ravi", "role": "SRE", "text": "error rate back to baseline. we'll watch it for a while"}
 {"at": "2026-06-03T11:12:00-04:00", "author": "Marco", "role": "database engineer", "text": "I'll follow up with the reporting owners about the job tomorrow"}

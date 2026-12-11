@@ -8,6 +8,7 @@
 {"at": "2026-08-20T15:13:45-04:00", "author": "Tomas", "role": "Payments engineer", "text": "payment error rate is a bit up, 0.4%. is that us?"}
 {"at": "2026-08-20T15:14:20-04:00", "author": "Mei", "role": "SRE", "text": "small, and the primary is fine. watching it though"}
 {"at": "2026-08-20T15:15:10-04:00", "author": "Dana", "role": "Incident commander", "text": "joining as IC. taking comms"}
+{"at": "2026-08-20T15:15:40-04:00", "author": "Dana", "role": "Incident commander", "text": "tomas raised it as a P4 from the merchant complaints, bumped to P2"}
 {"at": "2026-08-20T15:16:00-04:00", "author": "Tomas", "role": "Payments engineer", "text": "could recon-batch be hammering it? its not 02:00 though"}
 {"at": "2026-08-20T15:16:30-04:00", "author": "Mei", "role": "SRE", "text": "right, recon runs overnight. ruled out"}
 {"at": "2026-08-20T15:17:05-04:00", "author": "Ravi", "role": "SRE", "text": "replica lag is climbing, 60s now"}

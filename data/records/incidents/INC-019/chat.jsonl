@@ -1,0 +1,41 @@
+{"at": "2026-10-15T09:30:05-04:00", "author": "alertbot", "role": "bot", "text": "FIRING: payments-db-ro-1 connections above 90%. 94% of max_connections; replication lag 45s"}
+{"at": "2026-10-15T09:30:50-04:00", "author": "Ravi", "role": "SRE", "text": "ack, looking"}
+{"at": "2026-10-15T09:31:40-04:00", "author": "Ravi", "role": "SRE", "text": "replica is at 94%, lag 45s. primary fine"}
+{"at": "2026-10-15T09:32:20-04:00", "author": "Mei", "role": "SRE", "text": "joining. analysts again? like INC0010012"}
+{"at": "2026-10-15T09:32:50-04:00", "author": "Ravi", "role": "SRE", "text": "probably. long selects stacking up, 30+ min some of them"}
+{"at": "2026-10-15T09:33:30-04:00", "author": "Mei", "role": "SRE", "text": "i'll draft a note to the analytics team, they were told last time"}
+{"at": "2026-10-15T09:34:10-04:00", "author": "Marcus", "role": "Support", "text": "merchants saying the reporting tab in the portal is timing out"}
+{"at": "2026-10-15T09:34:40-04:00", "author": "Ravi", "role": "SRE", "text": "thats downstream of the replica, fits"}
+{"at": "2026-10-15T09:35:20-04:00", "author": "Dmitri", "role": "DBA", "text": "here. pulling sessions"}
+{"at": "2026-10-15T09:36:00-04:00", "author": "Mei", "role": "SRE", "text": "note drafted, sending to #analytics"}
+{"at": "2026-10-15T09:36:30-04:00", "author": "Ravi", "role": "SRE", "text": "declaring sev2"}
+{"at": "2026-10-15T09:38:10-04:00", "author": "Mei", "role": "SRE", "text": "analytics say nobody is running anything"}
+{"at": "2026-10-15T09:38:40-04:00", "author": "Ravi", "role": "SRE", "text": "they said that last time too"}
+{"at": "2026-10-15T09:40:20-04:00", "author": "Dmitri", "role": "DBA", "text": "hang on. usename isnt analyst_ro. its merchant_portal"}
+{"at": "2026-10-15T09:41:00-04:00", "author": "Mei", "role": "SRE", "text": "merchant_portal? thats the portal's read user"}
+{"at": "2026-10-15T09:41:30-04:00", "author": "Dmitri", "role": "DBA", "text": "60 sessions, all the same query shape, select * from transactions where merchant_id = ... no date bound"}
+{"at": "2026-10-15T09:42:10-04:00", "author": "Ravi", "role": "SRE", "text": "mei dont send that note"}
+{"at": "2026-10-15T09:42:30-04:00", "author": "Mei", "role": "SRE", "text": "already sent. retracting"}
+{"at": "2026-10-15T09:43:00-04:00", "author": "Marcus", "role": "Support", "text": "[image]"}
+{"at": "2026-10-15T09:43:20-04:00", "author": "Marcus", "role": "Support", "text": "thats the new export button, merchants love it apparently"}
+{"at": "2026-10-15T09:44:10-04:00", "author": "Hana", "role": "merchant-portal dev", "text": "hi, hana from portal. v3.8 went out at 08:40 with \"export all transactions\""}
+{"at": "2026-10-15T09:44:50-04:00", "author": "Dmitri", "role": "DBA", "text": "does it have a date range"}
+{"at": "2026-10-15T09:45:20-04:00", "author": "Hana", "role": "merchant-portal dev", "text": "it... does not"}
+{"at": "2026-10-15T09:46:00-04:00", "author": "Ravi", "role": "SRE", "text": "ok. cause is the export. options?"}
+{"at": "2026-10-15T09:46:40-04:00", "author": "Mei", "role": "SRE", "text": "restart the replica like last time?"}
+{"at": "2026-10-15T09:47:10-04:00", "author": "Dmitri", "role": "DBA", "text": "rather not, it drops every portal session too and they just click again", "thread_of": "2026-10-15T09:46:40-04:00"}
+{"at": "2026-10-15T09:47:40-04:00", "author": "Hana", "role": "merchant-portal dev", "text": "i can flag the button off, its behind a flag", "thread_of": "2026-10-15T09:46:40-04:00"}
+{"at": "2026-10-15T09:48:00-04:00", "author": "Ravi", "role": "SRE", "text": "do that", "thread_of": "2026-10-15T09:46:40-04:00"}
+{"at": "2026-10-15T09:50:30-04:00", "author": "Hana", "role": "merchant-portal dev", "text": "flag change going through review"}
+{"at": "2026-10-15T09:53:00-04:00", "author": "Marcus", "role": "Support", "text": "more tickets, 30 now"}
+{"at": "2026-10-15T09:55:40-04:00", "author": "Hana", "role": "merchant-portal dev", "text": "review is slow, anyone from sre can approve?"}
+{"at": "2026-10-15T09:56:10-04:00", "author": "Mei", "role": "SRE", "text": "approved"}
+{"at": "2026-10-15T09:58:00-04:00", "author": "Hana", "role": "merchant-portal dev", "text": "flag is off"}
+{"at": "2026-10-15T09:59:30-04:00", "author": "Dmitri", "role": "DBA", "text": "new sessions stopped. existing ones will finish or hit the 60 min cap. give it 5"}
+{"at": "2026-10-15T10:03:10-04:00", "author": "Ravi", "role": "SRE", "text": "replica at 80%"}
+{"at": "2026-10-15T10:06:40-04:00", "author": "Ravi", "role": "SRE", "text": "62%, lag coming down"}
+{"at": "2026-10-15T10:09:00-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-db-ro-1 connections above 90%"}
+{"at": "2026-10-15T10:10:30-04:00", "author": "Marcus", "role": "Support", "text": "dashboards loading again"}
+{"at": "2026-10-15T10:12:00-04:00", "author": "Hana", "role": "merchant-portal dev", "text": "sorry all. date bound and a row cap going in before it comes back"}
+{"at": "2026-10-15T10:14:00-04:00", "author": "Dmitri", "role": "DBA", "text": "and run it with a statement timeout please"}
+{"at": "2026-10-15T10:24:00-04:00", "author": "Mei", "role": "SRE", "text": "stable 15 min, closing out"}

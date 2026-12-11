@@ -1,0 +1,20 @@
+{
+ "number": "INC0010019",
+ "state": "Closed",
+ "opened_at": "2026-10-15T09:31:00-04:00",
+ "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
+ "short_description": "payments-db-ro-1 connections above 90%",
+ "priority": "2 - High",
+ "category": "Database",
+ "cmdb_ci": "payments-db-ro-1",
+ "assignment_group": "payments-sre",
+ "assigned_to": "Ravi",
+ "resolved_by": "Mei",
+ "resolved_at": "2026-10-15T10:24:00-04:00",
+ "closed_at": "2026-10-18T10:24:00-04:00",
+ "close_code": "Resolved by change",
+ "close_notes": "flag off",
+ "problem_id": "",
+ "problem_short_description": "",
+ "caused_by": "CHG0030019 (feature disabled)"
+}

@@ -8,6 +8,7 @@
 {"at": "2026-10-08T02:15:00-04:00", "author": "Ravi", "role": "SRE", "text": "reporting_job has few sessions, not it"}
 {"at": "2026-10-08T02:16:40-04:00", "author": "Ravi", "role": "SRE", "text": "recon-batch started at 02:00 like every night, it's connected to payments-db"}
 {"at": "2026-10-08T02:19:00-04:00", "author": "Ravi", "role": "SRE", "text": "recon always uses a bunch of connections, but this feels heavier than usual"}
+{"at": "2026-10-08T02:19:30-04:00", "author": "Ravi", "role": "SRE", "text": "db log:\n02:18:41 FATAL: remaining connection slots are reserved for non-replication superuser connections\n02:18:44 FATAL: remaining connection slots are reserved for non-replication superuser connections\n02:18:52 FATAL: remaining connection slots are reserved for non-replication superuser connections\n02:19:01 FATAL: remaining connection slots are reserved for non-replication superuser connections"}
 {"at": "2026-10-08T02:24:40-04:00", "author": "Dana", "role": "SRE", "text": "hey, just joined. catching up"}
 {"at": "2026-10-08T02:25:30-04:00", "author": "Ravi", "role": "SRE", "text": "summary: pool full since 02:02, db connections over 90%, no deploy, reporting ruled out"}
 {"at": "2026-10-08T02:26:50-04:00", "author": "Dana", "role": "SRE", "text": "is fraud-scoring hammering the db? it calls payments-db"}
@@ -16,9 +17,12 @@
 {"at": "2026-10-08T02:29:50-04:00", "author": "Dana", "role": "SRE", "text": "customers are seeing failures now"}
 {"at": "2026-10-08T02:30:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool alert has been firing nearly 30 min. this is bad"}
 {"at": "2026-10-08T02:32:10-04:00", "author": "Dana", "role": "SRE", "text": "ok sev1 is declared, i'll take comms"}
+{"at": "2026-10-08T02:33:00-04:00", "author": "Dana", "role": "SRE", "text": "why did nobody get paged for this"}
 {"at": "2026-10-08T02:33:20-04:00", "author": "Ravi", "role": "SRE", "text": "i'll keep digging on the db"}
+{"at": "2026-10-08T02:33:40-04:00", "author": "Ravi", "role": "SRE", "text": "pd rule for the pool alert is muted overnight since the recon noise, i think"}
 {"at": "2026-10-08T02:34:10-04:00", "author": "Dana", "role": "SRE", "text": "status page updated, payments degraded"}
 {"at": "2026-10-08T02:36:00-04:00", "author": "Ravi", "role": "SRE", "text": "queries on the primary are slow even for simple ones, disk queue is deep"}
+{"at": "2026-10-08T02:36:30-04:00", "author": "Ravi", "role": "SRE", "text": "[image]"}
 {"at": "2026-10-08T02:37:20-04:00", "author": "Dana", "role": "SRE", "text": "noted in the log"}
 {"at": "2026-10-08T02:38:30-04:00", "author": "Dana", "role": "SRE", "text": "what's the standby look like?"}
 {"at": "2026-10-08T02:39:10-04:00", "author": "Ravi", "role": "SRE", "text": "standby is up and replication lag is zero"}

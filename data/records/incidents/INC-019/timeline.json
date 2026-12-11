@@ -1,0 +1,66 @@
+[
+  {
+    "at": "2026-10-15T08:40:00-04:00",
+    "text": "merchant-portal v3.8 deployed, adds an 'export all transactions' action"
+  },
+  {
+    "at": "2026-10-15T08:55:00-04:00",
+    "text": "First export requests from merchants; each opens a long unbounded SELECT on payments-db-ro-1"
+  },
+  {
+    "at": "2026-10-15T09:05:00-04:00",
+    "text": "payments-db-ro-1 connections climbing, sessions from database user merchant_portal"
+  },
+  {
+    "at": "2026-10-15T09:28:00-04:00",
+    "text": "payments-db-ro-1 connections cross 90% of max_connections; replication lag 45 s"
+  },
+  {
+    "at": "2026-10-15T09:30:00-04:00",
+    "text": "Alert fired: payments-db-ro-1 connections above 90%"
+  },
+  {
+    "at": "2026-10-15T09:30:20-04:00",
+    "text": "payments-sre on-call paged"
+  },
+  {
+    "at": "2026-10-15T09:31:00-04:00",
+    "text": "Ravi acknowledges page and joins the incident channel"
+  },
+  {
+    "at": "2026-10-15T09:33:00-04:00",
+    "text": "First theory: ad-hoc analyst sessions, as in INC0010012; a note is sent to the analytics team"
+  },
+  {
+    "at": "2026-10-15T09:36:30-04:00",
+    "text": "Incident declared SEV2 by payments-sre."
+  },
+  {
+    "at": "2026-10-15T09:40:00-04:00",
+    "text": "Dmitri (DBA) finds the long sessions belong to database user merchant_portal, not analyst_ro"
+  },
+  {
+    "at": "2026-10-15T09:44:00-04:00",
+    "text": "Hana (merchant-portal) identifies the v3.8 export action; the query has no date bound"
+  },
+  {
+    "at": "2026-10-15T09:46:00-04:00",
+    "text": "Cause recorded: unbounded export query from merchant-portal v3.8."
+  },
+  {
+    "at": "2026-10-15T09:58:00-04:00",
+    "text": "Export feature flag disabled on merchant-portal."
+  },
+  {
+    "at": "2026-10-15T10:03:00-04:00",
+    "text": "payments-db-ro-1 connections falling as the remaining exports finish"
+  },
+  {
+    "at": "2026-10-15T10:09:00-04:00",
+    "text": "Alert cleared: payments-db-ro-1 connections below threshold; replication lag recovering"
+  },
+  {
+    "at": "2026-10-15T10:25:00-04:00",
+    "text": "Incident closed after monitoring period"
+  }
+]

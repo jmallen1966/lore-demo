@@ -1,0 +1,115 @@
+{
+  "payments-api": [
+    {
+      "at": "2026-10-22T19:00:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1,120 req/s; connection pool 39% in use"
+    },
+    {
+      "at": "2026-10-22T19:39:00-04:00",
+      "kind": "metric",
+      "text": "request rate 3,400 req/s"
+    },
+    {
+      "at": "2026-10-22T19:40:00-04:00",
+      "kind": "metric",
+      "text": "connection pool 97% in use"
+    },
+    {
+      "at": "2026-10-22T19:41:00-04:00",
+      "kind": "log",
+      "text": "WARN timeout acquiring connection from pool after 5000ms"
+    },
+    {
+      "at": "2026-10-22T19:42:00-04:00",
+      "kind": "metric",
+      "text": "payment error rate 3.1% (timeouts acquiring connections); last deploy 4 days ago"
+    },
+    {
+      "at": "2026-10-22T20:09:00-04:00",
+      "kind": "metric",
+      "text": "request rate 2,100 req/s"
+    },
+    {
+      "at": "2026-10-22T20:14:00-04:00",
+      "kind": "metric",
+      "text": "connection pool 58% in use; payment error rate 0.4%"
+    },
+    {
+      "at": "2026-10-22T20:25:00-04:00",
+      "kind": "metric",
+      "text": "request rate 1,130 req/s; connection pool 40% in use; payment error rate 0.1%"
+    }
+  ],
+  "checkout-gateway": [
+    {
+      "at": "2026-10-22T19:30:00-04:00",
+      "kind": "metric",
+      "text": "calls to payments-api 1,100 req/s; checkouts completed 310/s"
+    },
+    {
+      "at": "2026-10-22T19:38:00-04:00",
+      "kind": "metric",
+      "text": "calls to payments-api 3,300 req/s; checkouts completed 305/s"
+    },
+    {
+      "at": "2026-10-22T19:38:30-04:00",
+      "kind": "log",
+      "text": "WARN session miss sid=... retrying authorization (attempt 7)"
+    },
+    {
+      "at": "2026-10-22T19:57:00-04:00",
+      "kind": "metric",
+      "text": "authorization retries since 19:37: 2.3M"
+    },
+    {
+      "at": "2026-10-22T20:08:00-04:00",
+      "kind": "log",
+      "text": "rolling restart complete, 8/8 pods ready"
+    },
+    {
+      "at": "2026-10-22T20:10:00-04:00",
+      "kind": "metric",
+      "text": "calls to payments-api 1,900 req/s"
+    },
+    {
+      "at": "2026-10-22T20:25:00-04:00",
+      "kind": "metric",
+      "text": "calls to payments-api 1,120 req/s; checkouts completed 312/s"
+    }
+  ],
+  "redis-sessions": [
+    {
+      "at": "2026-10-22T19:37:10-04:00",
+      "kind": "log",
+      "text": "redis-prod-01: master unreachable, promoting replica"
+    },
+    {
+      "at": "2026-10-22T19:37:30-04:00",
+      "kind": "log",
+      "text": "promoted replica holds 0 keys; replication link had been down since 2026-10-19"
+    },
+    {
+      "at": "2026-10-22T19:38:00-04:00",
+      "kind": "metric",
+      "text": "ops 48k/s, hit rate 2%"
+    },
+    {
+      "at": "2026-10-22T20:20:00-04:00",
+      "kind": "metric",
+      "text": "ops 12k/s, hit rate 91%"
+    }
+  ],
+  "payments-db": [
+    {
+      "at": "2026-10-22T19:40:00-04:00",
+      "kind": "metric",
+      "text": "connections 55% of max_connections; storage latency 2 ms; replication errors 0"
+    },
+    {
+      "at": "2026-10-22T20:10:00-04:00",
+      "kind": "metric",
+      "text": "connections 51% of max_connections"
+    }
+  ]
+}

@@ -18,15 +18,22 @@
 {"at": "2026-07-30T16:55:00-04:00", "author": "Dana", "role": "Incident Commander", "text": "try one pod anyway and watch the error rate"}
 {"at": "2026-07-30T16:55:50-04:00", "author": "Ravi", "role": "SRE", "text": "pod restarted, errors unchanged. pool idea is dead"}
 {"at": "2026-07-30T16:56:30-04:00", "author": "Ravi", "role": "SRE", "text": "runbook says promote the standby for storage problems on the primary"}
-{"at": "2026-07-30T16:57:00-04:00", "author": "Priya", "role": "senior SRE", "text": "We're inside the settlement window. No failover until treasury ops says so. A failover now can strand in-flight settlements."}
+{"at": "2026-07-30T16:57:00-04:00", "author": "Priya", "role": "senior SRE", "text": "settlement window. we don't fail over without treasury ops, you know this"}
+{"at": "2026-07-30T16:57:30-04:00", "author": "Priya", "role": "senior SRE", "text": "stranded in-flight settlements last time someone did"}
 {"at": "2026-07-30T16:57:40-04:00", "author": "Dana", "role": "Incident Commander", "text": "understood priya. holding the failover"}
 {"at": "2026-07-30T16:58:30-04:00", "author": "Ravi", "role": "SRE", "text": "reaching out to treasury ops in their channel now"}
 {"at": "2026-07-30T16:59:50-04:00", "author": "Sam", "role": "Treasury Ops", "text": "seen it. settlements batch is mid-run, checking with the lead. please hold"}
 {"at": "2026-07-30T17:00:40-04:00", "author": "Dana", "role": "Incident Commander", "text": "errors steady at 6%. we need more eyes on the storage side"}
 {"at": "2026-07-30T17:02:40-04:00", "author": "Arjun", "role": "DBA", "text": "joining. looking at the volume now"}
 {"at": "2026-07-30T17:05:10-04:00", "author": "Arjun", "role": "DBA", "text": "io queue saturated on the data volume, write latency matches what ravi saw"}
+{"at": "2026-07-30T17:05:40-04:00", "author": "Tomas", "role": "SRE manager", "text": "ETA? exec channel is asking"}
+{"at": "2026-07-30T17:06:10-04:00", "author": "Dana", "role": "Incident Commander", "text": "when treasury says so"}
 {"at": "2026-07-30T17:10:30-04:00", "author": "Sam", "role": "Treasury Ops", "text": "still holding, batch not done"}
+{"at": "2026-07-30T17:15:30-04:00", "author": "Lior", "role": "vendor", "text": "lior from the storage vendor, on the case. we see elevated latency on the array, investigating"}
+{"at": "2026-07-30T17:16:00-04:00", "author": "Ravi", "role": "SRE", "text": "[image]"}
 {"at": "2026-07-30T17:20:15-04:00", "author": "Priya", "role": "Senior SRE", "text": "errors stuck at 6%, no growth. standby still in sync"}
+{"at": "2026-07-30T17:25:00-04:00", "author": "Tomas", "role": "SRE manager", "text": "any update for the exec channel?"}
+{"at": "2026-07-30T17:25:20-04:00", "author": "Dana", "role": "Incident Commander", "text": "no"}
 {"at": "2026-07-30T17:30:20-04:00", "author": "Sam", "role": "Treasury Ops", "text": "batch finished. you are clear to fail over"}
 {"at": "2026-07-30T17:31:10-04:00", "author": "Ravi", "role": "SRE", "text": "promoting the standby now"}
 {"at": "2026-07-30T17:33:10-04:00", "author": "Ravi", "role": "SRE", "text": "promoted, payments-api reconnecting"}

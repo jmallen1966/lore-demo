@@ -19,10 +19,12 @@
 {"at": "2026-09-24T09:56:10-04:00", "author": "Dana", "role": "SRE", "text": "fraud-scoring pods rolling now"}
 {"at": "2026-09-24T09:57:40-04:00", "author": "Dana", "role": "SRE", "text": "fraud-scoring connections are dropping"}
 {"at": "2026-09-24T09:58:30-04:00", "author": "Ana", "role": "SRE", "text": "db at 71% and falling"}
-{"at": "2026-09-24T09:59:00-04:00", "author": "Ana", "role": "payments SRE", "text": "Paging Risk Platform."}
-{"at": "2026-09-24T10:01:20-04:00", "author": "Tom", "role": "eng", "text": "joined, reading back"}
+{"at": "2026-09-24T09:59:00-04:00", "author": "Ana", "role": "payments SRE", "text": "paging rp"}
+{"at": "2026-09-24T10:01:20-04:00", "author": "Tom", "role": "eng", "text": "rp?"}
+{"at": "2026-09-24T10:01:50-04:00", "author": "Ana", "role": "payments SRE", "text": "risk platform. they own fraud-scoring whatever the catalog says"}
 {"at": "2026-09-24T10:02:10-04:00", "author": "alertbot", "role": "bot", "text": "RESOLVED: payments-db connections below threshold"}
 {"at": "2026-09-24T10:02:50-04:00", "author": "Mei", "role": "SRE", "text": "payments-api pool is back to normal too"}
 {"at": "2026-09-24T10:04:30-04:00", "author": "Ana", "role": "SRE", "text": "error rate back to baseline"}
+{"at": "2026-09-24T10:06:00-04:00", "author": "Noor", "role": "Risk Platform", "text": "here. we'll take it from our side, cancel yours"}
 {"at": "2026-09-24T10:08:00-04:00", "author": "Ravi", "role": "SRE", "text": "watching for 10 more min, then I'll write up the follow-ups"}
 {"at": "2026-09-24T10:18:00-04:00", "author": "Ravi", "role": "SRE", "text": "stable. closing out"}

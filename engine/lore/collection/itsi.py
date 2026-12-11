@@ -82,9 +82,10 @@ def episode(incident_id: str) -> dict:
     alert = json.loads((d / "alert.json").read_text())
     rd = json.loads((FAUX / f"{incident_id}.itsi.json").read_text())["readings"]
     sn = servicenow.record(incident_id)
+    linked = "no_episode" not in source.links(incident_id)   # a hand-raised ticket never pointed at the episode
     kp = kpis()
     fired = datetime.fromisoformat(alert["at"])
-    resolved = datetime.fromisoformat(sn["resolved_at"])
+    resolved = datetime.fromisoformat(sn.get("resolved_at") or sn.get("closed_at") or source.meta(incident_id).get("end") or alert["at"])
     events = notable_events(rd, kp, fired - WINDOW_BEFORE, resolved + timedelta(minutes=30))
     # The correlation search that fired: the event the aggregation policy acted on (it opened the ticket).
     trigger_sev = max((e["severity"] for e in events if e["time"] <= alert["at"] or abs(
@@ -98,17 +99,19 @@ def episode(incident_id: str) -> dict:
     for n, e in enumerate(events, start=1):
         e["event_id"] = f"{eid[:8]}-{n:03d}"
     severity = max((e["severity"] for e in events), key=LEVELS.index)
-    ack = next(a["at"] for a in sn["activity"] if a["field"] == "assigned_to")
+    ack = next((a["at"] for a in sn["activity"] if a["field"] == "assigned_to"), None)
     first = events[0]["time"]
-    activity = [
-        {"time": first, "by": "ITSI", "action": "created",
-         "detail": f"episode created by aggregation policy \"{alert['service']} service health\""},
-        {"time": sn["opened_at"], "by": "Splunk Add-on for ServiceNow", "action": "ticket created",
-         "detail": f"ServiceNow incident {sn['number']}"},
-        {"time": ack, "by": "ServiceNow sync", "action": "status", "detail": "New -> In Progress"},
-        {"time": sn["resolved_at"], "by": "ServiceNow sync", "action": "status", "detail": "In Progress -> Resolved"},
-        {"time": sn["closed_at"], "by": "ServiceNow sync", "action": "status", "detail": "Resolved -> Closed"},
-    ]
+    activity = [{"time": first, "by": "ITSI", "action": "created",
+                 "detail": f"episode created by aggregation policy \"{alert['service']} service health\""}]
+    if linked:
+        activity += [
+            {"time": sn["opened_at"], "by": "Splunk Add-on for ServiceNow", "action": "ticket created",
+             "detail": f"ServiceNow incident {sn['number']}"},
+            {"time": ack, "by": "ServiceNow sync", "action": "status", "detail": "New -> In Progress"},
+            {"time": sn.get("resolved_at"), "by": "ServiceNow sync", "action": "status", "detail": "In Progress -> Resolved"},
+            {"time": sn.get("closed_at"), "by": "ServiceNow sync", "action": "status", "detail": "Resolved -> Closed"},
+        ]
+        activity = [a for a in activity if a["time"]]
     return {
         "episode_id": eid,
         "title": alert["title"],
@@ -121,7 +124,7 @@ def episode(incident_id: str) -> dict:
         "first_event_time": first,
         "last_event_time": events[-1]["time"],
         "event_count": len(events),
-        "tickets": [{"system": "ServiceNow", "number": sn["number"]}],
+        "tickets": [{"system": "ServiceNow", "number": sn["number"]}] if linked else [],
         "notable_events": events,
         "activity": sorted(activity, key=lambda a: a["time"]),
     }
@@ -129,5 +132,6 @@ def episode(incident_id: str) -> dict:
 
 def seed() -> dict:
     """Write every demo incident's ITSI episode into the faux ITSI in the lake."""
-    return source.seed(PREFIX, "episodes", source.incidents(".itsi.json"), episode,
+    ids = [i for i in source.incidents(".itsi.json") if source.alert(i)]   # a monitor caught it, and its readings exist
+    return source.seed(PREFIX, "episodes", ids, episode,
                        lambda ep: ep["episode_id"], lambda ep: ep["first_event_time"])

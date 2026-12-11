@@ -9,11 +9,11 @@
  "cmdb_ci": "payments-api",
  "assignment_group": "payments-sre",
  "assigned_to": "Ravi",
- "resolved_by": "Mei",
+ "resolved_by": "Dana",
  "resolved_at": "2026-08-13T10:26:20-04:00",
  "closed_at": "2026-08-16T10:26:20-04:00",
  "close_code": "Resolved by change",
- "close_notes": "payments-api connection pool reached 99% in use with payment error rate of 5.8%, rising to 7%; connections to payments-db began climbing at about 09:47, right after the v5.34.0 deploy finished, and did not go back down while request rate stayed flat. The reporting job and recon-batch, fraud-scoring and the db side were checked and ruled out. The v5.34.0 deploy was rolled back to v5.33.2 at 10:18, after which connections fell, error rate dropped under 1% and the alert resolved. The incident was held open for a 15 minute monitoring period and then closed.",
+ "close_notes": "rolled back",
  "problem_id": "",
  "problem_short_description": "",
  "caused_by": "CHG0030011 (rolled back)"

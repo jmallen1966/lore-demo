@@ -1,6 +1,6 @@
 {
  "number": "INC0010016",
- "state": "Closed",
+ "state": "Cancelled",
  "opened_at": "2026-09-24T09:41:00-04:00",
  "opened_by": "ITSI episode (Splunk Add-on for ServiceNow)",
  "short_description": "payments-db connections above 90%",
@@ -9,12 +9,12 @@
  "cmdb_ci": "payments-db",
  "assignment_group": "payments-sre",
  "assigned_to": "Ravi",
- "resolved_by": "Ravi",
- "resolved_at": "2026-09-24T10:18:00-04:00",
+ "resolved_by": "",
+ "resolved_at": "",
  "closed_at": "2026-09-27T10:18:00-04:00",
- "close_code": "Resolved by change",
- "close_notes": "payments-db connections reached 93% of max_connections and payments-api saw connection waits, with payment error rate peaking around 2%. fraud-scoring connections to payments-db had risen from 20 to over 280 after the v2.17.0 deploy at 09:25 with flat request rate. The latest fraud-scoring deploy was rolled back at 09:55, connections fell, the alert cleared at 10:02 and error rate returned to baseline at 10:04. Risk Platform on call was paged and follow-ups were assigned at close.",
+ "close_code": "Cancelled",
+ "close_notes": "tracked under RP-4471",
  "problem_id": "",
  "problem_short_description": "",
- "caused_by": "CHG0030016 (rolled back)"
+ "caused_by": ""
 }

@@ -29,12 +29,22 @@ def _ts(iso: str) -> str:
     return f"{datetime.fromisoformat(iso).timestamp():.6f}"
 
 
-def channel_ref(incident_id: str) -> dict:
-    """The incident channel's id and name, as PagerDuty creates it: inc-<PagerDuty number>-<title>."""
-    fx = source.facts(incident_id)
-    alert = json.loads((config.RECORDS_DIR / "incidents" / incident_id / "alert.json").read_text())
-    slug = re.sub(r"[^a-z0-9]+", "-", alert["title"].lower()).strip("-")[:40].strip("-")
-    return {"id": _id("C", incident_id), "name": f"inc-{fx['pagerduty']['number']}-{slug}"}
+def channel_ref(incident_id: str) -> dict | None:
+    """The incident channel's id and name, as PagerDuty creates it: inc-<PagerDuty number>-<title>. Where nobody was
+    paged the on-call made it by hand, inc-<ticket number>-<title>; a person may have renamed it since (the meta's
+    channel_name); None when no channel was kept."""
+    lk = source.links(incident_id)
+    if "no_channel" in lk:
+        return None
+    d = config.RECORDS_DIR / "incidents" / incident_id
+    alert = source.alert(incident_id)
+    ticket = json.loads((d / "ticket.json").read_text())
+    slug = re.sub(r"[^a-z0-9]+", "-", (alert["title"] if alert else ticket["short_description"]).lower()).strip("-")[:40].strip("-")
+    fx = source.facts(incident_id) if "no_page" not in lk else None
+    name = f"inc-{fx['pagerduty']['number']}-{slug}" if fx else f"inc-{ticket['number'].lower()}-{slug}"
+    if "renamed_channel" in lk:
+        name = source.meta(incident_id).get("channel_name") or name
+    return {"id": _id("C", incident_id), "name": name}
 
 
 def channel_created(ch: dict) -> str:
@@ -56,14 +66,21 @@ def get_channel(channel_id: str) -> dict | None:
 def channel(incident_id: str) -> dict:
     d = config.RECORDS_DIR / "incidents" / incident_id
     chat = [json.loads(x) for x in (d / "chat.jsonl").read_text().splitlines() if x.strip()]
-    fx = source.facts(incident_id)
+    lk = source.links(incident_id)
+    fx = source.facts(incident_id) if "no_page" not in lk else None   # None: nobody was paged, a person made the channel
     sn = servicenow.record(incident_id)
     ref = channel_ref(incident_id)
-    pd = fx["pagerduty"]
-    triggered = next(n["at"] for n in sn["work_notes"]
-                     if n["by"] == "PagerDuty integration" and n["text"].startswith(f"PagerDuty incident #{pd['number']}"))
+    alert = source.alert(incident_id)
+    service = alert["service"] if alert else (sn["cmdb_ci"]["display_value"] if isinstance(sn["cmdb_ci"], dict) else sn["cmdb_ci"])
+    pd = fx["pagerduty"] if fx else None
     humans = [m for m in chat if m.get("role") and m["role"] != "bot"]
-    created = datetime.fromisoformat(triggered) + timedelta(seconds=3)
+    bots = [m for m in chat if m.get("role") == "bot"]
+    if pd:
+        triggered = next(n["at"] for n in sn["work_notes"]
+                         if n["by"] == "PagerDuty integration" and n["text"].startswith(f"PagerDuty incident #{pd['number']}"))
+        created = datetime.fromisoformat(triggered) + timedelta(seconds=3)
+    else:
+        created = datetime.fromisoformat((humans or chat)[0]["at"]) - timedelta(seconds=2)
     if humans and datetime.fromisoformat(humans[0]["at"]) <= created:
         created = datetime.fromisoformat(humans[0]["at"]) - timedelta(seconds=2)
 
@@ -79,41 +96,64 @@ def channel(incident_id: str) -> dict:
                         if who else {"id": _id("U", name), "name": name.lower(), "real_name": name,
                                      "profile": {"real_name": name, "display_name": name, "title": m["role"]}})
     acked = next(a for a in sn["activity"] if a["field"] == "assigned_to")
-    messages = [{"type": "message", "subtype": "bot_message", "bot_id": BOT["id"], "username": BOT["name"],
-                 "ts": _ts(created.isoformat()),
-                 "text": f":rotating_light: Incident #{pd['number']} triggered: {sn['short_description']}\n"
-                         f"Service: {json.loads((d / 'alert.json').read_text())['service']} | "
-                         f"Priority: P{opened_priority(sn)} | ServiceNow: {sn['number']}"}]
+    messages = []
+    if pd:
+        messages.append({"type": "message", "subtype": "bot_message", "bot_id": BOT["id"], "username": BOT["name"],
+                         "ts": _ts(created.isoformat()),
+                         "text": f":rotating_light: Incident #{pd['number']} triggered: {sn['short_description']}\n"
+                                 f"Service: {service} | Priority: P{opened_priority(sn)} | ServiceNow: {sn['number']}"})
     joined: set[str] = set()
-    for m in humans:
-        name = source.person(m["author"])
-        u = people[name]
-        if name not in joined:
-            joined.add(name)
-            messages.append({"type": "message", "subtype": "channel_join", "user": u["id"],
-                             "ts": _ts((datetime.fromisoformat(m["at"]) - timedelta(seconds=1)).isoformat()),
-                             "text": f"<@{u['id']}> has joined the channel"})
-        messages.append({"type": "message", "user": u["id"], "ts": _ts(m["at"]), "text": m["text"]})
-    messages.append({"type": "message", "subtype": "bot_message", "bot_id": BOT["id"], "username": BOT["name"],
-                     "ts": _ts((datetime.fromisoformat(acked["at"]) + timedelta(seconds=1)).isoformat()),
-                     "text": f":white_check_mark: Incident #{pd['number']} acknowledged by {acked['to']}"})
-    messages.append({"type": "message", "subtype": "bot_message", "bot_id": BOT["id"], "username": BOT["name"],
-                     "ts": _ts((datetime.fromisoformat(sn["resolved_at"]) + timedelta(seconds=2)).isoformat()),
-                     "text": f":large_green_circle: Incident #{pd['number']} resolved by {sn['resolved_by']}"})
+    by_at: dict[str, str] = {}   # a chat line's time -> its ts, so a reply finds its thread
+    for m in sorted(humans + bots, key=lambda m: m["at"]):
+        ts = _ts(m["at"])
+        by_at.setdefault(m["at"], ts)
+        if m.get("role") == "bot":
+            if pd and alert and alert["title"] in m["text"]:
+                continue   # the alert itself: the PagerDuty post above carries it
+            msg = {"type": "message", "subtype": "bot_message", "bot_id": _id("B", m["author"]), "username": m["author"],
+                   "ts": ts, "text": m["text"]}
+        else:
+            name = source.person(m["author"])
+            u = people[name]
+            if name not in joined:
+                joined.add(name)
+                messages.append({"type": "message", "subtype": "channel_join", "user": u["id"],
+                                 "ts": _ts((datetime.fromisoformat(m["at"]) - timedelta(seconds=1)).isoformat()),
+                                 "text": f"<@{u['id']}> has joined the channel"})
+            msg = {"type": "message", "user": u["id"], "ts": ts, "text": m["text"]}
+        if m.get("thread_of") and m["thread_of"] in by_at:   # a reply in a thread, as the export marks it
+            msg["thread_ts"] = by_at[m["thread_of"]]
+        messages.append(msg)
+    for msg in messages:   # a thread's parent carries its own ts as thread_ts and how many replied
+        replies = [r for r in messages if r.get("thread_ts") == msg["ts"] and r is not msg]
+        if replies:
+            msg["thread_ts"] = msg["ts"]
+            msg["reply_count"] = len(replies)
+    if pd:
+        messages.append({"type": "message", "subtype": "bot_message", "bot_id": BOT["id"], "username": BOT["name"],
+                         "ts": _ts((datetime.fromisoformat(acked["at"]) + timedelta(seconds=1)).isoformat()),
+                         "text": f":white_check_mark: Incident #{pd['number']} acknowledged by {acked['to']}"})
+        if sn.get("resolved_at"):
+            messages.append({"type": "message", "subtype": "bot_message", "bot_id": BOT["id"], "username": BOT["name"],
+                             "ts": _ts((datetime.fromisoformat(sn["resolved_at"]) + timedelta(seconds=2)).isoformat()),
+                             "text": f":large_green_circle: Incident #{pd['number']} resolved by {sn['resolved_by']}"})
     messages.sort(key=lambda x: float(x["ts"]))
+    first_user = next((people[source.person(m["author"])]["id"] for m in humans), BOT["id"])
     return {
         "channel": {"id": ref["id"], "name": ref["name"], "created": int(created.timestamp()),
-                    "creator": BOT["id"],
-                    "topic": {"value": f"Incident #{pd['number']} | {sn['short_description']} | {sn['number']}"},
-                    "purpose": {"value": f"Response channel for PagerDuty incident #{pd['number']}"},
-                    "members": [BOT["id"]] + [u["id"] for u in people.values()]},
+                    "creator": BOT["id"] if pd else first_user,
+                    "topic": {"value": f"Incident #{pd['number']} | {sn['short_description']} | {sn['number']}" if pd
+                              else f"{sn['short_description']} | {sn['number']}"},
+                    "purpose": {"value": f"Response channel for PagerDuty incident #{pd['number']}" if pd
+                                else f"Response channel for {sn['number']}"},
+                    "members": ([BOT["id"]] if pd else []) + [u["id"] for u in people.values()]},
         "users": list(people.values()),
-        "bots": [BOT],
+        "bots": [BOT] if pd else [],
         "messages": messages,
     }
 
 
 def seed() -> dict:
     """Write every demo incident's Slack channel into the faux Slack in the lake."""
-    return source.seed(PREFIX, "channels", source.incidents(".json"), channel,
+    return source.seed(PREFIX, "channels", source.incidents(without="no_channel"), channel,
                        lambda ch: ch["channel"]["id"], channel_created)

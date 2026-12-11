@@ -13,9 +13,11 @@
 {"at": "2026-06-18T02:07:50-04:00", "author": "Ravi", "role": "SRE", "text": "connections jumped from 45% to 91% at 02:01"}
 {"at": "2026-06-18T02:08:10-04:00", "author": "Mei", "role": "SRE", "text": "that lines up with recon-batch starting at 02:00:05"}
 {"at": "2026-06-18T02:08:25-04:00", "author": "Ravi", "role": "SRE", "text": "yeah it's running big read and write queries on payments-db"}
-{"at": "2026-06-18T02:08:40-04:00", "author": "Lena", "role": "SRE lead", "text": "It's the 2am recon batch. Leave it unless it's still firing after 20 minutes."}
-{"at": "2026-06-18T02:08:40-04:00", "author": "Lena", "role": "SRE lead", "text": "It's the 2am recon batch. Leave it unless it's still firing after 20 minutes."}
+{"at": "2026-06-18T02:08:30-04:00", "author": "Ravi", "role": "SRE", "text": "should we declare?"}
+{"at": "2026-06-18T02:08:40-04:00", "author": "Lena", "role": "SRE lead", "text": "It's the 2am recon batch. Leave it unless it's still firing after 20 minutes.", "thread_of": "2026-06-18T02:08:30-04:00"}
 {"at": "2026-06-18T02:09:00-04:00", "author": "Ravi", "role": "SRE", "text": "ok, noted"}
+{"at": "2026-06-18T02:09:20-04:00", "author": "Mei", "role": "SRE", "text": "20 min is arbitrary, who decided that", "thread_of": "2026-06-18T02:08:30-04:00"}
+{"at": "2026-06-18T02:09:50-04:00", "author": "Lena", "role": "SRE lead", "text": "recon rewrite, ask Marco. it's not written down anywhere", "thread_of": "2026-06-18T02:08:30-04:00"}
 {"at": "2026-06-18T02:10:15-04:00", "author": "Mei", "role": "SRE", "text": "error rate still 0.1%"}
 {"at": "2026-06-18T02:11:30-04:00", "author": "Ravi", "role": "SRE", "text": "pool still around 90%, holding"}
 {"at": "2026-06-18T02:12:20-04:00", "author": "Mei", "role": "SRE", "text": "recording it against the batch"}
