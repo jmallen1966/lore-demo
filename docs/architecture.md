@@ -1,14 +1,6 @@
 # Target architecture
 
-Version 2, written 2026-12-08. It incorporates an independent four-way review (security, AI agent design, data and integration, delivery risk) carried out the same day.
-
-Status labels used below:
-
-- Decided: explicitly agreed by the product owner.
-- Adopted from review: changed to address a review finding; accepted as a group, not confirmed item by item.
-- Proposed: a recommendation or default that still needs confirmation.
-
-The step-by-step work is in docs/refactor-plan.md.
+The design the app is built to. The work log, slice by slice, is docs/refactor-plan.md.
 
 ## 1. What we are building
 
@@ -23,48 +15,34 @@ An application that holds enterprise context: data describing an organization an
 
 ## 2. Where we are starting from
 
-The prototype is a page-based app with many functional tabs. Python is the core and TypeScript is the UI. Database queries are believed to be called directly from application logic, with nothing isolating them.
-
-| Piece | Prototype choice | Note |
-|---|---|---|
-| Core language | Python | |
-| UI language | TypeScript | |
-| AI model | Claude | Reference model; clients choose their own |
-| Graph and vector | FalkorDB | Chosen for cost; must be swappable |
-| Object storage / lake | RustFS | Stands in for S3; clients use whatever lake they have |
-| Hosting | One Azure VM | Prototype only |
-
-This document was written without reading the prototype code. Phase 0 of the refactor plan checks it against the code; where they differ, update this file. The design follows best practice and is not constrained by how the prototype is organized.
+The prototype in `engine/` is a page-based app with many functional tabs, with queries called directly from application logic. It gave the schema, the data, the replay prompt and the purpose; the app in `app/` was built new to this design and reads the prototype rather than extending it. The reference stack is Claude, FalkorDB for graph and vector, and S3-compatible object storage, each behind a port so a client can choose otherwise.
 
 ## 3. Decisions
 
-| Decision | Status |
-|---|---|
-| The API is the core; the MCP server is a thin layer on top; no A2A for now | Decided |
-| Access is role-based at the tool level. No record-level or field-level rules | Decided |
-| Access split by part of the graph may come later; leave room for it now | Decided, deferred |
-| Data enters by sync, with human review and validation | Decided |
-| Graph database, vector store, lake, and model are swappable per client | Decided |
-| No anchoring on PostgreSQL: operational state sits behind a port, and the relational engine is chosen per client | Decided |
-| One deployment per client for now | Decided |
-| The lake plays two roles: the client's lake as a read-only source, and working storage the app owns | Decided |
-| MCP server and assistant are separately deployable | Decided |
-| Web panel first; Slack plug-in later; Teams possible after that | Decided |
-| Docker Compose now; Kubernetes packaging when a client requires it | Decided |
-| Tools are defined one at a time, each to the tool contract in section 11 | Decided |
-| Source onboarding is done by a client administrator inside the app and produces a mapping specification, never generated code | Decided |
-| Each deployment includes some relational database for operational state | Proposed |
-| A confirm-tier write is committed only by a person, in their own session; the model never holds the means to commit | Adopted from review |
-| Synced facts are kept as per-source assertions; the graph is derived from them | Adopted from review |
-| Identity resolution uses a cross-reference and match rules, not a single key | Adopted from review |
-| Capability groups are a label for role grants and evaluation; one static, role-filtered tool list; on-demand loading deferred | Adopted from review |
-| Design for portability everywhere; build the reference stack first, with in-memory fakes proving each port | Adopted from review |
-| Build order: Explore, then staging and review with hand-written mappings, then Maintain, then assistant-driven onboarding | Adopted from review |
-| Python owns the core; TypeScript is UI only | Proposed |
-| One Python codebase with strict layers, not separate services | Proposed |
-| No agent framework for the prototype: our own small loop behind a model interface | Proposed |
-| OpenTelemetry for telemetry | Proposed |
-| Role set: viewer, editor, reviewer, administrator | Proposed |
+- The API is the core; the MCP server is a thin layer on top; no A2A for now.
+- Access is role-based at the tool level. No record-level or field-level rules.
+- Access split by part of the graph may come later; leave room for it now.
+- Data enters by sync, with human review and validation.
+- Graph database, vector store, lake, and model are swappable per client.
+- No anchoring on PostgreSQL: operational state sits behind a port, and the relational engine is chosen per client.
+- One deployment per client for now.
+- The lake plays two roles: the client's lake as a read-only source, and working storage the app owns.
+- MCP server and assistant are separately deployable.
+- Web panel first as the prototype's surface; Teams or Slack as the product's.
+- Docker Compose now; Kubernetes packaging when a client requires it.
+- Tools are defined one at a time, each to the tool contract in section 11.
+- Source onboarding is done by a client administrator inside the app and produces a mapping specification, never generated code.
+- Each deployment includes some relational database for operational state; until it exists, proposals and decisions live as files in the workspace.
+- A confirm-tier write is committed only by a person, in their own session; the model never holds the means to commit.
+- Synced facts are kept as per-source assertions; the graph is derived from them.
+- Identity resolution uses a cross-reference and match rules, not a single key.
+- Capability groups are a label for role grants and evaluation; one static, role-filtered tool list, with deferred tools found by search.
+- Design for portability everywhere; build the reference stack first, with in-memory fakes proving each port.
+- Python owns the core; TypeScript is UI only.
+- One Python codebase with strict layers, not separate services.
+- No agent framework: our own small loop behind a model interface.
+- OpenTelemetry for telemetry.
+- Role set: viewer, editor, reviewer, administrator.
 
 ## 4. Layers
 
@@ -162,7 +140,7 @@ Enforced by lint rules and tests, not left to convention.
 
 - Import direction. core imports only core and shared. adapters import core/ports, shared, and vendor libraries. api, mcp_server, and worker import core and shared. assistant and channels import only shared. Nothing else.
 - Only adapters import a database, object-store, or vendor client library.
-- No query language (Cypher, SQL, or any other) outside an adapter. The one exception is the legacy quarantine described in section 19.
+- No query language (Cypher, SQL, or any other) outside an adapter.
 - The assistant reaches the core only through the MCP server, over the network.
 - The API and MCP server contain no business logic.
 - Every operation runs through the dispatcher. Every write goes through core services, including from the worker and scripts.
@@ -372,7 +350,7 @@ A group is a label on each tool. It is used for role grants, the status canvas's
 | Match decisions | deferred | Decide a proposed match (all panel-only) | review_approve_match, review_reject_match, review_delete_match, review_delete_work |
 | Confirm | deferred | Attest an entity's values and settle conflicts between sources | review_update_field (panel-only), review_approve_entity (panel-only), review_delete_confirmation |
 | Data quality | core | See gaps, duplicates, and stale data | quality_get_coverage, quality_list_duplicates, quality_list_stale |
-| Incidents | deferred | Find an incident and bring its records together from every source | incident_list_tickets, incident_get_records; later the replay, lessons and runbook tools (section 23) |
+| Incidents | deferred | Find an incident and bring its records together from every source | incident_list_tickets, incident_get_records, the replay tools; the runbook and lessons tools to come (section 23) |
 | Mapping | deferred | Connect a source and define how it maps | See section 13 |
 | Ingest | deferred | Load a dataset through its active mapping | See section 13 |
 | Reset | deferred | Empty the workspace or the graph, whole or in part | admin_delete_mappings, admin_delete_loads, admin_delete_graph |
@@ -599,20 +577,17 @@ app/
     ingest/          #   ingestion engine, identity resolution, survivorship
   adapters/
     falkordb/        #   graph and vector
-      legacy/        #     quarantined prototype queries (shrinks to nothing)
-    sql/             #   operational store, any relational engine
+    files/           #   the audit log
     s3/              #   object store
     identity/        #   sign-on providers, plus the development stub
     fakes/           #   in-memory implementation of every port
   api/               # HTTP routes for the UI
   mcp_server/        # tools exposed from the registry
   assistant/         # agent loop and model adapters; talks to MCP only
-  channels/          # slack/, teams/
-  worker/            # sync, embedding, and index jobs
   shared/            # request context, config, telemetry, errors
   source_templates/  # starter mappings for common source systems
 ui/                  # TypeScript
-evals/               # seeded dataset, tasks, graders
+engine/              # the prototype, read only
 tests/
   conformance/       # one suite per port
   fixtures/sources/  # native-format sample files
@@ -621,45 +596,13 @@ docs/
   refactor-plan.md
 ```
 
-## 19. Build sequence
+## 19. How a slice is built
 
-The detailed checklists are in docs/refactor-plan.md.
+One slice per session, agreed with the owner before it is built: a sketch of the screen or the operation, a yes, then the code. The slice adds its operations to the registry, where the dispatcher supplies authorization, validation, tier and audit; exposes them as tools or to the panel; carries its tests; and is recorded in the plan's notes and in this document's section for its area. Where a read cannot be expressed through a port's operations, the port gains a named method with a conformance test, with the owner's yes.
 
-| Phase | Outcome |
-|---|---|
-| 0. Groundwork | Code inventoried, this document checked against it, neutral schema file, seed data, commands, and CI guardrails in place |
-| 1. Skeleton and first slice | One read-only function working end to end, with identity stub, dispatcher, registry, one port with adapter and fake, MCP server, assistant loop, and evaluation harness |
-| 2. Explore | The rest of the Explore group |
-| 3. Staging and review | Operational store, assertions, identity resolution, ingestion engine with a hand-written mapping, review by exception, pending actions, audit sink, vector change sequence |
-| 4. Maintain | Hand edits through confirm and review tiers |
-| 5. Assistant-driven onboarding | Stage B of section 13 |
-| Later | Slack, a second real graph adapter, Kubernetes packaging, MCP-only profile |
+## 20. Status
 
-### Moving one function
-
-1. Capture current behavior as tests.
-2. Quarantine. Move its queries, unchanged, into named functions under app/adapters/falkordb/legacy/, and point the old code at them. Behavior must not change. The lint rule allows query language in that folder through an allowlist that only ever shrinks.
-3. Port. Re-express each quarantined function using port operations, or add a named port method with a conformance test. Remove it from the allowlist.
-4. Register the operation. The dispatcher supplies authorization, validation, and audit.
-5. Expose it as a tool and add its test tasks.
-6. Gate. Characterization tests and the evaluation gate pass.
-
-Existing tab components become the renderers for structured replies.
-
-## 20. First version
-
-Proposed. The product owner should confirm or replace this before phase 1 ends.
-
-- Stack: the prototype stack plus one relational database and one sign-on provider.
-- Functions: the Explore group; ingestion of one source (ServiceNow, from files) with review by exception; basic Maintain edits.
-- Acceptance criteria:
-  - Every Explore task meets the pass bar on the reference model.
-  - No operation succeeds without a verified user token, shown by a role-matrix test.
-  - A sample load ingests, is reviewed by exception, and reaches the graph; a second snapshot produces the expected updates and retirements.
-  - A sync run can be reversed.
-  - Every adversarial task passes.
-  - Backup and restore have been exercised once.
-- Target numbers (sample size, time limits, pass bar) are set in the refactor plan.
+What is built is listed under Built in docs/refactor-plan.md. The open decisions are in section 22.
 
 ## 21. Prototype stack: things to watch
 
@@ -675,26 +618,23 @@ Verify each against the vendor's current documentation before relying on it.
 
 ## 22. Open decisions
 
-- Confirm or replace the first version in section 20.
-- Whether requiring some relational database in every deployment is acceptable.
 - What data may leave a client's environment, and whether zero external egress must be supported from the first client.
 - Who is the second approver at a client with one administrator.
 - Expected data volumes and sync frequency.
 - Whether "as of a past date" questions and future-dated changes are in scope.
 - The minimum supported model, and what happens when a client's choice fails qualification.
-- How the prototype's existing data gains core IDs, client ID, domain, status, and assertions.
 - Which source attributes are sensitive.
 - Precedence rules for each synced field.
-- Confirmation of the items marked Proposed and Adopted from review in section 3.
 
 ## 23. Incidents and runbooks
 
 The prototype's purpose was a common, living runbook per problem, carrying the experts' tribal knowledge. This section says where that work's artefacts live in the new design; the tools arrive one slice at a time (refactor plan, notes of 2026-12-11).
 
 - Records stay in the lake. An incident is the set of records the sources kept about it: the ServiceNow ticket, the ITSI episode it was raised from, the PagerDuty incident, and the Slack channel the response ran in; beside them the wiki's runbook page for the service as it stood at the time, with its version history, and the post-mortem the team wrote, when they did. The runbook is the dead page the living one is measured against: its age and its text sit next to the channel that contradicts it. They are linked by the ids the records themselves carry (the ticket's correlation id names the episode, its PagerDuty reference names the page, the page's conference bridge names the channel). The core follows those ids through the object-store port, checks each against the shape its system uses before it becomes a key, and reports a link that is absent, malformed or dangling as a missing record, not an error. Nothing is copied into the workspace; the lake's source area stays read only.
-- Replays, lessons and proposed runbook steps are proposals in the workspace, written by a model job from the records and decided by a person, like a match proposal. A replay is one model call over the records with the owner's prompt, run by a job in the assistant service, never by the chat turn. A replay references its sources, it never copies them: its record carries a manifest, per source the lake key, the object's version id, content hash and size, the pull time and the tool version that shaped it; the bytes stay in the source area, which is read only to the app and must be immutable or versioned (object versioning on, or dated snapshots the pull never overwrites). The pull owns copies, the replay owns references. Decided 2026-12-11.
-- Approved knowledge goes to the graph: a caveat on an Action, a Rule, an owner, and later a thin Runbook node that points at the Signals and Actions it orders. The graph holds approved state only, as section 8 says.
+- Replays and proposed note entries are proposals in the workspace, written by a model job from the records and decided by a person, like a match proposal. A replay is one model call over the records with the owner's prompt, run by a job in the assistant service, never by the chat turn. A replay references its sources, it never copies them: its record carries a manifest, per source the lake key, the object's version id, content hash and size, the pull time and the tool version that shaped it; the bytes stay in the source area, which is read only to the app and must be immutable or versioned (object versioning on, or dated snapshots the pull never overwrites). The pull owns copies, the replay owns references. Decided 2026-12-11.
+- The living runbook is two things in the graph. A Runbook is generic, one per problem, not per client or service: a trigger (the symptoms), the actions in order, the actors as roles. It is owned by the product and shared by every client, so a correction reaches everyone. Client notes are one per client per runbook: the client's links to their own runbooks and pages, and their lessons learned, each entry naming the action it is about and the replays that back it. Entries are proposed by the expert from approved replays and approved one at a time, like any proposal. No step nodes and no bindings: a Step node, or a link from a generic action to the client's Action for automation, is added later only if the demo shows the need, and is additive. The graph holds approved state only, as section 8 says. Decided 2026-12-14, replacing the thin Runbook node over Signals and Actions.
 - Everything in a record is text written by people and systems at the time. It is untrusted data to every tool and every prompt: shown, never followed.
+- In a channel during an incident the assistant is an actor that says and never does. When the channel opens it matches the page's service and alert to a runbook by its trigger and posts one message: the actions in order, the client's lessons that apply, and the actors with the names filling those roles today. While people work it listens: it says when someone is about to do an action a lesson warns about, with the incident that taught it; it answers "what did we do last time" and "who owns the standby" from the replays and the graph; it ticks off actions as the channel reports them done, so a latecomer sees where things stand. Asked directly, it answers from the runbook and the approved replays only. When the incident closes it offers to write the replay, and once that is approved it proposes the lessons the replay surfaces into the client notes, so the next channel on this service opens with them. Driving actions is a later slice, and then as dispatcher operations with channel buttons, never the assistant deciding. Channel text is untrusted, as the line above says.
 
 - The replay job runs in the assistant service, where the model provider lives, and reaches the core the way the panel does: through the API with the token of the person who asked, since the two operations it uses (`incident_get_texts`, `incident_create_replay`) are panel-exposed and never a model's. Each read and each filing is authorised and audited as that person's own call. Settings: `LORE_REPLAY_MODEL`, `LORE_REPLAY_EFFORT`, `LORE_REPLAY_MAX_TOKENS`.
 

@@ -1,19 +1,17 @@
 # Project
 
-Enterprise context app: an organization graph plus a vector index, with an AI assistant as the main interface. Python core, TypeScript UI.
+Enterprise context app: an organization graph plus a vector index, with an AI assistant as the main interface. Python core (`app/`), TypeScript UI (`ui/`). The prototype it grew out of is in `engine/` and is read, not extended.
 
-We are refactoring a tab-based prototype into the design in `docs/architecture.md`. The work is sequenced in `docs/refactor-plan.md`. Read both before any structural change. Folder names below are the target layout; the current code does not match it yet. Design to the architecture doc, not to how the prototype is organized.
+The design is `docs/architecture.md`; the work log is `docs/refactor-plan.md`. Read both before any structural change. Design to the architecture doc.
 
 # Commands
 
-<!-- If these still say TODO, finding and confirming them is your first task (refactor plan, phase 0). -->
-
-* Start the stack: TODO
-* Run all tests: TODO
-* Run one test file: TODO
-* Lint and typecheck, Python: TODO
-* Lint and typecheck, UI: TODO
-* Run the evaluation set: TODO
+* Start the stack (three processes, each in its own terminal, after `set -a; . ./.env; set +a`): `make mcp-serve`, `make api-serve`, `make assistant-serve`; the panel with `make ui-dev`.
+* Run all tests: `make test-app` (ruff, then pytest over `tests/`).
+* Run one test file: `.venv/bin/python -m pytest -q tests/test_replays.py`
+* Lint and typecheck, Python: `make lint-app`
+* Lint and typecheck, UI: `cd ui && npm run typecheck`
+* Run the evaluation set: not built yet.
 
 # Import rules
 
@@ -48,20 +46,16 @@ We are refactoring a tab-based prototype into the design in `docs/architecture.m
 * A tool is done when it meets the seven-part tool contract and the evaluation gate passes.
 * Where a query cannot be expressed with existing port operations, add a named port method with a conformance test. Do not loop over single reads.
 
-# Refactor rules
+# Working rules
 
-* One slice (one function) per session. Update `docs/refactor-plan.md` when a slice changes status.
-* Capture current behavior as tests before moving anything.
-* A move must not change behavior. If you find a bug, record it in the plan's notes and leave it.
-* Never edit a characterization test to make it pass. If one fails, stop and report.
+* One slice per session. Record it in `docs/refactor-plan.md`'s notes and in the architecture doc's section for the area.
 * Stay inside the slice. Record unrelated problems in the plan's notes; do not fix them.
-* Prototype queries move first into `app/adapters/falkordb/legacy/` unchanged, then get re-expressed through ports. The legacy allowlist only shrinks.
 * When you say something is done, show the command you ran and its output.
 * Ask before changing a port interface, the registry format, the dispatcher, or adding a dependency.
 
 # Gotchas
 
-* Existing prototype code queries FalkorDB directly. Do not copy that pattern into new code.
+* The prototype in `engine/` queries FalkorDB directly. Do not copy that pattern into `app/`.
 * FalkorDB supports only part of openCypher. Do not assume Neo4j syntax works.
 * Graph and vector are two separate stores to the core, even though FalkorDB provides both.
 * The graph holds approved state only. Proposals, assertions, drafts, and pending actions live in the operational store.

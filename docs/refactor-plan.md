@@ -1,141 +1,26 @@
-# Refactor plan
+# Work log
 
-The working checklist for moving the prototype to the design in docs/architecture.md. Keep it current: tick items as they finish, update the inventory table when a function changes status, and put anything unexpected in Notes.
+What is built of the design in docs/architecture.md, and the notes of every slice. Keep it current: update Built when a slice lands, and put each slice and anything unexpected in Notes.
 
-Items marked (owner) need a decision or review from the product owner. Everything else can be done by the developer or the coding agent.
+## Built
 
-## Targets
+The spine: request context from a verified token (development stub or Entra ID), the registry with one definition per operation, the dispatcher (authorize, validate, tier, execute, audit), pending actions for the confirm tier, a hash-chained audit log, the MCP server with a static role-filtered tool list and deferred tools found by search, the HTTP API, the assistant loop with the Claude provider and a scripted fake, the web panel with its canvas views, and Lore in a box (deploy/box). Ports with a real adapter, an in-memory fake and a conformance suite: GraphStore (FalkorDB), ObjectStore (S3), AuditSink (file), IdentityProvider (stub, Entra). The operational store is still files in the workspace.
 
-Proposed values. The owner sets the final numbers in phase 0.
+Operations, by group, as the registry lists them:
 
-| Target | Value |
+| Group | Operations |
 |---|---|
-| Evaluation pass bar, per group, on the reference model | 90% |
-| Trials per evaluation task | 5 |
-| Adversarial tasks | 100% pass |
-| Sample load size for the ingestion acceptance test | 10,000 records |
+| Explore | count, get, graph, schema, status, search over entities |
+| Mapping | sources, templates, source profile; create, get, update, preview, approve a draft |
+| Ingest | run a load or a batch; get a load or a batch; list rejects |
+| Match and Match decisions | candidates, matches, propose; approve, reject, delete a match; delete work |
+| My work and Confirm | the work list, pending actions (list, approve, delete); confirm an entity, correct a field, withdraw a confirmation |
+| Maintain | create an entity, update an entity, remove a relationship |
+| Data quality | coverage, duplicates, stale entities |
+| Audit, Reset, Settings | the workspace, people's decisions; delete the graph, loads or mappings; the trust order |
+| Incidents | tickets, an incident's records, the replay (texts, create, get, list, run, approve, reject) |
 
-## Phase 0: Groundwork
-
-Nothing is moved in this phase. It makes the later phases safe.
-
-- [ ] Fill in the commands in CLAUDE.md and confirm each one runs.
-- [ ] Inventory the prototype. For every tab, list what a user looks at and what they do there. Enter each as a function in the inventory table, with the file where its queries live.
-- [ ] Record how data gets into the prototype today, and whether any ingestion code exists.
-- [ ] Compare section 2 of the architecture doc with the actual code. List the differences in Notes and propose updates to the doc.
-- [ ] Write the standard schema file in app/core/schema/ from the existing FalkorDB schema: a description for every type and property, match identifiers, required fields, allowed values, relationship rules.
-- [ ] (owner) Review the schema descriptions. The assistant's behavior depends on them.
-- [ ] Create a synthetic seed dataset and a fixture graph for tests and evaluation.
-- [ ] Set up CI: test runner, typecheck, and the import-boundary lint from the import rules in CLAUDE.md.
-- [ ] Add the query-language lint: Cypher and SQL allowed only under app/adapters/, with a legacy allowlist for existing locations that may only shrink.
-- [ ] Add a Stop hook so a coding session cannot end with failing tests or typecheck.
-- [ ] Create .env.example listing every required variable, with no real values.
-- [ ] (owner) Decide how existing prototype data gains core IDs, client ID, domain, and status: re-ingest from sources, or migrate in place.
-- [ ] (owner) Get the FalkorDB licence reviewed. If it fails, a second graph adapter moves to phase 1.
-- [ ] (owner) Confirm or replace the first version in section 20 of the architecture doc.
-- [ ] (owner) Set the targets above.
-
-## Phase 1: Skeleton and first slice
-
-One read-only function working end to end. This phase builds most of the spine, so expect it to take longer than any later slice.
-
-- [ ] app/shared: request context, configuration, error types, telemetry helper.
-- [ ] IdentityProvider port, the development stub adapter (refuses to load outside development mode), and a fake.
-- [ ] AuditSink port with a fake and a minimal append-only adapter. The hash chain comes in phase 3.
-- [ ] Registry format, and the dispatcher: verify context, authorize (deny by default), validate, enforce tier, execute, audit.
-- [ ] A role-matrix test: every role against every registered operation, proving nothing runs without a grant.
-- [ ] GraphStore port (read operations), the FalkorDB adapter, the in-memory fake, and the conformance suite including scope isolation. Done 2026-12-09 for the write side (find by source key, upsert, link, retire, get, count) with the FalkorDB adapter, the fake and the conformance suite; the Explore reads are still to add.
-- [ ] One API route generated from the registry.
-- [ ] MCP server: one endpoint, token verification, a static tool list filtered by role.
-- [ ] ModelProvider port, the Claude adapter, and a scripted fake model for tests.
-- [ ] Assistant: a minimal loop with an iteration cap, forwarding the user's token to the MCP server.
-- [ ] Evaluation harness in evals/: seeded dataset loader, task format, graders written as code, repeated trials, pass-rate report.
-- [ ] First function end to end (proposed: explore_get_entity), following "Moving one function" in the architecture doc.
-- [ ] The web panel renders the structured reply using an existing tab component.
-
-### Acceptance for phase 1
-
-- [ ] A signed-in test user asks for an entity in the web panel and sees it rendered.
-- [ ] The same request with no token, or with a role lacking Explore, is refused and audited.
-- [ ] The function's characterization tests pass against both the FalkorDB adapter and the fake.
-- [ ] Its evaluation tasks meet the pass bar.
-- [ ] No query language exists outside app/adapters/, apart from the allowlist.
-
-## Phase 2: Explore
-
-- [x] explore_search_entities (2026-12-09): by name, source name or source id, narrowed by type and source; GraphStore gained search(); entities view on the canvas.
-- [ ] explore_search (vector search returning entity IDs, expanded through the graph).
-- [x] Cross-source matching as Review tools (2026-12-09), replacing the code rule the run had for a few hours: the load never joins two sources' records. review_list_candidates finds pairs by the schema's match rules (code finds, never decides); review_propose_match records the assistant's judgement with a reason and who judged; review_approve_match and review_reject_match are a person's, in the panel, by proposal or by hand; review_delete_match splits a source's record out again. Rejections mark both entities not_this. GraphStore gained duplicates(), merge(), split(), mark_not_this() and sources on relationships; fields merge by who gave them (field_sources); the card shows missing schema fields as tbd and the proposals waiting on it.
-- [x] Trust order per entity type (2026-12-09): admin_update_trust sets, per type, the sources most trusted first, admin_get_trust and the schema read show it. At every load and every approved match a field, the name included, comes from the most trusted source that gave it; a less trusted source fills gaps only; a type without a row keeps the first giver. Lives in workspace/trust.json. The port's merge_fields and merge_props take the order; upsert_entity and merge pass it through. The search results are collapsed cards with the proposals and unjudged pairs under them, and a proposal leaves the canvas on what the assistant was looking at.
-- [ ] Lore's own identity (architecture.md, section 14, written 2026-12-09): a service principal with the Lore role (Explore, Review), context always naming the agent, for reading the channel, noticing, proposing and asking unprompted. Not in the code yet: no Lore role in the role map, no worker, no channel adapter. The product surface is a desktop assistant and/or a Teams/Slack persona; the web panel is the prototype.
-- [x] explore_get_entity (2026-12-09): every field, the paired sources and every relationship in both directions with the far end; GraphStore gained neighbours(); entity view on the canvas.
-- [ ] explore_get_neighbors
-- [ ] explore_find_path
-- [ ] explore_list_entities and explore_count, with the typed filter.
-- [ ] explore_get_schema
-- [ ] VectorStore and Embedder ports, FalkorDB vector adapter, fakes, conformance suites.
-- [ ] Multi-step evaluation tasks across Explore tools.
-- [ ] Adversarial evaluation tasks using planted instructions in fixture text.
-
-explore_get_history waits for phase 3, since it reads assertions.
-
-## Phase 3: Staging and review
-
-- [ ] OperationalStore port and the SQL adapter, tested on two engines.
-- [ ] Assertions, cross-references, and survivorship rules.
-- [ ] Identity resolution with match rules and merge proposals.
-- [ ] ObjectStore port, S3-compatible adapter, two configured instances (read-only source, read-write workspace).
-- [ ] SourceConnector port and a file-based connector.
-- [ ] Ingestion engine driven by a hand-written ServiceNow mapping file: two entity tables plus the relationship table.
-- [ ] Proposals, auto-apply rules, review by exception.
-- [ ] Pending actions and the confirmation card in the web panel.
-- [ ] Journaled batch apply to the graph, and the change sequence feeding the vector index.
-- [ ] Retirement proposals and the circuit breaker.
-- [ ] Reversing a sync run.
-- [ ] Hash-chained audit sink.
-- [ ] Review group tools and explore_get_history.
-- [ ] Fixture source files per the test-data list in section 13 of the architecture doc.
-
-## Phase 4: Maintain
-
-- [ ] Create, update, and delete for entities and relationships, through the confirm and review tiers.
-- [ ] Human edits recorded as assertions.
-- [ ] Data quality group tools.
-
-## Phase 5: Assistant-driven onboarding
-
-- [ ] Source profiler and field classification.
-- [ ] Mapping drafts and the Mapping and Ingest tools.
-- [x] Reset tools in Administration (2026-12-09): admin_get_workspace shows what the workspace and graph hold for a source, a dataset or everything; admin_delete_mappings, admin_delete_loads and admin_delete_graph remove that scope. GraphStore gained clear(scope).
-- [ ] Mapping editor, test report, and version comparison views in the web panel.
-- [x] ServiceNow source template (2026-12-09): app/source_templates/servicenow/cmdb.yaml, the standard CMDB mapped from the product's documentation; mapping_get_source_template returns it checked against the dataset's newest profile.
-- [x] ITSI source template (2026-12-09): app/source_templates/itsi/services.yaml, written from the ITSI REST API schema (Service, Service KPI, KPI Threshold Settings, Entity Rules): a service is a Service/technical with enabled as its lifecycle state; each kpi_primary KPI a Signal/kpi with its own key as monitor id; HAS from the service; DEPENDS_ON from services_depends_on. The health-score KPI, entity rules, sec_grp and tags are left out, each with its reason in the file. Checked against tests/fixtures/itsi_services_sample.json (synthetic). Templates are product content: one per source system we support, researched and kept by us, never written at a client; onboarding starts from the template and adds the instance's own classes, values and columns.
-- [ ] Secure connection settings form backed by the SecretStore port.
-
-## Later
-
-- Slack plug-in (direct messages only, with account linking).
-- A second real graph and vector adapter.
-- Kubernetes packaging.
-- MCP-only and no-AI deployment profiles.
-- Drift detection for mappings.
-- One simulated source API.
-
-## Function inventory
-
-Filled in during phase 0. Status moves left to right: not started, captured, quarantined, ported, registered, exposed, done.
-
-| Function | Prototype location | Group | Read or write | Tool name | Status |
-|---|---|---|---|---|---|
-| | | | | | |
-
-## Legacy allowlist
-
-Every file outside app/adapters/ that still contains query language. Entries are only ever removed.
-
-| File | Functions depending on it | Removed on |
-|---|---|---|
-| | | |
+Not built: the evaluation set and its gate, the operational store on a relational engine, the worker, Slack or Teams, a second graph adapter, Kubernetes packaging, the runbook and lessons tools (architecture section 23).
 
 ## Notes
 
@@ -194,3 +79,4 @@ Bugs found during moves, differences between the architecture doc and the code, 
 - 2026-12-11: the replay (user: build the replay first, then a bulk replay of every incident for the expert to work from). One test run first: the prototype's replay prompt over INC0010002's six records as a single call through the prototype's gateway read right against the channel (the leak, the restart stopped, the pool bounce, runbook step 3 named in Still open), in two minutes; the post-mortem's figures leaked into the summary, which is allowed by the prompt and noted for the owner. Then the slice: app/core/services/replays.py with incident_get_texts (each found record as text with its manifest row: key, the store's version id, sha256, size, time read) and incident_create_replay (the model's markdown checked for its four sections, parsed into title, summary, timeline rows, still open and referenced, filed under workspace/replays/<number>/<stamp>.json as a proposal with the manifest, the model and the prompt's hash), both panel-exposed; incident_get_replay and incident_list_replays for the model and the canvas; incident_approve_replay and incident_reject_replay for the panel. The ObjectStore port gained head(key) -> ObjectInfo with a version_id (the user's yes came with the manifest decision); the S3 adapter uses head_object, the fake counts puts; conformance test added; versioning turned on on the demo bucket and the sources reseeded so every object carries a version. The job is app/assistant/replays.py: the prompt copied word for word from the prototype into app/assistant/prompts/replay.md, the records under one marker, one model call (LORE_REPLAY_MODEL, default claude-opus-5-5 at medium, 64000 max tokens as the prototype had: at 16384 the first live run was cut off, since thinking counts toward the cap), a reply cut at max_tokens is a failure; several incidents four at a time; POST /replays {numbers | all} and GET /replays/<job> on the assistant service, which reaches the core through the API with the caller's token (architecture section 23 says why: those two operations are panel-exposed, never a model's). Canvas: the incident's Replay tab (title, summary, timeline with kinds, still open, referenced, manifest, Approve/Reject, "Write the replay" when none), the tickets table's Replay column and "Replay all". Prompt: two sentences. Not done: proposer-is-not-approver is not enforced on replays (match proposals do not enforce it either; the demo has one user); the expert's edits to a replay; the lessons. Tests: texts and manifest, filing and parsing, latest wins, decided once, refusals, the model never sees the job's tools, the job's task and filing with a scripted model, a cut-off reply, a job of several.
 - 2026-12-11: replay token spend, measured on INC0010002 (user: real incidents will carry two to five times the records). Input 19,899 tokens: the prompt 1,709, the four records 2,454 / 2,988 / 2,754 / 3,680, the runbook page 1,947, the post-mortem 4,204. At medium effort the output was 15,628 tokens of which the replay text is about 3,000: thinking was the largest line. At low effort: output 8,802, 70 seconds, 46 steps, the same threading (the restart as the step with the runbook rule and Dana's caveat under it, the failover held under Tomas's caveat, the late results under their steps), the same four open items, two things better (runbook step 1 named as the Rule under the SEV2 declaration; the summary says the restart was stopped and why) and one thing worse (a "Rule" row that is really a result; an "Avoid at 97%" quote run into the caveat), plus one small wrong Result time (14:24:30 against the record's 14:24:40). The job's call now carries no cache markers (a one-off call paid a cache write it never read). Decided: LORE_REPLAY_EFFORT=low in .env; batch is noted for production, not the demo. Not taken: feeding the records one at a time (the replay text would be paid for on every pass, and the rows that matter join four records), and a cheaper model until the evaluation set exists. Open for the owner: the runbook record carries three full versions and the post-mortem its history; the version in force and the body alone would cut the input by a quarter.
 - 2026-12-11: replays from the assistant (user: replay one, a batch, or rerun one; know what has and has not been replayed; see a replay from the lake). incident_run_replay (write, direct; number | all, rerun; at most 50 a call): the core checks the ticket, refuses a second replay unless rerun is said, picks the tickets without a replay for all (every ticket with rerun), records the request under workspace/jobs/replays/<stamp>.json with who asked, and returns the numbers; the assistant service wraps its tool runner (ReplayStarter) so that when this tool has run the job starts for those numbers as the caller, and the panel's buttons now go through the same operation (POST /replays {number | all, rerun}) so both paths are recorded and authorised alike. incident_list_tickets carries each ticket's replay status, so the list itself says what has been replayed; the Replay tab gained "Write again". The replay's text is now its own file beside the record, workspace/replays/<number>/<stamp>.md, readable in the lake browser as the model wrote it; the JSON record holds the sections and the manifest; the three earlier replays were moved to that shape by hand. One prompt sentence. Live: "which incidents have been replayed", "replay INC0010004", "replay INC0010002 again" each ran the right tool.
+- 2026-12-14: the living runbook's shape, decided with the user (user: a generic runbook of trigger, actions, actors, with no wiki page it replaces; plus a client-specific lessons-learned and link to the client's own runbooks, which can be one node; keep it simple). Two nodes: Runbook, generic per problem, product-owned, shared; Client notes, per client per runbook, links and lessons as entries each citing its replays. No Step node, no action bindings, no automation hooks until the demo asks for them. The assistant's part in a channel during an incident is written down in architecture section 23: it says, people do. The replay model stays claude-opus-5-5 at low effort; a Sonnet comparison waits for the evaluation set, since one eyeballed incident would not decide it. Next build: the Runbook and Client notes schema types, one runbook seeded by hand, and the expert proposing note entries from the two approved replays.
