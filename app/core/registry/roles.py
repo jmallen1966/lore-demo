@@ -17,7 +17,7 @@ GROUPS: dict[str, str] = {
     "Match": "Find and propose the same thing recorded twice across sources",
     "Match decisions": "Decide a proposed match",
     "Confirm": "Attest an entity's values and settle conflicts between sources",
-    "Data quality": "See gaps, duplicates and stale data",
+    "Data quality": "See gaps and stale data",
     "Incidents": "Find an incident and bring its records together from every source",
     "Mapping": "Connect a source and define how it maps",
     "Ingest": "Load a dataset through its active mapping",
@@ -28,7 +28,7 @@ GROUPS: dict[str, str] = {
 
 ROLE_GROUPS: dict[str, frozenset[str]] = {
     "viewer": frozenset({"Explore", "My work"}),
-    "editor": frozenset({"Explore", "My work", "Maintain", "Data quality"}),
+    "editor": frozenset({"Explore", "My work", "Maintain", "Match", "Data quality"}),   # Match: the reads; judging is excluded per operation
     "reviewer": frozenset({"Explore", "My work", "Match", "Match decisions", "Confirm", "Data quality", "Incidents", "Audit"}),
     "administrator": frozenset(GROUPS),
 }

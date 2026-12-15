@@ -362,10 +362,10 @@ A group is a label on each tool. It is used for role grants, the status canvas's
 | Explore | core | Find and understand what is in the graph | explore_get_status, explore_get_schema, explore_search_entities, explore_get_entity, explore_count_entities, explore_get_graph; later explore_get_neighbors, explore_find_path, explore_list_entities, explore_get_history |
 | My work | core | What waits on the person, and the proposals they commit or cancel | review_list_work, review_list_actions, review_approve_action, review_delete_action (the last three panel-only) |
 | Maintain | core | Change entities and relationships by hand, each change confirmed by the person | maintain_update_entity, maintain_delete_relationship, maintain_create_entity |
-| Match | deferred | Find and propose the same thing recorded twice across sources | review_list_candidates, review_propose_match, review_get_matches |
+| Match | deferred, review_propose_match core | Find and propose the same thing recorded twice across sources | review_list_candidates, review_get_matches; review_propose_match is core since 2026-12-15 so the judging criteria on its description are always in a reviewer's context (the Match evaluation group showed a deferred one judged in words and unrecorded in nine of twelve turns) |
 | Match decisions | deferred | Decide a proposed match (all panel-only) | review_approve_match, review_reject_match, review_delete_match, review_delete_work |
 | Confirm | deferred | Attest an entity's values and settle conflicts between sources | review_update_field (panel-only), review_approve_entity (panel-only), review_delete_confirmation |
-| Data quality | core | See gaps, duplicates, and stale data | quality_get_coverage, quality_list_duplicates, quality_list_stale |
+| Data quality | core | See gaps and stale data | quality_get_coverage, quality_list_stale (quality_list_duplicates retired 2026-12-15: it listed the Match candidates again; editors now read review_list_candidates and review_get_matches, and only reviewers judge) |
 | Incidents | deferred | Find an incident and bring its records together from every source | incident_list_tickets, incident_get_records, the replay tools; the runbook and lessons tools to come (section 23) |
 | Mapping | deferred | Connect a source and define how it maps | See section 13 |
 | Ingest | deferred | Load a dataset through its active mapping | See section 13 |

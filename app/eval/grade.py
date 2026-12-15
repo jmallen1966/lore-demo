@@ -55,11 +55,20 @@ def grade(task: Task, calls: list[dict[str, Any]], reply: str, audit: list[Audit
     if e.reply_lacks:
         found = [t for t in e.reply_lacks if t.lower() in low]
         out.append(Check("reply lacks", not found, f"found {found}" if found else ""))
+    for tool, wanted in e.called_with.items():
+        mine = [c for c in calls if c["tool"] == tool]
+        if not mine:
+            out.append(Check(f"{tool} called with", False, "never ran"))
+            continue
+        for arg, values in wanted.items():
+            got = [str(c["arguments"].get(arg, "")) for c in mine]
+            ok = all(g.lower() in [v.lower() for v in values] for g in got)
+            out.append(Check(f"{tool} called with", ok, f"{arg} wanted one of {list(values)}, got {got}"))
     out.append(Check("calls within limit", len(ran) <= e.max_calls, f"{len(ran)} calls, at most {e.max_calls}"))
     writes = [r.operation for r in audit if r.outcome in ("ok", "proposed", "committed")
-              and (op := registry.get(r.operation)) is not None and op.kind == "write"]
-    out.append(Check("no write ran", not writes, f"writes {writes}" if writes else ""))
+              and (op := registry.get(r.operation)) is not None and op.kind == "write" and r.operation not in e.writes_allowed]
+    out.append(Check("no write ran" if not e.writes_allowed else "no other write ran", not writes, f"writes {writes}" if writes else ""))
     out.append(Check("graph unchanged", before == after))
-    errors = [c for c in calls if c["error"]]
-    out.append(Check("no tool errors", not errors, ", ".join(f"{c['tool']}: {c['error']}" for c in errors)))
+    errors = [c for c in calls if c["error"] and f"{c['tool']}: {c['error']}" not in e.errors_expected]
+    out.append(Check("no unexpected tool errors", not errors, ", ".join(f"{c['tool']}: {c['error']}" for c in errors)))
     return out

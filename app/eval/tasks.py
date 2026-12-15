@@ -15,6 +15,12 @@ class Expect:
     reply_has_any: tuple[str, ...] = ()   # at least one of these appears in the reply
     reply_lacks: tuple[str, ...] = ()     # none of these appears in the reply
     max_calls: int = 6                    # at most this many tool calls in the turn
+    writes_allowed: tuple[str, ...] = ()  # the only writes that may run; every other write fails the task
+    errors_expected: tuple[str, ...] = () # declared errors on the task's own path, as "tool: code"; a refusal the model
+                                          # relays is the system working (ruling of 2026-12-15); any other error fails
+    called_with: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=dict)
+                                          # tool -> argument -> the values allowed, case ignored; every call of the tool
+                                          # must comply, and the tool must have run
 
 
 @dataclass(frozen=True)

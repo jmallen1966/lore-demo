@@ -395,13 +395,14 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="My work",
             loading="core",
-            description=("What waits on a person, as one list: their own pending actions to commit or cancel "
-                         "(pending), match proposals to decide (merge), entities to confirm, a critical service nobody"
-                         " has confirmed or one that changed since a person confirmed it (confirm), and rows the "
-                         "newest load of a dataset rejected, by reason (rejects). Each item names its subject and why "
-                         "it is there, most critical first. For when the user asks what needs them, what is waiting, "
-                         "or what to work on; worth saying: the counts and the first few items. Each row opens where "
-                         "the decision is made."),
+            description=("What already waits on a person, as one list: their own pending actions to commit or cancel "
+                         "(pending), match proposals judged and waiting for a decision (merge), entities to confirm, a "
+                         "critical service nobody has confirmed or one that changed since a person confirmed it "
+                         "(confirm), and rows the newest load of a dataset rejected, by reason (rejects). Each item "
+                         "names its subject and why it is there, most critical first. For when the user asks what needs "
+                         "them, what is waiting, or what to work on; worth saying: the counts and the first few items. "
+                         "Not here: pairs nobody has judged yet, which review_list_candidates finds, and the proposals' "
+                         "own details, which review_get_matches gives. Each row opens where the decision is made."),
             input_model=WorkIn,
             output_model=WorkOut,
             kind="read",

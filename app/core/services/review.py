@@ -269,11 +269,16 @@ def propose_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
                                                      f"{have.status}.")
         if b.id in a.fields.get("not_this", []):
             raise OperationError("not_this", "A person has said these two are not one thing.")
+        rule = pair_rule(schema, a, b)
+        if not rule:            # ruling of 2026-12-15: only a pair the schema puts together reaches the reviewer's queue
+            raise OperationError("no_rule_pairs_them", "No match rule pairs these two: they are not a candidate, so the "
+                                                       "answer is no, with nothing to record. A person may still match "
+                                                       "a pair by hand in the panel.")
         who = ctx.user_id + (f" via {ctx.calling_agent}" if ctx.calling_agent else "")
         return _save(workspace, Proposal(
             proposal_id=_later_than(max(_ids(workspace), default="")), type=a.type, a_id=a.id,
             a_name=str(a.fields.get("name", "")), a_sources=_sources(a), b_id=b.id, b_name=str(b.fields.get("name", "")),
-            b_sources=_sources(b), rule=pair_rule(schema, a, b), judgement=inp.judgement, reason=inp.reason,
+            b_sources=_sources(b), rule=rule, judgement=inp.judgement, reason=inp.reason,
             judged_by=who, status="proposed", created=_now()))
     return run
 
@@ -368,8 +373,9 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          "under one of the schema's match rules (names compared ignoring case and punctuation), from "
                          "different sources, not yet decided by a person and not marked as not the same. Each side "
                          "comes with its name, sources and fields; a pair already judged carries the proposal waiting "
-                         "on the person. Use when asked to match, reconcile or de-duplicate entities across sources; "
-                         "judge each pair without a proposal yourself and propose the judgement."),
+                         "on the person. Use when asked what is duplicated, which entities may be one thing, or to "
+                         "match, reconcile or de-duplicate across sources; judge each pair without a proposal yourself "
+                         "and propose the judgement, where you have the tool for it."),
             input_model=naming_types(CandidatesIn, schema),
             output_model=CandidatesOut,
             kind="read",
@@ -384,25 +390,31 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="review_propose_match",
             version=1,
             group="Match",
-            loading="deferred",
+            loading="core",       # ruling of 2026-12-15: the judging criteria live here, and a deferred tool reaches the
+                                  # model only when it searches; nine of twelve judging turns never did and judged in words
             description=("Records your judgement on whether two entities are one thing: same, different or unsure, "
                          "with a one-line reason. Judge from evidence, not from the look of the names: a shared id "
                          "from a common source, or one source's key appearing in the other's record, is strong; "
-                         "matching owners, environments and links support it; a similar name alone is weak; the same "
-                         "name on two types that model different things, a host and the service on it, a team and its "
-                         "product, is different, not same; when the fields conflict, say unsure and name the conflict."
+                         "matching owners, environments and links support it; a similar name alone is weak, and an "
+                         "identical name with no shared id, owner or link is unsure, not same; the same name on two "
+                         "types that model different things, a host and the service on it, a team and its product, is "
+                         "different, not same; when the fields conflict, say unsure and name the conflict."
                          " "
                          + PROPOSAL
-                         + " Nothing is merged until a person approves it. Refused when the pair is already proposed or "
-                         "a person has said they are not the same."),
+                         + " Nothing is merged until a person approves it. Only a pair one of the schema's match rules "
+                         "puts together can be proposed; two entities no rule pairs are simply not one thing, and the "
+                         "answer is no with nothing recorded. Refused when the pair is already proposed or a person has "
+                         "said they are not the same."),
             input_model=ProposeIn,
             output_model=Proposal,
             kind="write",
+            excluded_roles=frozenset({"editor"}),      # editors see the pairs; a reviewer judges them
             risk_tier="direct",
             audit_event="match_proposed",
             display_hint="",
             errors=pair_errors + (NamedError("already_proposed", "A proposal already pairs them."),
                                   NamedError("not_this", "A person has said these are not one thing."),
+                                  NamedError("no_rule_pairs_them", "No match rule pairs the two; they are not a candidate."),
                                   NamedError("invalid_input", "The judgement is not same, different or unsure.")),
             handler=propose_match(graph, workspace, schema),
         ),
@@ -412,8 +424,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             group="Match",
             loading="deferred",
             description=("The match proposals: those still proposed unless a status is named, or those touching one "
-                         "entity. Each says who judged it, how and why, and who decided it. Use when asked what is "
-                         "waiting for review or what was decided about an entity."),
+                         "entity. Each says who judged it, how and why, and who decided it. Use when asked for the "
+                         "pending or proposed matches, what is waiting for review, or what was decided about an entity."),
             input_model=GetMatchesIn,
             output_model=MatchesOut,
             kind="read",

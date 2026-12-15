@@ -4,7 +4,7 @@ import pytest
 
 from app.shared.errors import NotAuthorized, OperationError
 from tests.test_maintain import SCOPE, commit, loaded, model, person
-from tests.test_review import assistant, two_payments
+
 
 
 def test_coverage_counts_each_fields_presence_per_type_and_the_entities_without_links():
@@ -30,18 +30,6 @@ def test_coverage_counts_each_fields_presence_per_type_and_the_entities_without_
     assert e.value.code == "no_such_type"
 
 
-def test_duplicates_are_the_undecided_pairs_across_sources_with_the_judgement_when_one_waits():
-    d, graph, work = two_payments()
-    out = d.run(assistant(), "quality_list_duplicates", {})
-    assert out["total"] == 1 and d.run(assistant(), "quality_list_duplicates", {"type": "Service", "limit": 1})["total"] == 1
-    assert out["duplicates"] == [{"type": "Service", "rule": ["kind", "name"], "judgement": "",
-                                  "a": {"id": "p1", "name": "payments-api", "kind": "technical", "sources": ["servicenow"]},
-                                  "b": {"id": "p2", "name": "Payments API", "kind": "technical", "sources": ["itsi"]}}]
-    d.run(assistant(), "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "same", "reason": "one api"})
-    assert d.run(assistant(), "quality_list_duplicates", {"type": "Service"})["duplicates"][0]["judgement"] == "same"
-    assert d.run(assistant(), "quality_list_duplicates", {"type": "Signal"})["duplicates"] == []
-
-
 def test_stale_lists_what_a_load_retired_not_what_a_person_did_with_what_still_points_at_it():
     d, work, graph = loaded()
     assert d.run(model(role="reviewer"), "quality_list_stale", {})["total"] == 0
@@ -58,11 +46,11 @@ def test_stale_lists_what_a_load_retired_not_what_a_person_did_with_what_still_p
     assert d.run(model(), "quality_list_stale", {"type": "Contact"})["total"] == 3
 
 
-def test_viewers_see_none_of_the_quality_tools_and_the_others_see_all_three():
+def test_viewers_see_none_of_the_quality_tools_and_the_others_see_both():
     d, work, graph = loaded()
-    for op in ("quality_get_coverage", "quality_list_duplicates", "quality_list_stale"):
+    for op in ("quality_get_coverage", "quality_list_stale"):
         with pytest.raises(NotAuthorized):
             d.run(model(role="viewer"), op, {})
     for role in ("editor", "reviewer", "administrator"):
         tools = {t["name"] for g in d.run(model(role=role), "explore_get_status", {})["tools"] for t in g["tools"]}
-        assert {"quality_get_coverage", "quality_list_duplicates", "quality_list_stale"} <= tools, role
+        assert {"quality_get_coverage", "quality_list_stale"} <= tools, role

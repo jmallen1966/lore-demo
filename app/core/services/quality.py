@@ -1,10 +1,10 @@
-"""Data quality: what the graph is missing, what in it looks like the same thing twice, and what the sources have
-stopped reporting. Three reads, nothing written; editors, reviewers and administrators see them.
+"""Data quality: what the graph is missing and what the sources have stopped reporting. Two reads, nothing written;
+editors, reviewers and administrators see them. The pairs that look like one thing twice are the Match group's
+review_list_candidates, which editors read too (ruling of 2026-12-15: one list, one tool).
 
 quality_get_coverage counts, per type and kind, how many entities carry each of the kind's fields and how many have
-no relationship at all; a type without kinds is one block. quality_list_duplicates is the match rules' pairs across sources that nobody has judged or
-decided, as review_list_candidates finds them, without the review's own actions. quality_list_stale is the
-entities a source has stopped reporting: retired by a load, not by a person, with what still points at them."""
+no relationship at all; a type without kinds is one block. quality_list_stale is the entities a source has stopped
+reporting: retired by a load, not by a person, with what still points at them."""
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,7 +17,6 @@ from ..registry import NamedError, Operation, OutputBudget
 from ..schema import Schema
 from .typed import naming_types
 from .explore import Entity, SearchOut
-from .review import find_candidates
 from .trust import HUMAN
 
 
@@ -85,40 +84,6 @@ def get_coverage(graph: GraphStore, schema: Schema):
     return run
 
 
-class Twin(BaseModel):
-    id: str
-    name: str
-    kind: str
-    sources: list[str]
-
-
-class Duplicate(BaseModel):
-    type: str
-    rule: list[str]                 # the fields the schema rule compares
-    a: Twin
-    b: Twin
-    judgement: str                  # the assistant's judgement waiting on a person, or "" when nobody has judged
-
-
-class DuplicatesOut(BaseModel):
-    type: str
-    total: int                      # pairs found, of which up to `limit` are listed from `offset` on
-    offset: int = 0
-    duplicates: list[Duplicate]
-
-
-def list_duplicates(graph: GraphStore, workspace: ObjectStore, schema: Schema):
-    def run(ctx: RequestContext, inp: PageIn) -> DuplicatesOut:
-        _type(schema, inp.type)
-        found = find_candidates(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), inp.type)
-        return DuplicatesOut(type=inp.type, total=len(found), offset=inp.offset, duplicates=[
-            Duplicate(type=c.type, rule=c.rule, a=Twin(id=c.a.id, name=c.a.name, kind=c.a.kind, sources=c.a.sources),
-                      b=Twin(id=c.b.id, name=c.b.name, kind=c.b.kind, sources=c.b.sources),
-                      judgement=c.proposal.judgement if c.proposal else "")
-            for c in found[inp.offset:inp.offset + inp.limit]])
-    return run
-
-
 def list_stale(graph: GraphStore, schema: Schema):
     def run(ctx: RequestContext, inp: PageIn) -> SearchOut:
         _type(schema, inp.type)
@@ -159,26 +124,6 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             display_hint="coverage",
             errors=no_type,
             handler=get_coverage(graph, schema),
-        ),
-        Operation(
-            name="quality_list_duplicates",
-            version=1,
-            group="Data quality",
-            loading="core",
-            description=("Returns the pairs of entities across sources that the schema's match rules say look like the"
-                         " same thing and nobody has decided: both entities with their sources, the rule that paired "
-                         "them, and the assistant's judgement when one waits on a person; one type when named. Use "
-                         "when the user asks what is duplicated or which entities may be one thing. This only lists; "
-                         "to judge a pair, propose a match."),
-            input_model=naming_types(PageIn, schema),
-            output_budget=OutputBudget(limit=200),
-            output_model=DuplicatesOut,
-            kind="read",
-            risk_tier="direct",
-            audit_event="duplicates_read",
-            display_hint="duplicates",
-            errors=no_type,
-            handler=list_duplicates(graph, workspace, schema),
         ),
         Operation(
             name="quality_list_stale",

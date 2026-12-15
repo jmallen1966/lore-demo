@@ -109,9 +109,19 @@ def test_a_person_matches_by_hand_and_splits_again():
 
 def test_a_viewer_or_editor_sees_none_of_the_review_tools():
     d, _, _ = two_payments()
-    for roles in (("viewer",), ("editor",)):                   # only their own work list and proposals
-        assert {op.name for op in d.registry.for_roles(roles) if op.name.startswith("review_")} == {"review_list_work"}
+    assert {op.name for op in d.registry.for_roles(("viewer",)) if op.name.startswith("review_")} == {"review_list_work"}
+    assert {op.name for op in d.registry.for_roles(("editor",)) if op.name.startswith("review_")} == {      # the pairs, never the judging
+        "review_list_work", "review_list_candidates", "review_get_matches"}
     assert {op.name for op in d.registry.for_roles(("reviewer",)) if op.name.startswith("review_")} == {
         "review_list_candidates", "review_propose_match", "review_get_matches", "review_approve_match",
         "review_reject_match", "review_delete_match", "review_list_work", "review_delete_work", "review_update_field", "review_approve_entity",
         "review_delete_confirmation"}
+
+
+def test_a_pair_no_match_rule_pairs_is_refused_and_nothing_is_recorded():
+    d, _, work = two_payments()
+    with pytest.raises(OperationError) as e:
+        d.run(assistant(), "review_propose_match", {"a_id": "p1", "b_id": "db", "judgement": "different", "reason": "an api and a db"})
+    assert e.value.code == "no_rule_pairs_them"
+    assert d.run(assistant(), "review_get_matches", {})["proposals"] == []
+    assert [k for k in work.list("matches/")] == []

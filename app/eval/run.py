@@ -21,13 +21,13 @@ from ..core.schema import load as load_schema
 from ..shared import config
 from ..shared.context import RequestContext
 from ..wiring import build_registry
-from . import explore
+from . import explore, match
 from .grade import grade, snapshot
 from .seed import seed
 from .tasks import Task
 from .tools import DispatcherTools
 
-GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS}
+GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS, "Match": match.TASKS}
 SYSTEM_PROMPT = Path(__file__).resolve().parents[1] / "assistant" / "prompts" / "system.md"
 OUT = Path(__file__).resolve().parents[2] / "docs" / "eval"
 STAMP = "%Y%m%dT%H%M%SZ"

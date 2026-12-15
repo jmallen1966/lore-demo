@@ -39,7 +39,8 @@ def test_duplicate_names_are_refused():
 
 def test_allowed_roles_come_from_the_group_minus_exclusions():
     assert make("explore_get_entity").allowed_roles == {"viewer", "editor", "reviewer", "administrator"}
-    assert make("review_get_proposal", group="Match").allowed_roles == {"reviewer", "administrator"}
+    assert make("review_get_proposal", group="Match").allowed_roles == {"editor", "reviewer", "administrator"}
+    assert make("review_get_proposal", group="Match", excluded_roles=frozenset({"editor"})).allowed_roles == {"reviewer", "administrator"}
     assert make("admin_get_workspace", group="Audit").allowed_roles == {"reviewer", "administrator"}
     assert make("admin_delete_graph", group="Reset", kind="write").allowed_roles == {"administrator"}
 
