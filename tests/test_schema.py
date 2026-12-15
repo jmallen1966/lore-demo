@@ -35,7 +35,13 @@ def test_the_standard_schema_loads_and_is_consistent():
     s = load()
     assert s.version == 1 and "client_id" in s.system_fields
     assert set(s.entity_types) == {"Service", "Contact", "Role", "Rule", "Agreement", "LineOfBusiness", "Signal",
-                                   "Action"}
+                                   "Action", "Trigger", "Knowledge"}
+    assert s.entity_types["Signal"].fields["kind"].values == ["kpi", "state", "change", "report"]
+    about = s.relationship_types["ABOUT"]
+    assert {(c.from_type, c.from_kind, c.to) for c in about.connects} == {("Knowledge", None, "Trigger"),
+                                                                           ("Knowledge", "lesson", "Action")}
+    assert s.relationship_types["NEXT"].properties["when"].description
+    assert s.entity_types["Knowledge"].field_names("link") == ["about", "kind", "runbooks", "replays"]
     svc = s.entity_types["Service"]
     assert svc.fields["kind"].values == list(svc.kinds) == ["business", "offering", "technical", "platform", "infrastructure",
                                                            "api"]

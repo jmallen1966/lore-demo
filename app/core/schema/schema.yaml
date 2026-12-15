@@ -236,9 +236,10 @@ entity_types:
         description: The source's own words for what it is.
       kind:
         description: kpi is a measure (a rate, a time, a count); state is a yes/no or a status (job failed, in sync);
-          change is something that happened (a deploy).
+          change is something that happened (a deploy); report is something a person or a system said rather than
+          measured (a ticket, a complaint, a message in a channel).
         required: true
-        values: [kpi, state, change]
+        values: [kpi, state, change, report]
       unit:
         description: The measure's unit.
       thresholds:
@@ -283,6 +284,49 @@ entity_types:
         description: The automation it points at names it exactly.
       - fields: [name]
         description: Otherwise the name.
+
+  Trigger:
+    description: The entry to a procedure. One problem, generic and shared by every client, fired by one or more
+      signals and starting a chain of actions. Not a client's document; the client's own pages hang off it as
+      Knowledge.
+    fields:
+      name:
+        description: The problem in a few words, as a post-mortem would name it. Connection pool exhaustion.
+        required: true
+      problem:
+        description: What is going wrong when this fires, in a paragraph.
+    match:
+      - fields: [name]
+        description: The name.
+
+  Knowledge:
+    description: One client's own knowledge about a trigger or an action, kept apart from the shared procedure. One
+      node per kind per thing it is about.
+    fields:
+      about:
+        description: The id of the trigger or action it is about.
+        required: true
+      kind:
+        description: link is where the client already wrote about a trigger; lesson is what people know and nobody
+          wrote down.
+        required: true
+        values: [link, lesson]
+    kinds:
+      link:
+        description: The client's own pages and replays for a trigger. Hangs off a trigger only.
+        fields:
+          runbooks:
+            description: A list, {title, url}. The client's own runbook pages.
+          replays:
+            description: A list of incident numbers whose replays bear on the trigger.
+      lesson:
+        description: The unwritten knowledge about a trigger or an action, consolidated.
+        fields:
+          lessons:
+            description: A list of sentences, one per lesson, no duplicates, the strongest form of each.
+    match:
+      - fields: [kind, about]
+        description: The kind, and what it is about.
 
 # Each relationship type: what it means, which entity types it connects and in which direction (from -> to, a kind
 # narrows an end), and the properties a link of the type may carry. A link carries only those, never the source's
@@ -417,3 +461,35 @@ relationship_types:
     properties:
       reason:
         description: Why this KPI measures the agreement.
+
+  FIRES:
+    description: A signal opens a procedure. Several signals may fire the same trigger, and one signal several.
+    connects:
+      - {from: Signal, to: Trigger}
+
+  STARTS:
+    description: The first action of a trigger's procedure.
+    connects:
+      - {from: Trigger, to: Action}
+
+  NEXT:
+    description: The action that follows, in a procedure. An action is written for its procedure, so its NEXT links
+      are its own; a verb two procedures share is two actions.
+    connects:
+      - {from: Action, to: Action}
+    properties:
+      when:
+        description: The condition for taking this path. Blank when it is the only one.
+      confirms:
+        description: What shows the action before it worked, before moving on.
+
+  BY:
+    description: The role that carries out an action. A role, never a person.
+    connects:
+      - {from: Action, to: Role}
+
+  ABOUT:
+    description: A client's knowledge about a trigger or an action.
+    connects:
+      - {from: Knowledge, to: Trigger}
+      - {from: Knowledge, from_kind: lesson, to: Action}
