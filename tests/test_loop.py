@@ -1,6 +1,6 @@
 from app.assistant.conversation import InMemoryConversationStore
 from app.assistant.fake import FakeProvider
-from app.assistant.loop import CANVAS_NOTE, Assistant, NoTools
+from app.assistant.loop import CANVAS_NOTE, Assistant, NoTools, tool_map
 from app.assistant.provider import ModelReply, ToolCall, ToolDef, ToolResult
 
 
@@ -171,3 +171,30 @@ def test_without_a_canvas_nothing_is_said_to_be_shown():
     sent = results_sent_after(provider)
     assert sent["c1"].content == "{}"
     assert sent["c2"].content.startswith("This action is pending") and "canvas" not in sent["c2"].content
+
+
+def test_the_prompt_ends_with_one_line_per_group_the_caller_has_a_tool_in_in_registry_order():
+    class Runner:
+        def tools(self):
+            return [ToolDef("admin_delete_graph", "", {"type": "object"}, kind="write", loading="deferred",
+                            group="Reset", group_about="Empty the workspace or the graph", group_order=10),
+                    ToolDef("explore_get_entity", "", {"type": "object"}, group="Explore",
+                            group_about="Find and understand what is in the graph", group_order=0),
+                    ToolDef("explore_search_entities", "", {"type": "object"}, group="Explore",
+                            group_about="Find and understand what is in the graph", group_order=0)]
+
+        def run(self, call, *, idempotency_key):
+            return ToolResult(call.id, "{}")
+
+    provider = FakeProvider([text_reply("ok")])
+    Assistant(provider, InMemoryConversationStore(), Runner(), system="You are Lore's assistant.").run("c", "hi")
+    assert provider.calls[0][2] == ("You are Lore's assistant.\n\nYour tools, by group; those not in your list are "
+                                    "found by tool search. Explore: find and understand what is in the graph; "
+                                    "Reset: empty the workspace or the graph.")
+    assert tool_map([ToolDef("x_get_thing", "", {"type": "object"})]) == ""      # no groups, no map
+
+
+def test_without_tools_the_prompt_is_sent_as_it_is():
+    provider = FakeProvider([text_reply("ok")])
+    Assistant(provider, InMemoryConversationStore(), NoTools(), system="S").run("c", "hi")
+    assert provider.calls[0][2] == "S"

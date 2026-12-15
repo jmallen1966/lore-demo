@@ -12,8 +12,8 @@ PREFIXES = ("explore", "maintain", "review", "mapping", "ingest", "quality", "in
 # group -> one line on what a person does with it; the order is the order the status canvas shows them
 GROUPS: dict[str, str] = {
     "Explore": "Find and understand what is in the graph",
-    "My work": "What waits on you, and the proposals you commit or cancel",
-    "Maintain": "Change entities and relationships by hand, each change confirmed by you",
+    "My work": "What waits on the user, and the proposals they commit or cancel",
+    "Maintain": "Change entities and relationships by hand, each change confirmed by the user",
     "Match": "Find and propose the same thing recorded twice across sources",
     "Match decisions": "Decide a proposed match",
     "Confirm": "Attest an entity's values and settle conflicts between sources",

@@ -67,7 +67,7 @@ class Assistant:
 
         for _ in range(self.max_iterations):
             tools = self.tools.tools()
-            reply = self.provider.complete(history, tools, system=self.system)
+            reply = self.provider.complete(history, tools, system=with_tool_map(self.system, tools))
             _count(usage, reply.usage)
             msg = reply.as_message()
             self.store.append(conversation_id, msg)
@@ -106,10 +106,30 @@ class Assistant:
         # the cap: one last call with no tools, so the user hears where things got to rather than nothing
         history.append(Message(role="user", text="Stop here. In one or two sentences, say what you did and what "
                                                  "is left; the user will tell you whether to go on."))
-        reply = self.provider.complete(history, [], system=self.system)
+        reply = self.provider.complete(history, [], system=with_tool_map(self.system, tools))
         _count(usage, reply.usage)
         self.store.append(conversation_id, reply.as_message())
         return done(reply.text)
+
+
+def tool_map(tools: list[ToolDef]) -> str:
+    """One line per group the caller's model has a tool in, in the registry's order, so the model knows which
+    deferred groups exist and searches for them (architecture, "What goes where"). Blank when the tools carry no
+    groups, as a bare runner's do."""
+    groups: dict[str, tuple[int, str]] = {}
+    for t in tools:
+        if t.group and t.group not in groups:
+            groups[t.group] = (t.group_order, t.group_about)
+    if not groups:
+        return ""
+    lines = [f"{g}: {about[0].lower() + about[1:]}" if about else g
+             for g, (_, about) in sorted(groups.items(), key=lambda kv: kv[1][0])]
+    return ("Your tools, by group; those not in your list are found by tool search. " + "; ".join(lines) + ".")
+
+
+def with_tool_map(system: str | None, tools: list[ToolDef]) -> str | None:
+    m = tool_map(tools)
+    return (system + "\n\n" + m) if (system and m) else (system or m or None)
 
 
 def _count(total: dict[str, int], usage: dict[str, int]) -> None:

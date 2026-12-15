@@ -9,14 +9,17 @@ from mcp.server.lowlevel import Server
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 
 from ..shared.errors import LoreError
+from ..core.registry import GROUPS
 from ..wiring import dispatcher, registry
 from .identity import context_from
 
 
 async def on_list_tools(ctx, params) -> ListToolsResult:
     who = context_from(ctx)
+    order = list(GROUPS)
     tools = [Tool(name=op.name, description=op.description, input_schema=op.input_schema(),
-                  meta={"kind": op.kind, "display_hint": op.display_hint, "loading": op.loading})
+                  meta={"kind": op.kind, "display_hint": op.display_hint, "loading": op.loading, "group": op.group,
+                        "group_about": GROUPS.get(op.group, ""), "group_order": order.index(op.group)})
              for op in registry.for_model(who.roles)]
     return ListToolsResult(tools=tools)
 
