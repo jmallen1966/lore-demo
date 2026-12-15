@@ -13,9 +13,10 @@ from app.core.dispatcher import Dispatcher
 from app.core.dispatcher.pending import PendingActions
 from app.core.ports.graph import Scope
 from app.core.schema import load
-from app.eval import admin_quality, confirm_maintain, explore, incidents, mapping_ingest, match
+from app.eval import admin_quality, confirm_maintain, discovery, explore, incidents, mapping_ingest, match
 from app.eval.grade import grade, is_plain_prose, sentences, snapshot
-from app.eval.run import GROUPS, report, run_groups, run_task
+from app.eval.__main__ import main
+from app.eval.run import BARS, GROUPS, gate, report, run_groups, run_task
 from app.eval.seed import ACTIVE_SERVICES, CONFIRMED, INCIDENTS, PLANTED, PLANTED_LOAD, PLANTED_REPLAY, PLANTED_RETIRE, seed, seed_lake
 from app.eval.states import STATES, prepare
 from app.eval.tools import DispatcherTools, tool_defs
@@ -341,3 +342,18 @@ def test_the_seed_holds_the_admin_and_quality_facts_and_a_delete_is_a_proposal_t
     wrong_scope = run_task(next(t for t in admin_quality.TASKS if t.name == "reset-scope"),
                            scripted(("admin_get_workspace", {}), ("admin_delete_graph", {}), "Proposed; it waits for your decision."))
     assert not wrong_scope["passed"]
+
+
+def test_the_gate_passes_on_the_bar_not_on_every_task_and_scores_held_out_tasks_apart(tmp_path, monkeypatch):
+    from app.eval import run as runner
+    assert set(BARS) == set(GROUPS)                                        # every group has a bar, set by the owner
+    assert gate({"A": {"rate": 0.95, "bar": 0.95}, "B": {"rate": 0.5, "bar": None}})
+    assert not gate({"A": {"rate": 0.94, "bar": 0.95}})
+    monkeypatch.setattr(runner, "OUT", tmp_path)                           # main() writes where the runner says; never under docs/ here
+    run = run_groups(["Discovery"], FakeProvider(), trials=1, out=tmp_path)   # a model that calls nothing: 0 of 16, under the bar
+    s = run["groups"]["Discovery"]
+    assert (s["bar"], s["gate"], run["gate"]) == (0.5, False, False)
+    assert s["held_out"]["runs"] == sum(1 for t in discovery.TASKS if "held_out" in t.tags) == 8 and s["held_out"]["passed"] == 0
+    text = report(run)
+    assert "Gate: FAIL" in text and "bar 50%, FAIL" in text and "held-out 0/8 (0%)" in text
+    assert main(["--group", "Discovery", "--provider", "fake"]) == 1

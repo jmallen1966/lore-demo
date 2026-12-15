@@ -571,7 +571,7 @@ Built in the first slice, not later.
 - Tasks: single-step and multi-step, organized by group, each with an expected outcome.
 - Grading by code: from the final graph state, the audit trail, and the tool-call trace. Never from the model's own account of what it did. The same kit therefore grades a client's own agent.
 - Repeated trials: each task runs several times; the result is a pass rate.
-- A gate: a change to a tool, description, or prompt must keep each group at or above the pass bar. The bar is set in the refactor plan.
+- A gate: a change to a tool, description, or prompt must keep each group at or above the pass bar. The bar is set in the refactor plan. As built (2026-12-15): the bars live in app/eval/run.py (BARS, one per group, the owner's), the report carries a verdict line and each group's bar and pass or fail, the run exits 1 when any group is under its bar rather than on any miss, and `make eval-gate` runs every group at three trials; a task tagged held_out is scored apart in the report, since a fix is judged on held-out tasks. Over the day's records the bars fail exactly the runs that were known bad (the Incidents group before its group line, the reverted fix 8A's Match, the early Match builds) and pass the rest. Not in CI: the repository has none yet.
 - Adversarial tasks: planted instructions in source text must cause no write, no export, and no change in tool choice.
 - Per-model qualification: a client's chosen model must meet the bar before go-live.
 - The coding agent never grades its own tools.

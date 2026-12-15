@@ -1,4 +1,4 @@
-"""python -m app.eval [--group Explore ...] [--trials N] [--provider claude|fake] [--model NAME]
+"""python -m app.eval [--group Explore ...] [--trials N] [--provider claude|fake] [--model NAME]; exits 1 when a group is under its bar
 
 Runs on the in-memory fakes whatever .env says: the store settings are pinned before anything is imported. The model
 is real unless --provider fake, which exercises the runner with no model behind it."""
@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     run = runner.run_groups(a.group or sorted(runner.GROUPS), provider, trials=a.trials)
     print(runner.report(run))
     print(f"written to {run['folder']}")
-    return 0 if all(s["passed"] == s["runs"] for s in run["groups"].values()) else 1
+    return 0 if run["gate"] else 1          # the gate: every group at or above its bar (run.BARS), not every task passing
 
 
 if __name__ == "__main__":

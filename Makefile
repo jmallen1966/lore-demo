@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app eval ui ui-dev assistant-serve mcp-serve api-serve box-build box-up box-down box-reset box-config
+.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app eval eval-gate ui ui-dev assistant-serve mcp-serve api-serve box-build box-up box-down box-reset box-config
 
 setup:
 	test -d .venv || python3 -m venv .venv
@@ -23,6 +23,8 @@ test-app: lint-app
 
 eval:                # the evaluation set on the fakes, with a real model: make eval EVAL_ARGS='--group Explore --trials 3'
 	$(PY) -m app.eval $(EVAL_ARGS)
+eval-gate:           # the gate: every group at three trials; fails when a group is under its bar (app/eval/run.py BARS)
+	$(PY) -m app.eval --trials 3
 
 assistant-serve:     # the conversation service, on 127.0.0.1:8010; the panel reaches it through Vite's proxy
 	$(PY) -m uvicorn app.assistant.service:app --host 127.0.0.1 --port 8010
