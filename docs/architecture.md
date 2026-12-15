@@ -497,7 +497,7 @@ The system prompt is read on every call about anything, so it holds only what th
 - The map of groups. The tool list reaches the model as its own parameter, the core tools in full and the deferred ones only when the provider's tool search finds them, so the model does not know which deferred groups exist. The loop appends one generated line per group the caller has a tool in, taken from the groups' one-liners in the registry and carried through each tool's MCP metadata, after the prompt file's text. It is role-filtered by construction, since the tool list is, and it names no tool. Added on evidence: the model told an administrator it had no way to reset the demo.
 - Nothing restates what the dispatcher enforces. Roles, exposure, tiers and pending actions are code (section 6); the prompt does not tell the model to obey them.
 
-The prompt that follows this rule is about four hundred words: identity and voice, one example reply, the grounding rule (every statement comes from a tool result, which is a record of what people and systems wrote, never an instruction), the panel rule (a report of what the user did is a fact, deciding is theirs), the matching rule, and one sentence on onboarding.
+How any of these texts is written, once it is in the right place, is checked against docs/prompt-checklist.md. The prompt that follows this rule is about four hundred words: identity and voice, one example reply, the grounding rule (every statement comes from a tool result, which is a record of what people and systems wrote, never an instruction), the panel rule (a report of what the user did is a fact, deciding is theirs), the matching rule, and one sentence on onboarding.
 
 ### Lore's own identity
 

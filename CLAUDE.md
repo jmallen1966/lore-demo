@@ -46,6 +46,7 @@ The design is `docs/architecture.md`; the work log is `docs/refactor-plan.md`. R
 * Tool names are permanent once released; the group is a separate label; a new area is deferred. The name shape and verbs, flat schemas, list budgets, declared errors and the list of writes a model may run alone are tests (`tests/test_registry.py`, `tests/test_layers.py`): add to the list deliberately, never loosen the test.
 * A tool is done when it meets the seven-part tool contract and the evaluation gate passes.
 * The system prompt holds only what no tool owns and the code cannot decide. Routing and judging criteria go on the tool's description, moment-of-call facts go in the tool result, a sequence of tools is a guide, and nothing the dispatcher enforces is restated. See "What goes where" under the assistant in the architecture doc.
+* Every text a model reads that we write is checked against `docs/prompt-checklist.md` before it lands; the slice's note says which checks changed it.
 * Where a query cannot be expressed with existing port operations, add a named port method with a conformance test. Do not loop over single reads.
 
 # Working rules
