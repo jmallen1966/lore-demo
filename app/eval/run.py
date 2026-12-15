@@ -21,7 +21,7 @@ from ..core.schema import load as load_schema
 from ..shared import config
 from ..shared.context import RequestContext
 from ..wiring import build_registry
-from . import confirm_maintain, explore, mapping_ingest, match
+from . import confirm_maintain, explore, incidents, mapping_ingest, match
 from .grade import grade, sentences, snapshot
 from .seed import seed, seed_lake
 from .states import prepare
@@ -29,7 +29,7 @@ from .tasks import Task
 from .tools import DispatcherTools
 
 GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS, "Match": match.TASKS, "Mapping and Ingest": mapping_ingest.TASKS,
-                                 "Confirm and Maintain": confirm_maintain.TASKS}
+                                 "Confirm and Maintain": confirm_maintain.TASKS, "Incidents": incidents.TASKS}
 SYSTEM_PROMPT = Path(__file__).resolve().parents[1] / "assistant" / "prompts" / "system.md"
 OUT = Path(__file__).resolve().parents[2] / "docs" / "eval"
 STAMP = "%Y%m%dT%H%M%SZ"
@@ -43,7 +43,7 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
     dispatcher = Dispatcher(registry, audit, actions)
     scope = Scope("eval", "all")
     seed(graph, work, scope)
-    seed_lake(lake)
+    seed_lake(lake, work)
     prepare(dispatcher, task.state)
     settled = len(audit.records)                # the state's own writes are not the model's
     ctx = RequestContext(user_id=f"eval-{task.role}", roles=(task.role,), client_id="eval", channel="eval", calling_agent="assistant")

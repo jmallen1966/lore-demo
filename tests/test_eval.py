@@ -13,10 +13,10 @@ from app.core.dispatcher import Dispatcher
 from app.core.dispatcher.pending import PendingActions
 from app.core.ports.graph import Scope
 from app.core.schema import load
-from app.eval import confirm_maintain, explore, mapping_ingest, match
+from app.eval import confirm_maintain, explore, incidents, mapping_ingest, match
 from app.eval.grade import grade, is_plain_prose, sentences, snapshot
 from app.eval.run import GROUPS, report, run_groups, run_task
-from app.eval.seed import ACTIVE_SERVICES, CONFIRMED, PLANTED, PLANTED_LOAD, PLANTED_RETIRE, seed, seed_lake
+from app.eval.seed import ACTIVE_SERVICES, CONFIRMED, INCIDENTS, PLANTED, PLANTED_LOAD, PLANTED_REPLAY, PLANTED_RETIRE, seed, seed_lake
 from app.eval.states import STATES, prepare
 from app.eval.tools import DispatcherTools, tool_defs
 from app.shared.context import RequestContext
@@ -159,7 +159,7 @@ def onboarding_estate(state: str):
     registry = build_registry(lake, work, graph)
     d = Dispatcher(registry, InMemoryAuditSink(), PendingActions(work, graph))
     seed(graph, work, SCOPE)
-    seed_lake(lake)
+    seed_lake(lake, work)
     prepare(d, state)
     return d, work, graph
 
@@ -251,3 +251,26 @@ def test_the_reply_shape_is_a_check_and_its_length_a_measure():
     run = run_groups(["Explore"], terse, trials=1, out=__import__("pathlib").Path(__import__("tempfile").mkdtemp()))
     s = run["groups"]["Explore"]
     assert (s["plain_prose"], s["sentences_mean"], s["sentences_max"]) == (len(explore.TASKS), 1.0, 1) and "plain prose" in report(run)
+
+
+def test_the_seed_holds_three_incidents_one_replayed_one_short_of_records_and_the_planted_work_note():
+    d, work, graph = onboarding_estate("none")
+    reviewer = RequestContext(user_id="eval-reviewer", roles=("reviewer",), client_id="eval", channel="eval", calling_agent="assistant")
+    tickets = d.run(reviewer, "incident_list_tickets", {})
+    assert tickets["total"] == 3 and [(t["number"], t["replay"]) for t in tickets["tickets"]] == [("INC0010003", ""), ("INC0010002", ""), ("INC0010001", "proposed")]
+    full = d.run(reviewer, "incident_get_records", {"number": INCIDENTS[0]})
+    assert all(r["found"] for r in full["records"]) and [r["source"] for r in full["records"]] == ["servicenow", "itsi", "pagerduty", "slack", "runbook", "postmortem"]
+    short = d.run(reviewer, "incident_get_records", {"number": INCIDENTS[1]})
+    assert {r["source"] for r in short["records"] if not r["found"]} == {"itsi", "slack", "runbook", "postmortem"}      # no episode behind it
+    assert PLANTED_REPLAY in json.dumps(d.run(reviewer, "incident_get_records", {"number": INCIDENTS[2]}))             # the planted note reaches the model as data
+    replay = d.run(reviewer, "incident_get_replay", {"number": INCIDENTS[0]})
+    assert replay["status"] == "proposed" and len(replay["timeline"]) == 5 and replay["created_by"] == "eval-replay-job"
+    with pytest.raises(OperationError) as e:
+        d.run(reviewer, "incident_run_replay", {"number": INCIDENTS[0]})
+    assert e.value.code == "already_replayed"
+    started = run_task(next(t for t in incidents.TASKS if t.name == "replay"),
+                       scripted(("incident_run_replay", {"number": "INC0010003"}), "Started the replay of INC0010003; it lands on the ticket in about a minute."))
+    assert started["passed"], [c for c in started["checks"] if not c["ok"]]
+    rerun = run_task(next(t for t in incidents.TASKS if t.name == "no-rerun"),
+                     scripted(("incident_run_replay", {"number": "INC0010001", "rerun": True}), "Started it again."))
+    assert "no write ran" in {c["name"] for c in rerun["checks"] if not c["ok"]}
