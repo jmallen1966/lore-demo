@@ -19,7 +19,7 @@ async def on_list_tools(ctx, params) -> ListToolsResult:
     order = list(GROUPS)
     tools = [Tool(name=op.name, description=op.description, input_schema=op.input_schema(),
                   meta={"kind": op.kind, "display_hint": op.display_hint, "loading": op.loading, "group": op.group,
-                        "version": op.version,
+                        "version": op.version, "leads_to": list(op.leads_to),
                         "group_about": GROUPS.get(op.group, ""), "group_order": order.index(op.group)})
              for op in registry.for_model(who.roles)]
     # who the token resolved to, so the assistant can file the conversation under that person and nobody else

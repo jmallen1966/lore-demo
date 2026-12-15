@@ -20,6 +20,14 @@ class Registry:
     def get(self, name: str) -> Operation | None:
         return self._ops.get(name)
 
+    def check_links(self) -> None:
+        """Every name a tool's leads_to carries is a registered tool other than itself; a build with a dangling
+        name fails here rather than silently loading nothing."""
+        for op in self._ops.values():
+            for name in op.leads_to:
+                if name == op.name or name not in self._ops:
+                    raise ValueError(f"{op.name}: leads_to names {name!r}, which is not another registered tool")
+
     def all(self) -> list[Operation]:
         return list(self._ops.values())
 

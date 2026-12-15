@@ -27,11 +27,15 @@ class GuideSummary(BaseModel):
 class GetGuideOut(BaseModel):
     processes: list[GuideSummary]   # every guide, so the user or the model can see what Lore walks them through
     guide: Guide | None = None      # the one asked for, or null when none was named
+    leads_to: list[str] = []        # the tools the returned guide's steps name, so the loop puts them in the model's
+                                    # hands by reference (section 16); which ones depends on the process asked for,
+                                    # so the result carries them where a tool's static leads_to cannot
 
 
 def get_guide(ctx: RequestContext, inp: GetGuideIn) -> GetGuideOut:
-    return GetGuideOut(processes=[GuideSummary(process=g.process, when=g.when) for g in GUIDES.values()],
-                       guide=GUIDES.get(inp.process) if inp.process else None)
+    guide = GUIDES.get(inp.process) if inp.process else None
+    return GetGuideOut(processes=[GuideSummary(process=g.process, when=g.when) for g in GUIDES.values()], guide=guide,
+                       leads_to=list(dict.fromkeys(st.tool for st in guide.steps if st.tool)) if guide else [])
 
 
 def explore_get_guide() -> Operation:

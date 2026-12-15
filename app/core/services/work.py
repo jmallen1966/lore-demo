@@ -395,6 +395,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
     return [
         Operation(
             name="review_list_work",
+        leads_to=('review_list_candidates', 'review_propose_match'),
             version=1,
             group="My work",
             loading="core",

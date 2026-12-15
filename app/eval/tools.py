@@ -18,7 +18,7 @@ def tool_defs(registry: Registry, roles: tuple[str, ...]) -> list[ToolDef]:
     order = list(GROUPS)
     return [ToolDef(op.name, op.description, op.input_schema(), kind=op.kind, display_hint=op.display_hint,
                     loading=op.loading, group=op.group, group_about=GROUPS.get(op.group, ""),
-                    group_order=order.index(op.group), version=op.version)
+                    group_order=order.index(op.group), version=op.version, leads_to=op.leads_to)
             for op in registry.for_model(roles)]
 
 

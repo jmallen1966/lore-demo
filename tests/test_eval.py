@@ -297,9 +297,9 @@ def test_a_discovery_task_fails_by_trace_when_nothing_was_called_or_searched_and
     # the report shows the searches and the marks, and the group line counts them
     run = {"started": "t", "model": "m", "usage": {}, "results": [dict(good, trial=1), dict(core, trial=1)],
            "groups": {"Discovery": {"tasks": 1, "trials": 2, "passed": 1, "runs": 2, "rate": 0.5, "searches": 1,
-                                    "reached": {"core": 1, "searched": 1, "unsearched": 0}}}}
+                                    "reached": {"core": 1, "searched": 1, "led": 0, "unsearched": 0}}}}
     text = report(run)
-    assert "1 tool searches; calls by how the tool came to hand: core 1, searched 1, unsearched 0" in text
+    assert "1 tool searches; calls by how the tool came to hand: core 1, searched 1, led 0, unsearched 0" in text
     assert "admin_get_workspace*" in text and "[admin_get_workspace, admin_delete_graph]" in text
 
 

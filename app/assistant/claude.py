@@ -25,7 +25,7 @@ from .provider import Message, ModelReply, OnText, StopReason, ToolCall, ToolDef
 _STOP: dict[str, StopReason] = {"end_turn": "end_turn", "stop_sequence": "end_turn", "tool_use": "tool_use",
                                 "max_tokens": "max_tokens", "pause_turn": "tool_use"}
 TOOL_SEARCH = {"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"}
-BETAS = ["context-management-2025-06-27"]
+BETAS = ["context-management-2025-06-27", "inline-tools-2026-09-15"]   # the second: tool_addition by reference
 # once the history passes the trigger, the oldest tool results go, at least this many tokens of them, and the
 # results of the last `keep` tool calls stay whole
 CLEAR_OLD_RESULTS = {"type": "clear_tool_uses_20250919",
@@ -117,6 +117,10 @@ def searches_in(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _to_api(m: Message) -> dict[str, Any]:
+    if m.role == "system":
+        # a declared deferred tool, loaded by reference: the model gets its definition with no search
+        return {"role": "system", "content": [{"type": "tool_addition", "tool": {"type": "tool_reference", "name": n}}
+                                              for n in (m.tool_additions or ())]}
     if m.role == "assistant":
         return {"role": "assistant", "content": m.blocks if m.blocks else (m.text or "")}
     if m.tool_results:

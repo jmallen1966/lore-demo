@@ -84,7 +84,7 @@ def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out:
                       "sentences_mean": round(sum(counts) / len(counts), 1), "sentences_max": max(counts),
                       "searches": sum(len(r["searches"]) for r in mine),
                       "reached": _reached(mine)}
-    usage = {k: sum(r["usage"].get(k, 0) for r in results) for k in ("calls", "input", "output", "cache_read", "cache_written", "searches")}
+    usage = {k: sum(r["usage"].get(k, 0) for r in results) for k in ("calls", "input", "output", "cache_read", "cache_written", "searches", "led")}
     run = {"started": started.strftime(STAMP), "model": getattr(provider, "model", ""), "groups": summary, "usage": usage,
            "results": results}
     folder = (out or OUT) / f"eval-{run['started']}"
@@ -97,7 +97,7 @@ def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out:
 
 def _reached(results: list[dict[str, Any]]) -> dict[str, int]:
     """How the calls in these results came to hand (the loop's provenance, section 16): core, searched, unsearched."""
-    out = {"core": 0, "searched": 0, "unsearched": 0}
+    out = {"core": 0, "searched": 0, "led": 0, "unsearched": 0}
     for r in results:
         for c in r["calls"]:
             how = c.get("how", "")
@@ -118,7 +118,7 @@ def report(run: dict[str, Any]) -> str:
         if "reached" in s:
             h = s["reached"]
             lines.append(f"Discovery: {s['searches']} tool searches; calls by how the tool came to hand: core {h['core']}, "
-                         f"searched {h['searched']}, unsearched {h['unsearched']}.")
+                         f"searched {h['searched']}, led {h.get('led', 0)}, unsearched {h['unsearched']}.")
         lines += ["", "| Task | Kind | Result | Sentences | Searches | Tools called | Failed checks |", "|---|---|---|---|---|---|---|"]
         for r in run["results"]:
             if r["group"] != g:
@@ -128,9 +128,10 @@ def report(run: dict[str, Any]) -> str:
             searches = "; ".join(f"[{', '.join(x['found']) or 'nothing'}]" for x in r.get("searches", [])) or ""
             lines.append(f"| {r['task']} | {r['kind']} | {'pass' if r['passed'] else 'FAIL'} | {r.get('sentences', '')} | {searches} | {tools} | {failed} |")
         lines.append("")
-    lines.append("A tool marked * was returned by a search this turn; one marked ° is deferred and was called without a search having returned it.")
+    lines.append("A tool marked * was returned by a search this turn; one marked + was put in hand by reference after a result that leads "
+                 "to it; one marked ° is deferred and was called with neither.")
     return "\n".join(lines)
 
 
 def _mark(how: str) -> str:
-    return {"searched": "*", "unsearched": "°"}.get(how, "")
+    return {"searched": "*", "led": "+", "unsearched": "°"}.get(how, "")

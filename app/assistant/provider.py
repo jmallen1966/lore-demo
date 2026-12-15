@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal, Protocol
 
-Role = Literal["user", "assistant"]
+Role = Literal["user", "assistant", "system"]
 StopReason = Literal["end_turn", "tool_use", "max_tokens"]
 
 
@@ -30,6 +30,7 @@ class ToolDef:
     group_about: str = ""       # loop builds the map of groups the model may use from these (section 14)
     group_order: int = 0        # the groups' order in the registry
     version: int = 1            # the tool definition's version, from the registry
+    leads_to: tuple[str, ...] = ()   # the tools a result of this one leads to next (registry; section 16)
 
 
 @dataclass(frozen=True)
@@ -53,12 +54,16 @@ class Message:
     """One turn of the conversation, provider-neutral.
 
     A user message carries `text`, or `tool_results` after tool calls. An assistant message carries the model's
-    `blocks` as the provider returned them, plus `text` for display; adapters send `blocks` back unchanged.
+    `blocks` as the provider returned them, plus `text` for display; adapters send `blocks` back unchanged. A
+    system message carries `tool_additions`: the names of declared tools whose definitions the model is to have
+    in hand from here on, put there by reference after a result that leads to them (section 16); an adapter
+    whose provider has no such mechanism sends the message as nothing.
     """
     role: Role
     text: str | None = None
     blocks: list[dict[str, Any]] | None = None
     tool_results: list[ToolResult] | None = None
+    tool_additions: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)

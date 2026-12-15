@@ -79,6 +79,7 @@ sources, workspace = build_object_stores()
 graph = build_graph_store()
 actions = PendingActions(workspace, graph)
 registry = build_registry(sources, workspace, graph)
+registry.check_links()
 
 
 def build_audit() -> AuditSink:

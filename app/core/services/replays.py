@@ -385,6 +385,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
         ),
         Operation(
             name="incident_list_replays",
+        leads_to=('incident_get_replay',),
             version=1,
             group="Incidents",
             description=("Returns which incidents have a replay, newest ticket first: number, status (proposed, "

@@ -775,6 +775,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
     return [
         Operation(
             name="mapping_list_sources",
+        leads_to=('mapping_get_source_profile', 'mapping_get_source_template', 'mapping_get_draft', 'mapping_create_draft'),
             version=1,
             group="Mapping",
             description=("Lists the data sources in the lake that can be onboarded: each source, its datasets, the "
@@ -794,6 +795,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
         ),
         Operation(
             name="mapping_get_source_profile",
+        leads_to=('mapping_get_source_template', 'mapping_create_draft'),
             version=1,
             group="Mapping",
             description=("Profiles one snapshot of a dataset, by code. Each file is read as a table; a list of records"
@@ -855,6 +857,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
         ),
         Operation(
             name="mapping_create_draft",
+        leads_to=('mapping_update_draft', 'mapping_preview_draft', 'mapping_get_draft'),
             version=1,
             group="Mapping",
             description=("Saves the dataset's first mapping draft and checks it, by code, against the standard schema "
@@ -879,6 +882,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
         ),
         Operation(
             name="mapping_update_draft",
+        leads_to=('mapping_preview_draft',),
             version=1,
             group="Mapping",
             description=("Replaces the dataset's mapping with the whole mapping given, checks it again against the "
@@ -898,6 +902,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
         ),
         Operation(
             name="mapping_preview_draft",
+        leads_to=('mapping_update_draft', 'ingest_run_load'),
             version=1,
             group="Mapping",
             description=("Dry-runs the current version of the dataset's mapping over its newest snapshot, by code, and"
@@ -946,6 +951,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
         ),
         Operation(
             name="ingest_run_load",
+        leads_to=('ingest_get_load', 'ingest_list_rejects'),
             version=1,
             group="Ingest",
             description=("Runs the dataset's approved mapping over its newest snapshot, or the snapshot named, writes "
@@ -1003,6 +1009,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
         ),
         Operation(
             name="ingest_get_load",
+        leads_to=('ingest_list_rejects',),
             version=1,
             group="Ingest",
             description=("The outcome of an ingest run: what it loaded, by entity type and relationship type, and what"

@@ -20,7 +20,7 @@ def test_the_turns_usage_is_summed_over_its_calls():
         ModelReply(text="done", tool_calls=[], stop_reason="end_turn", blocks=[], usage={"input": 120, "output": 5, "cache_read": 100}),
     ])
     reply = Assistant(provider, InMemoryConversationStore()).run("c", "hi")
-    assert reply.usage == {"calls": 2, "input": 220, "output": 15, "cache_read": 180, "cache_written": 20, "cleared": 0, "searches": 0}
+    assert reply.usage == {"calls": 2, "input": 220, "output": 15, "cache_read": 180, "cache_written": 20, "cleared": 0, "searches": 0, "led": 0}
     assert reply.to_dict()["usage"]["calls"] == 2
 
 
@@ -268,3 +268,41 @@ def test_the_trace_records_each_search_and_how_every_called_tool_came_to_hand():
     # a reply with no searches adds nothing to the trace and counts none
     reply = Assistant(FakeProvider([text_reply("hi")]), InMemoryConversationStore(), Runner()).run("c2", "go")
     assert reply.trace == [] and reply.usage["searches"] == 0
+
+
+def test_a_result_leads_to_its_next_tools_which_are_put_in_hand_by_reference_once_and_marked_led():
+    class Runner:
+        def tools(self):
+            return [ToolDef("explore_get_guide", "d", {"type": "object"}, loading="core", leads_to=("admin_get_workspace",)),
+                    ToolDef("explore_get_status", "d", {"type": "object"}, loading="core"),
+                    ToolDef("admin_get_workspace", "d", {"type": "object"}, loading="deferred", leads_to=("admin_delete_graph",)),
+                    ToolDef("admin_delete_graph", "d", {"type": "object"}, loading="deferred")]
+
+        def run(self, call):
+            if call.name == "explore_get_guide":        # a result may carry what it leads to: the guide's steps, per process
+                return ToolResult(call.id, '{"leads_to": ["explore_get_status", "mapping_approve_draft", "admin_delete_graph", "admin_get_workspace"]}')
+            return ToolResult(call.id, "{}")
+
+    def call(i, name):
+        return ModelReply(text="", stop_reason="tool_use", usage={"input": 1, "output": 1}, tool_calls=[ToolCall(i, name, {})],
+                          blocks=[{"type": "tool_use", "id": i, "name": name, "input": {}}])
+    store = InMemoryConversationStore()
+    provider = FakeProvider([call("c1", "explore_get_guide"), call("c2", "admin_get_workspace"), call("c3", "admin_delete_graph"), text_reply("done")])
+    reply = Assistant(provider, store, Runner()).run("c", "reset")
+    # declared and result-carried names together: the core one is in hand already, the one not in the list is not theirs, so two go
+    led = [t for t in reply.trace if t.get("event") == "led"]
+    assert led == [{"event": "led", "after": ["explore_get_guide"], "tools": ["admin_get_workspace", "admin_delete_graph"]}]
+    assert [(t["tool"], t["how"]) for t in reply.trace if "tool" in t] == [
+        ("explore_get_guide", "core"), ("admin_get_workspace", "led"), ("admin_delete_graph", "led")]
+    assert reply.usage["led"] == 2
+    # the addition is a system message in the conversation, right after the results it follows, and the provider saw it
+    history = store.load("c")
+    system = [m for m in history if m.role == "system"]
+    assert len(system) == 1 and system[0].tool_additions == ("admin_get_workspace", "admin_delete_graph")
+    assert history[history.index(system[0]) - 1].tool_results is not None
+    assert any(m.role == "system" for m in provider.calls[1][0])
+    # a later turn in the same conversation does not load them again
+    provider = FakeProvider([call("c4", "admin_get_workspace"), text_reply("again")])
+    reply = Assistant(provider, store, Runner()).run("c", "once more")
+    assert not [t for t in reply.trace if t.get("event") == "led"] and reply.usage["led"] == 0
+    assert [t["how"] for t in reply.trace if "tool" in t] == ["led"]

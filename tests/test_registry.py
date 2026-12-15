@@ -102,3 +102,32 @@ def test_every_model_facing_argument_has_a_description():
     blank = {f"{op.name}.{name}" for op in registry.for_model(tuple(ROLES))
              for name, prop in op.input_schema().get("properties", {}).items() if not prop.get("description")}
     assert blank == set()
+
+
+def test_leads_to_names_other_registered_tools_and_the_built_registry_links_resolve():
+    r = Registry()
+    r.register(make("explore_get_thing", leads_to=("explore_get_other",)))
+    with pytest.raises(ValueError):
+        r.check_links()                                   # dangling
+    r.register(make("explore_get_other", leads_to=("explore_get_other",)))
+    with pytest.raises(ValueError):
+        r.check_links()                                   # itself
+    r2 = Registry()
+    r2.register(make("explore_get_thing", leads_to=("explore_get_other",)))
+    r2.register(make("explore_get_other"))
+    r2.check_links()
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.adapters.fakes.objectstore import InMemoryObjectStore
+    from app.core.guides import GUIDES
+    from app.core.schema import load
+    from app.wiring import build_registry
+    built = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
+    built.check_links()
+    guide = built.get("explore_get_guide")
+    assert not guide.leads_to                          # which tools a guide leads to depends on the process: its result carries them
+    from app.shared.context import RequestContext
+    ctx = RequestContext(user_id="u", roles=("administrator",), client_id="c", scope="everything", channel="test", calling_agent="t", trace_id="t")
+    out = guide.handler(ctx, guide.input_model(process="reset the demo"))
+    assert out.leads_to == [s.tool for s in GUIDES["reset the demo"].steps if s.tool] and guide.handler(ctx, guide.input_model()).leads_to == []
+    linked = [op for op in built.all() if op.leads_to]
+    assert len(linked) >= 10 and all(built.get(n).exposure == "model" for op in linked for n in op.leads_to)

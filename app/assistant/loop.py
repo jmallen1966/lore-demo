@@ -65,13 +65,15 @@ class Assistant:
         views: list[dict] = []
         actions: list[dict] = []
         usage: dict[str, int] = {"calls": 0, "input": 0, "output": 0, "cache_read": 0, "cache_written": 0, "cleared": 0,
-                                 "searches": 0}
+                                 "searches": 0, "led": 0}
         found: set[str] = set()                     # tools the provider's searches have returned this turn
+        # tools already put in the model's hands by reference, in this conversation's earlier turns or this one
+        led: set[str] = {n for m in history if m.role == "system" for n in (m.tool_additions or ())}
 
         def done(text: str) -> Reply:
-            log.info("turn calls=%d input=%d output=%d cache_read=%d cache_written=%d cleared=%d searches=%d steps=%d",
+            log.info("turn calls=%d input=%d output=%d cache_read=%d cache_written=%d cleared=%d searches=%d led=%d steps=%d",
                      usage["calls"], usage["input"], usage["output"], usage["cache_read"], usage["cache_written"],
-                     usage["cleared"], usage["searches"], sum(1 for t in trace if "tool" in t))   # counts only; no ids
+                     usage["cleared"], usage["searches"], usage["led"], sum(1 for t in trace if "tool" in t))   # counts; no ids
             return Reply(text=text, views=views, actions=actions, trace=trace, usage=dict(usage))
 
         def record(reply) -> None:
@@ -105,16 +107,18 @@ class Assistant:
             if reply.stop_reason != "tool_use" or not reply.tool_calls:
                 return done(reply.text)
             results = []
+            leading: list[str] = []                     # what this round's results lead to, in order
             for call in reply.tool_calls:
                 emit({"event": "step", "tool": call.name, "status": "started"})
                 t0 = time.perf_counter()
                 result = self.tools.run(call)
                 tool = by_name.get(call.name)
                 step = {"tool": call.name, "ms": round((time.perf_counter() - t0) * 1000), "error": result.is_error,
-                        "how": how_reached(tool, call.name in found)}
+                        "how": how_reached(tool, searched=call.name in found, led=call.name in led)}
                 trace.append(step)
                 emit({"event": "step", "status": "done", **step})
                 if tool and not result.is_error:
+                    leading += list(tool.leads_to) + result_leads_to(result.content)
                     action = action_for(result.content)
                     if action:
                         actions.append(action)
@@ -128,6 +132,16 @@ class Assistant:
             follow = Message(role="user", tool_results=results)
             self.store.append(conversation_id, follow)
             history.append(follow)
+            # what these results lead to: the declared next tools, deferred, in this caller's list and not yet in
+            # hand, put there by reference so the next call needs no search (section 16)
+            next_tools = to_load(leading, by_name, in_hand=found | led)
+            if next_tools:
+                led.update(next_tools)
+                usage["led"] += len(next_tools)
+                trace.append({"event": "led", "after": [c.name for c in reply.tool_calls], "tools": list(next_tools)})
+                addition = Message(role="system", tool_additions=next_tools)
+                self.store.append(conversation_id, addition)
+                history.append(addition)
         trace.append({"event": "iteration_cap", "cap": self.max_iterations})
         # the cap: one last call so the user hears where things got to rather than nothing. The tools go with it,
         # since the API refuses a conversation that holds tool calls when the request defines none; any call the
@@ -142,16 +156,44 @@ class Assistant:
         return done(reply.text or f"I stopped after {self.max_iterations} rounds of tool calls; tell me whether to go on.")
 
 
-def how_reached(tool: ToolDef | None, searched: bool) -> str:
-    """How a called tool's definition came into the model's hands this turn (section 16): "core", always in the
-    prompt; "searched", returned by one of the provider's tool searches this turn; "unsearched", a deferred tool
-    the model called without a search having returned it this turn (found in an earlier turn, or called by a name
-    something put in front of it); "unknown" for a name not in the list."""
+def how_reached(tool: ToolDef | None, *, searched: bool, led: bool = False) -> str:
+    """How a called tool's definition came into the model's hands (section 16): "core", always in the prompt;
+    "searched", returned by one of the provider's tool searches this turn; "led", put in its hands by reference
+    after a result that leads to it; "unsearched", a deferred tool the model called with neither (found in an
+    earlier turn, or called by a name something put in front of it, with no schema in hand); "unknown" for a
+    name not in the list."""
     if tool is None:
         return "unknown"
     if tool.loading == "core":
         return "core"
-    return "searched" if searched else "unsearched"
+    if searched:
+        return "searched"
+    return "led" if led else "unsearched"
+
+
+def result_leads_to(content: str) -> list[str]:
+    """The tools a particular result says it leads to: a top-level `leads_to` list of names, which only an output
+    model that declares the field can carry (the guide's steps, which depend on the process asked for). Untrusted
+    text inside a result cannot add one, since the field is the output model's, and a name is only ever matched
+    against the caller's own list."""
+    try:
+        out = json.loads(content)
+    except ValueError:
+        return []
+    names = out.get("leads_to") if isinstance(out, dict) else None
+    return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+
+
+def to_load(names: list[str], by_name: dict[str, ToolDef], *, in_hand: set[str]) -> tuple[str, ...]:
+    """Of the tools some results lead to, the ones to put in the model's hands: deferred, in this caller's list and
+    not already in hand, in order, each once. A core tool is in hand already; a name the caller's list lacks is
+    not theirs to call."""
+    out: dict[str, None] = {}
+    for name in names:
+        nxt = by_name.get(name)
+        if nxt and nxt.loading == "deferred" and name not in in_hand:
+            out[name] = None
+    return tuple(out)
 
 
 def tool_map(tools: list[ToolDef]) -> str:

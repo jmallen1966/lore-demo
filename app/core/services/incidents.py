@@ -360,6 +360,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore | None = None) -> li
     return [
         Operation(
             name="incident_list_tickets",
+        leads_to=('incident_get_records', 'incident_list_replays', 'incident_get_replay', 'incident_run_replay'),
             version=1,
             group="Incidents",
             description=("Returns the incident tickets, newest first: number, when opened and resolved, state, "
@@ -378,6 +379,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore | None = None) -> li
         ),
         Operation(
             name="incident_get_records",
+        leads_to=('incident_run_replay', 'incident_get_replay'),
             version=1,
             group="Incidents",
             description=("Returns one incident's records from every source, following the ids the records carry: the "

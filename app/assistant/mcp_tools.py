@@ -104,7 +104,8 @@ class MCPTools:
                         loading=(t.meta or {}).get("loading", "core"),
                         group=(t.meta or {}).get("group", ""), group_about=(t.meta or {}).get("group_about", ""),
                         group_order=int((t.meta or {}).get("group_order", 0)),
-                        version=int((t.meta or {}).get("version", 1))) for t in result.tools]
+                        version=int((t.meta or {}).get("version", 1)),
+                        leads_to=tuple((t.meta or {}).get("leads_to") or ())) for t in result.tools]
 
     def run(self, call: ToolCall) -> ToolResult:
         try:

@@ -271,6 +271,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
     return [
         Operation(
             name="admin_get_workspace",
+        leads_to=('admin_delete_graph', 'admin_delete_loads', 'admin_delete_mappings'),
             version=1,
             group="Audit",
             loading="deferred",

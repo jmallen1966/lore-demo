@@ -116,6 +116,7 @@ Each function is defined once and used three ways: the core implements it, the A
 | Audit event | What is recorded when it runs |
 | Display hint | How a channel should render the result |
 | Exposure | Model, the default, or panel: an operation a model is never shown and can never call, only a person in the web panel, such as approving a mapping. The dispatcher refuses it to any call made for an agent |
+| Leads to | The tools a result of this one leads to next (the workspace read to the three deletes, the sources listing to the profile and draft tools, the tickets listing to the records and replay tools). Once the result is in front of the model, the loop puts those tools' definitions in its hands by reference, so the next call needs no search and has the schema; a dangling name fails the build (section 16). Declared on the tool whose result leads on, never on the tool led to. Where what a result leads to depends on the call, the result carries it instead: an output model may declare a `leads_to` list, as the guide's does with the steps of the process asked for, and the loop reads it the same way; only an output model can put the field there, so text inside a result cannot |
 
 ### 5.2 Request context
 
@@ -353,7 +354,7 @@ A group is a label on each tool. It is used for role grants, the status canvas's
 - Group by what the user is trying to do, not by data type or technical layer.
 - Each group has a one-line description that does not overlap with any other (`app/core/registry/roles.py`).
 - Parameter names, output shapes, and error shapes are the same across groups.
-- Loading. The model provider sends the whole list; core tools are in the prompt, deferred tools are flagged `defer_loading` and found by the provider's tool search (BM25) when the conversation needs them. Explore, My work, Maintain and Data quality are core; everything else, and every new area, is deferred. The system prompt and the tool list are cached, so a turn's prefix is reused by the next. Adopted on 2026-12-10 when the administrator's list reached 38 tools: the prompt went from about 20k tokens to under 9k.
+- Loading. The model provider sends the whole list; core tools are in the prompt, deferred tools are flagged `defer_loading` and found by the provider's tool search (BM25) when the conversation needs them. Explore, My work, Maintain and Data quality are core; everything else, and every new area, is deferred. The system prompt and the tool list are cached, so a turn's prefix is reused by the next. Adopted on 2026-12-10 when the administrator's list reached 38 tools: the prompt went from about 20k tokens to under 9k. A deferred tool also reaches the model by reference: after a result whose tool declares it in `leads_to`, the loop appends a system message that adds the tool by name (the inline-tools beta), and the model calls it with its schema in hand and no search; the trace marks such a call "led" beside "core", "searched" and "unsearched" (slice 2b of the tool-routing review, 2026-12-15).
 
 ### Starting set
 

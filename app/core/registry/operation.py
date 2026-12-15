@@ -47,6 +47,9 @@ class Operation:
     exposure: Literal["model", "panel"] = "model"   # panel: never listed to or callable by a model (architecture 5.1)
     preview: Handler | None = None                  # confirm tier: what the operation would do, without doing it
     loading: Literal["core", "deferred"] = "deferred"   # core: always in the model's list; deferred: found by search
+    leads_to: tuple[str, ...] = ()                  # the tools a result of this one leads to next: once the result is in
+                                                    # front of the model, their definitions are put in its hands by
+                                                    # reference, so the next call needs no search (section 16)
 
     def __post_init__(self) -> None:
         if self.group not in GROUPS:

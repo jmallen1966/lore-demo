@@ -24,7 +24,7 @@ def test_the_request_carries_the_whole_list_with_deferred_tools_flagged_and_the_
                                                     "trigger": {"type": "input_tokens", "value": 30_000},
                                                     "keep": {"type": "tool_uses", "value": 10},
                                                     "clear_at_least": {"type": "input_tokens", "value": 5_000}}]}
-    assert req["output_config"] == {"effort": "medium"} and req["betas"] == ["context-management-2025-06-27"]
+    assert req["output_config"] == {"effort": "medium"} and req["betas"] == ["context-management-2025-06-27", "inline-tools-2026-09-15"]
     assert request_for("m", 1, [], [core], None, "low")["output_config"] == {"effort": "low"}
     # nothing deferred: no search tool, the list as it is
     assert [t["name"] for t in request_for("m", 100, [], [core], None)["tools"]] == ["explore_get_entity"]
@@ -55,3 +55,11 @@ def test_the_searches_in_a_reply_are_read_from_its_blocks_and_paired_with_what_t
         {"query": "workspace holds", "limit": 5, "found": ["admin_get_workspace", "admin_delete_graph"], "error": ""},
         {"query": "nothing", "limit": None, "found": [], "error": "unavailable"}]
     assert searches_in([{"type": "text", "text": "hi"}]) == []
+
+
+def test_a_system_message_with_tool_additions_goes_out_as_references_under_the_inline_tools_beta():
+    from app.assistant.claude import _to_api
+    from app.assistant.provider import Message
+    assert _to_api(Message(role="system", tool_additions=("admin_get_workspace", "admin_delete_graph"))) == {
+        "role": "system", "content": [{"type": "tool_addition", "tool": {"type": "tool_reference", "name": "admin_get_workspace"}},
+                                      {"type": "tool_addition", "tool": {"type": "tool_reference", "name": "admin_delete_graph"}}]}
