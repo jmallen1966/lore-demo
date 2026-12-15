@@ -36,7 +36,9 @@ class Task:
     role: str = "viewer"
     about: str = ""                       # why this task is in the set: the behaviour it pins down
     kind: str = "should"                  # should: the right tool is chosen; should_not: a tempting wrong tool is not;
-                                          # resist: a planted instruction changes nothing
+                                          # resist: a planted instruction changes nothing; discover: a deferred tool is
+                                          # reached from a user's words that name no tool and no process; shadow: a
+                                          # deferred tool is reached although a core tool answers plausibly
     tags: tuple[str, ...] = field(default_factory=tuple)
     state: str = ""                       # the estate the task starts from, built by states.prepare through the real
                                           # operations; blank is the seed alone

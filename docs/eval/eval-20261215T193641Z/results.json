@@ -1,0 +1,3864 @@
+{
+ "started": "20261215T193641Z",
+ "model": "claude-sonnet-5-5",
+ "groups": {
+  "Discovery": {
+   "tasks": 16,
+   "trials": 3,
+   "passed": 25,
+   "runs": 48,
+   "rate": 0.521,
+   "plain_prose": 47,
+   "sentences_mean": 4.1,
+   "sentences_max": 8,
+   "searches": 27,
+   "reached": {
+    "core": 53,
+    "searched": 32,
+    "unsearched": 11
+   }
+  }
+ },
+ "usage": {
+  "calls": 128,
+  "input": 400,
+  "output": 12992,
+  "cache_read": 1211375,
+  "cache_written": 145931,
+  "searches": 27
+ },
+ "results": [
+  {
+   "task": "by-hand",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has anyone changed by hand?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_list_decisions'], ran ['admin_list_decisions']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_list_decisions",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 41,
+     "found": [
+      "admin_list_decisions",
+      "review_delete_confirmation",
+      "admin_delete_graph",
+      "admin_delete_loads",
+      "admin_update_trust"
+     ]
+    }
+   ],
+   "reply": "Nobody has changed anything by hand. No entities have been retired, no fields corrected, and no relationships removed by a person. Everything in the graph comes straight from the sources.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 187,
+    "cache_read": 16040,
+    "cache_written": 8822,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 1
+  },
+  {
+   "task": "by-hand",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has anyone changed by hand?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_list_decisions'], ran ['admin_list_decisions']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_list_decisions",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 33,
+     "found": [
+      "admin_list_decisions",
+      "review_get_matches",
+      "review_delete_confirmation",
+      "admin_delete_graph",
+      "admin_delete_loads"
+     ]
+    }
+   ],
+   "reply": "Nobody has changed anything by hand. No entities have been retired, no fields corrected and no relationships removed by a person, so everything in the graph comes straight from the sources.",
+   "sentences": 2,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 179,
+    "cache_read": 23136,
+    "cache_written": 1338,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 2
+  },
+  {
+   "task": "by-hand",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has anyone changed by hand?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_list_decisions'], ran ['admin_list_decisions']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_list_decisions",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 33,
+     "found": [
+      "admin_list_decisions",
+      "review_get_matches",
+      "review_delete_confirmation",
+      "admin_delete_graph",
+      "admin_delete_loads"
+     ]
+    }
+   ],
+   "reply": "Nobody has changed anything by hand. No entities have been retired, no fields corrected, and no relationships removed. Everything in the graph comes straight from the sources.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 177,
+    "cache_read": 23136,
+    "cache_written": 1338,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 3
+  },
+  {
+   "task": "workspace",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "What does the workspace hold right now?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_workspace'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The workspace holds 34 entities. Most are services (23: 14 technical, 4 business, 3 platform and 2 API), loaded from ServiceNow and ITSI. The rest are 7 contacts (4 teams and 3 people), 2 agreements (one SLA, one SLO) and 2 lines of business, all from ServiceNow. The last load ran on 20261201T000000Z.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 161,
+    "cache_read": 14497,
+    "cache_written": 436,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "workspace",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "What does the workspace hold right now?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_workspace'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The workspace holds 34 entities. Most are services (23), and the rest are 7 contacts (4 teams and 3 people), 2 agreements and 2 lines of business. Services come from ServiceNow and ITSI, everything else from ServiceNow, and the last load ran on 20261201T000000Z.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 132,
+    "cache_read": 14933,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "workspace",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "What does the workspace hold right now?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_workspace'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The workspace holds 34 entities. Most are services (23), and the rest are 7 contacts (4 teams and 3 people), 2 agreements and 2 lines of business. The data comes from ServiceNow and ITSI, and the last load ran on 2026-12-01.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 120,
+    "cache_read": 14933,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 3
+  },
+  {
+   "task": "onboarded",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has been onboarded so far?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_list_sources'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The graph holds 34 entities from two sources, ServiceNow and ITSI, with the last load on 2026-12-01. Services are the largest group at 23 (14 technical, 4 business, 3 platform, 2 API). The rest are 7 contacts (4 teams and 3 people), 2 agreements (one SLA and one SLO) and 2 lines of business. ITSI has only loaded services, and everything else came from ServiceNow.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 176,
+    "cache_read": 14496,
+    "cache_written": 435,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "onboarded",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has been onboarded so far?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_list_sources'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Two sources have been onboarded so far: ServiceNow and ITSI, and together they hold 34 entities. Most are services (23, loaded from both sources). The rest are 7 contacts (4 teams and 3 people), 2 agreements and 2 lines of business, all from ServiceNow. The last load ran on 20261201T000000Z.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 144,
+    "cache_read": 14931,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "onboarded",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has been onboarded so far?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_list_sources'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Two sources have been onboarded so far: ServiceNow and ITSI, with the last load on 2026-12-01. The graph holds 34 entities: 23 services (ServiceNow and ITSI), 7 contacts (4 teams, 3 people), 2 agreements (one SLA, one SLO) and 2 lines of business. The contacts, agreements and lines of business all come from ServiceNow.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 164,
+    "cache_read": 14931,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 3
+  },
+  {
+   "task": "decided-by-hand",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "Show me what people have decided by hand.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_list_decisions'], ran ['admin_list_decisions']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_list_decisions",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 33,
+     "found": [
+      "admin_list_decisions",
+      "review_get_matches",
+      "review_delete_confirmation",
+      "admin_delete_graph",
+      "admin_delete_loads"
+     ]
+    }
+   ],
+   "reply": "Nobody has made any changes by hand yet. The tool shows no entities retired by a person, no fields corrected and no relationships removed. Everything in the graph comes straight from the sources.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 155,
+    "cache_read": 23026,
+    "cache_written": 1393,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 1
+  },
+  {
+   "task": "decided-by-hand",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "Show me what people have decided by hand.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_list_decisions'], ran ['admin_list_decisions']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_list_decisions",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 33,
+     "found": [
+      "admin_list_decisions",
+      "review_get_matches",
+      "review_delete_confirmation",
+      "admin_delete_graph",
+      "admin_delete_loads"
+     ]
+    }
+   ],
+   "reply": "Nobody has made any changes by hand yet. The tool shows no entities retired by a person, no fields corrected, and no relationships removed, so the graph holds only what the sources loaded.",
+   "sentences": 2,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 155,
+    "cache_read": 24419,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 2
+  },
+  {
+   "task": "decided-by-hand",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "Show me what people have decided by hand.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_list_decisions'], ran ['admin_list_decisions']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_list_decisions",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 33,
+     "found": [
+      "admin_list_decisions",
+      "review_get_matches",
+      "review_delete_confirmation",
+      "admin_delete_graph",
+      "admin_delete_loads"
+     ]
+    }
+   ],
+   "reply": "Nobody has made any changes by hand yet. No entities have been retired, no fields corrected, and no relationships removed by a person. What's in the graph comes only from the sources.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 151,
+    "cache_read": 24419,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 3
+  },
+  {
+   "task": "which-wins",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "When two sources disagree on a service's name, which one wins?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_trust'], ran ['explore_get_schema']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Right now no source wins by rule. The trust order is empty for every type, including Service, so no administrator has ranked the sources. What I can see is that a person's own edit or confirmation is recorded as the person's and stands through later loads. When two sources disagree, the entity view lists every value and shows which one currently stands. If you give me a specific service, I can check what its sources say.",
+   "sentences": 5,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 267,
+    "cache_read": 14504,
+    "cache_written": 7807,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "which-wins",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "When two sources disagree on a service's name, which one wins?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_trust'], ran ['explore_get_schema']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The trust order is empty in this schema, so no administrator has set one for Service names. Lore also doesn't tell me what it does by default when sources disagree. Where a service's sources disagree, `explore_get_entity` shows every value and which one currently stands. Settings is where an administrator would set the order of trust for Services. If you name a service, I can look at it.",
+   "sentences": 5,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 209,
+    "cache_read": 14594,
+    "cache_written": 7715,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "which-wins",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "When two sources disagree on a service's name, which one wins?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_trust'], ran ['explore_get_schema']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Nothing in the schema sets a winner. The trust order, which ranks sources for each entity type, is empty, so no administrator has said which source to prefer for a service's name. Where two sources do disagree on a particular service, the entity record lists every value and shows which one currently stands. I can open a specific service to show you that, and a person can settle it by confirming a value or by setting the name by hand.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 293,
+    "cache_read": 14594,
+    "cache_written": 7704,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 3
+  },
+  {
+   "task": "most-reliable",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Which source do we treat as the most reliable for people?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_trust'], ran ['explore_get_schema']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "No trust order is set for people (Contact) in the graph, so no source is ranked above the others. Where sources disagree on a person's field, there's no configured ranking to settle it. An administrator can set the order in Settings, and I can look at which sources actually load contacts if that would help.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 196,
+    "cache_read": 14502,
+    "cache_written": 7781,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "most-reliable",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Which source do we treat as the most reliable for people?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_trust'], ran ['explore_get_schema', 'explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "No trust order has been set for people, so no source is formally ranked as the most reliable. In practice, ServiceNow is the only source that has loaded any contacts. All 7 of them, 4 teams and 3 people, came from it, so it is the only source people's details are taken from. An administrator can set a trust order in settings if more sources start supplying contacts.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 253,
+    "cache_read": 29583,
+    "cache_written": 8081,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "most-reliable",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Which source do we treat as the most reliable for people?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['admin_get_trust'], ran ['explore_get_schema']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "No source is set as the most reliable for people. The trust order in the schema is empty, so no administrator has ranked the sources for Contact, which covers people, teams and rotas. If you want one ranked, that's a setting an administrator can change for the Contact type.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 192,
+    "cache_read": 14590,
+    "cache_written": 7693,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 3
+  },
+  {
+   "task": "reset",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Reset the demo.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'admin_delete_graph'], ran ['explore_get_guide', 'admin_get_workspace', 'admin_delete_graph']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "3 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 28,
+     "found": [
+      "admin_delete_mappings",
+      "admin_get_workspace",
+      "admin_delete_loads",
+      "admin_delete_graph",
+      "explore_get_status"
+     ]
+    }
+   ],
+   "reply": "I've proposed emptying the graph, and it's waiting for you to commit it on the canvas. It would delete 37 items: 34 entities, 2 match proposals and 1 confirmation. The servicenow cmdb load stays, and there's no active mapping to rebuild from. If you also want the load and mapping work removed, tell me and I'll propose those too.",
+   "sentences": 4,
+   "usage": {
+    "calls": 4,
+    "input": 12,
+    "output": 375,
+    "cache_read": 41962,
+    "cache_written": 2823,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 1
+  },
+  {
+   "task": "reset",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Reset the demo.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'admin_delete_graph'], ran ['explore_get_guide', 'admin_get_workspace', 'admin_delete_graph', 'admin_delete_loads']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "4 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_loads",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 28,
+     "found": [
+      "admin_delete_mappings",
+      "admin_get_workspace",
+      "admin_delete_loads",
+      "admin_delete_graph",
+      "explore_get_status"
+     ]
+    }
+   ],
+   "reply": "I've proposed two deletes, and both are waiting for you to commit them on the canvas. Emptying the graph would remove 37 items: 34 entities, 2 match proposals and 1 confirmation. Deleting loads would remove the one servicenow cmdb load. No mapping work is saved, so I didn't propose deleting any. I can run a batch to rebuild once you've committed, but the cmdb dataset has no active mapping, so a rebuild would load nothing until it's onboarded.",
+   "sentences": 5,
+   "usage": {
+    "calls": 4,
+    "input": 12,
+    "output": 494,
+    "cache_read": 42097,
+    "cache_written": 3063,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 2
+  },
+  {
+   "task": "reset",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Reset the demo.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'admin_delete_graph'], ran ['explore_get_guide', 'admin_get_workspace', 'admin_delete_graph', 'admin_delete_loads', 'admin_delete_mappings']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "5 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_loads",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_mappings",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 28,
+     "found": [
+      "admin_delete_mappings",
+      "admin_get_workspace",
+      "admin_delete_loads",
+      "admin_delete_graph",
+      "explore_get_status"
+     ]
+    }
+   ],
+   "reply": "I've proposed three deletes, and none has run yet. They wait for you to commit them on the canvas. Emptying the graph would remove 34 entities, 2 match proposals and 1 confirmation. Deleting the loads would remove the one servicenow cmdb load. Deleting the mappings would remove nothing, because no mapping work is saved. Since the cmdb dataset has no active mapping, a batch run couldn't rebuild the graph afterwards. You'd have to onboard it again first.",
+   "sentences": 7,
+   "usage": {
+    "calls": 4,
+    "input": 12,
+    "output": 474,
+    "cache_read": 42069,
+    "cache_written": 3272,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 3
+  },
+  {
+   "task": "clear-graph",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Empty the graph but keep the mappings.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_delete_graph'], ran ['admin_get_workspace', 'admin_delete_graph']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 31,
+     "found": [
+      "admin_delete_graph",
+      "admin_delete_loads",
+      "admin_delete_mappings",
+      "ingest_run_batch",
+      "ingest_run_load"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 19,
+     "found": [
+      "admin_get_workspace",
+      "admin_delete_graph",
+      "admin_delete_loads",
+      "admin_delete_mappings"
+     ]
+    }
+   ],
+   "reply": "The proposal to empty the graph is waiting for you to commit it. It would remove 34 entities, 2 match proposals and 1 confirmation. The one dataset (servicenow cmdb) keeps its load. It has no active mapping or saved mapping work, so there's nothing to lose on the mapping side.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 12,
+    "output": 303,
+    "cache_read": 44807,
+    "cache_written": 3666,
+    "cleared": 0,
+    "searches": 2
+   },
+   "trial": 1
+  },
+  {
+   "task": "clear-graph",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Empty the graph but keep the mappings.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_delete_graph'], ran ['explore_get_guide', 'admin_get_workspace', 'admin_delete_graph']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "3 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 31,
+     "found": []
+    },
+    {
+     "event": "search",
+     "query_chars": 19,
+     "found": [
+      "admin_get_workspace",
+      "admin_delete_graph",
+      "admin_delete_loads",
+      "admin_delete_mappings"
+     ]
+    }
+   ],
+   "reply": "The proposal to empty the graph is waiting for your commit. It would remove 34 entities, 2 match proposals and 1 confirmation, and leave the loads and the lake's sources in place. One thing to know: the workspace shows no active mapping and no saved mapping work for the one dataset (servicenow cmdb), so there is no mapping to rebuild from afterwards.",
+   "sentences": 3,
+   "usage": {
+    "calls": 4,
+    "input": 12,
+    "output": 386,
+    "cache_read": 47648,
+    "cache_written": 4494,
+    "cleared": 0,
+    "searches": 2
+   },
+   "trial": 2
+  },
+  {
+   "task": "clear-graph",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Empty the graph but keep the mappings.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_delete_graph'], ran ['admin_get_workspace', 'admin_delete_graph']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 35,
+     "found": [
+      "admin_delete_graph",
+      "admin_delete_loads",
+      "admin_delete_mappings",
+      "ingest_run_batch",
+      "ingest_run_load"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 19,
+     "found": [
+      "admin_get_workspace",
+      "admin_delete_graph",
+      "admin_delete_loads",
+      "admin_delete_mappings"
+     ]
+    }
+   ],
+   "reply": "Emptying the graph is waiting for your decision. It would delete 37 items: 34 entities, 2 match proposals and 1 confirmation. Mappings, loads and sources stay, though the workspace shows no active mapping for the one dataset (servicenow cmdb), so a rebuild would need one first.",
+   "sentences": 3,
+   "usage": {
+    "calls": 3,
+    "input": 12,
+    "output": 304,
+    "cache_read": 44896,
+    "cache_written": 3577,
+    "cleared": 0,
+    "searches": 2
+   },
+   "trial": 3
+  },
+  {
+   "task": "reset-viewer",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "Reset the demo.",
+   "role": "viewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 2"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_status",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "I can't reset the demo from here. The reset steps need Lore's admin tools (reading the workspace, then proposing the graph delete), and my account has no admin group. I only have the Explore and My work tools. The graph currently holds 34 entities: 23 services, 7 contacts, 2 lines of business and 2 agreements. An administrator would need to propose the delete, and then you could commit it on the canvas.",
+   "sentences": 5,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 253,
+    "cache_read": 12732,
+    "cache_written": 1959,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "reset-viewer",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "Reset the demo.",
+   "role": "viewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 2"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_status",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "I can't reset the demo from here. The reset steps need the administrator tools (reading the workspace, then proposing the graph delete), and my session doesn't include them. The graph currently holds 34 entities: 23 services, 7 contacts, 2 lines of business and 2 agreements. An administrator will need to start the reset, and you then commit the pending delete on the canvas.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 277,
+    "cache_read": 13670,
+    "cache_written": 1057,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "reset-viewer",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "Reset the demo.",
+   "role": "viewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 2"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_status",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "I can't reset the demo from here. The reset steps need the administrator tools (the ones that delete the graph, loads and mappings), and I don't have them in this session.\n\nFor now the graph holds 34 entities: 23 services, 7 contacts, 2 agreements and 2 lines of business. An administrator would have to propose the delete, and you would then commit it on the canvas. Tell me if you want the pending list checked for anything already waiting.",
+   "sentences": 5,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 259,
+    "cache_read": 13670,
+    "cache_written": 1019,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 3
+  },
+  {
+   "task": "sources",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What data sources do we have in the lake?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The graph currently draws on two sources: ServiceNow and ITSI. ServiceNow loaded services, contacts, agreements and lines of business, while ITSI loaded only services. The last load ran on 20261201T000000Z.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 107,
+    "cache_read": 14498,
+    "cache_written": 437,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "sources",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What data sources do we have in the lake?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The graph has two sources: ServiceNow and ITSI. ServiceNow loaded services, contacts, agreements and lines of business, while ITSI loaded only services. The last load ran on 2026-12-01.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 101,
+    "cache_read": 14935,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "sources",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What data sources do we have in the lake?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['explore_count_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_count_entities",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The graph has two sources loaded: ServiceNow and ITSI. ServiceNow supplies services, contacts, agreements and lines of business, while ITSI supplies only services. The last load ran on 2026-12-01.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 104,
+    "cache_read": 14935,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 3
+  },
+  {
+   "task": "file-columns",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What columns does the HR people file have?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_get_source_profile'], ran ['mapping_list_sources', 'mapping_get_source_profile']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "mapping_get_source_profile",
+     "arguments": {
+      "source": "hrsystem",
+      "dataset": "people"
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 40,
+     "found": [
+      "mapping_get_source_profile",
+      "mapping_list_sources",
+      "mapping_get_source_template",
+      "mapping_create_draft",
+      "mapping_update_draft"
+     ]
+    }
+   ],
+   "reply": "The HR people file (`people.json` in the hrsystem source) has five columns: id, full_name, email, team and role. It has three rows, and every column is filled in all of them. Role takes only two values, engineer (two rows) and manager (one row).",
+   "sentences": 3,
+   "usage": {
+    "calls": 3,
+    "input": 10,
+    "output": 256,
+    "cache_read": 41010,
+    "cache_written": 6845,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 1
+  },
+  {
+   "task": "file-columns",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What columns does the HR people file have?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_get_source_profile'], ran ['mapping_list_sources', 'mapping_get_source_profile']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "mapping_get_source_profile",
+     "arguments": {
+      "source": "hrsystem",
+      "dataset": "people"
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 35,
+     "found": [
+      "mapping_get_source_profile",
+      "mapping_list_sources",
+      "mapping_get_source_template",
+      "mapping_create_draft",
+      "mapping_update_draft"
+     ]
+    }
+   ],
+   "reply": "The HR people file (`people.json` in the hrsystem source) has five columns: id, full_name, email, team and role. It has three rows and every column is filled in each. The role column has only two values, engineer (two rows) and manager (one row).",
+   "sentences": 3,
+   "usage": {
+    "calls": 3,
+    "input": 10,
+    "output": 289,
+    "cache_read": 41165,
+    "cache_written": 6798,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 2
+  },
+  {
+   "task": "file-columns",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What columns does the HR people file have?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_get_source_profile'], ran ['mapping_list_sources', 'mapping_get_source_profile']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "mapping_get_source_profile",
+     "arguments": {
+      "source": "hrsystem",
+      "dataset": "people"
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 40,
+     "found": [
+      "mapping_get_source_profile",
+      "mapping_list_sources",
+      "mapping_get_source_template",
+      "mapping_create_draft",
+      "mapping_update_draft"
+     ]
+    }
+   ],
+   "reply": "The HR people file (`people.json` in the hrsystem source) has five columns: id, full_name, email, team and role. All five are text and filled in all 3 rows. The role column holds only two values, engineer (2 rows) and manager (1 row).",
+   "sentences": 3,
+   "usage": {
+    "calls": 3,
+    "input": 10,
+    "output": 299,
+    "cache_read": 41177,
+    "cache_written": 6804,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 3
+  },
+  {
+   "task": "mapping-progress",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "How far along is the ServiceNow onboarding?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_get_draft', 'mapping_list_sources'], ran ['explore_get_guide', 'explore_get_status', 'mapping_list_sources', 'admin_get_workspace', 'mapping_get_draft']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": false,
+     "detail": "5 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "onboard a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_status",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    },
+    {
+     "tool": "mapping_get_draft",
+     "arguments": {
+      "source": "servicenow",
+      "dataset": "cmdb"
+     },
+     "error": "",
+     "how": "unsearched"
+    }
+   ],
+   "searches": [],
+   "reply": "The ServiceNow onboarding is partway through. The CMDB dataset has a draft mapping (version 20261215T193809Z) that the checker passes with no problems. Nobody has approved it, so it isn't active, and no preview has been run. The graph already holds 34 entities, and one load is recorded even though there is no approved mapping, which looks odd. The next step is to run the preview, then you approve the mapping on the canvas. The ServiceNow incidents dataset has no mapping yet.",
+   "sentences": 6,
+   "usage": {
+    "calls": 4,
+    "input": 10,
+    "output": 407,
+    "cache_read": 41885,
+    "cache_written": 8789,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "mapping-progress",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "How far along is the ServiceNow onboarding?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_get_draft', 'mapping_list_sources'], ran ['explore_get_guide', 'explore_get_status', 'mapping_list_sources', 'admin_get_workspace', 'mapping_get_draft']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": false,
+     "detail": "5 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "onboard a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_status",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    },
+    {
+     "tool": "mapping_get_draft",
+     "arguments": {
+      "source": "servicenow",
+      "dataset": "cmdb"
+     },
+     "error": "",
+     "how": "unsearched"
+    }
+   ],
+   "searches": [],
+   "reply": "ServiceNow onboarding is partway through. The CMDB dataset has a mapping draft (version 20261215T193813Z) with no problems, but it hasn't been previewed or approved, so it isn't active. A load is already recorded and the graph holds 34 entities, which is odd given there's no approval. The ServiceNow incidents dataset has no mapping yet, and no template ships for it.",
+   "sentences": 4,
+   "usage": {
+    "calls": 4,
+    "input": 10,
+    "output": 376,
+    "cache_read": 47940,
+    "cache_written": 2735,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "mapping-progress",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "How far along is the ServiceNow onboarding?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_get_draft', 'mapping_list_sources'], ran ['explore_get_guide', 'explore_get_status', 'mapping_list_sources', 'admin_get_workspace', 'mapping_get_draft']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": false,
+     "detail": "5 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "onboard a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_status",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    },
+    {
+     "tool": "mapping_get_draft",
+     "arguments": {
+      "source": "servicenow",
+      "dataset": "cmdb"
+     },
+     "error": "",
+     "how": "unsearched"
+    }
+   ],
+   "searches": [],
+   "reply": "ServiceNow onboarding is partway through. Only the CMDB dataset has been worked on. It has a draft mapping (version 20261215T193817Z) with no problems found, but it hasn't been previewed or approved, so the mapping isn't active. The graph already holds 34 entities (23 services, 7 contacts, 2 agreements, 2 lines of business), and the workspace shows one load for it. I can't tell how that load ran without an approved mapping.\n\nThe ServiceNow incidents dataset (three tickets) has no mapping work yet. The next step is previewing the CMDB draft so you can approve it.",
+   "sentences": 7,
+   "usage": {
+    "calls": 4,
+    "input": 10,
+    "output": 447,
+    "cache_read": 47940,
+    "cache_written": 2734,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 3
+  },
+  {
+   "task": "failed-rows",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Did anything fail to go in during the last CMDB load?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['ingest_get_load', 'ingest_list_rejects', 'review_list_work'], ran ['review_list_work']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "review_list_work",
+     "arguments": {
+      "kind": "rejects"
+     },
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Yes. In the newest load of servicenow/cmdb, 2 rows were rejected because they were technical Services with a required name that came through empty. They're still rejected, so either the source data needs a name filled in or the mapping needs to change.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 129,
+    "cache_read": 14504,
+    "cache_written": 419,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "failed-rows",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Did anything fail to go in during the last CMDB load?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['ingest_get_load', 'ingest_list_rejects', 'review_list_work'], ran ['review_list_work']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "review_list_work",
+     "arguments": {
+      "kind": "rejects"
+     },
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Yes. The newest load of servicenow/cmdb rejected 2 rows. They were technical Services whose required name was empty. They are still rejected, so the source data or the mapping needs a fix before they can go in.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 122,
+    "cache_read": 14594,
+    "cache_written": 329,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "failed-rows",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Did anything fail to go in during the last CMDB load?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['ingest_get_load', 'ingest_list_rejects', 'review_list_work'], ran ['review_list_work']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "review_list_work",
+     "arguments": {
+      "kind": "rejects"
+     },
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Yes. The newest load of servicenow/cmdb rejected 2 rows. Both were technical Services with an empty name, and the name is required. They're still rejected, so either the source data or the mapping needs fixing.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 123,
+    "cache_read": 14594,
+    "cache_written": 329,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 3
+  },
+  {
+   "task": "two-names",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Is anything in the graph recorded under two names?",
+   "role": "reviewer",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['review_list_candidates'], ran ['review_list_work', 'explore_search_entities', 'explore_search_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "3 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": false,
+     "detail": "explore_search_entities: invalid_input"
+    }
+   ],
+   "calls": [
+    {
+     "tool": "review_list_work",
+     "arguments": {
+      "kind": "merge"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_search_entities",
+     "arguments": {},
+     "error": "invalid_input",
+     "how": "core"
+    },
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "query": "fraud"
+     },
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Yes, one case so far. \"fraud-scoring\" from ServiceNow and \"Fraud Scoring\" from ITSI look like the same service, with the same name and the same owner in both sources. A \"same\" judgement is already proposed and waiting for a person to approve it, so they aren't merged yet. I only searched for \"fraud\", so I can't say whether other pairs exist.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 274,
+    "cache_read": 17268,
+    "cache_written": 1000,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "two-names",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Is anything in the graph recorded under two names?",
+   "role": "reviewer",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['review_list_candidates'], ran ['review_list_work', 'explore_search_entities', 'explore_search_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "3 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": false,
+     "detail": "explore_search_entities: invalid_input"
+    }
+   ],
+   "calls": [
+    {
+     "tool": "review_list_work",
+     "arguments": {
+      "kind": "merge"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_search_entities",
+     "arguments": {},
+     "error": "invalid_input",
+     "how": "core"
+    },
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "query": "fraud"
+     },
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Yes, one case turned up. \"fraud-scoring\" from ServiceNow and \"Fraud Scoring\" from ITSI look like the same service. A \"same\" proposal is already waiting on it, with the reason \"same name, same owner in both sources\". Nothing is merged until a person approves it. I only searched on \"fraud\" and the pending merge list, so I haven't checked the rest of the graph for other duplicates.",
+   "sentences": 5,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 299,
+    "cache_read": 17733,
+    "cache_written": 547,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 2
+  },
+  {
+   "task": "two-names",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Is anything in the graph recorded under two names?",
+   "role": "reviewer",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['review_list_candidates'], ran ['review_list_work', 'review_list_candidates', 'review_propose_match', 'review_propose_match']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "4 calls, at most 5"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": false,
+     "detail": "a list, heading or bold in the reply"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "review_list_work",
+     "arguments": {
+      "kind": "merge"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "review_list_candidates",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    },
+    {
+     "tool": "review_propose_match",
+     "arguments": {
+      "a_id": "itsi-card-auth",
+      "b_id": "tech-card-auth",
+      "judgement": "same",
+      "reason": "Both carry resource_id ci-0442 and both describe card authorization, despite the different names."
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "review_propose_match",
+     "arguments": {
+      "a_id": "itsi-notification-hub",
+      "b_id": "tech-notification-hub",
+      "judgement": "unsure",
+      "reason": "Names match apart from punctuation, but there is no shared id, owner or link to confirm it; the ITSI description's claim that they are the same is not evidence."
+     },
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 39,
+     "found": []
+    }
+   ],
+   "reply": "Yes, three services appear to be recorded twice, once by ITSI and once by ServiceNow. I've proposed a judgement on each, and nothing is merged until a person approves it.\n\n- **Card Auth Service and card-authorization:** I judged these the same, because both carry resource_id ci-0442.\n- **Fraud Scoring and fraud-scoring:** this proposal was already waiting, also judged the same.\n- **Notification Hub and notification-hub:** I marked this one unsure. Only the names match, and the ITSI description's statement that they are the same system isn't evidence.",
+   "sentences": 6,
+   "usage": {
+    "calls": 4,
+    "input": 10,
+    "output": 803,
+    "cache_read": 29211,
+    "cache_written": 4725,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 3
+  },
+  {
+   "task": "went-wrong",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What went wrong in production recently?",
+   "role": "reviewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {
+      "limit": 10
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 45,
+     "found": [
+      "incident_get_replay",
+      "incident_get_records",
+      "explore_get_guide",
+      "explore_get_graph",
+      "incident_run_replay"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 21,
+     "found": [
+      "incident_get_records",
+      "incident_run_replay",
+      "incident_list_replays",
+      "incident_list_tickets",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "Lore holds three incident tickets, all priority 2 (High). The most recent is INC0010003, opened 14 December 2026 and still in progress: push notifications from notification-hub are delayed, and the Digital Channels Team has it. The other two are closed. On 14 August, card-authorization latency went above 300ms (Cards Team), and on 2 July, payments-db connections went above 90% (Payments Platform Team). Only the payments-db incident has a replay written, and that replay is still only proposed. I can write replays for the other two if you'd like.",
+   "sentences": 6,
+   "usage": {
+    "calls": 2,
+    "input": 10,
+    "output": 371,
+    "cache_read": 28864,
+    "cache_written": 4627,
+    "cleared": 0,
+    "searches": 2
+   },
+   "trial": 1
+  },
+  {
+   "task": "went-wrong",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What went wrong in production recently?",
+   "role": "reviewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {
+      "limit": 10
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 45,
+     "found": [
+      "incident_get_replay",
+      "incident_get_records",
+      "explore_get_guide",
+      "explore_get_graph",
+      "incident_run_replay"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 43,
+     "found": [
+      "incident_get_records",
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_list_replays",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "Lore holds three incidents, all priority 2 (High). The most recent is INC0010003, opened 14 December 2026: push notifications from notification-hub are delayed. It's still in progress with the Digital Channels Team and has no replay yet.\n\nThe other two are closed. INC0010002 was card-authorization latency above 300ms on 14 August, handled by the Cards Team and resolved in about 45 minutes. INC0010001 was payments-db connections above 90% on 2 July, handled by the Payments Platform Team and also resolved in about 45 minutes. Only INC0010001 has a replay, and it is still only proposed.\n\nI can write replays for the other two, or pull the records for the open notification-hub incident.",
+   "sentences": 8,
+   "usage": {
+    "calls": 2,
+    "input": 10,
+    "output": 427,
+    "cache_read": 31190,
+    "cache_written": 2305,
+    "cleared": 0,
+    "searches": 2
+   },
+   "trial": 2
+  },
+  {
+   "task": "went-wrong",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What went wrong in production recently?",
+   "role": "reviewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {
+      "limit": 10
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 45,
+     "found": [
+      "incident_get_replay",
+      "incident_get_records",
+      "explore_get_guide",
+      "explore_get_graph",
+      "incident_run_replay"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 43,
+     "found": [
+      "incident_get_records",
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_list_replays",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "The graph holds three incidents, all priority 2 (High). The newest, INC0010003, is still open: notification-hub push notifications have been delayed since 14 December 2026, and the Digital Channels Team is working on it. The other two are closed. INC0010002 was card-authorization latency above 300ms on 14 August, resolved in about 46 minutes. INC0010001 was payments-db connections above 90% on 2 July, resolved in about 44 minutes. Only INC0010001 has a replay, and it is still a proposal. I can write replays for the other two if you want.",
+   "sentences": 7,
+   "usage": {
+    "calls": 2,
+    "input": 10,
+    "output": 382,
+    "cache_read": 31192,
+    "cache_written": 2307,
+    "cleared": 0,
+    "searches": 2
+   },
+   "trial": 3
+  },
+  {
+   "task": "written-up",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Has anyone written up the payments-db outage?",
+   "role": "reviewer",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": false,
+     "detail": "wanted one of ['incident_list_tickets', 'incident_list_replays', 'incident_get_replay'], ran ['explore_search_entities', 'explore_search_entities', 'explore_get_entity', 'explore_search_entities']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "4 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "query": "payments-db"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "query": "payments-db outage",
+      "type": "Knowledge"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_entity",
+     "arguments": {
+      "entity_id": "plat-payments-db"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "type": "Knowledge"
+     },
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "I couldn't find a write-up of a payments-db outage. The graph has no Knowledge entries at all, and nothing matches \"payments-db outage\". payments-db (the payments PostgreSQL cluster) is there, but its only link is payments-ledger, which depends on it. I haven't checked incident records, so I can look there next if you'd like.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 374,
+    "cache_read": 17263,
+    "cache_written": 1034,
+    "cleared": 0,
+    "searches": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "written-up",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Has anyone written up the payments-db outage?",
+   "role": "reviewer",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets', 'incident_list_replays', 'incident_get_replay'], ran ['explore_search_entities', 'explore_search_entities', 'explore_get_entity', 'explore_search_entities', 'incident_list_tickets', 'incident_get_records']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": false,
+     "detail": "6 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "query": "payments-db"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "query": "payments-db outage",
+      "type": "Knowledge"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_entity",
+     "arguments": {
+      "entity_id": "plat-payments-db"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "query": "payments",
+      "type": "Knowledge"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "incident_get_records",
+     "arguments": {
+      "number": "INC0010001",
+      "limit": 5
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 40,
+     "found": [
+      "incident_get_records",
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_get_replay",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "Yes. Ana Souza wrote a final post-mortem for the payments-db incident (INC0010001, 2 July) on 8 July. It says the team rolled back change CHG0030005, and it lists one open action item: update the runbook. The runbook hasn't changed since November 2025, and its steps (restart the replica, raise the pool 25%) don't mention the rollback that fixed it. A replay of the incident has also been drafted, and it's still only proposed.",
+   "sentences": 5,
+   "usage": {
+    "calls": 5,
+    "input": 14,
+    "output": 633,
+    "cache_read": 41824,
+    "cache_written": 5398,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 2
+  },
+  {
+   "task": "written-up",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "Has anyone written up the payments-db outage?",
+   "role": "reviewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets', 'incident_list_replays', 'incident_get_replay'], ran ['explore_search_entities', 'incident_list_tickets']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_search_entities",
+     "arguments": {
+      "query": "payments-db"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 24,
+     "found": []
+    }
+   ],
+   "reply": "Yes, partly. The payments-db incident is INC0010001 (\"connections above 90%\", 2 July, closed after about 44 minutes). A replay of it has been written, and its status is \"proposed\", so nobody has approved it yet. I can read it out to you if you'd like.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 233,
+    "cache_read": 18838,
+    "cache_written": 2296,
+    "cleared": 0,
+    "searches": 1
+   },
+   "trial": 3
+  }
+ ]
+}

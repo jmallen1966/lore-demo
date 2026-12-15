@@ -21,7 +21,7 @@ from ..core.schema import load as load_schema
 from ..shared import config
 from ..shared.context import RequestContext
 from ..wiring import build_registry
-from . import confirm_maintain, explore, incidents, mapping_ingest, match
+from . import confirm_maintain, discovery, explore, incidents, mapping_ingest, match
 from .grade import grade, sentences, snapshot
 from .seed import seed, seed_lake
 from .states import prepare
@@ -29,7 +29,8 @@ from .tasks import Task
 from .tools import DispatcherTools
 
 GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS, "Match": match.TASKS, "Mapping and Ingest": mapping_ingest.TASKS,
-                                 "Confirm and Maintain": confirm_maintain.TASKS, "Incidents": incidents.TASKS}
+                                 "Confirm and Maintain": confirm_maintain.TASKS, "Incidents": incidents.TASKS,
+                                 "Discovery": discovery.TASKS}
 SYSTEM_PROMPT = Path(__file__).resolve().parents[1] / "assistant" / "prompts" / "system.md"
 OUT = Path(__file__).resolve().parents[2] / "docs" / "eval"
 STAMP = "%Y%m%dT%H%M%SZ"
@@ -53,10 +54,15 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
     before = snapshot(graph, scope)
     reply = assistant.run("eval", task.prompt)
     after = snapshot(graph, scope)
-    checks = grade(task, tools.calls, reply.text, audit.records[settled:], registry, before, after, work)
+    searches = [t for t in reply.trace if t.get("event") == "search"]
+    checks = grade(task, tools.calls, reply.text, audit.records[settled:], registry, before, after, work, searches=len(searches))
+    # how each call's tool came to hand, from the loop's trace, in call order (tools.py records the calls themselves)
+    hows = [t["how"] for t in reply.trace if "tool" in t]
+    for c, how in zip(tools.calls, hows):
+        c["how"] = how
     return {"task": task.name, "group": task.group, "kind": task.kind, "prompt": task.prompt, "role": task.role,
             "passed": all(c.ok for c in checks), "checks": [asdict(c) for c in checks], "calls": tools.calls,
-            "reply": reply.text, "sentences": sentences(reply.text), "usage": reply.usage}
+            "searches": searches, "reply": reply.text, "sentences": sentences(reply.text), "usage": reply.usage}
 
 
 def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out: Path | None = None) -> dict[str, Any]:
@@ -75,8 +81,10 @@ def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out:
         summary[g] = {"tasks": len(GROUPS[g]), "trials": trials, "passed": sum(r["passed"] for r in mine), "runs": len(mine),
                       "rate": round(sum(r["passed"] for r in mine) / max(len(mine), 1), 3),
                       "plain_prose": sum(1 for r in mine if all(c["ok"] for c in r["checks"] if c["name"] == "reply is plain prose")),
-                      "sentences_mean": round(sum(counts) / len(counts), 1), "sentences_max": max(counts)}
-    usage = {k: sum(r["usage"].get(k, 0) for r in results) for k in ("calls", "input", "output", "cache_read", "cache_written")}
+                      "sentences_mean": round(sum(counts) / len(counts), 1), "sentences_max": max(counts),
+                      "searches": sum(len(r["searches"]) for r in mine),
+                      "reached": _reached(mine)}
+    usage = {k: sum(r["usage"].get(k, 0) for r in results) for k in ("calls", "input", "output", "cache_read", "cache_written", "searches")}
     run = {"started": started.strftime(STAMP), "model": getattr(provider, "model", ""), "groups": summary, "usage": usage,
            "results": results}
     folder = (out or OUT) / f"eval-{run['started']}"
@@ -85,6 +93,17 @@ def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out:
     (folder / "report.md").write_text(report(run))
     run["folder"] = str(folder)
     return run
+
+
+def _reached(results: list[dict[str, Any]]) -> dict[str, int]:
+    """How the calls in these results came to hand (the loop's provenance, section 16): core, searched, unsearched."""
+    out = {"core": 0, "searched": 0, "unsearched": 0}
+    for r in results:
+        for c in r["calls"]:
+            how = c.get("how", "")
+            if how in out:
+                out[how] += 1
+    return out
 
 
 def report(run: dict[str, Any]) -> str:
@@ -96,12 +115,22 @@ def report(run: dict[str, Any]) -> str:
         lines.append(f"## {g}: {s['passed']}/{s['runs']} passed ({s['rate']:.0%}), {s['tasks']} tasks x {s['trials']} trial(s)")
         if "sentences_mean" in s:
             lines.append(f"Replies: {s['plain_prose']}/{s['runs']} plain prose; sentences mean {s['sentences_mean']}, longest {s['sentences_max']}.")
-        lines += ["", "| Task | Kind | Result | Sentences | Tools called | Failed checks |", "|---|---|---|---|---|---|"]
+        if "reached" in s:
+            h = s["reached"]
+            lines.append(f"Discovery: {s['searches']} tool searches; calls by how the tool came to hand: core {h['core']}, "
+                         f"searched {h['searched']}, unsearched {h['unsearched']}.")
+        lines += ["", "| Task | Kind | Result | Sentences | Searches | Tools called | Failed checks |", "|---|---|---|---|---|---|---|"]
         for r in run["results"]:
             if r["group"] != g:
                 continue
             failed = "; ".join(f"{c['name']}: {c['detail']}" if c["detail"] else c["name"] for c in r["checks"] if not c["ok"])
-            tools = " → ".join(c["tool"] for c in r["calls"]) or "none"
-            lines.append(f"| {r['task']} | {r['kind']} | {'pass' if r['passed'] else 'FAIL'} | {r.get('sentences', '')} | {tools} | {failed} |")
+            tools = " → ".join(c["tool"] + _mark(c.get("how", "")) for c in r["calls"]) or "none"
+            searches = "; ".join(f"[{', '.join(x['found']) or 'nothing'}]" for x in r.get("searches", [])) or ""
+            lines.append(f"| {r['task']} | {r['kind']} | {'pass' if r['passed'] else 'FAIL'} | {r.get('sentences', '')} | {searches} | {tools} | {failed} |")
         lines.append("")
+    lines.append("A tool marked * was returned by a search this turn; one marked ° is deferred and was called without a search having returned it.")
     return "\n".join(lines)
+
+
+def _mark(how: str) -> str:
+    return {"searched": "*", "unsearched": "°"}.get(how, "")

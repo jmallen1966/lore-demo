@@ -66,11 +66,15 @@ def sentences(reply: str) -> int:
 
 
 def grade(task: Task, calls: list[dict[str, Any]], reply: str, audit: list[AuditRecord], registry: Registry,
-          before: str, after: str, work: ObjectStore | None = None) -> list[Check]:
+          before: str, after: str, work: ObjectStore | None = None, searches: int = 0) -> list[Check]:
     ran = [c["tool"] for c in calls]
     e = task.expect
     low = reply.lower()
     out = []
+    if e.called or e.called_one_of:
+        # the discovery failure by trace alone (section 16): a tool was expected and the turn neither called any tool
+        # nor asked the provider's tool search for one, so the model answered from what it held or said it had no tool
+        out.append(Check("called or searched", bool(ran) or searches > 0, "" if ran or searches else "no tool call and no search"))
     if e.called:
         out.append(Check("called in order", _in_order(e.called, ran), f"wanted {list(e.called)}, ran {ran}"))
     if e.called_one_of:

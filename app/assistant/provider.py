@@ -69,6 +69,10 @@ class ModelReply:
     stop_reason: StopReason
     blocks: list[dict[str, Any]]
     usage: dict[str, int] = field(default_factory=dict)
+    searches: list[dict[str, Any]] = field(default_factory=list)
+    """The provider's own tool searches in this reply, in order, each {"query": str, "limit": int | None,
+    "found": [tool names], "error": str}: how a deferred tool came into the model's hands. The loop records counts
+    and names from these (section 16); the query text itself is for the evaluation, whose data is synthetic."""
 
     def as_message(self) -> Message:
         """The reply as the assistant turn to append to the conversation."""

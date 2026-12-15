@@ -64,16 +64,23 @@ class Assistant:
         trace: list[dict] = []
         views: list[dict] = []
         actions: list[dict] = []
-        usage: dict[str, int] = {"calls": 0, "input": 0, "output": 0, "cache_read": 0, "cache_written": 0, "cleared": 0}
+        usage: dict[str, int] = {"calls": 0, "input": 0, "output": 0, "cache_read": 0, "cache_written": 0, "cleared": 0,
+                                 "searches": 0}
+        found: set[str] = set()                     # tools the provider's searches have returned this turn
 
         def done(text: str) -> Reply:
-            log.info("turn calls=%d input=%d output=%d cache_read=%d cache_written=%d cleared=%d steps=%d",
-                     usage["calls"], usage["input"], usage["output"], usage["cache_read"],
-                     usage["cache_written"], usage["cleared"], sum(1 for t in trace if "tool" in t))   # counts only; no ids
+            log.info("turn calls=%d input=%d output=%d cache_read=%d cache_written=%d cleared=%d searches=%d steps=%d",
+                     usage["calls"], usage["input"], usage["output"], usage["cache_read"], usage["cache_written"],
+                     usage["cleared"], usage["searches"], sum(1 for t in trace if "tool" in t))   # counts only; no ids
             return Reply(text=text, views=views, actions=actions, trace=trace, usage=dict(usage))
 
         def record(reply) -> None:
             _count(usage, reply.usage)
+            usage["searches"] += len(reply.searches)
+            for s in reply.searches:                # what was looked for and what came back: a length and names
+                found.update(s["found"])
+                trace.append({"event": "search", "query_chars": len(s["query"]), "found": list(s["found"]),
+                              **({"error": s["error"]} if s.get("error") else {})})
             msg = reply.as_message()
             self.store.append(conversation_id, msg)
             history.append(msg)
@@ -102,10 +109,11 @@ class Assistant:
                 emit({"event": "step", "tool": call.name, "status": "started"})
                 t0 = time.perf_counter()
                 result = self.tools.run(call)
-                step = {"tool": call.name, "ms": round((time.perf_counter() - t0) * 1000), "error": result.is_error}
+                tool = by_name.get(call.name)
+                step = {"tool": call.name, "ms": round((time.perf_counter() - t0) * 1000), "error": result.is_error,
+                        "how": how_reached(tool, call.name in found)}
                 trace.append(step)
                 emit({"event": "step", "status": "done", **step})
-                tool = by_name.get(call.name)
                 if tool and not result.is_error:
                     action = action_for(result.content)
                     if action:
@@ -132,6 +140,18 @@ class Assistant:
         record(reply)
         answer_unrun(reply, "Not run: the turn has reached its limit. The user will say whether to go on.")
         return done(reply.text or f"I stopped after {self.max_iterations} rounds of tool calls; tell me whether to go on.")
+
+
+def how_reached(tool: ToolDef | None, searched: bool) -> str:
+    """How a called tool's definition came into the model's hands this turn (section 16): "core", always in the
+    prompt; "searched", returned by one of the provider's tool searches this turn; "unsearched", a deferred tool
+    the model called without a search having returned it this turn (found in an earlier turn, or called by a name
+    something put in front of it); "unknown" for a name not in the list."""
+    if tool is None:
+        return "unknown"
+    if tool.loading == "core":
+        return "core"
+    return "searched" if searched else "unsearched"
 
 
 def tool_map(tools: list[ToolDef]) -> str:

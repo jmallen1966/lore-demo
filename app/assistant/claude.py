@@ -90,7 +90,30 @@ class ClaudeProvider:
                           usage={"input": final.usage.input_tokens, "output": final.usage.output_tokens,
                                  "cache_read": final.usage.cache_read_input_tokens or 0,
                                  "cache_written": final.usage.cache_creation_input_tokens or 0,
-                                 "cleared": sum(getattr(e, "cleared_input_tokens", 0) for e in edits)})
+                                 "cleared": sum(getattr(e, "cleared_input_tokens", 0) for e in edits)},
+                          searches=searches_in(blocks))
+
+
+def searches_in(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The tool searches in a reply's blocks, in order: each server_tool_use of the search tool paired with its
+    tool_search_tool_result by id, as {"query", "limit", "found": [tool names], "error"}. A search is run by the
+    provider inside the request and stops the model once; nothing else in the loop sees it, so this is where it
+    is read (section 16)."""
+    results: dict[str, dict[str, Any]] = {}
+    for b in blocks:
+        if b.get("type") == "tool_search_tool_result":
+            results[str(b.get("tool_use_id", ""))] = b.get("content") or {}
+    out = []
+    for b in blocks:
+        if b.get("type") != "server_tool_use" or b.get("name") != TOOL_SEARCH["name"]:
+            continue
+        inp = b.get("input") or {}
+        content = results.get(str(b.get("id", "")), {})
+        refs = content.get("tool_references") if isinstance(content, dict) else None
+        out.append({"query": str(inp.get("query", "")), "limit": inp.get("limit"),
+                    "found": [str(r.get("tool_name", "")) for r in (refs or []) if isinstance(r, dict)],
+                    "error": str(content.get("error_code", "")) if isinstance(content, dict) else ""})
+    return out
 
 
 def _to_api(m: Message) -> dict[str, Any]:

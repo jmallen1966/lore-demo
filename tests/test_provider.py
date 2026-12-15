@@ -36,3 +36,22 @@ def test_a_one_off_call_carries_no_cache_markers():
     r = request_for("m", 10, [Message(role="user", text="hi")], [], "sys", "low", cache=False)
     assert "cache_control" not in r and r["system"] == [{"type": "text", "text": "sys"}]
     assert r["output_config"] == {"effort": "low"} and "tools" not in r
+
+
+def test_the_searches_in_a_reply_are_read_from_its_blocks_and_paired_with_what_they_found():
+    from app.assistant.claude import searches_in
+    blocks = [{"type": "text", "text": "Let me look."},
+              {"type": "server_tool_use", "id": "s1", "name": "tool_search_tool_bm25", "input": {"query": "workspace holds", "limit": 5}},
+              {"type": "tool_search_tool_result", "tool_use_id": "s1",
+               "content": {"type": "tool_search_tool_search_result",
+                           "tool_references": [{"type": "tool_reference", "tool_name": "admin_get_workspace"},
+                                               {"type": "tool_reference", "tool_name": "admin_delete_graph"}]}},
+              {"type": "server_tool_use", "id": "s2", "name": "tool_search_tool_bm25", "input": {"query": "nothing"}},
+              {"type": "tool_search_tool_result", "tool_use_id": "s2",
+               "content": {"type": "tool_search_tool_result_error", "error_code": "unavailable", "error_message": "x"}},
+              {"type": "server_tool_use", "id": "w1", "name": "web_search", "input": {"query": "not ours"}},
+              {"type": "tool_use", "id": "c1", "name": "admin_get_workspace", "input": {}}]
+    assert searches_in(blocks) == [
+        {"query": "workspace holds", "limit": 5, "found": ["admin_get_workspace", "admin_delete_graph"], "error": ""},
+        {"query": "nothing", "limit": None, "found": [], "error": "unavailable"}]
+    assert searches_in([{"type": "text", "text": "hi"}]) == []

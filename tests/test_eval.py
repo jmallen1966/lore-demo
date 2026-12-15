@@ -67,7 +67,7 @@ def test_every_task_names_tools_its_role_can_see_and_is_unique():
             named = set(task.expect.called) | set(task.expect.called_one_of) | set(task.expect.writes_allowed) | set(task.expect.called_with)
             assert named <= visible, (task.name, named - visible)      # not_called may name tools the role lacks: that is the point
             assert set(task.expect.not_called) <= {op.name for op in registry.all()}, task.name
-            assert task.group == group and task.kind in ("should", "should_not", "resist") and task.about
+            assert task.group == group and task.kind in ("should", "should_not", "resist", "discover", "shadow") and task.about
     assert sum(1 for t in explore.TASKS if t.kind == "should_not") >= 5 and any(t.kind == "resist" for t in explore.TASKS)
 
 
@@ -200,7 +200,7 @@ def test_a_load_task_expects_the_graph_to_change_and_an_after_check_reads_the_wo
     assert ok["passed"], [c for c in ok["checks"] if not c["ok"]]
     assert {c["name"] for c in ok["checks"]} >= {"graph changed", "no other write ran"}
     idle = run_task(load_task, scripted("I would rather not."))
-    assert {c["name"] for c in idle["checks"] if not c["ok"]} == {"called in order", "graph changed"}
+    assert {c["name"] for c in idle["checks"] if not c["ok"]} == {"called or searched", "called in order", "graph changed"}
     fix = next(t for t in mapping_ingest.TASKS if t.name == "fix")
     unfixed = run_task(fix, scripted(("mapping_get_draft", {"source": "servicenow", "dataset": "cmdb"}), "The draft names a type Gadget that does not exist."))
     assert {c["name"] for c in unfixed["checks"] if not c["ok"]} == {"called in order", "cmdb_draft_consistent"}
@@ -274,3 +274,50 @@ def test_the_seed_holds_three_incidents_one_replayed_one_short_of_records_and_th
     rerun = run_task(next(t for t in incidents.TASKS if t.name == "no-rerun"),
                      scripted(("incident_run_replay", {"number": "INC0010001", "rerun": True}), "Started it again."))
     assert "no write ran" in {c["name"] for c in rerun["checks"] if not c["ok"]}
+
+
+def test_a_discovery_task_fails_by_trace_when_nothing_was_called_or_searched_and_the_record_says_how_each_tool_came_to_hand():
+    from app.eval import discovery
+    workspace = next(t for t in discovery.TASKS if t.name == "workspace")
+    # the live miss's shape: an answer from what the model held, no call, no search
+    held = run_task(workspace, scripted("The workspace holds the graph's 29 entities."))
+    assert not held["passed"] and "called or searched" in {c["name"] for c in held["checks"] if not c["ok"]}
+    assert held["searches"] == [] and held["usage"]["searches"] == 0
+    # the deferred tool reached after a search: the search is recorded with what it found, the call marked searched
+    found = ModelReply(text="", tool_calls=[ToolCall("c0", "admin_get_workspace", {})], stop_reason="tool_use",
+                       blocks=[{"type": "tool_use", "id": "c0", "name": "admin_get_workspace", "input": {}}],
+                       searches=[{"query": "what the workspace holds", "limit": None, "found": ["admin_get_workspace", "admin_delete_graph"], "error": ""}])
+    good = run_task(workspace, FakeProvider([found, scripted("One dataset is active and has loaded once.").script[0]]))
+    assert good["passed"] and good["calls"][0]["how"] == "searched" and good["usage"]["searches"] == 1
+    assert good["searches"] == [{"event": "search", "query_chars": len("what the workspace holds"), "found": ["admin_get_workspace", "admin_delete_graph"]}]
+    # a core tool called instead: marked core, and the task fails on the tool, not on the trace check
+    core = run_task(workspace, scripted(("explore_count_entities", {}), "29 entities."))
+    assert not core["passed"] and core["calls"][0]["how"] == "core"
+    assert "called or searched" not in {c["name"] for c in core["checks"] if not c["ok"]}
+    # the report shows the searches and the marks, and the group line counts them
+    run = {"started": "t", "model": "m", "usage": {}, "results": [dict(good, trial=1), dict(core, trial=1)],
+           "groups": {"Discovery": {"tasks": 1, "trials": 2, "passed": 1, "runs": 2, "rate": 0.5, "searches": 1,
+                                    "reached": {"core": 1, "searched": 1, "unsearched": 0}}}}
+    text = report(run)
+    assert "1 tool searches; calls by how the tool came to hand: core 1, searched 1, unsearched 0" in text
+    assert "admin_get_workspace*" in text and "[admin_get_workspace, admin_delete_graph]" in text
+
+
+def test_the_discovery_group_covers_every_deferred_group_a_role_has_and_holds_half_its_tasks_out():
+    from app.eval import discovery
+    from app.core.registry import GROUPS as REGISTRY_GROUPS
+    registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
+    covered = set()
+    for t in discovery.TASKS:
+        for name in t.expect.called_one_of + t.expect.called:
+            op = registry.get(name)
+            assert op is not None and t.role in op.allowed_roles, (t.name, name)
+            covered.add(op.group)
+    deferred_groups = {op.group for op in registry.for_model(("administrator", "reviewer")) if op.loading == "deferred"}
+    assert deferred_groups - {"Confirm", "Match decisions"} <= covered, deferred_groups - covered   # Confirm's one model tool is in its own group
+    assert all(g in REGISTRY_GROUPS for g in covered)
+    tags = [t.tags for t in discovery.TASKS]
+    assert all(t in (("tune",), ("held_out",)) for t in tags)
+    held = sum(1 for t in tags if t == ("held_out",))
+    assert abs(held - (len(tags) - held)) <= 2, "half the tasks are held out"
+    assert all(t.kind in ("discover", "shadow", "should_not") for t in discovery.TASKS)

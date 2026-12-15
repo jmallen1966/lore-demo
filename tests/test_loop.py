@@ -20,7 +20,7 @@ def test_the_turns_usage_is_summed_over_its_calls():
         ModelReply(text="done", tool_calls=[], stop_reason="end_turn", blocks=[], usage={"input": 120, "output": 5, "cache_read": 100}),
     ])
     reply = Assistant(provider, InMemoryConversationStore()).run("c", "hi")
-    assert reply.usage == {"calls": 2, "input": 220, "output": 15, "cache_read": 180, "cache_written": 20, "cleared": 0}
+    assert reply.usage == {"calls": 2, "input": 220, "output": 15, "cache_read": 180, "cache_written": 20, "cleared": 0, "searches": 0}
     assert reply.to_dict()["usage"]["calls"] == 2
 
 
@@ -241,3 +241,30 @@ def test_a_reply_cut_off_mid_call_leaves_no_call_unanswered_so_the_conversation_
     sent = provider.calls[-1][0]
     assert sent[-3].blocks[-1]["type"] == "tool_use" and sent[-2].tool_results[0].call_id == "c1"
     assert second.text == "Fake model. You said: and then?"
+
+
+def test_the_trace_records_each_search_and_how_every_called_tool_came_to_hand():
+    class Runner:
+        def tools(self):
+            return [ToolDef("explore_get_entity", "d", {"type": "object"}, loading="core"),
+                    ToolDef("admin_get_workspace", "d", {"type": "object"}, loading="deferred"),
+                    ToolDef("admin_get_trust", "d", {"type": "object"}, loading="deferred")]
+
+        def run(self, call):
+            return ToolResult(call.id, "{}")
+
+    searched = ModelReply(text="", stop_reason="tool_use", usage={"input": 1, "output": 1},
+                          tool_calls=[ToolCall("c1", "admin_get_workspace", {}), ToolCall("c2", "explore_get_entity", {}),
+                                      ToolCall("c3", "admin_get_trust", {})],
+                          blocks=[{"type": "tool_use", "id": "c1", "name": "admin_get_workspace", "input": {}}],
+                          searches=[{"query": "what the workspace holds", "limit": None,
+                                     "found": ["admin_get_workspace", "admin_delete_graph"], "error": ""}])
+    reply = Assistant(FakeProvider([searched, text_reply("done")]), InMemoryConversationStore(), Runner()).run("c", "go")
+    assert reply.trace[0] == {"event": "search", "query_chars": len("what the workspace holds"),
+                              "found": ["admin_get_workspace", "admin_delete_graph"]}      # a length and names, never the query
+    assert [(t["tool"], t["how"]) for t in reply.trace if "tool" in t] == [
+        ("admin_get_workspace", "searched"), ("explore_get_entity", "core"), ("admin_get_trust", "unsearched")]
+    assert reply.usage["searches"] == 1
+    # a reply with no searches adds nothing to the trace and counts none
+    reply = Assistant(FakeProvider([text_reply("hi")]), InMemoryConversationStore(), Runner()).run("c2", "go")
+    assert reply.trace == [] and reply.usage["searches"] == 0

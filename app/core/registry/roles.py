@@ -18,7 +18,7 @@ GROUPS: dict[str, str] = {
     "Match decisions": "Decide a proposed match",
     "Confirm": "Attest an entity's values and settle conflicts between sources",
     "Data quality": "See gaps and stale data",
-    "Incidents": "Find an incident and bring its records together from every source",
+    "Incidents": "What happened when something failed: find the incident, bring its records together from every source, and read or write its replay",
     "Mapping": "Connect a source and define how it maps",
     "Ingest": "Load a dataset through its active mapping",
     "Reset": "Empty the workspace or the graph, whole or in part",
