@@ -28,7 +28,8 @@ ASKS = ["What depends on the payments service, and what breaks if it goes down?"
 DECIDES = "The assistant finds and proposes. A person decides, with a button."
 DECIDES_NOTE = "Nothing Lore knows changes until someone says yes."
 GIVES = {"servicenow": "systems, services, owners; incidents", "itsi": "alerts and what they measure",
-         "pagerduty": "who was paged, when", "slack": "incident chat", "confluence": "runbooks, post-mortems"}
+         "pagerduty": "who was paged, when", "slack": "incident chat", "confluence": "runbooks, post-mortems",
+         "workday": "people, their managers and organisations"}
 
 
 class AboutIn(BaseModel):

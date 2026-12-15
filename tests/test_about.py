@@ -35,6 +35,7 @@ def test_the_numbers_are_live_from_the_graph_the_lake_and_the_workspace():
     lake.put("servicenow/incidents/INC0010001.json", b"{}")
     lake.put("servicenow/incidents/INC0010002.json", b"{}")
     lake.put("itsi/episodes/e1.json", b"{}")
+    lake.put("workday/workers/w1.json", b"{}")
     work = InMemoryObjectStore()
     work.put("loads/servicenow/cmdb/2026-12-15T09-02-00Z/run.json", b"{}")
     work.put("loads/servicenow/cmdb/2026-12-14T09-02-00Z/run.json", b"{}")
@@ -45,5 +46,7 @@ def test_the_numbers_are_live_from_the_graph_the_lake_and_the_workspace():
     assert holds["teams and people"]["count"] == 1 and holds["incidents"]["count"] == 2
     assert holds["runbooks"]["count"] == 1 and holds["lessons"]["count"] == 1
     assert out["last_load"] == "2026-12-15T09-02-00Z"
-    assert [(s["name"], s["loaded"]) for s in out["sources"]] == [("itsi", ""), ("servicenow", "2026-12-15T09-02-00Z")]
+    assert [(s["name"], s["loaded"]) for s in out["sources"]] == [("itsi", ""), ("servicenow", "2026-12-15T09-02-00Z"),
+                                                               ("workday", "")]
+    assert all(s["gives"] != "records" for s in out["sources"]), "every lake source has a plain line on what it gives"
     assert out["sources"][1]["gives"].startswith("systems")

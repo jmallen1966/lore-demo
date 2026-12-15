@@ -8,7 +8,7 @@ export type AboutData = {
   decides: string; decides_note: string; waiting: number;
 };
 
-const NAMES: Record<string, string> = { servicenow: "ServiceNow", itsi: "Splunk ITSI", pagerduty: "PagerDuty", slack: "Slack", confluence: "Confluence" };
+const NAMES: Record<string, string> = { servicenow: "ServiceNow", itsi: "Splunk ITSI", pagerduty: "PagerDuty", slack: "Slack", confluence: "Confluence", workday: "Workday" };
 const when = (stamp: string) => (stamp ? stamp.replace("T", " ").replace(/Z$/, "").slice(0, 16) : "");
 
 export function About({ data }: { data: AboutData }) {
