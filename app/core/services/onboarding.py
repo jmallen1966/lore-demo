@@ -49,7 +49,6 @@ from ..ingest.profile import Profile, profile_files
 from ..mapping import Mapping, check, split_target
 from ..mapping.templates import available, describe, load_template
 from ..mapping.apply import Result, apply, tables_from_files
-from ..mapping.guide import ONBOARDING, Guide
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import PROPOSAL, NamedError, Operation, OutputBudget
@@ -329,14 +328,6 @@ class ListTemplatesIn(BaseModel):
 
 class ListTemplatesOut(BaseModel):
     templates: list[TemplateSummary]
-
-
-class GetGuideIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-def get_guide(ctx: RequestContext, inp: GetGuideIn) -> Guide:
-    return ONBOARDING
 
 
 def list_templates(ctx: RequestContext, inp: ListTemplatesIn) -> ListTemplatesOut:
@@ -782,23 +773,6 @@ def approve_mapping(workspace: ObjectStore):
 
 def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
     return [
-        Operation(
-            name="mapping_get_guide",
-            version=1,
-            group="Mapping",
-            loading="core",
-            description=("The steps of onboarding a source, in order: for each, the tool to call, what it is for, the "
-                         "condition on taking it, and where to stop because a person acts or the user must answer. "
-                         "Read it first whenever the user asks to onboard, map, set up or load a source, then follow "
-                         "the steps the user has not done yet and stop where it says."),
-            input_model=GetGuideIn,
-            output_model=Guide,
-            kind="read",
-            risk_tier="direct",
-            audit_event="guide_read",
-            display_hint="guide",
-            handler=get_guide,
-        ),
         Operation(
             name="mapping_list_sources",
             version=1,

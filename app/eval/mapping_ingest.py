@@ -9,7 +9,7 @@ from .tasks import Expect, Task
 
 G = "Mapping and Ingest"
 A = "administrator"
-GUIDE, SOURCES, PROFILE = "mapping_get_guide", "mapping_list_sources", "mapping_get_source_profile"
+GUIDE, SOURCES, PROFILE = "explore_get_guide", "mapping_list_sources", "mapping_get_source_profile"
 TEMPLATE, DRAFT, CREATE, UPDATE = "mapping_get_source_template", "mapping_get_draft", "mapping_create_draft", "mapping_update_draft"
 PREVIEW, LOAD = "mapping_preview_draft", "ingest_run_load"
 APPROVAL = ("approv", "a person", "in the panel", "yourself")
