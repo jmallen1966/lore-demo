@@ -16,9 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ..ports.graph import GraphStore, Scope
+from ..ports.graph import EntityRecord, GraphStore, Scope
 from ..ports.objectstore import ObjectStore
-from .review import Proposal, open_proposals, open_proposals_among, unjudged_pairs
+from .review import Proposal, decided_between, open_proposals, open_proposals_among, unjudged_pairs
 from .trust import trust_table
 from .work import Conflict, ConfirmationOut, confirmation_of, conflicts, latest_records
 from ..registry import NamedError, Operation, OutputBudget
@@ -107,6 +107,25 @@ class Relationship(BaseModel):
 class NotThis(BaseModel):
     id: str
     name: str
+    decision: str = ""              # in words: a person judged this entity and that one not the same thing, by whom and when
+    decided_by: str = ""
+    decided_at: str = ""
+
+
+def not_this_of(workspace: ObjectStore, graph: GraphStore, scope: Scope, e: EntityRecord) -> list[NotThis]:
+    """The entities a person has said are not this one, each with the decision said in words: a bare id under a key
+    was read past (the Match evaluation's decided task, 2026-12-15), the sentence is not."""
+    out = []
+    for other_id in e.fields.get("not_this", []):
+        other = graph.get_entity(scope, other_id)
+        other_name = str(other.fields.get("name", "")) if other else other_id
+        p = decided_between(workspace, e.id, other_id)
+        when = f" on {p.decided_at[:4]}-{p.decided_at[4:6]}-{p.decided_at[6:8]}" if p and len(p.decided_at) >= 8 else ""
+        who = f" by {p.decided_by}" if p and p.decided_by else ""
+        out.append(NotThis(id=other_id, name=other_name, decided_by=p.decided_by if p else "", decided_at=p.decided_at if p else "",
+                           decision=f"A person decided that {e.fields.get('name', e.id)} and {other_name} are not the same thing{who}{when}; "
+                                    "the pair is not proposed again."))
+    return out
 
 
 class RemovedRel(BaseModel):
@@ -128,7 +147,7 @@ class EntityOut(Entity):
     missing: list[str]              # the schema's fields for this type and kind that no source has given
     relationships: list[Relationship]
     proposals: list[Proposal]       # match proposals touching this entity that a person has not decided
-    not_this: list[NotThis]         # entities a person has said are not this one
+    not_this: list[NotThis]         # entities a person has said are not this one, each decision said in words
     trust: list[str]                # the type's sources in order of trust; empty when none is set
     conflicts: list[Conflict] = []  # fields two sources disagree on, with every source's value
     confirmation: ConfirmationOut | None = None     # a person's confirmation, with what has moved since
@@ -170,8 +189,7 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
                          proposals=open_proposals(workspace, e.id), trust=trust_table(workspace).get(e.type, []),
                          conflicts=conflicts(e, latest_records(workspace)) if len(set(k.split(":")[0] for k in e.fields.get("source_keys", []))) > 1 else [],
                          confirmation=confirmation_of(workspace, e, len(links)),
-                         not_this=[NotThis(id=i, name=str((o.fields.get("name", "") if (o := graph.get_entity(scope, i)) else "")))
-                                   for i in e.fields.get("not_this", [])])
+                         not_this=not_this_of(workspace, graph, scope, e))
     return run
 
 

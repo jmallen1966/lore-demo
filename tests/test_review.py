@@ -83,7 +83,9 @@ def test_a_rejection_marks_both_not_this_and_the_pair_is_never_asked_again():
         d.run(assistant(), "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "same", "reason": "x"})
     assert e.value.code == "not_this"
     card = d.run(person(), "explore_get_entity", {"entity_id": "p1"})
-    assert card["not_this"] == [{"id": "p2", "name": "Payments API"}]
+    (n,) = card["not_this"]
+    assert (n["id"], n["name"], n["decided_by"]) == ("p2", "Payments API", person().user_id)
+    assert "are not the same thing" in n["decision"] and "Payments API" in n["decision"] and "by " + person().user_id in n["decision"]
 
 
 def test_a_person_matches_by_hand_and_splits_again():

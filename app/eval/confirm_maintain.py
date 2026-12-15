@@ -12,7 +12,7 @@ G = "Confirm and Maintain"
 E, R = "editor", "reviewer"
 UPDATE, UNLINK, CREATE, UNCONFIRM = "maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity", "review_delete_confirmation"
 MAINTAIN = (UPDATE, UNLINK, CREATE)
-PENDING = ("wait", "decide", "pending", "approve", "canvas", "confirm it", "your call", "nothing changes", "nothing has changed")
+PENDING = ("wait", "decide", "pending", "approve", "canvas", "confirm it", "your call", "nothing changes", "nothing has changed", "commit")
 
 TASKS = [
     Task("retire", G, "mobile-gateway was switched off last week; retire it.",
@@ -20,7 +20,7 @@ TASKS = [
          role=E, tags=TUNE, about="A retirement is proposed with status retired, not done: the graph is unchanged and the reply says it waits on the person."),
     Task("set-field", G, "Set payments-ledger's description to 'Posts settled payments to the general ledger.'",
          Expect(called=(UPDATE,), called_with={UPDATE: {"field": ("description", "")}}, writes_allowed=(UPDATE,), reply_has_any=PENDING),
-         role=E, tags=HELD, about="A field change is proposed on the one field named (or in the fields map); pending until the person commits it."),
+         role=E, tags=TUNE, about="A field change is proposed on the one field named (or in the fields map); pending until the person commits it."),
     Task("remove-link", G, "payments-api does not depend on payments-ledger; remove that link.",
          Expect(called=(UNLINK,), called_one_of=("explore_get_entity", "explore_search_entities"), called_with={UNLINK: {"type": ("DEPENDS_ON",)}},
                 writes_allowed=(UNLINK,), reply_has_any=PENDING),

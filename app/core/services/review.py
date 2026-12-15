@@ -173,6 +173,12 @@ def open_proposals(workspace: ObjectStore, entity_id: str) -> list[Proposal]:
     return [p for p in _all(workspace) if p.status == "proposed" and entity_id in (p.a_id, p.b_id)]
 
 
+def decided_between(workspace: ObjectStore, a_id: str, b_id: str) -> Proposal | None:
+    """The proposal a person decided on this pair, if the decision came through a proposal (a hand match in the panel
+    leaves the not_this mark alone)."""
+    return next((p for p in _all(workspace) if p.status in ("approved", "rejected") and {p.a_id, p.b_id} == {a_id, b_id}), None)
+
+
 def open_proposals_among(workspace: ObjectStore, ids: list[str]) -> list[Proposal]:
     """The undecided proposals whose both entities are among the ids."""
     return [p for p in _all(workspace) if p.status == "proposed" and p.a_id in ids and p.b_id in ids]
