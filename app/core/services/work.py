@@ -119,6 +119,9 @@ def _snapshot(e: EntityRecord) -> dict[str, str]:
     return {k: _text(v) for k, v in e.fields.items() if k not in SYSTEM_FIELDS}
 
 
+snapshot_of = _snapshot        # the fields a confirmation records, for anything that seeds one as the product would
+
+
 def _confirmations(workspace: ObjectStore) -> dict[str, Confirmation]:
     out = {}
     for o in workspace.list(CONFIRMATIONS):
