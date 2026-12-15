@@ -286,7 +286,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="maintain_update_entity",
             version=1,
             group="Maintain",
-            loading="core",
+            loading="deferred",   # reached by reference from the entity reads (core rule, 2026-12-15)
             description=("Proposes one change to one entity: retire it (status retired) when the user says it no "
                          "longer exists or is not valid, bring it back (status active), or set one field, or several "
                          "in the fields map, to the values the user gives, a description the user asked you to write "
@@ -311,7 +311,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="maintain_delete_relationship",
             version=1,
             group="Maintain",
-            loading="core",
+            loading="deferred",   # reached by reference from the entity reads (core rule, 2026-12-15)
             description=("Proposes the removal of one relationship, when the user says a dependency, an ownership or "
                          "another link is wrong. Read the entity first: its relationships give the type, the direction"
                          " and the far end's id. "
@@ -333,7 +333,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="maintain_create_entity",
             version=1,
             group="Maintain",
-            loading="core",
+            loading="deferred",   # reached by reference from the entity reads (core rule, 2026-12-15)
             description=("Proposes a new entity, when the user says something exists that no source has: its type, its"
                          " kind where the type has kinds, its name and any other fields by the schema's names. Search "
                          "for the name first, and read the schema when unsure of the type's kinds and fields. "

@@ -391,8 +391,9 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             name="review_propose_match",
             version=1,
             group="Match",
-            loading="core",       # ruling of 2026-12-15: the judging criteria live here, and a deferred tool reaches the
-                                  # model only when it searches; nine of twelve judging turns never did and judged in words
+            loading="deferred",   # core from the ruling of 2026-12-15 (nine of twelve judging turns never searched and
+                                  # judged in words) until the same day's core rule: the work list and the candidates read
+                                  # now lead to it by reference, so the criteria are in hand when a pair is in front
             description=("Records your judgement on whether two entities are one thing: same, different or unsure, "
                          "with a one-line reason. Judge from evidence, not from the look of the names: a shared id "
                          "from a common source, or one source's key appearing in the other's record, is strong; "

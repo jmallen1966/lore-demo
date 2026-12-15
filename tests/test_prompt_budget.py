@@ -18,8 +18,7 @@ from app.wiring import build_registry
 CORE = frozenset({
     "explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity", "explore_count_entities",
     "explore_get_graph", "explore_get_guide",
-    "review_list_work", "review_propose_match",
-    "maintain_create_entity", "maintain_update_entity", "maintain_delete_relationship",
+    "review_list_work",
     "quality_get_coverage", "quality_list_stale",
 })
 # characters of what is in context per role before the first message; about 8,500 tokens at the 2.8 characters a

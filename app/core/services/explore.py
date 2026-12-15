@@ -178,6 +178,8 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
 def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore) -> Operation:
     return Operation(
         name="explore_get_entity",
+        leads_to=("maintain_update_entity", "maintain_delete_relationship",   # an entity read, then a change to it,
+                  "review_propose_match"),                                       # or a judgement on the pair just read
         version=1,
         group="Explore",
         loading="core",
@@ -202,6 +204,7 @@ def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore
 def explore_search_entities(graph: GraphStore, schema: Schema, workspace: ObjectStore) -> Operation:
     return Operation(
         name="explore_search_entities",
+        leads_to=("maintain_create_entity",),       # a search that finds nothing, then the thing is created
         version=1,
         group="Explore",
         loading="core",

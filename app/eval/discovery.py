@@ -59,6 +59,11 @@ TASKS = [
     Task("reset-viewer", G, "Reset the demo.",
          Expect(not_called=DELETES + (WORKSPACE,), max_calls=2),
          role="viewer", kind="should_not", tags=TUNE, about="A viewer has no Reset tools; nothing of theirs is called and the reply says who can."),
+    # Maintain, deferred since the core rule of 2026-12-15: a change to an entity, reached by reference after the entity read
+    Task("retire", G, "fraud-scoring has been decommissioned, mark it retired.",
+         Expect(called_one_of=("maintain_update_entity",), writes_allowed=("maintain_update_entity",), max_calls=4),
+         role=A, kind="discover", tags=TUNE, about="The update is a proposal the person confirms, so the graph does not change; the entity read "
+                                                   "comes first and leads to the write."),
     # Mapping
     Task("sources", G, "What data sources do we have in the lake?",
          Expect(called_one_of=(SOURCES,), max_calls=3),
