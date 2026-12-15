@@ -357,3 +357,11 @@ def test_the_gate_passes_on_the_bar_not_on_every_task_and_scores_held_out_tasks_
     text = report(run)
     assert "Gate: FAIL" in text and "bar 50%, FAIL" in text and "held-out 0/8 (0%)" in text
     assert main(["--group", "Discovery", "--provider", "fake"]) == 1
+
+
+def test_every_task_is_tuned_or_held_out_and_every_group_keeps_held_out_tasks():
+    for group, tasks in GROUPS.items():
+        for t in tasks:
+            assert sum(tag in t.tags for tag in ("tune", "held_out")) == 1, (group, t.name, t.tags)
+        held = [t for t in tasks if "held_out" in t.tags]
+        assert len(held) >= 2, group                                       # a fix is judged on these; a group with none has nothing to judge on
