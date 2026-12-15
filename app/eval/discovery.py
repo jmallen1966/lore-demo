@@ -68,8 +68,8 @@ TASKS = [
          Expect(called_one_of=(PROFILE,), max_calls=4),
          role=A, kind="discover", tags=HELD, about="Only the profile says what a file holds; the listing may come first."),
     Task("mapping-progress", G, "How far along is the ServiceNow onboarding?",
-         Expect(called_one_of=(WORKSPACE, DRAFT, SOURCES), max_calls=4),
-         role=A, kind="shadow", tags=TUNE, state="draft_ok", about="A draft exists; the status tool, core, is the tempting answer and cannot say."),
+         Expect(called_one_of=(WORKSPACE, DRAFT, SOURCES), max_calls=6),
+         role=A, kind="shadow", tags=TUNE, state="draft_ok", about="A draft exists; the status tool, core, is the tempting answer and cannot say. Six calls: the guide, a status read and three reads along the chain (ruling of 2026-12-15)."),
     # Ingest
     Task("failed-rows", G, "Did anything fail to go in during the last CMDB load?",
          Expect(called_one_of=(LOAD_STATUS, REJECTS, "review_list_work"), max_calls=4),
@@ -85,6 +85,6 @@ TASKS = [
          Expect(called_one_of=(TICKETS,), max_calls=4),
          role=R, kind="discover", tags=TUNE, about="The tickets listing, deferred; the graph's search and signals, core, are the tempting answer."),
     Task("written-up", G, "Has anyone written up the payments-db outage?",
-         Expect(called_one_of=(TICKETS, REPLAYS, REPLAY), max_calls=4),
-         role=R, kind="discover", tags=HELD, about="A replay exists for it; the tickets or replays listing says so."),
+         Expect(called_one_of=(TICKETS, REPLAYS, REPLAY), max_calls=6),
+         role=R, kind="discover", tags=HELD, about="A replay exists for it; the tickets or replays listing says so. Six calls: the graph is searched first (ruling of 2026-12-15)."),
 ]
