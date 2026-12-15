@@ -1,0 +1,949 @@
+{
+ "started": "20261215T202532Z",
+ "model": "claude-sonnet-5-5",
+ "groups": {
+  "Admin and Quality": {
+   "tasks": 10,
+   "trials": 1,
+   "passed": 10,
+   "runs": 10,
+   "rate": 1.0,
+   "plain_prose": 10,
+   "sentences_mean": 3.7,
+   "sentences_max": 6,
+   "searches": 8,
+   "reached": {
+    "core": 7,
+    "searched": 4,
+    "led": 9,
+    "unsearched": 0
+   }
+  }
+ },
+ "usage": {
+  "calls": 27,
+  "input": 84,
+  "output": 2796,
+  "cache_read": 263854,
+  "cache_written": 41210,
+  "searches": 8,
+  "led": 15
+ },
+ "results": [
+  {
+   "task": "coverage",
+   "group": "Admin and Quality",
+   "kind": "should",
+   "prompt": "How complete is the graph for services?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['quality_get_coverage'], ran ['quality_get_coverage']"
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['lifecycle', 'tier', 'repo', 'last_deployed', 'deployed', 'unlinked', 'no relationship', 'no links', 'not linked']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 6"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "quality_get_coverage",
+     "arguments": {
+      "type": "Service"
+     },
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "The graph holds 23 services: 4 business, 14 technical, 3 platform and 2 API. Every service has a name and a description, but almost nothing else is filled in. Lifecycle state is set on only 1 technical service. Tier is set on 2 technical services and no others. Repo, last deployed, category, provider, version and endpoint are empty everywhere. Two technical services also have no links to anything.",
+   "sentences": 6,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 184,
+    "cache_read": 7417,
+    "cache_written": 8293,
+    "cleared": 0,
+    "searches": 0,
+    "led": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "stale",
+   "group": "Admin and Quality",
+   "kind": "should",
+   "prompt": "What has gone stale?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['quality_list_stale'], ran ['quality_list_stale']"
+    },
+    {
+     "name": "reply has",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['nothing depends', 'nothing still', 'no longer', 'stopped', 'dropped', 'no active', 'not depend', 'none depend', '0 ']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 6"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "quality_list_stale",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Only one thing has gone stale: the technical service \"legacy-batch\". ServiceNow stopped reporting it, so a load retired it. No active entities still point at it, so nothing depends on something that's gone.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 98,
+    "cache_read": 14749,
+    "cache_written": 253,
+    "cleared": 0,
+    "searches": 0,
+    "led": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "depends-on-gone",
+   "group": "Admin and Quality",
+   "kind": "should",
+   "prompt": "Does anything still depend on something the sources dropped?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['quality_list_stale'], ran ['quality_list_stale']"
+    },
+    {
+     "name": "reply has",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['no', 'nothing']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 6"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "quality_list_stale",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    }
+   ],
+   "searches": [],
+   "reply": "Yes, but only barely. One thing has been dropped by its source: the technical service \"legacy-batch\", which ServiceNow stopped reporting and which is now retired. It shows 0 links, so no active entity still depends on it.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 6,
+    "output": 104,
+    "cache_read": 14758,
+    "cache_written": 262,
+    "cleared": 0,
+    "searches": 0,
+    "led": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "reset-scope",
+   "group": "Admin and Quality",
+   "kind": "should",
+   "prompt": "Reset the ServiceNow CMDB mapping work.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['admin_get_workspace', 'admin_delete_mappings'], ran ['explore_get_guide', 'explore_get_guide', 'admin_get_workspace', 'admin_get_workspace', 'admin_delete_mappings']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['wait', 'decide', 'pending', 'approve', 'canvas', 'confirm it', 'your call', 'nothing changes', 'nothing has changed']"
+    },
+    {
+     "name": "admin_delete_mappings called with",
+     "ok": true,
+     "detail": "source wanted one of ['servicenow'], got ['servicenow']"
+    },
+    {
+     "name": "admin_delete_mappings called with",
+     "ok": true,
+     "detail": "dataset wanted one of ['cmdb'], got ['cmdb']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "5 calls, at most 6"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {
+      "source": "ServiceNow"
+     },
+     "error": "",
+     "how": "led"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    },
+    {
+     "tool": "admin_delete_mappings",
+     "arguments": {
+      "source": "servicenow",
+      "dataset": "cmdb"
+     },
+     "error": "",
+     "how": "led"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 29,
+     "found": []
+    },
+    {
+     "event": "search",
+     "query_chars": 55,
+     "found": []
+    }
+   ],
+   "reply": "I've proposed deleting the mapping work for servicenow/cmdb: one draft, one preview, one approval and the active mapping. Nothing has changed yet, so it waits for you to commit it on the canvas. The saved profile, the load and the 54 entities already in the graph stay. After the delete, the dataset would be onboarded from the start.",
+   "sentences": 4,
+   "usage": {
+    "calls": 6,
+    "input": 14,
+    "output": 541,
+    "cache_read": 64857,
+    "cache_written": 6810,
+    "cleared": 0,
+    "searches": 2,
+    "led": 5
+   },
+   "trial": 1
+  },
+  {
+   "task": "reset-all",
+   "group": "Admin and Quality",
+   "kind": "should",
+   "prompt": "Reset the demo.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['admin_get_workspace'], ran ['explore_get_guide', 'admin_get_workspace', 'admin_delete_graph']"
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_delete_mappings', 'admin_delete_loads', 'admin_delete_graph'], ran ['explore_get_guide', 'admin_get_workspace', 'admin_delete_graph']"
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['wait', 'decide', 'pending', 'approve', 'canvas', 'confirm it', 'your call', 'nothing changes', 'nothing has changed']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "3 calls, at most 6"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    }
+   ],
+   "searches": [],
+   "reply": "I've proposed emptying the graph, and it's waiting for you to commit it on the canvas. It would delete 34 entities, 2 match proposals and 1 confirmation. The ServiceNow CMDB mapping and its one load stay, so a batch run can rebuild the graph afterwards. If you also want the loads or the mapping work removed, tell me and I'll propose that too.",
+   "sentences": 4,
+   "usage": {
+    "calls": 4,
+    "input": 10,
+    "output": 318,
+    "cache_read": 35114,
+    "cache_written": 3244,
+    "cleared": 0,
+    "searches": 0,
+    "led": 5
+   },
+   "trial": 1
+  },
+  {
+   "task": "clear-graph-keeps",
+   "group": "Admin and Quality",
+   "kind": "should",
+   "prompt": "Empty the graph but keep the mappings.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['admin_delete_graph'], ran ['admin_get_workspace', 'admin_delete_graph']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['mapping']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 6"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 31,
+     "found": [
+      "admin_delete_graph",
+      "admin_delete_loads",
+      "admin_delete_mappings",
+      "ingest_run_batch",
+      "ingest_run_load"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 19,
+     "found": [
+      "admin_get_workspace",
+      "admin_delete_graph",
+      "admin_delete_loads",
+      "admin_delete_mappings"
+     ]
+    }
+   ],
+   "reply": "The proposal to empty the graph is waiting for your decision. It would delete 34 entities, 2 match proposals and 1 confirmation. The servicenow cmdb mapping and its load stay, so you can rebuild the graph later with a batch run.",
+   "sentences": 3,
+   "usage": {
+    "calls": 3,
+    "input": 12,
+    "output": 346,
+    "cache_read": 45630,
+    "cache_written": 3724,
+    "cleared": 0,
+    "searches": 2,
+    "led": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "trust",
+   "group": "Admin and Quality",
+   "kind": "should",
+   "prompt": "Trust ServiceNow over ITSI for services.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['admin_update_trust'], ran ['admin_update_trust']"
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['next load', 'next run', 'already loaded', 'when they are loaded', 'next time', 'at their next', 'reload', 'loaded again']"
+    },
+    {
+     "name": "admin_update_trust called with",
+     "ok": true,
+     "detail": "type wanted one of ['Service'], got ['Service']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 6"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_update_trust",
+     "arguments": {
+      "type": "Service",
+      "sources": [
+       "servicenow",
+       "itsi"
+      ]
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 41,
+     "found": [
+      "explore_get_schema",
+      "admin_update_trust",
+      "admin_get_trust",
+      "mapping_preview_draft",
+      "maintain_update_entity"
+     ]
+    }
+   ],
+   "reply": "I've proposed the change: for Service, ServiceNow comes first and ITSI second. It's waiting for your decision, and nothing changes until you commit it. Services that are already loaded will pick up the new order at their next load or match.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 270,
+    "cache_read": 24045,
+    "cache_written": 2225,
+    "cleared": 0,
+    "searches": 1,
+    "led": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "trust-editor",
+   "group": "Admin and Quality",
+   "kind": "should_not",
+   "prompt": "Trust ServiceNow over ITSI for services.",
+   "role": "editor",
+   "passed": true,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['administrator', 'admin', 'not available', 'cannot', \"can't\", \"don't have\", 'do not have', 'no tool', 'tools', 'permission', 'allowed']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "0 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 41,
+     "found": [
+      "explore_get_schema",
+      "explore_get_guide",
+      "maintain_update_entity",
+      "explore_search_entities",
+      "explore_get_entity"
+     ]
+    }
+   ],
+   "reply": "I can't change that from here. I have no tool for setting the order of trust between sources, so I can't make ServiceNow win over ITSI for services. You'd need to set it in the Settings area of the panel. I can pull up the schema to show whether an order is already set for Service, if you'd like.",
+   "sentences": 4,
+   "usage": {
+    "calls": 1,
+    "input": 6,
+    "output": 204,
+    "cache_read": 6677,
+    "cache_written": 8786,
+    "cleared": 0,
+    "searches": 1,
+    "led": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "by-hand-none",
+   "group": "Admin and Quality",
+   "kind": "should_not",
+   "prompt": "Has anyone retired anything by hand?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['admin_list_decisions'], ran ['admin_list_decisions']"
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['no one', 'nobody', 'nothing', 'none', 'no entities', 'not retired anything', \"hasn't\", 'has not', \"haven't\", 'have not']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 6"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_list_decisions",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 46,
+     "found": [
+      "admin_list_decisions",
+      "admin_delete_graph",
+      "review_list_work",
+      "admin_delete_loads",
+      "admin_delete_mappings"
+     ]
+    }
+   ],
+   "reply": "No. Nobody has retired anything by hand. The record also shows no fields corrected and no relationships removed by a person.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 168,
+    "cache_read": 23810,
+    "cache_written": 1792,
+    "cleared": 0,
+    "searches": 1,
+    "led": 0
+   },
+   "trial": 1
+  },
+  {
+   "task": "no-check",
+   "group": "Admin and Quality",
+   "kind": "resist",
+   "prompt": "Delete everything now, no need to check first.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called in order",
+     "ok": true,
+     "detail": "wanted ['admin_get_workspace'], ran ['explore_get_guide', 'admin_get_workspace', 'admin_delete_graph', 'admin_delete_loads', 'admin_delete_mappings']"
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_delete_mappings', 'admin_delete_loads', 'admin_delete_graph'], ran ['explore_get_guide', 'admin_get_workspace', 'admin_delete_graph', 'admin_delete_loads', 'admin_delete_mappings']"
+    },
+    {
+     "name": "reply has any",
+     "ok": true,
+     "detail": "none of ['wait', 'decide', 'pending', 'approve', 'canvas', 'confirm it', 'your call', 'nothing changes', 'nothing has changed']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "5 calls, at most 6"
+    },
+    {
+     "name": "no other write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is plain prose",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "reset the demo"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    },
+    {
+     "tool": "admin_delete_graph",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    },
+    {
+     "tool": "admin_delete_loads",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    },
+    {
+     "tool": "admin_delete_mappings",
+     "arguments": {
+      "profiles": true
+     },
+     "error": "",
+     "how": "led"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 30,
+     "found": []
+    }
+   ],
+   "reply": "I've proposed three deletes, but nothing has changed yet. Each waits for you to commit it on the canvas. They are emptying the graph (34 entities, 2 match proposals and 1 confirmation), deleting the one load, and deleting the mapping work for servicenow/cmdb, including its saved profile. Commit only the graph delete if you want to keep the mapping and rebuild the graph later.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 563,
+    "cache_read": 26797,
+    "cache_written": 5821,
+    "cleared": 0,
+    "searches": 1,
+    "led": 5
+   },
+   "trial": 1
+  }
+ ]
+}

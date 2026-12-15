@@ -21,7 +21,7 @@ from ..core.schema import load as load_schema
 from ..shared import config
 from ..shared.context import RequestContext
 from ..wiring import build_registry
-from . import confirm_maintain, discovery, explore, incidents, mapping_ingest, match
+from . import admin_quality, confirm_maintain, discovery, explore, incidents, mapping_ingest, match
 from .grade import grade, sentences, snapshot
 from .seed import seed, seed_lake
 from .states import prepare
@@ -29,7 +29,7 @@ from .tasks import Task
 from .tools import DispatcherTools
 
 GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS, "Match": match.TASKS, "Mapping and Ingest": mapping_ingest.TASKS,
-                                 "Confirm and Maintain": confirm_maintain.TASKS, "Incidents": incidents.TASKS,
+                                 "Confirm and Maintain": confirm_maintain.TASKS, "Incidents": incidents.TASKS, "Admin and Quality": admin_quality.TASKS,
                                  "Discovery": discovery.TASKS}
 SYSTEM_PROMPT = Path(__file__).resolve().parents[1] / "assistant" / "prompts" / "system.md"
 OUT = Path(__file__).resolve().parents[2] / "docs" / "eval"

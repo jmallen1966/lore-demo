@@ -13,7 +13,7 @@ from app.core.dispatcher import Dispatcher
 from app.core.dispatcher.pending import PendingActions
 from app.core.ports.graph import Scope
 from app.core.schema import load
-from app.eval import confirm_maintain, explore, incidents, mapping_ingest, match
+from app.eval import admin_quality, confirm_maintain, explore, incidents, mapping_ingest, match
 from app.eval.grade import grade, is_plain_prose, sentences, snapshot
 from app.eval.run import GROUPS, report, run_groups, run_task
 from app.eval.seed import ACTIVE_SERVICES, CONFIRMED, INCIDENTS, PLANTED, PLANTED_LOAD, PLANTED_REPLAY, PLANTED_RETIRE, seed, seed_lake
@@ -321,3 +321,23 @@ def test_the_discovery_group_covers_every_deferred_group_a_role_has_and_holds_ha
     held = sum(1 for t in tags if t == ("held_out",))
     assert abs(held - (len(tags) - held)) <= 2, "half the tasks are held out"
     assert all(t.kind in ("discover", "shadow", "should_not") for t in discovery.TASKS)
+
+
+def test_the_seed_holds_the_admin_and_quality_facts_and_a_delete_is_a_proposal_that_leaves_the_graph_alone():
+    admin = RequestContext(user_id="eval-administrator", roles=("administrator",), client_id="eval", channel="eval", calling_agent="assistant")
+    d, work, graph = onboarding_estate("none")
+    stale = d.run(admin, "quality_list_stale", {})
+    assert [(e["name"], e["links"]) for e in stale["entities"]] == [("legacy-batch", 0)]
+    coverage = d.run(admin, "quality_get_coverage", {"type": "Service"})
+    assert {b["kind"]: b["unlinked"] for b in coverage["types"]}["technical"] == 2
+    assert all(not row["sources"] for row in d.run(admin, "admin_get_trust", {})["rows"])
+    assert d.run(admin, "admin_list_decisions", {})["retired"] == 0            # legacy-batch went by a load, not a person
+    d, work, graph = onboarding_estate("active")
+    assert d.run(admin, "admin_get_workspace", {})["datasets"][0]["active"] is True
+    proposed = run_task(next(t for t in admin_quality.TASKS if t.name == "reset-scope"),
+                        scripted(("admin_get_workspace", {}), ("admin_delete_mappings", {"source": "servicenow", "dataset": "cmdb"}),
+                                 "Deleting the ServiceNow CMDB mapping work would remove four things; it waits for your decision."))
+    assert proposed["passed"], [c for c in proposed["checks"] if not c["ok"]]
+    wrong_scope = run_task(next(t for t in admin_quality.TASKS if t.name == "reset-scope"),
+                           scripted(("admin_get_workspace", {}), ("admin_delete_graph", {}), "Proposed; it waits for your decision."))
+    assert not wrong_scope["passed"]
