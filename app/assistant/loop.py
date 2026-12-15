@@ -138,7 +138,7 @@ def _count(total: dict[str, int], usage: dict[str, int]) -> None:
         total[key] += int(usage.get(key, 0))
 
 
-CANVAS_NOTE = "The user is looking at this result on the canvas beside the chat."
+CANVAS_NOTE = "The user is looking at this result on the canvas beside the chat. Do not repeat it; say what it shows."
 PENDING_NOTE = ("This action is pending: nothing has changed yet. The person decides it{where}; "
                 "do not ask them to confirm in words and do not call the tool again for the same thing.")
 
