@@ -55,7 +55,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r.register(explore_count_entities(graph, workspace, load_schema()))
     r.register(explore_get_graph(graph, workspace))
     r.register(explore_get_guide())
-    r.register(explore_get_about(sources))
+    r.register(explore_get_about())
     for op in maintain.operations(graph, workspace, load_schema()):
         r.register(op)
     for op in onboarding.operations(sources, workspace, graph):

@@ -1,13 +1,12 @@
-"""explore_get_about: what Lore is, for the person who has just opened the panel and asks. Words only, no numbers:
-the headline and the paragraph are the user's; the kinds of source and what each gives are the same at every client,
-and the one line that varies, which sources this lake holds, is read from the lake. Counts, loads and what waits on a
-person are other tools' answers; this page is not a status page."""
+"""explore_get_about: what Lore is, for the person who has just opened the panel and asks. Words only, no numbers
+and nothing read from a store: the headline and the paragraph are the user's; the kinds of source and what each gives
+are the same at every client. Counts, loads, which sources this lake holds and what waits on a person are other
+tools' answers; this page is not a status page."""
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
 from ...shared.context import RequestContext
-from ..ports.objectstore import ObjectStore
 from ..registry import Operation
 
 HEADLINE = "A living view of your estate, from your records and your people's knowledge."
@@ -16,15 +15,14 @@ PARAGRAPH = ("Lore joins the records your company already keeps, the system list
              "only people know: what was tried, what held, what to check first, written down from each incident and "
              "kept with the system it belongs to. People ask it in their own words; so can other systems. Anything "
              "that would change what Lore knows is proposed by the assistant and decided by a person.")
-KINDS = [("System inventory", "systems, services and who owns them", ("servicenow", "backstage")),
-         ("Monitoring", "alerts and what they measure", ("itsi", "splunk", "datadog")),
-         ("Paging", "who was paged, and when", ("pagerduty", "opsgenie")),
-         ("Chat", "the conversation during an incident", ("slack", "teams")),
-         ("Wiki", "runbooks and post-mortems", ("confluence",)),
-         ("People system", "people, their managers and organisations", ("workday",))]
-NAMES = {"servicenow": "ServiceNow", "backstage": "Backstage", "itsi": "Splunk ITSI", "splunk": "Splunk",
-         "datadog": "Datadog", "pagerduty": "PagerDuty", "opsgenie": "Opsgenie", "slack": "Slack", "teams": "Teams",
-         "confluence": "Confluence", "workday": "Workday"}
+KINDS = [("System inventory", "systems, services and who owns them"),
+         ("Service catalogue", "services as their teams declare them, with owners and dependencies"),
+         ("Infrastructure as code", "what is deployed, where, and how it is wired together"),
+         ("Monitoring", "alerts and what they measure"),
+         ("Paging", "who was paged, and when"),
+         ("Chat", "the conversation during an incident"),
+         ("Wiki", "runbooks and post-mortems"),
+         ("People system", "people, their managers and organisations")]
 SOURCES_NOTE = "Taken as they are. Lore reads them; it never writes back."
 HOLDS = [("Systems and services", "what runs, what it depends on, and what breaks if it fails"),
          ("Teams and people", "who owns what, and whether a person has confirmed it"),
@@ -60,7 +58,6 @@ class AboutOut(BaseModel):
     headline: str
     paragraph: str
     kinds: list[Kind]
-    here: list[str]         # the sources this lake holds, by their plain names
     sources_note: str
     holds: list[Holding]
     holds_note: str
@@ -70,35 +67,24 @@ class AboutOut(BaseModel):
     decides_note: str
 
 
-def _lake_sources(sources: ObjectStore) -> list[str]:
-    seen: list[str] = []
-    for o in sources.list(""):
-        name = o.key.split("/", 1)[0]
-        if name and name not in seen:
-            seen.append(name)
-    return seen
-
-
-def get_about(sources: ObjectStore):
+def get_about():
     def run(ctx: RequestContext, inp: AboutIn) -> AboutOut:
         return AboutOut(
             headline=HEADLINE, paragraph=PARAGRAPH,
-            kinds=[Kind(kind=k, gives=g) for k, g, _ in KINDS],
-            here=[NAMES.get(s, s) for s in _lake_sources(sources)], sources_note=SOURCES_NOTE,
+            kinds=[Kind(kind=k, gives=g) for k, g in KINDS], sources_note=SOURCES_NOTE,
             holds=[Holding(what=w, detail=d) for w, d in HOLDS], holds_note=HOLDS_NOTE,
             asks=list(ASKS), asks_note=ASKS_NOTE, decides=DECIDES, decides_note=DECIDES_NOTE)
     return run
 
 
-def explore_get_about(sources: ObjectStore) -> Operation:
+def explore_get_about() -> Operation:
     return Operation(
         name="explore_get_about",
         version=1,
         group="Explore",
         loading="core",
         description=("What Lore is, in plain words: the headline and a paragraph, the kinds of source it reads and "
-                     "what each gives, which sources this installation has, what it holds, five things to ask, and "
-                     "who decides. Words only, no numbers. For when someone asks what Lore is, what it is for, what "
+                     "what each gives, what it holds, five things to ask, and who decides. Words only, no numbers. For when someone asks what Lore is, what it is for, what "
                      "it can do, or for help getting started. Not for a question about a particular thing, a "
                      "source's contents, a count, a load, what the workspace holds or the tools: search, the "
                      "profile, the count, the workspace read and the status answer those."),
@@ -108,5 +94,5 @@ def explore_get_about(sources: ObjectStore) -> Operation:
         risk_tier="direct",
         audit_event="about_read",
         display_hint="about",
-        handler=get_about(sources),
+        handler=get_about(),
     )

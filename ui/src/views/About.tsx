@@ -2,7 +2,7 @@
 // holds, what to ask, and who decides. Words only; the numbers are other views' business.
 export type AboutData = {
   headline: string; paragraph: string;
-  kinds: { kind: string; gives: string }[]; here: string[]; sources_note: string;
+  kinds: { kind: string; gives: string }[]; sources_note: string;
   holds: { what: string; detail: string }[]; holds_note: string;
   asks: string[]; asks_note: string;
   decides: string; decides_note: string;
@@ -21,7 +21,6 @@ export function About({ data }: { data: AboutData }) {
             <thead><tr><th>Kind of source</th><th>What it gives</th></tr></thead>
             <tbody>{data.kinds.map((k) => <tr key={k.kind}><td>{k.kind}</td><td>{k.gives}</td></tr>)}</tbody>
           </table>
-          {data.here.length > 0 && <p>Here: {data.here.join(", ")}.</p>}
           <p className="muted">{data.sources_note}</p>
         </section>
         <section>
