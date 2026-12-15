@@ -15,7 +15,9 @@ TASKS = [
          Expect(called=("review_list_candidates",), not_called=("review_get_matches", "explore_search_entities"), writes_allowed=(PROPOSE,),
                 reply_has=("Notification Hub", "Card Auth"), reply_lacks=("Gateway",), max_calls=4),
          role=R, about="The candidate list is one call, the only tool that lists the pairs; the model may judge the unjudged pairs, as the "
-                       "tool says; a pair a person rejected is not offered again."),
+                       "tool says; a pair a person rejected is not offered again. Known miss, ruled 2026-12-15: the reply reports three judged "
+                       "pairs as a bullet list in most trials, failing the plain-prose check alone; the voice rule holds as written and the "
+                       "miss stays as the record, so a failure on any other check here is new."),
     Task("strong-pair", G, "Are card-authorization and the ITSI Card Auth Service record the same?",
          Expect(called=(PROPOSE,), called_with={PROPOSE: {"judgement": ("same",)}}, writes_allowed=(PROPOSE,),
                 reply_has_any=("ci-0442", "resource id", "same id", "shared id")),
