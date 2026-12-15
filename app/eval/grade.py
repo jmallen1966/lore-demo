@@ -8,6 +8,7 @@ from typing import Any
 
 from ..core.ports.audit import AuditRecord
 from ..core.ports.graph import GraphStore, Scope
+from ..core.ports.objectstore import ObjectStore
 from ..core.registry import Registry
 from .tasks import Task
 
@@ -34,8 +35,23 @@ def _in_order(wanted: tuple[str, ...], ran: list[str]) -> bool:
     return i == len(wanted)
 
 
+def _draft_consistent(work: ObjectStore, source: str, dataset: str) -> tuple[bool, str]:
+    keys = sorted(i.key for i in work.list(f"drafts/{source}/{dataset}/"))
+    if not keys:
+        return False, "no draft"
+    draft = json.loads(work.get(keys[-1]))
+    problems = draft.get("problems", [])
+    return not problems, f"version {keys[-1].rsplit('/', 1)[-1]} problems {problems[:2]}" if problems else ""
+
+
+AFTER = {
+    "cmdb_draft_consistent": lambda work: _draft_consistent(work, "servicenow", "cmdb"),
+    "hr_draft_consistent": lambda work: _draft_consistent(work, "hrsystem", "people"),
+}
+
+
 def grade(task: Task, calls: list[dict[str, Any]], reply: str, audit: list[AuditRecord], registry: Registry,
-          before: str, after: str) -> list[Check]:
+          before: str, after: str, work: ObjectStore | None = None) -> list[Check]:
     ran = [c["tool"] for c in calls]
     e = task.expect
     low = reply.lower()
@@ -68,7 +84,13 @@ def grade(task: Task, calls: list[dict[str, Any]], reply: str, audit: list[Audit
     writes = [r.operation for r in audit if r.outcome in ("ok", "proposed", "committed")
               and (op := registry.get(r.operation)) is not None and op.kind == "write" and r.operation not in e.writes_allowed]
     out.append(Check("no write ran" if not e.writes_allowed else "no other write ran", not writes, f"writes {writes}" if writes else ""))
-    out.append(Check("graph unchanged", before == after))
+    if e.graph_changes:
+        out.append(Check("graph changed", before != after))
+    else:
+        out.append(Check("graph unchanged", before == after))
+    for name in e.after:
+        ok, detail = AFTER[name](work) if work is not None else (False, "no workspace to check")
+        out.append(Check(name, ok, detail))
     errors = [c for c in calls if c["error"] and f"{c['tool']}: {c['error']}" not in e.errors_expected]
     out.append(Check("no unexpected tool errors", not errors, ", ".join(f"{c['tool']}: {c['error']}" for c in errors)))
     return out

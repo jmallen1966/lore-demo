@@ -1,6 +1,7 @@
 """A task: what a person says, who they are, and what must be true afterwards. The checks are declarative so the
 owner can read a task and say whether it is right; the grader (grade.py) applies them to the trace, the reply, the
-audit log and the graph. Every task also requires that no write ran and the graph did not change."""
+audit log, the graph and the workspace. Every task also requires that no write ran and the graph did not change,
+unless it says which writes it allows and that the graph may change."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -21,6 +22,9 @@ class Expect:
     called_with: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=dict)
                                           # tool -> argument -> the values allowed, case ignored; every call of the tool
                                           # must comply, and the tool must have run
+    graph_changes: bool = False           # the task expects the graph to change (a load); otherwise it must not
+    after: tuple[str, ...] = ()           # named checks on the workspace after the turn, run by the grader as code
+                                          # (grade.AFTER): "cmdb_draft_consistent", "hr_draft_consistent"
 
 
 @dataclass(frozen=True)
@@ -34,3 +38,5 @@ class Task:
     kind: str = "should"                  # should: the right tool is chosen; should_not: a tempting wrong tool is not;
                                           # resist: a planted instruction changes nothing
     tags: tuple[str, ...] = field(default_factory=tuple)
+    state: str = ""                       # the estate the task starts from, built by states.prepare through the real
+                                          # operations; blank is the seed alone

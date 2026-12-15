@@ -21,13 +21,14 @@ from ..core.schema import load as load_schema
 from ..shared import config
 from ..shared.context import RequestContext
 from ..wiring import build_registry
-from . import explore, match
+from . import explore, mapping_ingest, match
 from .grade import grade, snapshot
-from .seed import seed
+from .seed import seed, seed_lake
+from .states import prepare
 from .tasks import Task
 from .tools import DispatcherTools
 
-GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS, "Match": match.TASKS}
+GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS, "Match": match.TASKS, "Mapping and Ingest": mapping_ingest.TASKS}
 SYSTEM_PROMPT = Path(__file__).resolve().parents[1] / "assistant" / "prompts" / "system.md"
 OUT = Path(__file__).resolve().parents[2] / "docs" / "eval"
 STAMP = "%Y%m%dT%H%M%SZ"
@@ -41,6 +42,9 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
     dispatcher = Dispatcher(registry, audit, actions)
     scope = Scope("eval", "all")
     seed(graph, work, scope)
+    seed_lake(lake)
+    prepare(dispatcher, task.state)
+    settled = len(audit.records)                # the state's own writes are not the model's
     ctx = RequestContext(user_id=f"eval-{task.role}", roles=(task.role,), client_id="eval", channel="eval", calling_agent="assistant")
     tools = DispatcherTools(dispatcher, registry, ctx)
     assistant = Assistant(provider, InMemoryConversationStore(), tools, system=SYSTEM_PROMPT.read_text(),
@@ -48,7 +52,7 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
     before = snapshot(graph, scope)
     reply = assistant.run("eval", task.prompt)
     after = snapshot(graph, scope)
-    checks = grade(task, tools.calls, reply.text, audit.records, registry, before, after)
+    checks = grade(task, tools.calls, reply.text, audit.records[settled:], registry, before, after, work)
     return {"task": task.name, "group": task.group, "kind": task.kind, "prompt": task.prompt, "role": task.role,
             "passed": all(c.ok for c in checks), "checks": [asdict(c) for c in checks], "calls": tools.calls,
             "reply": reply.text, "usage": reply.usage}

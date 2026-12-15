@@ -1,0 +1,23 @@
+[
+ {
+  "id": "e1",
+  "full_name": "Ana Ruiz",
+  "email": "ana.ruiz@example.test",
+  "team": "Payments Platform Team",
+  "role": "engineer"
+ },
+ {
+  "id": "e2",
+  "full_name": "Ben Okafor",
+  "email": "ben.okafor@example.test",
+  "team": "Cards Team",
+  "role": "manager"
+ },
+ {
+  "id": "e3",
+  "full_name": "Chloe Dubois",
+  "email": "chloe.dubois@example.test",
+  "team": "Digital Channels Team",
+  "role": "engineer"
+ }
+]

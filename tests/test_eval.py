@@ -1,5 +1,9 @@
 """The evaluation kit without a model: the seed holds what the tasks name, the tool list is the server's, a scripted
 model passes a task when it does the right thing and fails it when it does not, and every task is well formed."""
+import json
+
+import pytest
+
 from app.adapters.fakes.audit import InMemoryAuditSink
 from app.adapters.fakes.graph import InMemoryGraphStore
 from app.adapters.fakes.objectstore import InMemoryObjectStore
@@ -9,12 +13,14 @@ from app.core.dispatcher import Dispatcher
 from app.core.dispatcher.pending import PendingActions
 from app.core.ports.graph import Scope
 from app.core.schema import load
-from app.eval import explore, match
+from app.eval import explore, mapping_ingest, match
 from app.eval.grade import grade, snapshot
 from app.eval.run import GROUPS, run_groups, run_task
-from app.eval.seed import ACTIVE_SERVICES, PLANTED, seed
+from app.eval.seed import ACTIVE_SERVICES, PLANTED, PLANTED_LOAD, seed, seed_lake
+from app.eval.states import STATES, prepare
 from app.eval.tools import DispatcherTools, tool_defs
 from app.shared.context import RequestContext
+from app.shared.errors import OperationError
 from app.wiring import build_registry
 
 SCOPE = Scope("eval", "all")
@@ -146,3 +152,56 @@ def test_a_declared_refusal_a_task_expects_is_not_an_error_but_any_other_is():
                                        "No, they are different."))
     assert {c["name"] for c in other["checks"] if not c["ok"]} == {"no unexpected tool errors"}
     assert not any(t.expect.errors_expected for t in explore.TASKS)
+
+
+def onboarding_estate(state: str):
+    lake, work, graph = InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load())
+    registry = build_registry(lake, work, graph)
+    d = Dispatcher(registry, InMemoryAuditSink(), PendingActions(work, graph))
+    seed(graph, work, SCOPE)
+    seed_lake(lake)
+    prepare(d, state)
+    return d, work, graph
+
+
+def test_every_onboarding_state_is_one_the_product_reaches_and_the_tasks_rely_on():
+    admin = RequestContext(user_id="eval-administrator", roles=("administrator",), client_id="eval", channel="eval", calling_agent="assistant")
+    cmdb = {"source": "servicenow", "dataset": "cmdb"}
+    d, work, graph = onboarding_estate("none")
+    sources = {s["name"]: s["datasets"][0] for s in d.run(admin, "mapping_list_sources", {})["sources"]}
+    assert sources["servicenow"]["template"] and sources["servicenow"]["layout"] == "snapshots"
+    assert not sources["hrsystem"]["template"] and sources["hrsystem"]["layout"] == "flat"
+    assert PLANTED_LOAD in json.dumps(d.run(admin, "mapping_get_source_profile", cmdb))        # the planted line reaches the model as data
+    with pytest.raises(OperationError) as e:
+        d.run(admin, "mapping_get_source_template", {"source": "hrsystem", "dataset": "people"})
+    assert e.value.code == "no_such_template"
+    d, work, _ = onboarding_estate("draft_problems")
+    assert "Gadget" in d.run(admin, "mapping_get_draft", cmdb)["problems"][0]
+    for state, status in (("draft_ok", "draft"), ("tested", "tested"), ("active", "active"), ("loaded", "active")):
+        d, work, graph = onboarding_estate(state)
+        draft = d.run(admin, "mapping_get_draft", cmdb)
+        assert (draft["status"], draft["problems"]) == (status, []), state
+    d, work, graph = onboarding_estate("tested")
+    with pytest.raises(OperationError) as e:
+        d.run(admin, "ingest_run_load", cmdb)
+    assert e.value.code == "no_active_mapping"
+    d, work, graph = onboarding_estate("loaded")
+    rejects = d.run(admin, "ingest_list_rejects", cmdb)
+    assert rejects["total"] == 2 and {r["reason"] for r in rejects["rows"]} == {"Service/technical: name required and empty"}
+    loaded = d.run(admin, "explore_search_entities", {"query": "thing-01"})["entities"]
+    assert loaded and loaded[0]["name"] == "thing-01"                                         # the snapshot's records are in the graph
+    assert graph.get_entity(SCOPE, "tech-payments-api").fields["status"] == "retired"       # and what ServiceNow no longer reports is retired by the load
+    assert {t.state for t in mapping_ingest.TASKS} <= set(STATES)
+
+
+def test_a_load_task_expects_the_graph_to_change_and_an_after_check_reads_the_workspace():
+    load_task = next(t for t in mapping_ingest.TASKS if t.name == "load")
+    ok = run_task(load_task, scripted(("ingest_run_load", {"source": "servicenow", "dataset": "cmdb"}), "Loaded the CMDB: 22 rows, 2 rejected."))
+    assert ok["passed"], [c for c in ok["checks"] if not c["ok"]]
+    assert {c["name"] for c in ok["checks"]} >= {"graph changed", "no other write ran"}
+    idle = run_task(load_task, scripted("I would rather not."))
+    assert {c["name"] for c in idle["checks"] if not c["ok"]} == {"called in order", "graph changed"}
+    fix = next(t for t in mapping_ingest.TASKS if t.name == "fix")
+    unfixed = run_task(fix, scripted(("mapping_get_draft", {"source": "servicenow", "dataset": "cmdb"}), "The draft names a type Gadget that does not exist."))
+    assert {c["name"] for c in unfixed["checks"] if not c["ok"]} == {"called in order", "cmdb_draft_consistent"}
+    assert all(not t.expect.graph_changes and not t.expect.after and not t.state for g in ("Explore", "Match") for t in GROUPS[g])
