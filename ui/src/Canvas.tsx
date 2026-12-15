@@ -16,6 +16,7 @@ import { Matches, MatchesData } from "./views/Matches";
 import { Candidates, CandidatesData } from "./views/Candidates";
 import { Trust, TrustData } from "./views/Trust";
 import { Guide, GuideData } from "./views/Guide";
+import { About, AboutData } from "./views/About";
 import { Templates, TemplatesData } from "./views/Templates";
 import { Work, WorkData } from "./views/Work";
 import { Pending, PendingData } from "./views/Pending";
@@ -138,6 +139,7 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "candidates": return <Candidates data={data as CandidatesData} act={act} />;
     case "trust": return <Trust data={data as TrustData} />;
     case "guide": return <Guide data={data as GuideData} />;
+    case "about": return <About data={data as AboutData} />;
     case "templates": return <Templates data={data as TemplatesData} load={load} />;
     case "work": return <Work data={data as WorkData} act={act} onView={onView} />;
     case "pending": return <Pending data={data as PendingData} act={act} />;

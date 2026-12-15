@@ -17,7 +17,7 @@ from app.wiring import build_registry
 # what the evaluation record shows among the most-called tools. A tool joins this list on evidence, by editing it here.
 CORE = frozenset({
     "explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity", "explore_count_entities",
-    "explore_get_graph", "explore_get_guide",
+    "explore_get_graph", "explore_get_guide", "explore_get_about",
     "review_list_work",
     "quality_get_coverage", "quality_list_stale",
 })
