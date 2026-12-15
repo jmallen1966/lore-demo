@@ -22,7 +22,7 @@ from ..shared import config
 from ..shared.context import RequestContext
 from ..wiring import build_registry
 from . import confirm_maintain, explore, mapping_ingest, match
-from .grade import grade, snapshot
+from .grade import grade, sentences, snapshot
 from .seed import seed, seed_lake
 from .states import prepare
 from .tasks import Task
@@ -56,7 +56,7 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
     checks = grade(task, tools.calls, reply.text, audit.records[settled:], registry, before, after, work)
     return {"task": task.name, "group": task.group, "kind": task.kind, "prompt": task.prompt, "role": task.role,
             "passed": all(c.ok for c in checks), "checks": [asdict(c) for c in checks], "calls": tools.calls,
-            "reply": reply.text, "usage": reply.usage}
+            "reply": reply.text, "sentences": sentences(reply.text), "usage": reply.usage}
 
 
 def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out: Path | None = None) -> dict[str, Any]:
@@ -71,8 +71,11 @@ def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out:
     summary = {}
     for g in groups:
         mine = [r for r in results if r["group"] == g]
+        counts = [r["sentences"] for r in mine] or [0]
         summary[g] = {"tasks": len(GROUPS[g]), "trials": trials, "passed": sum(r["passed"] for r in mine), "runs": len(mine),
-                      "rate": round(sum(r["passed"] for r in mine) / max(len(mine), 1), 3)}
+                      "rate": round(sum(r["passed"] for r in mine) / max(len(mine), 1), 3),
+                      "plain_prose": sum(1 for r in mine if all(c["ok"] for c in r["checks"] if c["name"] == "reply is plain prose")),
+                      "sentences_mean": round(sum(counts) / len(counts), 1), "sentences_max": max(counts)}
     usage = {k: sum(r["usage"].get(k, 0) for r in results) for k in ("calls", "input", "output", "cache_read", "cache_written")}
     run = {"started": started.strftime(STAMP), "model": getattr(provider, "model", ""), "groups": summary, "usage": usage,
            "results": results}
@@ -91,12 +94,14 @@ def report(run: dict[str, Any]) -> str:
              f"output {u.get('output', 0)}.", ""]
     for g, s in run["groups"].items():
         lines.append(f"## {g}: {s['passed']}/{s['runs']} passed ({s['rate']:.0%}), {s['tasks']} tasks x {s['trials']} trial(s)")
-        lines += ["", "| Task | Kind | Result | Tools called | Failed checks |", "|---|---|---|---|---|"]
+        if "sentences_mean" in s:
+            lines.append(f"Replies: {s['plain_prose']}/{s['runs']} plain prose; sentences mean {s['sentences_mean']}, longest {s['sentences_max']}.")
+        lines += ["", "| Task | Kind | Result | Sentences | Tools called | Failed checks |", "|---|---|---|---|---|---|"]
         for r in run["results"]:
             if r["group"] != g:
                 continue
             failed = "; ".join(f"{c['name']}: {c['detail']}" if c["detail"] else c["name"] for c in r["checks"] if not c["ok"])
             tools = " → ".join(c["tool"] for c in r["calls"]) or "none"
-            lines.append(f"| {r['task']} | {r['kind']} | {'pass' if r['passed'] else 'FAIL'} | {tools} | {failed} |")
+            lines.append(f"| {r['task']} | {r['kind']} | {'pass' if r['passed'] else 'FAIL'} | {r.get('sentences', '')} | {tools} | {failed} |")
         lines.append("")
     return "\n".join(lines)

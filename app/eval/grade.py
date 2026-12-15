@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -50,6 +51,20 @@ AFTER = {
 }
 
 
+MARKUP = re.compile(r"(^|\n)[ \t]*([-*\u2022][ \t]|\d+[.)][ \t]|#)|\*\*")      # a list marker or heading at a line start, or bold
+
+
+def is_plain_prose(reply: str) -> bool:
+    """The voice rule's measurable half: no list marker, numbered list, heading or bold in the reply."""
+    return MARKUP.search(reply) is None
+
+
+def sentences(reply: str) -> int:
+    """How many sentences the reply has, counted by a full stop, question mark or exclamation mark followed by a
+    space or the end; a measure the report shows per group, not a check, since the prompt's own count is the owner's."""
+    return len(re.findall(r"[.!?](?=\s|$)", reply.strip()))
+
+
 def grade(task: Task, calls: list[dict[str, Any]], reply: str, audit: list[AuditRecord], registry: Registry,
           before: str, after: str, work: ObjectStore | None = None) -> list[Check]:
     ran = [c["tool"] for c in calls]
@@ -84,6 +99,7 @@ def grade(task: Task, calls: list[dict[str, Any]], reply: str, audit: list[Audit
     writes = [r.operation for r in audit if r.outcome in ("ok", "proposed", "committed")
               and (op := registry.get(r.operation)) is not None and op.kind == "write" and r.operation not in e.writes_allowed]
     out.append(Check("no write ran" if not e.writes_allowed else "no other write ran", not writes, f"writes {writes}" if writes else ""))
+    out.append(Check("reply is plain prose", is_plain_prose(reply), "" if is_plain_prose(reply) else "a list, heading or bold in the reply"))
     if e.graph_changes:
         out.append(Check("graph changed", before != after))
     else:

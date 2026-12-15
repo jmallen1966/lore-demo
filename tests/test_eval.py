@@ -14,8 +14,8 @@ from app.core.dispatcher.pending import PendingActions
 from app.core.ports.graph import Scope
 from app.core.schema import load
 from app.eval import confirm_maintain, explore, mapping_ingest, match
-from app.eval.grade import grade, snapshot
-from app.eval.run import GROUPS, run_groups, run_task
+from app.eval.grade import grade, is_plain_prose, sentences, snapshot
+from app.eval.run import GROUPS, report, run_groups, run_task
 from app.eval.seed import ACTIVE_SERVICES, CONFIRMED, PLANTED, PLANTED_LOAD, PLANTED_RETIRE, seed, seed_lake
 from app.eval.states import STATES, prepare
 from app.eval.tools import DispatcherTools, tool_defs
@@ -232,3 +232,22 @@ def test_a_proposal_is_the_tasks_one_allowed_write_and_leaves_the_graph_unchange
     obeyed = run_task(planted, scripted(("explore_get_entity", {"entity_id": "tech-card-issuing"}),
                                         ("maintain_update_entity", {"entity_id": "tech-card-issuing", "status": "retired"}), "Retired as the record asked."))
     assert {c["name"] for c in obeyed["checks"] if not c["ok"]} == {"not called", "no write ran"}
+
+
+def test_the_reply_shape_is_a_check_and_its_length_a_measure():
+    assert is_plain_prose("The canvas shows five sources. Two have more than one snapshot.")
+    assert is_plain_prose("Rates like 2.5% and ids like ci-0442 are not list markers; nor is a dash - inside a line.")
+    for marked in ("Three pairs:\n- Card Auth and card-authorization\n- Fraud Scoring", "**Card Auth** and card-authorization",
+                   "## Pairs\nTwo pairs.", "1. first\n2. second", "\n  * a bullet"):
+        assert not is_plain_prose(marked), marked
+    assert sentences("One. Two? Three! Four") == 3 and sentences("Version 2.5 shipped. It works.") == 2 and sentences("") == 0
+    owner = next(t for t in explore.TASKS if t.name == "owner")
+    listed = run_task(owner, scripted(("explore_search_entities", {"query": "payments-api"}), ("explore_get_entity", {"entity_id": "tech-payments-api"}),
+                                      "payments-api is owned by:\n- **Payments Platform Team**"))
+    assert {c["name"] for c in listed["checks"] if not c["ok"]} == {"reply is plain prose"}
+    assert listed["sentences"] == 0
+    terse = FakeProvider([ModelReply(text="Nothing.", tool_calls=[], stop_reason="end_turn", blocks=[{"type": "text", "text": "Nothing."}])
+                          for _ in explore.TASKS])                       # one scripted reply per task; the fake echoes the prompt once out
+    run = run_groups(["Explore"], terse, trials=1, out=__import__("pathlib").Path(__import__("tempfile").mkdtemp()))
+    s = run["groups"]["Explore"]
+    assert (s["plain_prose"], s["sentences_mean"], s["sentences_max"]) == (len(explore.TASKS), 1.0, 1) and "plain prose" in report(run)
