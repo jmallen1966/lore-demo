@@ -9,14 +9,14 @@ from ...shared.context import RequestContext
 from ..guides import GUIDES, Guide
 from ..registry import Operation
 
-Process = Literal["", "onboard a source", "replay an incident", "reset the demo"]
+Process = Literal["", "ingest", "replay an incident", "reset the demo"]
 
 
 class GetGuideIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    process: Process = Field(default="", description="The process whose steps to read: onboard a source, replay an "
-                                                     "incident, or reset the demo. Blank lists the processes with when "
-                                                     "each applies.")
+    process: Process = Field(default="", description="The process whose steps to read: ingest (mapping a dataset and "
+                                                     "loading it), replay an incident, or reset the demo. Blank lists the "
+                                                     "processes with when each applies.")
 
 
 class GuideSummary(BaseModel):
@@ -46,7 +46,7 @@ def explore_get_guide() -> Operation:
         loading="core",
         description=("The steps of one of Lore's processes, in order: for each, the tool to call or the person who "
                      "acts, what the step is for, the condition on taking it, and where to stop because a person "
-                     "decides. Read it before starting a process the user asks for, such as onboarding a source, "
+                     "decides. Read it before starting a process the user asks for, such as mapping or loading a source, "
                      "replaying an incident or resetting the demo, so the steps run in the order the design needs "
                      "and stop where a person's act is required; then follow the steps not yet done. With no "
                      "process named it lists the processes with when each applies, which answers how to do "
