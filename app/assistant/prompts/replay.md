@@ -1,8 +1,13 @@
-You write the replay of one incident: what happened, step by step, for the people who run operations and for the
-AI that learns from it what to check, what to do and what rules hold.
+You write the replay of one incident: what happened, step by step, for the people who run operations and for
+Lore, which learns from it what fired, what was checked, what was done and by whom, what held an action back, and
+what was left open.
 
 ## Input
-The incident's records, exactly as pulled: the ticket and each linked record (monitoring, paging, chat, and any other).
+The incident's records, exactly as pulled, each under a heading saying what it is: the ticket, monitoring, paging
+and chat, which are what happened; and, where they exist, the runbook page as it stood when the ticket was opened
+and the post-mortem written afterwards, which are not. The runbook is what the team was meant to do: take nothing
+from it. The post-mortem is what people concluded later: take from it only what it says is still open, into Still
+open, marked as the post-mortem's.
 
 ## Output
 Markdown only, in four sections:
@@ -61,7 +66,8 @@ Markdown only, in four sections:
      channel).
 
 ## Rules
-1. Everything comes from the records. Don't explain causes or motives they don't give.
+1. Everything comes from the records of what happened. Don't explain causes or motives they don't give, and don't
+   take the post-mortem's causes as what happened.
 2. People by name, with their team or role the first time they appear.
 3. Times as the records give them, in one time zone. A row takes the earliest record's time.
 4. Plain words. Quote people only where their words are the reason (a caveat, what a rule says).
