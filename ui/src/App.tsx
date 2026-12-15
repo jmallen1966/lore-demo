@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DEV_USERS, DevUser, ViewRef } from "./api";
+
+const ABOUT: ViewRef = { kind: "about", operation: "explore_get_about", arguments: {} };
 import { Assistant } from "./Assistant";
 import { Canvas } from "./Canvas";
 import { Session, renew, signIn } from "./signin";
@@ -32,8 +34,9 @@ export function App() {
     return () => clearInterval(t);
   }, [auth.mode]);
   const user = auth.mode === "entra" ? auth.session.token : picked;
-  // the views the canvas has shown, in order, and which one it is on; a new view cuts off anything forward of it
-  const [history, setHistory] = useState<{ views: ViewRef[]; at: number }>({ views: [], at: -1 });
+  // the views the canvas has shown, in order, and which one it is on; a new view cuts off anything forward of it.
+  // It opens on what Lore is, so a fresh panel says so before anyone asks; clearing the canvas empties it.
+  const [history, setHistory] = useState<{ views: ViewRef[]; at: number }>({ views: [ABOUT], at: 0 });
   const view = history.at >= 0 ? history.views[history.at] : null;
   const setView = (v: ViewRef | null) => setHistory((h) => {
     if (v === null) return { views: h.views.slice(0, h.at + 1), at: -1 };
