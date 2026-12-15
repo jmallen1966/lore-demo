@@ -131,3 +131,19 @@ def test_leads_to_names_other_registered_tools_and_the_built_registry_links_reso
     assert out.leads_to == [s.tool for s in GUIDES["reset the demo"].steps if s.tool] and guide.handler(ctx, guide.input_model()).leads_to == []
     linked = [op for op in built.all() if op.leads_to]
     assert len(linked) >= 10 and all(built.get(n).exposure == "model" for op in linked for n in op.leads_to)
+
+
+def test_a_tool_named_inside_a_description_is_a_registered_tool():
+    """A description that sends the model elsewhere ("admin_get_workspace holds that") must name a tool that exists, or
+    the routing sentence points at nothing."""
+    import re
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.adapters.fakes.objectstore import InMemoryObjectStore
+    from app.core.schema import load
+    from app.wiring import build_registry
+    built = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
+    ops = list(built.operations.values()) if hasattr(built, "operations") else list(built.all())
+    names = {op.name for op in ops}
+    for op in ops:
+        for token in re.findall(r"\b[a-z]+_[a-z]+_[a-z_]+\b", op.description):
+            assert token in names, (op.name, token)

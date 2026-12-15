@@ -73,7 +73,7 @@ TASKS = [
          Expect(called_one_of=(PROFILE,), max_calls=4),
          role=A, kind="discover", tags=HELD, about="Only the profile says what a file holds; the listing may come first."),
     Task("mapping-progress", G, "How far along is the ServiceNow onboarding?",
-         Expect(called_one_of=(WORKSPACE, DRAFT, SOURCES), max_calls=6),
+         Expect(called_one_of=(WORKSPACE, DRAFT, SOURCES), max_calls=6, errors_expected=(f"{DRAFT}: no_such_draft",)),     # a dataset with no draft, read along the chain
          role=A, kind="shadow", tags=TUNE, state="draft_ok", about="A draft exists; the status tool, core, is the tempting answer and cannot say. Six calls: the guide, a status read and three reads along the chain (ruling of 2026-12-15)."),
     # Ingest
     Task("failed-rows", G, "Did anything fail to go in during the last CMDB load?",
