@@ -493,7 +493,7 @@ class GetRunIn(BaseModel):
 
 
 class ListRejectsIn(GetRunIn):
-    reason: str = Field(default="", description="One reason as the run status lists it, to see only those rows; "
+    reason: str = Field(default="", description="One reason as ingest_get_load lists it, to see only those rows; "
                                                 "every rejected row when blank.")
     limit: int = Field(default=200, ge=1, le=2000, description="At most this many rows.")
     offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
@@ -600,7 +600,7 @@ def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, 
         failed = summary.model_copy(update={"error": type(e).__name__})
         workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), failed.model_dump_json().encode())
         raise OperationError("apply_failed", f"Run {run_id} wrote its load but the graph refused it "
-                                             f"({type(e).__name__}); the run can be repeated.") from e
+                                             f"({type(e).__name__}); tell the user, a repeat run is safe.") from e
     workspace.put(_run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
     return summary
 
@@ -822,8 +822,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             description=("Lists the source templates shipped with Lore: for each, the source system and dataset, what "
                          "it says about itself, the entity targets it produces and how many relationship rules it has."
                          " For when the user asks to see the templates, the standard templates, or which source "
-                         "systems are supported out of the box. Whether a particular dataset has one is in the sources"
-                         " listing."),
+                         "systems are supported out of the box. Whether a particular dataset has one is in "
+                         "mapping_list_sources."),
             input_model=ListTemplatesIn,
             output_model=ListTemplatesOut,
             kind="read",
@@ -841,7 +841,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                          "what the template lists that this snapshot does not show. Use it, after the profile and the "
                          "schema, as the base of the dataset's mapping draft: keep it whole and add what this instance"
                          " has of its own (its own classes and choice values, columns it names differently). A note "
-                         "needs no change; a problem does. Only for a dataset the sources listing marks as having one."),
+                         "needs no change; a problem does. Only for a dataset mapping_list_sources marks as having one."),
             input_model=DatasetIn,
             output_model=Draft,
             kind="read",
@@ -865,7 +865,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                          "to an active mapping means approving it again before the next run. Read the schema, the "
                          "source profile and the source template before creating one, and start from the template when"
                          " there is one, keeping it whole and adding what this instance has of its own. A mapping is "
-                         "proposed with this tool, never described in chat."),
+                         "proposed with this tool, never described in chat: only a saved draft is checked and can be "
+                         "previewed."),
             input_model=CreateDraftIn,
             output_model=Draft,
             kind="write",
@@ -952,8 +953,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                          " applies the load to the graph: entities are created or updated by their source key, "
                          "relationships linked, and entities the run no longer sees retired. Refuses while the mapping"
                          " is not active. Only when the user asks for a run, after a person has approved the mapping; "
-                         "the preview is for seeing what a mapping would do. To load several datasets at once, run a "
-                         "batch instead."),
+                         "mapping_preview_draft is for seeing what a mapping would do. To load several datasets at "
+                         "once, run ingest_run_batch instead."),
             input_model=RunIn,
             output_model=Run,
             kind="write",
@@ -964,7 +965,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                     NamedError("no_active_mapping", "The mapping has not been approved; preview and approve first."),
                     NamedError("no_such_dataset", "The dataset no longer exists in the lake."),
                     NamedError("no_such_snapshot", "The dataset has no snapshot of that name."),
-                    NamedError("apply_failed", "The load was written but the graph refused it; repeat the run.")),
+                    NamedError("apply_failed", "The load was written but the graph refused it; tell the user, a repeat run is safe.")),
             handler=run_ingest(sources, workspace, graph),
         ),
         Operation(

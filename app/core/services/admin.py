@@ -314,7 +314,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             description=("Deletes the mapping work for a source or dataset, or for every source when none is named: "
                          "drafts, previews, approvals and active pointers, and the saved profiles when asked. Loads "
                          "and the graph stay. Afterwards the dataset has no mapping and is onboarded from the start. "
-                         "Only for the scope the user named and asked to reset, with the workspace read first so they "
+                         "Only for the scope the user named and asked to reset, with admin_get_workspace read first so they "
                          "see what would go. "
                          + PROPOSAL),
             input_model=DeleteMappingsIn,
@@ -335,7 +335,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             description=("Deletes the loads of a source or dataset, or of every source when none is named, and with "
                          "them the batch records when everything goes. Mappings and the graph stay, so a run loads the"
                          " dataset again from its active mapping. Only for the scope the user named and asked to "
-                         "reset, with the workspace read first so they see what would go. "
+                         "reset, with admin_get_workspace read first so they see what would go. "
                          + PROPOSAL),
             input_model=ScopeIn,
             output_model=Deleted,
@@ -355,7 +355,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             description=("Empties the graph: every entity and relationship, whatever source loaded it, and with them "
                          "the match proposals, which are about those entities. Mappings, loads and the lake's sources "
                          "stay, so a batch run rebuilds the graph from the active mappings. Only when the user asks to"
-                         " clear the graph or reset everything, with the workspace read first so they see what would "
+                         " clear the graph or reset everything, with admin_get_workspace read first so they see what would "
                          "go. "
                          + PROPOSAL),
             input_model=NoArgs,

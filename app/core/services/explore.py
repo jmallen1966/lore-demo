@@ -187,7 +187,7 @@ def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore
                      "person's confirmation with what moved since. For a question about a field or a source value:"
                      " its repo, its tier, which source gave its name, which value stands where sources disagree, "
                      "whether anyone has confirmed it. Not for what it depends on, who owns it or what is "
-                     "connected to it; the graph shows those."),
+                     "connected to it; explore_get_graph shows those."),
         input_model=GetEntityIn,
         output_model=EntityOut,
         kind="read",

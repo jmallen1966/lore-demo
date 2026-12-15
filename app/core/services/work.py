@@ -459,7 +459,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             loading="deferred",
             description=("A person confirms an entity is right as it stands: its fields and its links, under their "
                          "name and the time. The entity shows it until a load changes a field or a link, when the "
-                         "confirmation lapses and the entity returns to the work list. Writes "
+                         "confirmation lapses and the entity returns to review_list_work. Writes "
                          "workspace/confirmations/<entity id>.json."),
             input_model=ConfirmIn,
             output_model=ConfirmationOut,
@@ -478,7 +478,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             loading="deferred",
             description=("Withdraws an entity's confirmation when the user says to unconfirm it or take their "
                          "confirmation back, so the entity is unconfirmed again and, if it is a critical service, "
-                         "returns to the work list. Says who had confirmed it and when. " + PROPOSAL),
+                         "returns to review_list_work. Says who had confirmed it and when. " + PROPOSAL),
             input_model=ConfirmIn,
             output_model=Withdrawn,
             kind="write",

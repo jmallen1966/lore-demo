@@ -45,7 +45,8 @@ ONBOARD = Guide(
                   "a change to an active mapping means approving it again before the next run. A dataset has one "
                   "mapping, so a second is never created."),
         Step(order=6, tool="mapping_create_draft", by="administrator",
-             does="Save the first draft: the template kept whole, with this instance's own classes, values and columns.",
+             does="Save the first draft: the template kept whole, with this instance's own classes, values and columns; "
+                  "with no template, the mapping written from the profile and the schema.",
              when="The dataset has no mapping."),
         Step(order=7, tool="mapping_update_draft", by="administrator",
              does="Fix the problems the checker reports, until it reports none. Notes need no change.",
