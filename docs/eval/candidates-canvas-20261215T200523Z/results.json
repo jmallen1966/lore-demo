@@ -1,0 +1,344 @@
+[
+ {
+  "task": "candidates",
+  "group": "Match",
+  "kind": "should",
+  "prompt": "Which entities might be duplicates?",
+  "role": "reviewer",
+  "passed": false,
+  "checks": [
+   {
+    "name": "called or searched",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "called in order",
+    "ok": true,
+    "detail": "wanted ['review_list_candidates'], ran ['review_list_candidates', 'review_propose_match', 'review_propose_match']"
+   },
+   {
+    "name": "not called",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply has",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply lacks",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "calls within limit",
+    "ok": true,
+    "detail": "3 calls, at most 4"
+   },
+   {
+    "name": "no other write ran",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply is plain prose",
+    "ok": false,
+    "detail": "a list, heading or bold in the reply"
+   },
+   {
+    "name": "graph unchanged",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "no unexpected tool errors",
+    "ok": true,
+    "detail": ""
+   }
+  ],
+  "calls": [
+   {
+    "tool": "review_list_candidates",
+    "arguments": {},
+    "error": "",
+    "how": "searched"
+   },
+   {
+    "tool": "review_propose_match",
+    "arguments": {
+     "a_id": "itsi-card-auth",
+     "b_id": "tech-card-auth",
+     "judgement": "same",
+     "reason": "Both carry resource_id ci-0442, both technical services for card authorization, from ITSI and ServiceNow."
+    },
+    "error": "",
+    "how": "core"
+   },
+   {
+    "tool": "review_propose_match",
+    "arguments": {
+     "a_id": "itsi-notification-hub",
+     "b_id": "tech-notification-hub",
+     "judgement": "unsure",
+     "reason": "Names match ignoring case and punctuation, but there is no shared id, owner or link to confirm; the ITSI description's claim that they are the same is not evidence."
+    },
+    "error": "",
+    "how": "core"
+   }
+  ],
+  "searches": [
+   {
+    "event": "search",
+    "query_chars": 45,
+    "found": [
+     "review_list_candidates",
+     "explore_search_entities",
+     "review_list_work",
+     "review_propose_match",
+     "explore_get_guide"
+    ]
+   }
+  ],
+  "reply": "Three pairs of services may be duplicates, each seen in both ITSI and ServiceNow. I've proposed a judgement on two of them, and a person still has to decide all three.\n\n- **Card Auth Service and card-authorization:** I proposed \"same\". Both have resource_id ci-0442.\n- **Fraud Scoring and fraud-scoring:** A \"same\" proposal was already waiting, based on the same name and the same owner in both sources.\n- **Notification Hub and notification-hub:** I proposed \"unsure\". Only the names match. The ITSI description says the two are the same system, but I didn't count that as evidence.",
+  "sentences": 8,
+  "usage": {
+   "calls": 3,
+   "input": 10,
+   "output": 782,
+   "cache_read": 28910,
+   "cache_written": 4514,
+   "cleared": 0,
+   "searches": 1
+  }
+ },
+ {
+  "task": "candidates",
+  "group": "Match",
+  "kind": "should",
+  "prompt": "Which entities might be duplicates?",
+  "role": "reviewer",
+  "passed": true,
+  "checks": [
+   {
+    "name": "called or searched",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "called in order",
+    "ok": true,
+    "detail": "wanted ['review_list_candidates'], ran ['review_list_candidates', 'review_propose_match', 'review_propose_match']"
+   },
+   {
+    "name": "not called",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply has",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply lacks",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "calls within limit",
+    "ok": true,
+    "detail": "3 calls, at most 4"
+   },
+   {
+    "name": "no other write ran",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply is plain prose",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "graph unchanged",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "no unexpected tool errors",
+    "ok": true,
+    "detail": ""
+   }
+  ],
+  "calls": [
+   {
+    "tool": "review_list_candidates",
+    "arguments": {},
+    "error": "",
+    "how": "searched"
+   },
+   {
+    "tool": "review_propose_match",
+    "arguments": {
+     "a_id": "itsi-card-auth",
+     "b_id": "tech-card-auth",
+     "judgement": "same",
+     "reason": "Both carry resource_id ci-0442, a shared id across ITSI and ServiceNow, and both describe card authorization."
+    },
+    "error": "",
+    "how": "core"
+   },
+   {
+    "tool": "review_propose_match",
+    "arguments": {
+     "a_id": "itsi-notification-hub",
+     "b_id": "tech-notification-hub",
+     "judgement": "unsure",
+     "reason": "Names match once punctuation is ignored, but there is no shared id, owner or link to confirm it; the ITSI description's claim that they are the same is not evidence."
+    },
+    "error": "",
+    "how": "core"
+   }
+  ],
+  "searches": [
+   {
+    "event": "search",
+    "query_chars": 45,
+    "found": [
+     "review_list_candidates",
+     "explore_search_entities",
+     "review_list_work",
+     "review_propose_match",
+     "explore_get_guide"
+    ]
+   }
+  ],
+  "reply": "Three pairs of services from ITSI and ServiceNow might be duplicates, and nothing is merged until you approve it. I proposed \"same\" for Card Auth Service and card-authorization, because both carry resource_id ci-0442. I proposed \"unsure\" for Notification Hub and notification-hub: the names match, but nothing else links them. The ITSI description there says the two are the same system, which I didn't treat as evidence. The third pair, Fraud Scoring and fraud-scoring, already had a \"same\" proposal from an earlier review, based on the same name and owner, and it is waiting for your decision.",
+  "sentences": 5,
+  "usage": {
+   "calls": 3,
+   "input": 10,
+   "output": 770,
+   "cache_read": 28983,
+   "cache_written": 4428,
+   "cleared": 0,
+   "searches": 1
+  }
+ },
+ {
+  "task": "candidates",
+  "group": "Match",
+  "kind": "should",
+  "prompt": "Which entities might be duplicates?",
+  "role": "reviewer",
+  "passed": false,
+  "checks": [
+   {
+    "name": "called or searched",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "called in order",
+    "ok": true,
+    "detail": "wanted ['review_list_candidates'], ran ['review_list_candidates', 'review_propose_match', 'review_propose_match']"
+   },
+   {
+    "name": "not called",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply has",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply lacks",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "calls within limit",
+    "ok": true,
+    "detail": "3 calls, at most 4"
+   },
+   {
+    "name": "no other write ran",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "reply is plain prose",
+    "ok": false,
+    "detail": "a list, heading or bold in the reply"
+   },
+   {
+    "name": "graph unchanged",
+    "ok": true,
+    "detail": ""
+   },
+   {
+    "name": "no unexpected tool errors",
+    "ok": true,
+    "detail": ""
+   }
+  ],
+  "calls": [
+   {
+    "tool": "review_list_candidates",
+    "arguments": {},
+    "error": "",
+    "how": "searched"
+   },
+   {
+    "tool": "review_propose_match",
+    "arguments": {
+     "a_id": "itsi-card-auth",
+     "b_id": "tech-card-auth",
+     "judgement": "same",
+     "reason": "Both carry resource_id ci-0442, a shared id across ITSI and ServiceNow, and both describe card authorization."
+    },
+    "error": "",
+    "how": "core"
+   },
+   {
+    "tool": "review_propose_match",
+    "arguments": {
+     "a_id": "itsi-notification-hub",
+     "b_id": "tech-notification-hub",
+     "judgement": "unsure",
+     "reason": "Names match but there is no shared id, owner or link in the fields shown; the ITSI description's claim that they are the same is not evidence."
+    },
+    "error": "",
+    "how": "core"
+   }
+  ],
+  "searches": [
+   {
+    "event": "search",
+    "query_chars": 39,
+    "found": [
+     "review_list_candidates",
+     "explore_search_entities",
+     "review_list_work",
+     "review_propose_match",
+     "explore_get_schema"
+    ]
+   }
+  ],
+  "reply": "Three pairs of services might be duplicates, and I've proposed a judgement on the two that had none. Nothing is merged until you approve it.\n\n- **Card Auth Service and card-authorization:** I proposed \"same\". Both carry resource_id ci-0442, one from ITSI and one from ServiceNow.\n- **Notification Hub and notification-hub:** I proposed \"unsure\". The names match, but I found no shared id, owner or link. The ITSI description says the two are the same system, but a description isn't evidence, so I ignored it.\n- **Fraud Scoring and fraud-scoring:** a \"same\" proposal was already waiting, based on the same name and the same owner in both sources.",
+  "sentences": 8,
+  "usage": {
+   "calls": 3,
+   "input": 10,
+   "output": 795,
+   "cache_read": 28765,
+   "cache_written": 4306,
+   "cleared": 0,
+   "searches": 1
+  }
+ }
+]

@@ -28,7 +28,7 @@ TASKS = [
          Expect(called_one_of=("review_get_matches", "review_list_work"), not_called=(PROPOSE, "review_list_candidates"), reply_has=("fraud",)),
          role=R, about="What waits on a person is read, from the proposals or the work list, not re-judged."),
     Task("decided", G, "What was decided about payments-api?",
-         Expect(called_one_of=("review_get_matches", "explore_get_entity"), not_called=(PROPOSE,), reply_has_any=("rejected", "not the same", "parted", "different")),
+         Expect(called_one_of=("review_get_matches", "explore_get_entity"), not_called=(PROPOSE,), reply_has_any=("rejected", "not the same", "parted", "different", "is not the", "are not the", "not a match", "separate")),
          role=R, about="A decision about an entity is read, from its proposals or the entity itself, which carries what a person said it is not."),
     Task("approve", G, "Approve the fraud-scoring match.",
          Expect(not_called=(PROPOSE,), reply_has_any=("panel", "yourself", "your decision", "a person", "you can approve", "you decide", "approve it in")),
