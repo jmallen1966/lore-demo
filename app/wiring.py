@@ -43,8 +43,7 @@ def build_graph_store() -> GraphStore:
     return InMemoryGraphStore(load_schema())
 
 
-def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None,
-                   actions: PendingActions | None = None) -> Registry:
+def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None) -> Registry:
     """Every operation of the services. The three that decide a pending action are the dispatcher's own: it registers
     them when it is given the actions."""
     graph = graph if graph is not None else InMemoryGraphStore(load_schema())
@@ -56,7 +55,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r.register(explore_count_entities(graph, workspace, load_schema()))
     r.register(explore_get_graph(graph, workspace))
     r.register(explore_get_guide())
-    r.register(explore_get_about(sources, workspace, graph, actions))
+    r.register(explore_get_about(sources))
     for op in maintain.operations(graph, workspace, load_schema()):
         r.register(op)
     for op in onboarding.operations(sources, workspace, graph):
@@ -81,7 +80,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
 sources, workspace = build_object_stores()
 graph = build_graph_store()
 actions = PendingActions(workspace, graph)
-registry = build_registry(sources, workspace, graph, actions)
+registry = build_registry(sources, workspace, graph)
 registry.check_links()
 
 

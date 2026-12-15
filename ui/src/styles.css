@@ -357,7 +357,7 @@ button.inline { margin-left: 8px; font-size: inherit; }
 .about-bands h3 .accent { margin-right: 6px; }
 .about .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .about .tile { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
-.about .tile .big { font-size: 26px; font-weight: 600; line-height: 1.1; }
+.about .tile b { display: block; margin-bottom: 2px; }
 .about .asks { margin: 0; padding-left: 0; list-style: none; }
 .about .asks li { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-bottom: 6px; font-size: 14px; }
 .about .decides { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; }
