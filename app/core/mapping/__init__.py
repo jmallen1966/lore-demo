@@ -149,11 +149,19 @@ class RelationshipMap(BaseModel):
 
 class Mapping(BaseModel):
     model_config = FLAT
-    source: str
-    dataset: str
-    schema_version: int
-    entities: list[EntityMap]
-    relationships: list[RelationshipMap] = []
+    source: str = Field(description="The source the mapping is for, as listed by mapping_list_sources.")
+    dataset: str = Field(description="The dataset within the source.")
+    schema_version: int = Field(description="The standard schema's version, as explore_get_schema reports it; the "
+                                            "draft is checked against it.")
+    entities: list[EntityMap] = Field(description="One entry per source table that becomes entities: the table as the "
+                                                  "profile names it, the key column, one target or a route from a "
+                                                  "column's values, an optional where, and the fields, each a schema "
+                                                  "field filled from a column, a constant or a join.")
+    relationships: list[RelationshipMap] = Field(default=[], description="One entry per table that links entities: the "
+                                                 "table, one type or a type column with its lookup, the from and to key "
+                                                 "columns (parent.<column> reaches the enclosing row of a nested table), "
+                                                 "an optional where and constant properties. Empty when the dataset "
+                                                 "gives no links.")
 
 
 def parse(text: str) -> Mapping:

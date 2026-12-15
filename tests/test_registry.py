@@ -87,3 +87,18 @@ def test_an_argument_that_names_a_schema_type_lists_the_names():
         assert all(n in (fld.description or "") for n in names), op.name
         assert op.input_schema()["properties"]["type"]["description"].endswith("spelled exactly so.")
     assert seen >= 7
+
+
+def test_every_model_facing_argument_has_a_description():
+    """Found by the prompt review of 2026-12-15: the two mapping-draft tools showed five arguments each with no
+    description, on the one write where the model composes a structured payload. The description is the only
+    specification the model has for an argument; every top-level argument of a model-facing tool carries one."""
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.adapters.fakes.objectstore import InMemoryObjectStore
+    from app.core.registry import ROLES
+    from app.core.schema import load
+    from app.wiring import build_registry
+    registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
+    blank = {f"{op.name}.{name}" for op in registry.for_model(tuple(ROLES))
+             for name, prop in op.input_schema().get("properties", {}).items() if not prop.get("description")}
+    assert blank == set()

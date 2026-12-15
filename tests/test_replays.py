@@ -143,14 +143,16 @@ def reply(text, stop="end_turn"):
     return ModelReply(text=text, tool_calls=[], stop_reason=stop, blocks=[{"type": "text", "text": text}])
 
 
-def test_the_job_sends_the_prompt_then_the_records_and_files_the_reply_with_the_manifest():
+def test_the_job_sends_the_records_then_the_prompt_then_the_ask_and_files_the_reply_with_the_manifest():
     core, provider = CoreStub(), FakeProvider([reply(REPLAY)])
     filed = job.write_replay(core, provider, "INC0010001")["filed"]
     messages, tools, system = provider.calls[0]
     task = messages[0].text
     assert tools == [] and system is None and len(messages) == 1
-    assert task.startswith(job.prompt_text()) and job.MARK in task
-    assert "--- the ticket record (INC0010001.json) ---\n{\"number\": 1}" in task and "--- the chat record (C1.json) ---" in task
+    assert task.startswith("<records>\n<record ") and task.endswith(job.CLOSING)      # the long input first, the ask last
+    assert "<record kind=\"ticket\" file=\"INC0010001.json\">\n{\"number\": 1}\n</record>" in task
+    assert "<record kind=\"chat\" file=\"C1.json\">" in task
+    assert task.index("</records>") < task.index(job.prompt_text().strip()) < task.index(job.CLOSING)
     assert filed["number"] == "INC0010001" and filed["text"] == REPLAY and filed["model"] == "fake"
     assert filed["prompt_sha256"] == hashlib.sha256(job.prompt_text().encode()).hexdigest()
     assert filed["manifest"] == [{"source": "servicenow", "key": "servicenow/incidents/INC0010001.json", "version_id": "v1",

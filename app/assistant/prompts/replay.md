@@ -3,7 +3,7 @@ Lore, which learns from it what fired, what was checked, what was done and by wh
 what was left open.
 
 ## Input
-The incident's records, exactly as pulled, each under a heading saying what it is: the ticket, monitoring, paging
+The incident's records come first, exactly as pulled, each in a record tag whose kind says what it is: the ticket, monitoring, paging
 and chat, which are what happened; and, where they exist, the runbook page as it stood when the ticket was opened
 and the post-mortem written afterwards, which are not. The runbook is what the team was meant to do: take nothing
 from it. The post-mortem is what people concluded later: take from it only what it says is still open, into Still
@@ -26,7 +26,8 @@ Markdown only, in four sections:
      - Call: someone brought in or told: a page, a responder asked for, a status update.
      - Result: what came of a step: what a check showed, that an action was done, what it did, an approval given.
      Automatic bookkeeping (the ticket opening, an acknowledgement) is a Result under the alert or call it came from.
-   - A Signal's later crossings (medium, then high, then critical) are Results under its first Alert, not new steps.
+   - A monitor's later threshold crossings (medium, then high, then critical) are Results under its first Alert, not new
+     steps.
    - Step numbers show threads. Each top-level row is a number (1, 2, 3). What belongs to a step sits under it, side
      by side: 7.1, 7.2, 7.3 (the rule that held it, the approval, that it was done, what it did). A result of a result
      is the next row beside it, not under it. Go a level deeper (7.2.1) only where a thread really branches: two
@@ -53,21 +54,38 @@ Markdown only, in four sections:
    - Id: the ids that one record gives together with that name for the same object, each with its field
      (`cmdb_ci: …`, `itsi_kpi_id: …`, `itsi_service_id: …`, `email: …`, a paging service, user, escalation policy
      or schedule id), or "—". The same name with ids from another record is another row. The same name with the same
-     ids is one row.
+     ids is one row. Except a person: rows with the same name and the same email are one row, whichever records gave
+     it.
    - A person's id is their enterprise id, the email every tool has from single sign-on; a tool's own user id (a chat
-     or paging user id) only when no record gives the person's email. Rows with the same name and the same email are
-     one row, whichever records gave it.
+     or paging user id) only when no record gives the person's email.
    - Type is one of: Service (a service, application, job, database, host or platform), Measure (a monitored
      measure, a KPI), Person, Team, Role (a part someone plays in the response, not who played it: the on-call who
      was paged, the incident commander, a responder asked for, someone who must approve), Action, Rule (a rule or
      approval), Outside (a party outside the teams: a provider, a vendor, a customer group).
-   - Steps: the timeline steps the name is behind.
+   - Steps: the step numbers of the rows that name it.
    - Order the rows by type, in the order above. Leave out values, times and records themselves (the ticket, the
      channel).
+
+<example>
+The example shows the shape; take nothing from its content.
+| Step | Time | Kind | What happened |
+| 7 | 14:02 | Action | <who> proposed restarting <service> |
+| 7.1 | 14:02 | Rule | A change to <service> needs <role>'s approval during the freeze |
+| 7.2 | 14:09 | Result | <who> approved; the restart was done and <measure> recovered |
+
+| Type | Name | Id | Steps |
+| Service | <name as a record writes it> | cmdb_ci: <id> | 3, 7 |
+| Person | <name as a record writes it> | email: <address> | 7, 7.2 |
+</example>
 
 ## Rules
 1. Everything comes from the records of what happened. Don't explain causes or motives they don't give, and don't
    take the post-mortem's causes as what happened.
 2. People by name, with their team or role the first time they appear.
-3. Times as the records give them, in one time zone. A row takes the earliest record's time.
+3. Times as the records give them, in one time zone. When records give different times for one thing, the row takes
+   the earliest.
 4. Plain words. Quote people only where their words are the reason (a caveat, what a rule says).
+5. Before you finish, read the replay back against the records: every Kind is one of the seven words; every top-level
+   step is in time order; every action says who did it and whether it was done, held or set aside; every name in the
+   timeline has a Referenced row spelled as a record spells it; nothing comes from the runbook, and nothing from the
+   post-mortem but what is still open.

@@ -160,20 +160,22 @@ def _count(total: dict[str, int], usage: dict[str, int]) -> None:
         total[key] += int(usage.get(key, 0))
 
 
-CANVAS_NOTE = "This result is shown on the canvas beside the chat. Do not repeat it; say what it shows."
-PENDING_NOTE = ("This action is pending: nothing has changed yet. The person decides it{where}; "
-                "do not ask them to confirm in words and do not call the tool again for the same thing.")
+CANVAS_NOTE = "This result is shown on the canvas beside the chat. Say what it shows in a sentence or two."
+PENDING_NOTE = ("This action is pending: nothing has changed yet. Tell the user in a line that it waits for their "
+                "decision{where}, then carry on with anything else they asked.")
 
 
 def result_note(shown: bool, pending: bool, *, canvas: bool) -> str:
     """The line in front of a tool result saying what is true of it now: shown on the canvas, waiting on a person.
-    With no canvas (a channel), nothing is said to be shown and the decision is said to be the person's, nowhere."""
+    In a lore tag, which the system prompt names as Lore's own words, so the model can tell the note from the
+    result's data, which is never an instruction. With no canvas (a channel), nothing is said to be shown and the
+    decision is said to be the person's, nowhere."""
     parts = []
     if shown and canvas:
         parts.append(CANVAS_NOTE)
     if pending:
         parts.append(PENDING_NOTE.format(where=" on the canvas" if canvas else ""))
-    return " ".join(parts)
+    return f"<lore>{' '.join(parts)}</lore>" if parts else ""
 
 
 def action_for(content: str) -> dict | None:

@@ -154,8 +154,9 @@ def test_a_shown_result_carries_the_canvas_note_and_a_pending_one_says_the_perso
     provider = FakeProvider(script)
     reply = Assistant(provider, InMemoryConversationStore(), ReadAndDelete()).run("c", "go")
     sent = results_sent_after(provider)
-    assert sent["c1"].content.startswith(CANVAS_NOTE + "\n\n{}")
-    assert "pending: nothing has changed yet" in sent["c2"].content and "on the canvas" in sent["c2"].content
+    assert sent["c1"].content.startswith(f"<lore>{CANVAS_NOTE}</lore>\n\n{{}}")      # the note tagged, then the data
+    assert "pending: nothing has changed yet" in sent["c2"].content and "decision on the canvas" in sent["c2"].content
+    assert sent["c2"].content.startswith("<lore>") and "</lore>\n\n" in sent["c2"].content
     assert sent["c2"].content.endswith('"title": "Empty the graph"}')
     assert sent["c3"].content == "{}" and sent["c3"].is_error         # an error gets no note
     assert reply.actions[0]["id"] == "p1"
@@ -170,7 +171,7 @@ def test_without_a_canvas_nothing_is_said_to_be_shown():
     Assistant(provider, InMemoryConversationStore(), ReadAndDelete(), canvas=False).run("c", "go")
     sent = results_sent_after(provider)
     assert sent["c1"].content == "{}"
-    assert sent["c2"].content.startswith("This action is pending") and "canvas" not in sent["c2"].content
+    assert sent["c2"].content.startswith("<lore>This action is pending") and "canvas" not in sent["c2"].content
 
 
 def test_the_prompt_ends_with_one_line_per_group_the_caller_has_a_tool_in_in_registry_order():

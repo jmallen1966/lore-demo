@@ -3,8 +3,9 @@ proposal. The job runs in the assistant service because the model provider lives
 person who asked does from the panel, through the API with their token, since the two operations it uses are
 panel-exposed and never a model's. Nothing here reads the lake or the workspace directly.
 
-The task is the owner's prompt (prompts/replay.md, word for word) followed by the records as the lake holds them,
-each under a heading saying what it is. The model's reply is handed to incident_create_replay with the manifest
+The task is the records as the lake holds them, first, each in a record tag saying what it is, then the owner's
+prompt (prompts/replay.md, word for word), then one line asking for the replay: the long input first and the
+instruction last, the records marked off from the words because they are untrusted text. The model's reply is handed to incident_create_replay with the manifest
 the core gave for each record and the hash of the prompt it was written with. A reply cut off at max_tokens is a
 failure, not a replay. Several incidents run a few at a time; a job's progress is counts and numbers only."""
 from __future__ import annotations
@@ -25,7 +26,7 @@ from .provider import Message, ModelProvider, ToolCall, ToolDef, ToolResult
 log = logging.getLogger("lore.assistant.replays")
 
 PROMPT = Path(__file__).with_name("prompts") / "replay.md"
-MARK = "\n\n=== THE INCIDENT'S RECORDS ===\n\n"
+CLOSING = "Write the replay of this incident now, in the four sections above, from these records only."
 KIND = {"servicenow": "ticket", "itsi": "monitoring", "pagerduty": "paging", "slack": "chat",
         "runbook": "runbook page", "postmortem": "post-mortem page"}
 AT_A_TIME = 4
@@ -62,9 +63,9 @@ def prompt_text() -> str:
 
 
 def task_for(prompt: str, texts: dict[str, Any]) -> str:
-    parts = [f"--- the {KIND.get(s['source'], s['source'])} record ({s['key'].rsplit('/', 1)[-1]}) ---\n{s['text'].strip()}"
-             for s in texts["sources"]]
-    return prompt + MARK + "\n\n".join(parts)
+    records = [f"<record kind=\"{KIND.get(s['source'], s['source'])}\" file=\"{s['key'].rsplit('/', 1)[-1]}\">\n"
+               f"{s['text'].strip()}\n</record>" for s in texts["sources"]]
+    return "<records>\n" + "\n".join(records) + "\n</records>\n\n" + prompt.strip() + "\n\n" + CLOSING
 
 
 def write_replay(core: Core, provider: ModelProvider, number: str) -> dict[str, Any]:

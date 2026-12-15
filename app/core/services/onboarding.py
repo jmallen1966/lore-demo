@@ -623,9 +623,9 @@ def run_ingest(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore):
 class BatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     datasets: list[RunIn] = Field(default_factory=list,
-                                  description="The datasets to load, each with the snapshot to take or the newest "
-                                              "when blank. Empty means every dataset that has an active mapping, "
-                                              "at its newest snapshot.")
+                                  description="The datasets to load, each as {source, dataset, snapshot}; snapshot "
+                                              "blank means the newest. Empty means every dataset that has an active "
+                                              "mapping, at its newest snapshot.")
 
 
 class Skipped(BaseModel):
