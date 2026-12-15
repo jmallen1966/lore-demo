@@ -17,7 +17,7 @@ def runner(mcp_url):
 def test_lists_the_placeholder_tool_with_a_flat_schema(runner):
     tools = {t.name: t for t in runner.tools()}
     t = tools["explore_get_status"]
-    assert "Use when" in t.description
+    assert "reachable" in t.description
     assert t.input_schema["type"] == "object" and "oneOf" not in t.input_schema and "anyOf" not in t.input_schema
     assert t.kind == "read" and t.display_hint == "status"      # from the registry, through the tool's metadata
 

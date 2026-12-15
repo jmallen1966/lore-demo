@@ -89,7 +89,7 @@ export function App() {
         folded={folded} onFold={fold} />
       <div className={`handle${folded ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
-      <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas."); }}
+      <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas; nothing is showing now."); }}
         onView={(v, said) => { setView(v); say.current?.(said); }} onBack={back} onForward={forward} />
     </div>
   );

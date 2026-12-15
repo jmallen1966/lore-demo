@@ -52,3 +52,17 @@ def test_panel_only_operations_are_left_out_of_a_model_tool_list():
     assert make("explore_get_entity").exposure == "model" and make("explore_get_entity").loading == "deferred"
     assert [o.name for o in r.for_roles(("administrator",))] == ["explore_get_entity", "mapping_approve_draft"]
     assert [o.name for o in r.for_model(("administrator",))] == ["explore_get_entity"]
+
+
+def test_a_model_facing_description_names_no_plumbing_canvas_or_panel():
+    """Architecture, "What goes where": a description says when to call the tool and what the result holds. Where
+    it reads or writes is plumbing; the canvas and the panel are the door's business, said on the result."""
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.adapters.fakes.objectstore import InMemoryObjectStore
+    from app.core.registry import ROLES
+    from app.core.schema import load
+    from app.wiring import build_registry
+    banned = ("workspace/", ".json", "canvas", "panel", "Reads the", "Reads nothing", "Writes ", "Deletes workspace", "Deletes under")
+    registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
+    offenders = {op.name: w for op in registry.for_model(tuple(ROLES)) for w in banned if w in op.description}
+    assert offenders == {}

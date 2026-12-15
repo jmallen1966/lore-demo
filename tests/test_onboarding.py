@@ -54,7 +54,7 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
     explore = ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity",
                "explore_count_entities", "explore_get_graph"]
     for token, expected in [("dev-admin", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity",
-                                                     "mapping_list_sources", "mapping_get_source_profile",
+                                                     "mapping_get_guide", "mapping_list_sources", "mapping_get_source_profile",
                                                      "mapping_list_templates",
                                                      "mapping_get_source_template",
                                                      "mapping_create_draft",
@@ -543,3 +543,16 @@ def test_the_rows_a_run_rejected_are_listed_by_reason_with_the_values_the_reason
     some = d.run(admin(), "ingest_list_rejects", {**CMDB, "reason": "Service/offering: name required and empty", "limit": 1})
     assert some["total"] == 1 and some["rows"][0]["key"] == "ci01"
     assert len((work.get(f"loads/servicenow/cmdb/{run['run_id']}/rejects.jsonl") or b"").decode().splitlines()) == 2
+
+
+def test_the_guide_lists_the_onboarding_steps_in_order_each_naming_a_registered_tool():
+    lake, work = InMemoryObjectStore(read_only=True), InMemoryObjectStore()
+    d = stack(lake, work)
+    out = d.run(admin(), "mapping_get_guide", {})
+    steps = out["steps"]
+    assert [s["order"] for s in steps] == list(range(1, 10))
+    names = {op.name for op in d.registry.all()}
+    assert all(s["tool"] in names for s in steps), [s["tool"] for s in steps if s["tool"] not in names]
+    assert steps[4]["tool"] == "mapping_get_draft" and steps[4]["stop"]
+    assert steps[7]["tool"] == "mapping_preview_draft" and "Approval" in steps[7]["stop"]
+    assert steps[8]["tool"] == "ingest_run_load" and "approved" in steps[8]["when"]

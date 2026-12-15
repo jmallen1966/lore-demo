@@ -1,4 +1,9 @@
-"""The conversation loop (section 14): call the model, run its tool calls, repeat, up to an iteration cap."""
+"""The conversation loop (section 14): call the model, run its tool calls, repeat, up to an iteration cap.
+
+What is true of a tool result at the moment the model reads it, and nowhere else, is said in a note in front of it:
+that the person is looking at it on the canvas, that a pending action waits on them. The loop writes the notes
+because it knows the door (architecture, "What goes where"); a channel without a canvas is built with canvas=False
+and the model, seeing no note, answers with the facts."""
 from __future__ import annotations
 
 import json
@@ -32,12 +37,13 @@ class NoTools:
 
 class Assistant:
     def __init__(self, provider: ModelProvider, store: ConversationStore, tools: ToolRunner | None = None, *,
-                 system: str | None = None, max_iterations: int = 8):
+                 system: str | None = None, max_iterations: int = 8, canvas: bool = True):
         self.provider = provider
         self.store = store
         self.tools = tools or NoTools()
         self.system = system
         self.max_iterations = max_iterations
+        self.canvas = canvas
 
     def run(self, conversation_id: str, text: str, on_event: Callable[[dict[str, Any]], None] | None = None
             ) -> Reply:
@@ -89,6 +95,9 @@ class Assistant:
                     view = view_for(tool, call.arguments, result.content, by_name)
                     if view:
                         views.append(view)
+                    note = result_note(bool(view), bool(action), canvas=self.canvas)
+                    if note:
+                        result = ToolResult(result.call_id, note + "\n\n" + result.content, is_error=False)
                 results.append(result)
             follow = Message(role="user", tool_results=results)
             self.store.append(conversation_id, follow)
@@ -107,6 +116,22 @@ def _count(total: dict[str, int], usage: dict[str, int]) -> None:
     total["calls"] += 1
     for key in ("input", "output", "cache_read", "cache_written", "cleared"):
         total[key] += int(usage.get(key, 0))
+
+
+CANVAS_NOTE = "The user is looking at this result on the canvas beside the chat."
+PENDING_NOTE = ("This action is pending: nothing has changed yet. The person decides it{where}; "
+                "do not ask them to confirm in words and do not call the tool again for the same thing.")
+
+
+def result_note(shown: bool, pending: bool, *, canvas: bool) -> str:
+    """The line in front of a tool result saying what is true of it now: shown on the canvas, waiting on a person.
+    With no canvas (a channel), nothing is said to be shown and the decision is said to be the person's, nowhere."""
+    parts = []
+    if shown and canvas:
+        parts.append(CANVAS_NOTE)
+    if pending:
+        parts.append(PENDING_NOTE.format(where=" on the canvas" if canvas else ""))
+    return " ".join(parts)
 
 
 def action_for(content: str) -> dict | None:

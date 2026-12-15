@@ -31,7 +31,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation
+from ..registry import NamedError, Operation, PROPOSAL
 from ..schema import Schema
 from .trust import order, trust_table
 
@@ -356,13 +356,12 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Match",
             loading="deferred",
-            description=("Lists pairs of entities that may be one thing loaded from two sources: of one type, "
-                         "equal under one of the schema's match rules (names compared ignoring case and "
-                         "punctuation), from different sources, not yet decided by a person and not marked as "
-                         "not the same. Each side comes with its name, sources and fields; a pair already judged "
-                         "carries the proposal waiting on the person. Use when asked to match, reconcile or "
-                         "de-duplicate entities across sources; judge each pair without a proposal yourself and "
-                         "propose the judgement. Reads the graph and workspace/matches/ in the lake."),
+            description=("Lists pairs of entities that may be one thing loaded from two sources: of one type, equal "
+                         "under one of the schema's match rules (names compared ignoring case and punctuation), from "
+                         "different sources, not yet decided by a person and not marked as not the same. Each side "
+                         "comes with its name, sources and fields; a pair already judged carries the proposal waiting "
+                         "on the person. Use when asked to match, reconcile or de-duplicate entities across sources; "
+                         "judge each pair without a proposal yourself and propose the judgement."),
             input_model=CandidatesIn,
             output_model=CandidatesOut,
             kind="read",
@@ -377,12 +376,16 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Match",
             loading="deferred",
-            description=("Records your judgement on whether two entities are one thing: same, different or "
-                         "unsure, with a one-line reason drawn from their names, fields and links. Nothing is "
-                         "merged: a person decides each proposal in the panel. Refused when the pair is already "
-                         "proposed or a person has said they are not the same. The canvas keeps what you were "
-                         "looking at, the search or the candidates, with the proposal under it. Writes "
-                         "workspace/matches/<proposal id>.json in the lake."),
+            description=("Records your judgement on whether two entities are one thing: same, different or unsure, "
+                         "with a one-line reason. Judge from evidence, not from the look of the names: a shared id "
+                         "from a common source, or one source's key appearing in the other's record, is strong; "
+                         "matching owners, environments and links support it; a similar name alone is weak; the same "
+                         "name on two types that model different things, a host and the service on it, a team and its "
+                         "product, is different, not same; when the fields conflict, say unsure and name the conflict."
+                         " "
+                         + PROPOSAL
+                         + " Nothing is merged until a person approves it. Refused when the pair is already proposed or "
+                         "a person has said they are not the same."),
             input_model=ProposeIn,
             output_model=Proposal,
             kind="write",
@@ -399,10 +402,9 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Match",
             loading="deferred",
-            description=("The match proposals: those still proposed unless a status is named, or those touching "
-                         "one entity. Each says who judged it, how and why, and who decided it. Use when asked "
-                         "what is waiting for review or what was decided about an entity. Reads "
-                         "workspace/matches/ in the lake."),
+            description=("The match proposals: those still proposed unless a status is named, or those touching one "
+                         "entity. Each says who judged it, how and why, and who decided it. Use when asked what is "
+                         "waiting for review or what was decided about an entity."),
             input_model=GetMatchesIn,
             output_model=MatchesOut,
             kind="read",

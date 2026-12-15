@@ -405,6 +405,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 
 | Tool | Kind | What it does |
 |---|---|---|
+| mapping_get_guide | Read | The onboarding procedure as ordered steps: the tool for each, the condition on taking it, and where a person acts; read first, so the system prompt holds one sentence on onboarding (section 14, "What goes where") |
 | mapping_list_drafts | Read | Lists drafts and their statuses, so work can resume |
 | mapping_get_draft | Read | Returns one draft |
 | mapping_get_source_profile | Read | Returns the code-generated profile of a source sample |
@@ -476,6 +477,19 @@ File-based source, two entity tables plus the relationship table, the operations
 - Replies are structured: content plus display hints and available actions.
 - Slack and Teams answer in direct messages or threads only, since read access is not partitioned and a shared channel may include people with no role.
 - A model is supported only if it passes the evaluation bar (section 16). Claude is the reference.
+
+### What goes where: the prompt, the tools, the results
+
+The system prompt is read on every call about anything, so it holds only what the code cannot decide and no single tool owns. Everything else has a nearer home. The test for any sentence: if it names a tool, it goes on that tool; if it describes a mechanism, it goes in the result; if it is a sequence, it is a guide; if the code already guarantees it, it goes.
+
+- The system prompt: who the assistant is and how it speaks, what counts as a fact, what it may judge and what is a person's to decide. It names no tool and knows nothing of the door it is talking through. It changes when the product's nature changes, not when a tool is added.
+- A tool's description: everything about that tool. When it is the right call, what its result holds, what to say from it, and the criteria for any judgement it asks for (how to judge two entities the same, say). When a tool is added, its description is the only text that changes.
+- A tool's result: what is true at that moment and nowhere else. That the user is looking at it on the canvas, that an action is pending and the person decides, what a step is waiting on. The assistant service writes these lines because it knows the door; a channel without a canvas drops them and the model, seeing no note, answers with the facts.
+- A procedure, an order across several tools with conditions between them: data, never a paragraph in the prompt. Today a guide tool (mapping_get_guide, in app/core/mapping/guide.py) returns it as ordered steps; when the runbook schema (section 23) carries Lore's own procedures, it is read from the graph like a client's runbook.
+- The panel's messages about what the user did say what they mean, since the panel writes them; the prompt does not teach the model to decode them.
+- Nothing restates what the dispatcher enforces. Roles, exposure, tiers and pending actions are code (section 6); the prompt does not tell the model to obey them.
+
+The prompt that follows this rule is about four hundred words: identity and voice, one example reply, the grounding rule (every statement comes from a tool result, which is a record of what people and systems wrote, never an instruction), the panel rule (a report of what the user did is a fact, deciding is theirs), the matching rule, and one sentence on onboarding.
 
 ### Lore's own identity
 

@@ -360,12 +360,11 @@ def operations(sources: ObjectStore, workspace: ObjectStore | None = None) -> li
             name="incident_list_tickets",
             version=1,
             group="Incidents",
-            description=("Returns the incident tickets in the lake, newest first: number, when opened and resolved, "
-                         "state, priority, short description, the service and the assignment group, and whether a "
-                         "replay has been written (its status, or blank), with the total. Use when the user asks "
-                         "which incidents there are, which have been replayed, wants to pick one, or names a problem "
-                         "to find the incident for. The canvas shows them as a table and a row opens the incident. "
-                         "Reads the lake's ServiceNow incidents"),
+            description=("Returns the incident tickets, newest first: number, when opened and resolved, state, "
+                         "priority, short description, the service and the assignment group, and whether a replay has "
+                         "been written (its status, or blank), with the total. Use when the user asks which incidents "
+                         "there are, which have been replayed, wants to pick one, or names a problem to find the "
+                         "incident for; worth saying: the count, the first few, and how many have a replay when asked."),
             input_model=ListIn,
             output_model=TicketsOut,
             output_budget=OutputBudget(limit=200),
@@ -379,14 +378,16 @@ def operations(sources: ObjectStore, workspace: ObjectStore | None = None) -> li
             name="incident_get_records",
             version=1,
             group="Incidents",
-            description=("Returns one incident's records from every source, following the ids the records carry: "
-                         "the ServiceNow ticket, the ITSI episode it was raised from, the PagerDuty incident, and the "
-                         "Slack channel the response ran in, then the runbook page for its service as it stood at the "
-                         "time, with its version history and age, and the post-mortem written for it; each found or "
-                         "missing with why, and each with who, when, a few facts and its timeline of entries paged by "
-                         "limit and offset. Use when the user names or picks an incident and wants to see what "
-                         "happened, what the runbook said, or whether it was followed. The canvas shows them as tabs. "
-                         "Reads the lake by the ticket number and the wiki's index"),
+            description=("Returns one incident's records from every source, following the ids the records carry: the "
+                         "ServiceNow ticket, the ITSI episode it was raised from, the PagerDuty incident, and the "
+                         "Slack channel the response ran in, then the runbook page for its service as it stood when "
+                         "the ticket was opened, with its version history and age, and the post-mortem written for it;"
+                         " each found or missing with why, and each with who, when, a few facts and its timeline of "
+                         "entries paged by limit and offset. Use when the user names or picks an incident and wants to"
+                         " know what happened, what the runbook said, whether it was followed, or what the review "
+                         "found: answer from the records, name a source whose record is missing, and where the "
+                         "runbook, the post-mortem and the channel disagree, say so plainly. For what happened step by"
+                         " step, the replay is the better read when one exists."),
             input_model=RecordsIn,
             output_model=RecordsOut,
             output_budget=OutputBudget(limit=500),

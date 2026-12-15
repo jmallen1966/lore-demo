@@ -25,7 +25,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation
+from ..registry import NamedError, Operation, PROPOSAL
 from ..schema import Schema
 from .trust import HUMAN, order, trust_table
 from .work import correct, known_field
@@ -273,14 +273,14 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Maintain",
             loading="core",
-            description=("Proposes one change to one entity for the person to commit on the canvas: retire it "
-                         "(status retired) when the user says it no longer exists or is not valid, bring it back "
-                         "(status active), or set one field, or several in the fields map, to the values the "
-                         "user gives, a description the user asked you to write included. Search for the entity "
-                         "first to get its id. The tool answers with what the change would do, not with the "
-                         "change: nothing moves until the person commits it in the panel. A retirement takes the "
-                         "entity out of every picture with its relationships and stands through later loads; a "
-                         "field set this way is recorded as the person's and stands through later loads too"),
+            description=("Proposes one change to one entity: retire it (status retired) when the user says it no "
+                         "longer exists or is not valid, bring it back (status active), or set one field, or several "
+                         "in the fields map, to the values the user gives, a description the user asked you to write "
+                         "included. Search for the entity first to get its id. "
+                         + PROPOSAL
+                         + " A retirement takes the entity out of every picture with its relationships and stands "
+                         "through later loads; a field set this way is recorded as the person's and stands through "
+                         "later loads too."),
             input_model=UpdateIn,
             output_model=Updated,
             kind="write",
@@ -298,12 +298,12 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Maintain",
             loading="core",
-            description=("Proposes the removal of one relationship for the person to commit on the canvas, when "
-                         "the user says a dependency, an ownership or another link is wrong. Read the entity "
-                         "first: its relationships give the type, the direction and the far end's id. The tool "
-                         "answers with what would go, not with the change: nothing moves until the person commits "
-                         "it in the panel. The relationship then drops out of every picture and stays out through "
-                         "later loads; what the sources said is kept"),
+            description=("Proposes the removal of one relationship, when the user says a dependency, an ownership or "
+                         "another link is wrong. Read the entity first: its relationships give the type, the direction"
+                         " and the far end's id. "
+                         + PROPOSAL
+                         + " The relationship then drops out of every picture and stays out through later loads; what "
+                         "the sources said is kept."),
             input_model=DeleteLinkIn,
             output_model=Removed,
             kind="write",
@@ -320,13 +320,13 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Maintain",
             loading="core",
-            description=("Proposes a new entity for the person to commit on the canvas, when the user says "
-                         "something exists that no source has: its type, its kind where the type has kinds, its "
-                         "name and any other fields by the schema's names. Search for the name first, and read the "
-                         "schema when unsure of the type's kinds and fields. The tool answers with what would be "
-                         "created and the entities of the type whose names look the same, so the person sees a "
-                         "duplicate before committing; nothing is created until they do. The entity is recorded "
-                         "under the human source with Lore's own id as its key, and no load touches it"),
+            description=("Proposes a new entity, when the user says something exists that no source has: its type, its"
+                         " kind where the type has kinds, its name and any other fields by the schema's names. Search "
+                         "for the name first, and read the schema when unsure of the type's kinds and fields. "
+                         + PROPOSAL
+                         + " The answer also lists the entities of the type whose names look the same: say so in a line,"
+                         " since the person may mean one of those. The entity is recorded under the human source with "
+                         "Lore's own id as its key, and no load touches it."),
             input_model=CreateIn,
             output_model=Created,
             kind="write",

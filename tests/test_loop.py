@@ -1,6 +1,6 @@
 from app.assistant.conversation import InMemoryConversationStore
 from app.assistant.fake import FakeProvider
-from app.assistant.loop import Assistant, NoTools
+from app.assistant.loop import CANVAS_NOTE, Assistant, NoTools
 from app.assistant.provider import ModelReply, ToolCall, ToolDef, ToolResult
 
 
@@ -127,3 +127,47 @@ def test_each_tool_step_is_announced_as_it_starts_and_ends():
     assert heard[0] == {"event": "step", "tool": "x_get_thing", "status": "started"}
     assert heard[1]["status"] == "done" and heard[1]["error"] is False and "ms" in heard[1]
     assert len(heard) == 2 and all("arguments" not in e for e in heard)
+
+
+class ReadAndDelete:
+    def tools(self):
+        return [ToolDef("explore_get_entity", "d", {"type": "object"}, kind="read", display_hint="entity"),
+                ToolDef("admin_delete_graph", "d", {"type": "object"}, kind="write"),
+                ToolDef("explore_get_missing", "d", {"type": "object"}, kind="read")]
+
+    def run(self, call, *, idempotency_key):
+        if call.name == "admin_delete_graph":
+            return ToolResult(call.id, '{"pending_action": "p1", "operation": "admin_delete_graph", "title": "Empty the graph"}')
+        return ToolResult(call.id, "{}", is_error=call.name == "explore_get_missing")
+
+
+def results_sent_after(provider):
+    return {r.call_id: r for r in provider.calls[1][0][-1].tool_results}
+
+
+def test_a_shown_result_carries_the_canvas_note_and_a_pending_one_says_the_person_decides():
+    script = [ModelReply(text="", stop_reason="tool_use", blocks=[],
+                         tool_calls=[ToolCall("c1", "explore_get_entity", {"entity_id": "e1"}),
+                                     ToolCall("c2", "admin_delete_graph", {}),
+                                     ToolCall("c3", "explore_get_missing", {})]),
+              text_reply("done")]
+    provider = FakeProvider(script)
+    reply = Assistant(provider, InMemoryConversationStore(), ReadAndDelete()).run("c", "go")
+    sent = results_sent_after(provider)
+    assert sent["c1"].content.startswith(CANVAS_NOTE + "\n\n{}")
+    assert "pending: nothing has changed yet" in sent["c2"].content and "on the canvas" in sent["c2"].content
+    assert sent["c2"].content.endswith('"title": "Empty the graph"}')
+    assert sent["c3"].content == "{}" and sent["c3"].is_error         # an error gets no note
+    assert reply.actions[0]["id"] == "p1"
+
+
+def test_without_a_canvas_nothing_is_said_to_be_shown():
+    script = [ModelReply(text="", stop_reason="tool_use", blocks=[],
+                         tool_calls=[ToolCall("c1", "explore_get_entity", {"entity_id": "e1"}),
+                                     ToolCall("c2", "admin_delete_graph", {})]),
+              text_reply("done")]
+    provider = FakeProvider(script)
+    Assistant(provider, InMemoryConversationStore(), ReadAndDelete(), canvas=False).run("c", "go")
+    sent = results_sent_after(provider)
+    assert sent["c1"].content == "{}"
+    assert sent["c2"].content.startswith("This action is pending") and "canvas" not in sent["c2"].content

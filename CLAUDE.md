@@ -44,6 +44,7 @@ The design is `docs/architecture.md`; the work log is `docs/refactor-plan.md`. R
 * Tool names are `<prefix>_<verb>_<thing>` and are permanent once released; the prefix is one of the fixed list in `app/core/registry/roles.py`, the group is a separate label. Verbs come from the fixed list under "Tool contract". Every operation says whether it is core or deferred; a new area is deferred.
 * Tool schemas are flat: no unions or alternative shapes.
 * A tool is done when it meets the seven-part tool contract and the evaluation gate passes.
+* The system prompt holds only what no tool owns and the code cannot decide. Routing and judging criteria go on the tool's description, moment-of-call facts go in the tool result, a sequence of tools is a guide, and nothing the dispatcher enforces is restated. See "What goes where" under the assistant in the architecture doc.
 * Where a query cannot be expressed with existing port operations, add a named port method with a conformance test. Do not loop over single reads.
 
 # Working rules

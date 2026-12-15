@@ -67,8 +67,8 @@ def test_the_dev_user_is_a_viewer_and_can_read_status():
     assert out == {"connected": True, "graph": "empty", "entities": {}, "tools": [
         {"group": "Explore", "tools": [
             {"name": "explore_get_status", "kind": "read",
-             "description": "Returns whether Lore is reachable, what it holds (how many entities of each type are "
-                            "in the graph), and the tools the user may use, by group"},
+             "description": "Whether Lore is reachable and which tools the user may use, by group, with a count of "
+                            "what the graph holds"},
             {"name": "explore_get_schema", "kind": "read", "description": out["tools"][0]["tools"][1]["description"]},
             {"name": "explore_search_entities", "kind": "read", "description": out["tools"][0]["tools"][2]["description"]},
             {"name": "explore_get_entity", "kind": "read", "description": out["tools"][0]["tools"][3]["description"]},
@@ -87,7 +87,7 @@ def test_status_lists_an_administrators_onboarding_tools_too():
     assert list(by) == ["Explore", "My work", "Maintain", "Match", "Match decisions", "Confirm", "Data quality", "Incidents", "Mapping",
                         "Ingest", "Reset", "Settings", "Audit"]                                           # the registry's group order
     assert by["Maintain"] == ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity"]
-    assert by["Mapping"][0] == "mapping_list_sources" and "mapping_approve_draft" in by["Mapping"]
+    assert by["Mapping"][:2] == ["mapping_get_guide", "mapping_list_sources"] and "mapping_approve_draft" in by["Mapping"]
     assert by["Ingest"] == ["ingest_run_load", "ingest_run_batch", "ingest_get_batch", "ingest_get_load", "ingest_list_rejects"]
     assert by["My work"][0] == "review_list_work"           # the proposals' tools join it when pending actions are wired
     assert by["Match"] == ["review_list_candidates", "review_propose_match", "review_get_matches"]

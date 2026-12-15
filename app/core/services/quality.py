@@ -147,11 +147,11 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Data quality",
             loading="core",
-            description=("Returns, per entity type and kind, how many active entities there are, how many of them "
-                         "have no relationship at all, and for each of the kind's fields how many carry a value and "
-                         "the share, with required fields marked; one type when named. Use when the user asks what is "
-                         "missing, how complete the graph is, or which fields the sources do not give. Reads the "
-                         "graph by type"),
+            description=("Returns, per entity type and kind, how many active entities there are, how many of them have"
+                         " no relationship at all, and for each of the kind's fields how many carry a value and the "
+                         "share, with required fields marked; one type when named. Use when the user asks what is "
+                         "missing, how complete the graph is, or which fields the sources do not give; worth saying: "
+                         "the weakest fields."),
             input_model=TypeIn,
             output_model=CoverageOut,
             kind="read",
@@ -166,12 +166,11 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Data quality",
             loading="core",
-            description=("Returns the pairs of entities across sources that the schema's match rules say look like "
-                         "the same thing and nobody has decided: both entities with their sources, the rule that "
-                         "paired them, and the assistant's judgement when one waits on a person; one type when "
-                         "named. Use when the user asks what is duplicated or which entities may be one thing. "
-                         "Deciding is the reviewer's, on the canvas; this only lists. Reads the graph by the match "
-                         "rules"),
+            description=("Returns the pairs of entities across sources that the schema's match rules say look like the"
+                         " same thing and nobody has decided: both entities with their sources, the rule that paired "
+                         "them, and the assistant's judgement when one waits on a person; one type when named. Use "
+                         "when the user asks what is duplicated or which entities may be one thing. This only lists; "
+                         "to judge a pair, propose a match."),
             input_model=PageIn,
             output_budget=OutputBudget(limit=200),
             output_model=DuplicatesOut,
@@ -188,10 +187,9 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             group="Data quality",
             loading="core",
             description=("Returns the entities a source has stopped reporting: retired by a load, not by a person, "
-                         "oldest first, each with how many active entities still point at it; one type when "
-                         "named. Use when the user asks what is stale, what has gone from the sources, or what "
-                         "still depends on something that is gone. The canvas lists them as cards. Reads the "
-                         "graph by type, retired included"),
+                         "oldest first, each with how many active entities still point at it; one type when named. Use"
+                         " when the user asks what is stale, what has gone from the sources, or what still depends on "
+                         "something that is gone; worth saying: the count and what still depends on something gone."),
             input_model=PageIn,
             output_budget=OutputBudget(limit=200),
             output_model=SearchOut,

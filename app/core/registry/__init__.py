@@ -1,10 +1,10 @@
 """The operation registry: one definition per operation, looked up by name."""
 from __future__ import annotations
 
-from .operation import NamedError, Operation, OutputBudget
+from .operation import PROPOSAL, NamedError, Operation, OutputBudget
 from .roles import GROUPS, ROLES, ROLE_GROUPS, roles_for
 
-__all__ = ["NamedError", "Operation", "OutputBudget", "GROUPS", "ROLES", "ROLE_GROUPS", "Registry", "roles_for"]
+__all__ = ["NamedError", "Operation", "OutputBudget", "PROPOSAL", "GROUPS", "ROLES", "ROLE_GROUPS", "Registry", "roles_for"]
 
 
 class Registry:

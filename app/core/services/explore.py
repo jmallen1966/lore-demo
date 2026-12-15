@@ -178,15 +178,14 @@ def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore
         version=1,
         group="Explore",
         loading="core",
-        description=("Returns everything the graph holds about one entity: its type, kind, name, status, when it "
-                     "was last seen, the source keys and names it was loaded under, every field it carries with "
-                     "the source that gave it, the schema's fields no source has given, every relationship in "
-                     "both directions with the entity at the far end, the match proposals waiting on it, the "
-                     "entities a person has said it is not, the fields its sources disagree on with each "
-                     "source's value, and a person's confirmation that it is right, with what moved since. Use "
-                     "after a search, "
-                     "whenever the user asks about one thing in particular: what it is, what it depends on, who "
-                     "owns it, what is connected to it. Reads the graph."),
+        description=("Everything held about one entity: its fields with the source that gave each, the fields no "
+                     "source has given, the fields its sources disagree on with every value, every relationship in"
+                     " both directions, the proposals waiting on it, what a person has said it is not, and a "
+                     "person's confirmation with what moved since. For a question about a field or a source value:"
+                     " its repo, its tier, which source gave its name, which value stands where sources disagree, "
+                     "whether anyone has confirmed it. Not for what it depends on, who owns it or what is "
+                     "connected to it; the graph shows those, and the entity's card is one click away from any "
+                     "node there."),
         input_model=GetEntityIn,
         output_model=EntityOut,
         kind="read",
@@ -204,13 +203,13 @@ def explore_search_entities(graph: GraphStore, schema: Schema, workspace: Object
         version=1,
         group="Explore",
         loading="core",
-        description=("Finds entities in the graph by name, by the name a source gives them, or by a source's own "
-                     "id for them, such as a ServiceNow sys_id: each with its type, kind, status and the source "
-                     "keys and names it was loaded under, paired by position, and how many links it has. Also "
-                     "lists the pairs among the results that look alike across sources and nobody has judged, "
-                     "and the match proposals waiting on them. Narrow by type or source when asked. Use to answer "
-                     "which services, teams, people or agreements exist, and to find the entity a question is "
-                     "about before reading more of it. Reads the graph and workspace/matches/ in the lake."),
+        description=("Finds entities by name, by the name a source gives them, or by a source's own id, such as a "
+                     "ServiceNow sys_id. Each comes with its type, kind, status, the sources it was loaded from "
+                     "and how many links it has. Also lists the pairs among the results that look like one thing "
+                     "across sources and nobody has judged yet, with any proposal waiting on them: when there are "
+                     "such pairs, stop here and propose a judgement on each before going further. The first call "
+                     "for anything the user names, to find the entity before reading more; narrow by type or "
+                     "source when asked. A blank query with a type lists that type."),
         input_model=SearchIn,
         output_model=SearchOut,
         kind="read",

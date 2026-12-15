@@ -51,10 +51,9 @@ def explore_get_status(graph: GraphStore, registry: Registry) -> Operation:
         version=1,
         group="Explore",
         loading="core",
-        description=("Returns whether Lore is reachable, what it holds (how many entities of each type are in the "
-                     "graph), and the tools the user may use, by group. Use when the user asks whether Lore is "
-                     "connected, what data is available, or what you or they can do; not for questions about a "
-                     "particular entity."),
+        description=("Whether Lore is reachable and which tools the user may use, by group, with a count of what "
+                     "the graph holds. For whether Lore is connected or what you or they can do. Not for what is "
+                     "in the graph, which the count tool answers in full, and not for any particular entity."),
         input_model=StatusIn,
         output_model=StatusOut,
         kind="read",

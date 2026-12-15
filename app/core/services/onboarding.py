@@ -49,6 +49,7 @@ from ..ingest.profile import Profile, profile_files
 from ..mapping import Mapping, check, split_target
 from ..mapping.templates import available, describe, load_template
 from ..mapping.apply import Result, apply, tables_from_files
+from ..mapping.guide import ONBOARDING, Guide
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
@@ -328,6 +329,14 @@ class ListTemplatesIn(BaseModel):
 
 class ListTemplatesOut(BaseModel):
     templates: list[TemplateSummary]
+
+
+class GetGuideIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def get_guide(ctx: RequestContext, inp: GetGuideIn) -> Guide:
+    return ONBOARDING
 
 
 def list_templates(ctx: RequestContext, inp: ListTemplatesIn) -> ListTemplatesOut:
@@ -742,17 +751,33 @@ def approve_mapping(workspace: ObjectStore):
 def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
     return [
         Operation(
+            name="mapping_get_guide",
+            version=1,
+            group="Mapping",
+            loading="core",
+            description=("The steps of onboarding a source, in order: for each, the tool to call, what it is for, the "
+                         "condition on taking it, and where to stop because a person acts or the user must answer. "
+                         "Read it first whenever the user asks to onboard, map, set up or load a source, then follow "
+                         "the steps the user has not done yet and stop where it says."),
+            input_model=GetGuideIn,
+            output_model=Guide,
+            kind="read",
+            risk_tier="direct",
+            audit_event="guide_read",
+            display_hint="guide",
+            handler=get_guide,
+        ),
+        Operation(
             name="mapping_list_sources",
             version=1,
             group="Mapping",
-            description=("Lists the data sources in the lake that can be onboarded: each source, its datasets, "
-                         "the snapshots taken of each dataset (newest first), the files in the newest one, and "
-                         "whether a source template ships for the dataset. A dataset with layout 'flat' was "
-                         "pulled without snapshots and lists its files directly. Use first, before creating a "
-                         "mapping draft, when asked what sources or snapshots exist, and to answer which datasets "
-                         "have a template: read a template only for a dataset this listing marks. Reads nothing "
-                         "inside the files; use the source profile for that. Reads the lake's "
-                         "sources/<source>/<dataset>/ folders."),
+            description=("Lists the data sources in the lake that can be onboarded: each source, its datasets, the "
+                         "snapshots taken of each dataset (newest first), the files in the newest one, and whether a "
+                         "source template ships for the dataset. A dataset with layout 'flat' was pulled without "
+                         "snapshots and lists its files directly. The first step of onboarding, and the one read that "
+                         "answers what sources or snapshots exist and which datasets have a template: read a template "
+                         "only for a dataset this listing marks. Says nothing of what is inside the files; the source "
+                         "profile does."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
@@ -765,16 +790,15 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="mapping_get_source_profile",
             version=1,
             group="Mapping",
-            description=("Profiles one snapshot of a dataset, by code. Each file is read as a table; a list of "
-                         "records inside a row becomes a nested table named <parent>.<column>, and nested objects "
-                         "become dotted columns. For every table: its row count and its columns, each with the kind "
-                         "of value (text, number, boolean, date, object, list), how many rows are filled, how many "
-                         "distinct values, and the columns empty in every row. A column with few repeating values "
-                         "(codes, classes, statuses, names that recur) lists them with their counts; use those exact "
-                         "values in a mapping's route, lookups and filters. Use before proposing a "
-                         "mapping, and to answer what a source's files contain. "
-                         "Takes the newest snapshot unless one is named; a flat dataset profiles its own files. "
-                         "Reads the files under sources/<source>/<dataset>/<snapshot>/ in the lake."),
+            description=("Profiles one snapshot of a dataset, by code. Each file is read as a table; a list of records"
+                         " inside a row becomes a nested table named <parent>.<column>, and nested objects become "
+                         "dotted columns. For every table: its row count and its columns, each with the kind of value "
+                         "(text, number, boolean, date, object, list), how many rows are filled, how many distinct "
+                         "values, and the columns empty in every row. A column with few repeating values (codes, "
+                         "classes, statuses, names that recur) lists them with their counts; use those exact values in"
+                         " a mapping's route, lookups and filters. Read it before proposing a mapping and before "
+                         "saying anything about what a source's files contain. Takes the newest snapshot unless one is"
+                         " named; a flat dataset profiles its own files."),
             input_model=GetProfileIn,
             output_model=Profile,
             kind="read",
@@ -789,11 +813,11 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="mapping_list_templates",
             version=1,
             group="Mapping",
-            description=("Lists the source templates shipped with Lore: for each, the source system and dataset, "
-                         "what it says about itself, the entity targets it produces and how many relationship "
-                         "rules it has. Use when the user asks to see the templates, the standard templates, or "
-                         "which source systems are supported out of the box; the canvas shows the list and opens "
-                         "each template in full. Reads the templates shipped with Lore, not the lake."),
+            description=("Lists the source templates shipped with Lore: for each, the source system and dataset, what "
+                         "it says about itself, the entity targets it produces and how many relationship rules it has."
+                         " For when the user asks to see the templates, the standard templates, or which source "
+                         "systems are supported out of the box. Whether a particular dataset has one is in the sources"
+                         " listing."),
             input_model=ListTemplatesIn,
             output_model=ListTemplatesOut,
             kind="read",
@@ -807,12 +831,11 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             version=1,
             group="Mapping",
             description=("Returns the starter mapping shipped for a source system's dataset, such as the standard "
-                         "ServiceNow CMDB, checked against the dataset's newest profile: its problems, and notes "
-                         "on what the template lists that this snapshot does not show. Use it, after the profile "
-                         "and the schema, as the base of the dataset's mapping draft: keep it whole and add what "
-                         "this instance has of its own (its own classes and choice values, columns it names "
-                         "differently). A note needs no change; a problem does. Reads the template shipped with "
-                         "Lore, not the lake."),
+                         "ServiceNow CMDB, checked against the dataset's newest profile: its problems, and notes on "
+                         "what the template lists that this snapshot does not show. Use it, after the profile and the "
+                         "schema, as the base of the dataset's mapping draft: keep it whole and add what this instance"
+                         " has of its own (its own classes and choice values, columns it names differently). A note "
+                         "needs no change; a problem does. Only for a dataset the sources listing marks as having one."),
             input_model=DatasetIn,
             output_model=Draft,
             kind="read",
@@ -828,13 +851,15 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="mapping_create_draft",
             version=1,
             group="Mapping",
-            description=("Saves the dataset's first mapping draft and checks it, by code, against the standard "
-                         "schema and the dataset's newest profile. Returns the draft with a list of problems; an "
-                         "empty list means the mapping is consistent. A draft with problems is still saved: fix "
-                         "them and update it. A dataset has one mapping; when one exists, read and update it "
-                         "instead. Read the schema, the source profile and the source template first, and start "
-                         "from the template when there is one. Writes workspace/drafts/<source>/<dataset>/<version>.json "
-                         "in the lake."),
+            description=("Saves the dataset's first mapping draft and checks it, by code, against the standard schema "
+                         "and the dataset's newest profile. Returns the draft with a list of problems; an empty list "
+                         "means the mapping is consistent. A draft with problems is still saved: fix them and update "
+                         "it. A dataset has one mapping: read it first, and when one exists do not create or change "
+                         "it; tell the user its status and version and ask whether to update it, saying that a change "
+                         "to an active mapping means approving it again before the next run. Read the schema, the "
+                         "source profile and the source template before creating one, and start from the template when"
+                         " there is one, keeping it whole and adding what this instance has of its own. A mapping is "
+                         "proposed with this tool, never described in chat."),
             input_model=CreateDraftIn,
             output_model=Draft,
             kind="write",
@@ -849,11 +874,11 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="mapping_update_draft",
             version=1,
             group="Mapping",
-            description=("Replaces the dataset's mapping with the whole mapping given, checks it again against "
-                         "the standard schema and the dataset's newest profile, and saves it as the next version; "
-                         "earlier versions are kept. Returns the draft with its problems; an empty list means the "
-                         "mapping is consistent. Use to fix the problems a draft reports or to change it as asked. "
-                         "Writes workspace/drafts/<source>/<dataset>/<version>.json in the lake."),
+            description=("Replaces the dataset's mapping with the whole mapping given, checks it again against the "
+                         "standard schema and the dataset's newest profile, and saves it as the next version; earlier "
+                         "versions are kept. Returns the draft with its problems; an empty list means the mapping is "
+                         "consistent. Use to fix the problems a draft reports, until there are none, or to change it "
+                         "as asked. Notes from the checker need no change; problems do."),
             input_model=UpdateDraftIn,
             output_model=Draft,
             kind="write",
@@ -868,15 +893,17 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="mapping_preview_draft",
             version=1,
             group="Mapping",
-            description=("Dry-runs the current version of the dataset's mapping over its newest snapshot, by code, and "
-                         "writes nothing to the graph: how many entities of each type and kind and relationships "
-                         "of each type it produces, with a few samples; rows rejected, grouped by reason; "
-                         "relationship ends that match no entity; the columns the mapping leaves unread; and per "
-                         "type produced, the trust row as it will stand once approved, this source after those "
-                         "that mapped the type before it. The draft becomes tested. Use once a draft has no "
-                         "problems, to show what the mapping would load before it is approved; after changing the "
-                         "draft, preview again. Writes workspace/previews/<source>/<dataset>/<version>.json in the "
-                         "lake."),
+            description=("Dry-runs the current version of the dataset's mapping over its newest snapshot, by code, and"
+                         " writes nothing to the graph: how many entities of each type and kind and relationships of "
+                         "each type it produces, with a few samples; rows rejected, grouped by reason; relationship "
+                         "ends that match no entity; the columns the mapping leaves unread; and per type produced, the"
+                         " trust row as it will stand once approved, this source after those that mapped the type "
+                         "before it. The draft becomes tested. Use once a draft has no problems, and again after "
+                         "changing it; a mapping waiting for approval is shown through its preview, so the person "
+                         "approves with the counts in front of them. Questions about what the data would become are "
+                         "answered from it, never guessed. Where a type is already given by another source, the trust "
+                         "rows let the person put this source first on approval: say so in a line and do not ask about"
+                         " trust."),
             input_model=DatasetIn,
             output_model=PreviewOut,
             kind="read",
@@ -914,13 +941,13 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="ingest_run_load",
             version=1,
             group="Ingest",
-            description=("Runs the dataset's approved mapping over its newest snapshot, or the snapshot named, writes the full result "
-                         "as a load in the lake (every entity, relationship and rejected row, with a summary), and "
-                         "applies the load to the graph: entities are created or updated by their source key, "
-                         "relationships linked, and entities the run no longer sees retired. Refuses while the "
-                         "mapping is not active. Only when the user asks for a run; the preview is for seeing what "
-                         "a mapping would do. Writes workspace/loads/<source>/<dataset>/<run id>/ in the lake, with "
-                         "entities.jsonl, relationships.jsonl, rejects.jsonl and run.json, then loads the graph."),
+            description=("Runs the dataset's approved mapping over its newest snapshot, or the snapshot named, writes "
+                         "the full result as a load (every entity, relationship and rejected row, with a summary), and"
+                         " applies the load to the graph: entities are created or updated by their source key, "
+                         "relationships linked, and entities the run no longer sees retired. Refuses while the mapping"
+                         " is not active. Only when the user asks for a run, after a person has approved the mapping; "
+                         "the preview is for seeing what a mapping would do. To load several datasets at once, run a "
+                         "batch instead."),
             input_model=RunIn,
             output_model=Run,
             kind="write",
@@ -938,13 +965,11 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="ingest_run_batch",
             version=1,
             group="Ingest",
-            description=("Runs several datasets in one go, each as ingest_run_load would: every dataset that has "
-                         "an active mapping at its newest snapshot when none are named, or exactly the datasets "
-                         "and snapshots named. A dataset that cannot run (no active mapping, no such snapshot, the "
-                         "graph refused its load) is skipped with the reason and the rest still run. Use when the "
-                         "user asks to load everything, or a set of sources. Only when the user asks for it. Writes "
-                         "each run's folder as ingest_run_load does and workspace/batches/<batch id>.json in the "
-                         "lake."),
+            description=("Runs several datasets in one go, each as ingest_run_load would: every dataset that has an "
+                         "active mapping at its newest snapshot when none are named, or exactly the datasets and "
+                         "snapshots named. A dataset that cannot run (no active mapping, no such snapshot, the graph "
+                         "refused its load) is skipped with the reason and the rest still run. Use when the user asks "
+                         "to load everything, or a set of sources, and only when they ask for it."),
             input_model=BatchIn,
             output_model=Batch,
             kind="write",
@@ -957,9 +982,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="ingest_get_batch",
             version=1,
             group="Ingest",
-            description=("The outcome of a batch run: each dataset's run summary and the datasets skipped with "
-                         "their reasons. The newest batch unless a batch id is given. Reads "
-                         "workspace/batches/<batch id>.json in the lake."),
+            description=("The outcome of a batch run: each dataset's run summary and the datasets skipped with their "
+                         "reasons. The newest batch unless a batch id is given."),
             input_model=GetBatchIn,
             output_model=Batch,
             kind="read",
@@ -973,9 +997,9 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="ingest_get_load",
             version=1,
             group="Ingest",
-            description=("The outcome of an ingest run: what it loaded, by entity type and relationship type, and "
-                         "what it rejected and why. The newest run of the dataset unless a run id is given. Reads "
-                         "workspace/loads/<source>/<dataset>/<run id>/run.json in the lake."),
+            description=("The outcome of an ingest run: what it loaded, by entity type and relationship type, and what"
+                         " it rejected and why, with the counts by reason. The newest run of the dataset unless a run "
+                         "id is given."),
             input_model=GetRunIn,
             output_model=Run,
             kind="read",
@@ -990,11 +1014,12 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             version=1,
             group="Ingest",
             description=("The rows an ingest run rejected, each with its table, its source key, the reason and the "
-                         "row's values of the columns the reason names: an unrouted class, a value that is not a "
-                         "number, a required field left empty, a relationship the schema does not connect. Use to "
-                         "see whether the mapping or the source needs a change; the run status gives the counts "
-                         "by reason. One reason narrows it to those rows. The newest run unless a run id is "
-                         "given. Reads workspace/loads/<source>/<dataset>/<run id>/rejects.jsonl in the lake."),
+                         "row's values of the columns the reason names. Use to see whether the mapping or the source "
+                         "needs a change: an unrouted class, a value that is not a number or a required field the "
+                         "mapping left empty point at the mapping; a row the source itself left incomplete or a "
+                         "relationship to something the source never gave points at the source. The run status gives "
+                         "the counts by reason; one reason narrows this to those rows. The newest run unless a run id "
+                         "is given."),
             input_model=ListRejectsIn,
             output_model=RejectsOut,
             kind="read",
@@ -1008,9 +1033,10 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             name="mapping_get_draft",
             version=1,
             group="Mapping",
-            description=("Returns the current version of the dataset's mapping draft: its status, the problems "
-                         "found when it was last checked, and the mapping itself. Reads the newest of "
-                         "workspace/drafts/<source>/<dataset>/ in the lake, with its preview and approval."),
+            description=("Returns the current version of the dataset's mapping draft: its status, the problems found "
+                         "when it was last checked, the mapping itself, and its preview and approval. Read it before "
+                         "creating a draft, to learn whether the dataset already has one, and when the user asks about"
+                         " the mapping itself; a mapping waiting for approval is better shown through its preview."),
             input_model=DatasetIn,
             output_model=Draft,
             kind="read",

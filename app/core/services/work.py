@@ -373,15 +373,13 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="My work",
             loading="core",
-            description=("What waits on a person, as one list: the person's own pending actions to commit or "
-                         "cancel (pending), match proposals to decide (merge), entities to "
-                         "confirm, a critical service nobody has confirmed or one that changed since a person "
-                         "confirmed it (confirm), and rows the newest load of a dataset rejected, by reason "
-                         "(rejects). Each item names its subject and why it is "
-                         "there, most critical first. Use when the user asks what needs them, what is waiting, or "
-                         "what to work on; the canvas shows the list and each row opens where the decision is "
-                         "made. Deciding, dismissing and correcting are the person's acts in the panel. Reads the "
-                         "graph and workspace/matches/, workspace/loads/ and workspace/work/dismissed.json."),
+            description=("What waits on a person, as one list: their own pending actions to commit or cancel "
+                         "(pending), match proposals to decide (merge), entities to confirm, a critical service nobody"
+                         " has confirmed or one that changed since a person confirmed it (confirm), and rows the "
+                         "newest load of a dataset rejected, by reason (rejects). Each item names its subject and why "
+                         "it is there, most critical first. For when the user asks what needs them, what is waiting, "
+                         "or what to work on; worth saying: the counts and the first few items. Each row opens where "
+                         "the decision is made."),
             input_model=WorkIn,
             output_model=WorkOut,
             kind="read",
@@ -452,9 +450,9 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Confirm",
             loading="deferred",
-            description=("Withdraws an entity's confirmation at the user's word, so the entity is unconfirmed again "
-                         "and, if it is a critical service, returns to the work list. Says who had confirmed it and "
-                         "when. Deletes workspace/confirmations/<entity id>.json."),
+            description=("Withdraws an entity's confirmation when the user says to unconfirm it or take their "
+                         "confirmation back, so the entity is unconfirmed again and, if it is a critical service, "
+                         "returns to the work list. Says who had confirmed it and when."),
             input_model=ConfirmIn,
             output_model=Withdrawn,
             kind="write",
