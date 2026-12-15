@@ -12,7 +12,8 @@ from app.core.ports.identity import IdentityProvider
 from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
-from app.core.services import admin, incidents, maintain, onboarding, pending, quality, replays, review, trust, work
+from app.core.dispatcher.pending import PendingActions
+from app.core.services import admin, incidents, maintain, onboarding, quality, replays, review, trust, work
 from app.core.services.explore import explore_get_entity, explore_search_entities
 from app.core.services.schema import explore_get_schema
 from app.adapters.fakes.graph import InMemoryGraphStore
@@ -40,10 +41,9 @@ def build_graph_store() -> GraphStore:
     return InMemoryGraphStore(load_schema())
 
 
-def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None,
-                   actions: pending.PendingActions | None = None) -> Registry:
-    """Every operation. `actions`, when given, adds the panel's pending-action operations; the same object goes to
-    the Dispatcher, which creates the actions they decide."""
+def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None) -> Registry:
+    """Every operation of the services. The three that decide a pending action are the dispatcher's own: it registers
+    them when it is given the actions."""
     graph = graph if graph is not None else InMemoryGraphStore(load_schema())
     r = Registry()
     r.register(explore_get_status(graph, r))
@@ -70,16 +70,13 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
         r.register(op)
     for op in replays.operations(sources, workspace):
         r.register(op)
-    if actions is not None:
-        for op in pending.operations(actions):
-            r.register(op)
     return r
 
 
 sources, workspace = build_object_stores()
 graph = build_graph_store()
-actions = pending.PendingActions(workspace, graph)
-registry = build_registry(sources, workspace, graph, actions)
+actions = PendingActions(workspace, graph)
+registry = build_registry(sources, workspace, graph)
 
 
 def build_audit() -> AuditSink:

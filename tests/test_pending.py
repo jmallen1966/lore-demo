@@ -10,8 +10,8 @@ from app.core.dispatcher import Dispatcher
 from app.core.ports.graph import Scope
 from app.core.registry import Operation, Registry
 from app.core.schema import load
-from app.core.services import pending
-from app.core.services.pending import PendingActions
+from app.core.dispatcher import pending
+from app.core.dispatcher.pending import PendingActions
 from app.shared.context import RequestContext
 from app.shared.errors import NotAuthorized, OperationError, TierNotSupported
 from tests.test_onboarding import CMDB, admin, cmdb_mapping, nested_lake, stack
@@ -52,8 +52,6 @@ def small_stack(tier="confirm", with_preview=False):
                          output_model=Done, kind="write", risk_tier=tier, audit_event="thing_updated", display_hint="h",
                          handler=handler, preview=(lambda c, i: Would(would=f"set {i.entity_id} to {i.value}")) if with_preview else None))
     actions = PendingActions(work, graph)
-    for op in pending.operations(actions):
-        r.register(op)
     audit = InMemoryAuditSink()
     return Dispatcher(r, audit, actions), graph, work, audit, runs
 
@@ -167,3 +165,63 @@ def test_a_delete_proposes_with_what_it_would_remove_and_commits_as_the_person_a
     with pytest.raises(OperationError) as e:
         d.run(person, "review_approve_action", {"action_id": waiting})
     assert e.value.code == "action_void" and work.list("loads/")
+
+
+def test_two_approvals_at_once_run_the_operation_once():
+    """Both approvals read the action before either has saved anything: the lock is what makes one of them wait."""
+    import threading
+    d, graph, work, audit, runs = small_stack()
+    out = d.run(ctx(), "review_update_thing", {"entity_id": "e1", "value": "v"})
+    gate = threading.Barrier(2, timeout=0.5)
+    real_get = d.pending.get
+
+    def get_then_wait_for_the_other(action_id):
+        a = real_get(action_id)
+        try:
+            gate.wait()                 # without the lock both arrive here and go on together; with it, one waits
+        except threading.BrokenBarrierError:
+            pass
+        return a
+    d.pending.get = get_then_wait_for_the_other
+    results = []
+
+    def approve():
+        try:
+            results.append(d.run(ctx(), "review_approve_action", {"action_id": out["pending_action"]})["state"])
+        except OperationError as e:
+            results.append(e.code)
+    threads = [threading.Thread(target=approve) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(runs) == 1 and sorted(results) == ["action_decided", "committed"]
+
+
+def test_the_committer_is_authorized_again_and_a_changed_operation_is_refused():
+    d, graph, work, audit, runs = small_stack()
+    out = d.run(ctx(), "review_update_thing", {"entity_id": "e1", "value": "v"})
+    with pytest.raises(NotAuthorized):                      # the role went between asking and committing
+        d.run(ctx(role="viewer"), "review_approve_action", {"action_id": out["pending_action"]})
+    assert runs == [] and d.pending.get(out["pending_action"]).state == "pending"   # nothing ran; still theirs to decide
+    a = d.pending.get(out["pending_action"])
+    a.version = 2                                           # the operation was re-released since the proposal
+    d.pending.save(a)
+    from app.shared.errors import InvalidInput
+    with pytest.raises(InvalidInput):
+        d.run(ctx(), "review_approve_action", {"action_id": out["pending_action"]})
+    assert runs == []
+
+
+def test_a_failed_commit_leaves_the_action_pending_for_another_try():
+    d, graph, work, audit, runs = small_stack()
+    op = d.registry.get("review_update_thing")
+
+    def boom(c, i):
+        raise RuntimeError("store down")
+    d.registry._ops["review_update_thing"] = Operation(**{**op.__dict__, "handler": boom})
+    out = d.run(ctx(), "review_update_thing", {"entity_id": "e1", "value": "v"})
+    from app.shared.errors import OperationFailed
+    with pytest.raises(OperationFailed):
+        d.run(ctx(), "review_approve_action", {"action_id": out["pending_action"]})
+    assert d.pending.get(out["pending_action"]).state == "pending"

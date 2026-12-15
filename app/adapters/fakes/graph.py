@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from app.core.ports.graph import EntityRecord, Link, RemovedLink, Scope, fold_name, merge_fields, merge_props, split_props
+from app.core.ports.graph import (by_count, EntityRecord, fold_name, Link, merge_fields, merge_props, RemovedLink, Scope, split_props, Tally)
 
 if TYPE_CHECKING:
     from app.core.schema import Schema
@@ -222,8 +222,38 @@ class InMemoryGraphStore:
         e = self.get_entity(scope, id)
         return e if e is not None and e.fields.get("status") == "active" else None
 
+    def get_entities(self, scope: Scope, ids: Sequence[str]) -> dict[str, EntityRecord]:
+        out = {}
+        for id in ids:
+            hit = self._nodes.get((scope, str(id)))
+            if hit is not None:
+                out[str(id)] = EntityRecord(id=str(id), type=hit[0], fields=dict(hit[1]))
+        return out
+
+    def list_entities(self, scope: Scope, type: str = "", kind: str = "", status: str = "active", offset: int = 0,
+                      limit: int = 100) -> tuple[int, list[EntityRecord]]:
+        if type:
+            self._known("entity", type)
+        hits = [EntityRecord(id=id, type=t, fields=dict(props)) for (s, id), (t, props) in self._nodes.items()
+                if s == scope and (not type or t == type) and (not kind or str(props.get("kind", "")) == kind)
+                and (not status or props.get("status") == status)]
+        hits.sort(key=lambda e: (str(e.fields.get("name", "")), e.id))
+        return len(hits), hits[offset:offset + limit]
+
+    def tally(self, scope: Scope) -> dict[str, Tally]:
+        kinds: dict[str, dict[str, int]] = {}
+        sources: dict[str, dict[str, int]] = {}
+        for (s, _), (t, props) in self._nodes.items():
+            if s != scope or props.get("status") != "active":
+                continue
+            k = str(props.get("kind", ""))
+            kinds.setdefault(t, {})[k] = kinds.setdefault(t, {}).get(k, 0) + 1
+            for src in {key.split(":")[0] for key in props.get("source_keys", [])}:
+                sources.setdefault(t, {})[src] = sources.setdefault(t, {}).get(src, 0) + 1
+        return {t: Tally(kinds=by_count(kinds[t]), sources=by_count(sources.get(t, {}))) for t in sorted(kinds)}
+
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
-               limit: int = 20) -> tuple[int, list[EntityRecord]]:
+               limit: int = 20, offset: int = 0) -> tuple[int, list[EntityRecord]]:
         if type:
             self._known("entity", type)
         q, fq = text.lower(), fold_name(text)
@@ -239,7 +269,7 @@ class InMemoryGraphStore:
                 hits.append(EntityRecord(id=id, type=t, fields=dict(props)))
         hits.sort(key=lambda e: str(e.fields.get("name", "")))
         hits.sort(key=lambda e: e.fields.get("last_seen_run", ""), reverse=True)
-        return len(hits), hits[:limit]
+        return len(hits), hits[offset:offset + limit]
 
     def count(self, scope: Scope) -> dict[str, int]:
         out: dict[str, int] = {}

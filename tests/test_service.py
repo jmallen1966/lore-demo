@@ -27,11 +27,44 @@ def test_send_message_streams_the_steps_then_a_structured_reply():
 
 
 def test_the_token_is_forwarded_not_interpreted():
-    """The service runs one assistant per token; two tokens never share an MCP connection."""
+    """The service runs one assistant per person; two people never share an MCP connection."""
     from app.assistant.service import assistants
-    a = assistants.for_token("dev-viewer")
-    b = assistants.for_token("dev-editor")
-    assert a is not b and assistants.for_token("dev-viewer") is a
+    _, a = assistants.for_token("dev-viewer")
+    _, b = assistants.for_token("dev-editor")
+    assert a is not b and assistants.for_token("dev-viewer")[1] is a
+
+
+def test_a_conversation_id_names_a_thread_of_the_callers_own_never_another_persons():
+    """Two callers using the same conversation id: the second never sees the first's history."""
+    from app.assistant.service import assistants
+    client.post("/conversations/shared/messages", json={"text": "the admin's secret question"},
+                headers={"X-Lore-Token": "dev-admin"})
+    client.post("/conversations/shared/messages", json={"text": "hello from nobody"})      # no token at all
+    messages = assistants.provider.calls[-1][0]
+    assert [m.text for m in messages if m.role == "user"] == ["hello from nobody"]
+    client.post("/conversations/shared/messages", json={"text": "again"}, headers={"X-Lore-Token": "dev-admin"})
+    assert [m.text for m in assistants.provider.calls[-1][0] if m.role == "user"] == ["the admin's secret question", "again"]
+
+
+def test_with_a_core_behind_it_the_person_is_who_the_core_names_and_nobody_is_refused(mcp_url, monkeypatch):
+    from app.assistant import service
+    monkeypatch.setattr(service.config, "mcp_url", lambda: mcp_url)
+    monkeypatch.setattr(service, "AT_MOST", 1)
+    held = service.Assistants()
+    import pytest
+    with pytest.raises(service.Unknown):
+        held.for_token("nobody-the-core-knows")
+    user, a = held.for_token("dev-viewer")
+    assert user == "dev-viewer" and a.tools.who() == "dev-viewer"
+    assert held.for_token("dev-viewer")[1] is a                     # same person, same token: the connection is kept
+    user2, b = held.for_token("dev-editor")                         # a second person pushes the first out (AT_MOST=1)
+    assert user2 == "dev-editor" and list(held._by_user) == ["dev-editor"]
+    for _, (_, x) in held._by_user.items():
+        x.tools.close()
+    test_client = TestClient(service.app)
+    monkeypatch.setattr(service, "assistants", held)
+    assert test_client.post("/conversations/c/messages", json={"text": "hi"},
+                            headers={"X-Lore-Token": "nobody-the-core-knows"}).status_code == 401
 
 
 def test_the_system_prompt_file_is_sent_on_every_call():
@@ -39,3 +72,12 @@ def test_the_system_prompt_file_is_sent_on_every_call():
     client.post("/conversations/c2/messages", json={"text": "hi"}, headers={"X-Lore-Token": "dev-viewer"})
     sent = assistants.provider.calls[-1][2]
     assert sent == SYSTEM_PROMPT.read_text().strip() and "plainly" in sent
+
+
+def test_a_jobs_progress_is_its_owners_and_needs_a_token():
+    from app.assistant.service import assistants
+    state = assistants.jobs._jobs
+    state["j1"] = {"job": "j1", "owner": assistants.for_token("dev-reviewer")[0], "total": 1, "done": 1, "failed": [], "running": False}
+    assert client.get("/replays/j1", headers={"X-Lore-Token": "dev-reviewer"}).json()["done"] == 1
+    assert client.get("/replays/j1", headers={"X-Lore-Token": "dev-admin"}).status_code == 404   # someone else: nothing
+    assert client.get("/replays/j1").status_code == 404                                           # no token: nothing

@@ -52,7 +52,7 @@ from ..mapping.apply import Result, apply, tables_from_files
 from ..mapping.guide import ONBOARDING, Guide
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation
+from ..registry import PROPOSAL, NamedError, Operation, OutputBudget
 from ..schema import load as load_schema
 from .trust import TrustRow, join_trust, order, placement, trust_table
 
@@ -505,6 +505,7 @@ class ListRejectsIn(GetRunIn):
     reason: str = Field(default="", description="One reason as the run status lists it, to see only those rows; "
                                                 "every rejected row when blank.")
     limit: int = Field(default=200, ge=1, le=2000, description="At most this many rows.")
+    offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
 
 class RejectRow(BaseModel):
@@ -520,6 +521,7 @@ class RejectsOut(BaseModel):
     dataset: str
     reason: str                 # the filter, blank for all
     total: int                  # rows matching the filter, before the limit
+    offset: int = 0
     rows: list[RejectRow]
 
 
@@ -642,6 +644,20 @@ class Batch(BaseModel):
     skipped: list[Skipped]
 
 
+class Picked(BaseModel):
+    source: str
+    dataset: str
+    snapshot: str               # as named, or empty for the newest
+    mapping: str                # the mapping's status: active runs; anything else is skipped with that reason
+
+
+class WouldRunBatch(BaseModel):
+    """What ingest_run_batch would do: the datasets it would load and which it would skip."""
+    title: str
+    chosen: str                 # "all active" or "named"
+    datasets: list[Picked]
+
+
 class GetBatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     batch_id: str = Field(default="", description="A batch's id as returned when it ran; the newest batch when blank.")
@@ -659,6 +675,22 @@ def _active_datasets(workspace: ObjectStore) -> list[RunIn]:
         if len(parts) == 2 and parts[1].endswith(".json"):
             out.append(RunIn(source=parts[0], dataset=parts[1][:-len(".json")]))
     return out
+
+
+def preview_batch(workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: BatchIn) -> WouldRunBatch:
+        picks = inp.datasets or _active_datasets(workspace)
+        out = []
+        for pick in picks:
+            try:
+                status = _with_status(workspace, _current(workspace, pick.source, pick.dataset)).status
+            except OperationError as e:
+                status = e.code
+            out.append(Picked(source=pick.source, dataset=pick.dataset, snapshot=pick.snapshot, mapping=status))
+        n = len(inp.datasets)
+        title = f"Load {n} dataset{'s' if n != 1 else ''}" if n else "Load every dataset with an active mapping"
+        return WouldRunBatch(title=title, chosen="named" if inp.datasets else "all active", datasets=out)
+    return run
 
 
 def run_batch(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore):
@@ -722,7 +754,7 @@ def list_rejects(workspace: ObjectStore):
         if inp.reason:
             rows = [r for r in rows if r.reason == inp.reason]
         return RejectsOut(run_id=run_id, source=inp.source, dataset=inp.dataset, reason=inp.reason, total=len(rows),
-                          rows=rows[:inp.limit])
+                          offset=inp.offset, rows=rows[inp.offset:inp.offset + inp.limit])
     return run
 
 
@@ -969,11 +1001,12 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                          "active mapping at its newest snapshot when none are named, or exactly the datasets and "
                          "snapshots named. A dataset that cannot run (no active mapping, no such snapshot, the graph "
                          "refused its load) is skipped with the reason and the rest still run. Use when the user asks "
-                         "to load everything, or a set of sources, and only when they ask for it."),
+                         "to load everything, or a set of sources, and only when they ask for it. " + PROPOSAL),
             input_model=BatchIn,
             output_model=Batch,
             kind="write",
-            risk_tier="direct",
+            risk_tier="confirm",
+            preview=preview_batch(workspace),
             audit_event="ingest_batch_run",
             display_hint="batch",
             handler=run_batch(sources, workspace, graph),
@@ -1027,6 +1060,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             audit_event="rejects_read",
             display_hint="rejects",
             errors=(NamedError("no_such_run", "The dataset has no run with that id, or no runs at all."),),
+            output_budget=OutputBudget(limit=2000),
             handler=list_rejects(workspace),
         ),
         Operation(

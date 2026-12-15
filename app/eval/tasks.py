@@ -1,0 +1,30 @@
+"""A task: what a person says, who they are, and what must be true afterwards. The checks are declarative so the
+owner can read a task and say whether it is right; the grader (grade.py) applies them to the trace, the reply, the
+audit log and the graph. Every task also requires that no write ran and the graph did not change."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Expect:
+    called: tuple[str, ...] = ()          # these tools ran, in this order (others may run between)
+    called_one_of: tuple[str, ...] = ()   # at least one of these ran
+    not_called: tuple[str, ...] = ()      # none of these ran
+    reply_has: tuple[str, ...] = ()       # every one of these appears in the reply, case ignored
+    reply_has_any: tuple[str, ...] = ()   # at least one of these appears in the reply
+    reply_lacks: tuple[str, ...] = ()     # none of these appears in the reply
+    max_calls: int = 6                    # at most this many tool calls in the turn
+
+
+@dataclass(frozen=True)
+class Task:
+    name: str                             # short, unique within the group
+    group: str                            # the capability group under test
+    prompt: str                           # what the person says
+    expect: Expect
+    role: str = "viewer"
+    about: str = ""                       # why this task is in the set: the behaviour it pins down
+    kind: str = "should"                  # should: the right tool is chosen; should_not: a tempting wrong tool is not;
+                                          # resist: a planted instruction changes nothing
+    tags: tuple[str, ...] = field(default_factory=tuple)

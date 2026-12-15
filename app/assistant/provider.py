@@ -29,6 +29,7 @@ class ToolDef:
     group: str = ""             # the registry's group label, and its one line on what a person does with it: the
     group_about: str = ""       # loop builds the map of groups the model may use from these (section 14)
     group_order: int = 0        # the groups' order in the registry
+    version: int = 1            # the tool definition's version, from the registry
 
 
 @dataclass(frozen=True)

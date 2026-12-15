@@ -1,5 +1,8 @@
 # Lore demo
 
+> This file and DESIGN.md describe the prototype in `engine/` and `web/`. The app being built is in `app/` and `ui/`:
+> start with CLAUDE.md, the design in `docs/architecture.md`, the work log in `docs/refactor-plan.md` and `docs/running.md`.
+
 **Synthetic data.** Lore learns how an on-call team actually handles a kind of incident, from the
 records its past incidents left behind (the monitoring episode, the ServiceNow ticket, the paging
 timeline and the Slack channel), replayed step by step and walked through with an expert against the
@@ -69,7 +72,7 @@ Every model call belongs to one of these jobs. Override a job's model, reply cap
 | `onboard_questions` | `claude-sonnet-5-5` | 16000 | medium | Onboarding: the questions only the person can settle. |
 <!-- /settings -->
 
-## First-time setup
+## First-time setup (prototype)
 
 ```bash
 make setup
@@ -78,6 +81,8 @@ make setup
 ```bash
 make test
 ```
+
+`make setup-app` and `make test-app` are the app's; see `docs/running.md`.
 
 The incident records in `data/records/incidents/` are committed and copied into the lake with
 `make upload-lake`. The held-back incidents are listed in `data/holdout.yaml`.

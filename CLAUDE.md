@@ -7,19 +7,21 @@ The design is `docs/architecture.md`; the work log is `docs/refactor-plan.md`. R
 # Commands
 
 * Start the stack (three processes, each in its own terminal, after `set -a; . ./.env; set +a`): `make mcp-serve`, `make api-serve`, `make assistant-serve`; the panel with `make ui-dev`.
-* Run all tests: `make test-app` (ruff, then pytest over `tests/`).
+* Run all tests: `make test-app` (ruff, then pytest over `tests/`). The prototype's own `make test`, `make lint` and `make serve` are for `engine/`, not `app/`.
+* Tests never touch the live graph, lake or model: `tests/conftest.py` pins the fakes and turns `.env` loading off. Never run bare `pytest`, remove a pin or give a test its own store. `LORE_LIVE_TESTS=1` runs the conformance suite against a throwaway graph, only when asked.
 * Run one test file: `.venv/bin/python -m pytest -q tests/test_replays.py`
 * Lint and typecheck, Python: `make lint-app`
 * Lint and typecheck, UI: `cd ui && npm run typecheck`
-* Run the evaluation set: not built yet.
+* Run the evaluation set: `make eval` (real model calls, fake stores; `EVAL_ARGS='--group Explore --trials 3'` narrows it). Tasks live in `app/eval/`, one file per group; the run lands under `docs/eval/`.
 
 # Import rules
 
 * `app/core` imports only `app/core` and `app/shared`.
-* `app/adapters` imports `app/core/ports`, `app/shared`, and vendor libraries.
-* `app/api`, `app/mcp_server`, and `app/worker` import `app/core` and `app/shared`.
-* `app/assistant` and `app/channels` import only `app/shared`. They reach the core over MCP.
+* `app/adapters` imports `app/core/ports`, `app/core/schema`, `app/shared`, and vendor libraries.
+* `app/api` and `app/mcp_server` import `app/core`, `app/shared` and the composition root `app/wiring`, the one module that imports adapters. `app/worker` and `app/channels` are not built.
+* `app/assistant` imports only `app/shared` and holds its own model and MCP clients. It reaches the core over MCP, and over the HTTP API for the two panel-exposed replay operations.
 * Database, object-store, and vendor clients, and any query language (Cypher, SQL), appear only under `app/adapters/`.
+* `tests/test_layers.py` enforces the import direction; a failure there is a rule, not a nuisance.
 
 # Core rules
 
@@ -41,8 +43,7 @@ The design is `docs/architecture.md`; the work log is `docs/refactor-plan.md`. R
 # Conventions
 
 * One definition per operation in the registry. See "Operation registry" in the architecture doc for the fields.
-* Tool names are `<prefix>_<verb>_<thing>` and are permanent once released; the prefix is one of the fixed list in `app/core/registry/roles.py`, the group is a separate label. Verbs come from the fixed list under "Tool contract". Every operation says whether it is core or deferred; a new area is deferred.
-* Tool schemas are flat: no unions or alternative shapes.
+* Tool names are permanent once released; the group is a separate label; a new area is deferred. The name shape and verbs, flat schemas, list budgets, declared errors and the list of writes a model may run alone are tests (`tests/test_registry.py`, `tests/test_layers.py`): add to the list deliberately, never loosen the test.
 * A tool is done when it meets the seven-part tool contract and the evaluation gate passes.
 * The system prompt holds only what no tool owns and the code cannot decide. Routing and judging criteria go on the tool's description, moment-of-call facts go in the tool result, a sequence of tools is a guide, and nothing the dispatcher enforces is restated. See "What goes where" under the assistant in the architecture doc.
 * Where a query cannot be expressed with existing port operations, add a named port method with a conformance test. Do not loop over single reads.
@@ -53,12 +54,14 @@ The design is `docs/architecture.md`; the work log is `docs/refactor-plan.md`. R
 * Stay inside the slice. Record unrelated problems in the plan's notes; do not fix them.
 * When you say something is done, show the command you ran and its output.
 * Ask before changing a port interface, the registry format, the dispatcher, or adding a dependency.
+* Prompts are the owner's words. Install a pasted prompt as given; critique only when asked. The owner picks the models.
+* Code ingests, checks, stores and tallies. Judgements (a replay, a match, an outcome) are the model's only; code never interprets a model's wording.
+* Fixes must generalise. No prompt examples, stoplists or rules shaped to one dev incident; fix a pattern seen across incidents, judged on held-out ones.
 
 # Gotchas
 
 * The prototype in `engine/` queries FalkorDB directly. Do not copy that pattern into `app/`.
 * FalkorDB supports only part of openCypher. Do not assume Neo4j syntax works.
 * Graph and vector are two separate stores to the core, even though FalkorDB provides both.
-* The graph holds approved state only. Proposals, assertions, drafts, and pending actions live in the operational store.
-* The operational store must run on more than one relational engine. Use portable SQL only.
+* The graph holds approved state only. Proposals, drafts, confirmations and pending actions live in the workspace object store today; the operational store on a relational engine is planned, and when it comes it must run on more than one engine: portable SQL only.
 * The standard schema lives in `app/core/schema/`. The FalkorDB adapter is built from it, not the other way round.

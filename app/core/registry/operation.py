@@ -63,4 +63,21 @@ class Operation:
         return roles_for(self.group) - self.excluded_roles
 
     def input_schema(self) -> dict[str, Any]:
-        return self.input_model.model_json_schema()
+        """The input model's JSON schema with the null branch an optional field produces folded away, so the model
+        sees one type per field and no unions (tool contract, section 11)."""
+        return _without_null_branches(self.input_model.model_json_schema())
+
+
+def _without_null_branches(node: Any) -> Any:
+    if isinstance(node, list):
+        return [_without_null_branches(n) for n in node]
+    if not isinstance(node, dict):
+        return node
+    out = {k: _without_null_branches(v) for k, v in node.items()}
+    options = out.get("anyOf")
+    if isinstance(options, list):
+        kept = [o for o in options if o != {"type": "null"}]
+        if len(kept) == 1 and len(options) == 2:
+            only = kept[0]
+            out = {**only, **{k: v for k, v in out.items() if k != "anyOf"}}
+    return out

@@ -69,7 +69,7 @@ def test_a_field_set_this_way_is_the_persons_and_the_preview_shows_the_value_it_
     was = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})["fields"].get("tier", "")
     out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "field": "tier", "value": "0"})
     assert out["title"] == f"Set tier of {hit['name']} to 0"
-    assert out["preview"] == {"entity_id": hit["id"], "type": "Service", "name": hit["name"], "change": "fields",
+    assert out["preview"] == {"title": out["title"], "entity_id": hit["id"], "type": "Service", "name": hit["name"], "change": "fields",
                               "changes": [{"field": "tier", "from_value": str(was), "to_value": "0"}],
                               "links": graph.link_counts(SCOPE, [hit["id"]])[hit["id"]]}
     done = commit(d, person(), out)
@@ -141,7 +141,7 @@ def test_a_removal_is_proposed_with_both_ends_and_the_sources_then_the_link_is_o
         assert e.value.code == code, bad
     out = d.run(model(), "maintain_delete_relationship", args)
     assert out["title"] == f"Remove DEPENDS_ON from {other['name']} to {hit['name']}"
-    assert out["preview"] == {"type": "DEPENDS_ON", "from_id": other["id"], "from_name": other["name"], "to_id": hit["id"],
+    assert out["preview"] == {"title": out["title"], "type": "DEPENDS_ON", "from_id": other["id"], "from_name": other["name"], "to_id": hit["id"],
                               "to_name": hit["name"], "sources": ["servicenow"]}
     def depends():
         return [r["other_id"] for r in d.run(model(), "explore_get_entity", {"entity_id": other["id"]})["relationships"] if r["type"] == "DEPENDS_ON"]

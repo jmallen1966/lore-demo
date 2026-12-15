@@ -175,17 +175,24 @@ def delete_graph(workspace: ObjectStore, graph: GraphStore):
 
 class DeletePreview(BaseModel):
     """What a delete would remove, counted but untouched: shown to the person before they commit."""
+    title: str
     source: str
     dataset: str
     would_delete: int
     by_area: dict[str, int]
 
 
+def _title(what: str, every: str, inp: ScopeIn) -> str:
+    where = "/".join(x for x in (inp.source, inp.dataset) if x)
+    return f"Delete the {what} of {where}" if where else f"Delete {every}"
+
+
 def preview_mappings(workspace: ObjectStore):
     def run(ctx: RequestContext, inp: DeleteMappingsIn) -> DeletePreview:
         _check(inp)
         by = {area: len(_keys(workspace, area, inp)) for area in MAPPING_AREAS + (("profiles",) if inp.profiles else ())}
-        return DeletePreview(source=inp.source, dataset=inp.dataset, would_delete=sum(by.values()), by_area=by)
+        return DeletePreview(title=_title("mappings", "every mapping", inp), source=inp.source, dataset=inp.dataset,
+                             would_delete=sum(by.values()), by_area=by)
     return run
 
 
@@ -196,7 +203,8 @@ def preview_loads(workspace: ObjectStore):
         by = {"loads": _runs(keys), "objects": len(keys)}
         if not inp.source:
             by["batches"] = len(workspace.list("batches/"))
-        return DeletePreview(source=inp.source, dataset=inp.dataset, would_delete=by["objects"] + by.get("batches", 0), by_area=by)
+        return DeletePreview(title=_title("loads", "every load", inp), source=inp.source, dataset=inp.dataset,
+                             would_delete=by["objects"] + by.get("batches", 0), by_area=by)
     return run
 
 
@@ -204,7 +212,7 @@ def preview_graph(workspace: ObjectStore, graph: GraphStore):
     def run(ctx: RequestContext, inp: NoArgs) -> DeletePreview:
         by = {"entities": sum(graph.count(Scope(ctx.client_id, ctx.scope)).values()),
               "matches": len(workspace.list("matches/")), "confirmations": len(workspace.list("confirmations/"))}
-        return DeletePreview(source="", dataset="", would_delete=sum(by.values()), by_area=by)
+        return DeletePreview(title="Empty the graph", source="", dataset="", would_delete=sum(by.values()), by_area=by)
     return run
 
 

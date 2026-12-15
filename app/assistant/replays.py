@@ -87,8 +87,14 @@ def write_replay(core: Core, provider: ModelProvider, number: str) -> dict[str, 
         "model": getattr(provider, "model", "") or "", "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest()})
 
 
+class Busy(Exception):
+    """The person already has a replay job running."""
+
+
 class Jobs:
-    """Replay jobs in flight, by id: how many are done, which failed and why (the error's name, never content)."""
+    """Replay jobs in flight, by id: whose, how many are done, which failed and why (the error's name, never content).
+    One job per person at a time: a job can be fifty model calls, and nothing a model reads may start another fifty
+    before the first is done."""
 
     def __init__(self, provider: ModelProvider, at_a_time: int = AT_A_TIME):
         self.provider = provider
@@ -96,10 +102,12 @@ class Jobs:
         self._jobs: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
 
-    def start(self, core: Core, numbers: list[str]) -> dict[str, Any]:
+    def start(self, core: Core, numbers: list[str], *, owner: str) -> dict[str, Any]:
         job_id = uuid.uuid4().hex[:12]
-        state = {"job": job_id, "total": len(numbers), "done": 0, "failed": [], "running": True}
+        state = {"job": job_id, "owner": owner, "total": len(numbers), "done": 0, "failed": [], "running": True}
         with self._lock:
+            if any(j["owner"] == owner and j["running"] for j in self._jobs.values()):
+                raise Busy("a replay job of yours is still running; ask again when it has finished")
             self._jobs[job_id] = state
 
         def one(number: str) -> None:
@@ -120,12 +128,17 @@ class Jobs:
                 state["running"] = False
 
         threading.Thread(target=all_of_them, daemon=True).start()
-        return dict(state)
+        return _shown(state)
 
-    def status(self, job_id: str) -> dict[str, Any] | None:
+    def status(self, job_id: str, *, owner: str) -> dict[str, Any] | None:
+        """The job's progress, to its owner only; anyone else learns nothing, not even that it exists."""
         with self._lock:
             s = self._jobs.get(job_id)
-            return {**s, "failed": list(s["failed"])} if s else None
+            return _shown(s) if s and s["owner"] == owner else None
+
+
+def _shown(state: dict[str, Any]) -> dict[str, Any]:
+    return {k: (list(v) if k == "failed" else v) for k, v in state.items() if k != "owner"}
 
 
 
@@ -137,23 +150,30 @@ class ReplayStarter:
     incident_run_replay like any tool, the core authorises it and says which incidents, and the job starts here
     for them as the caller. Every other call passes straight through."""
 
-    def __init__(self, inner, jobs: Jobs, core: Core):
+    def __init__(self, inner, jobs: Jobs, core: Core, owner: str = ""):
         self.inner = inner
         self.jobs = jobs
         self.core = core
+        self.owner = owner          # the person the connection acts for; the job is theirs and counts against them
 
     def tools(self) -> list[ToolDef]:
         return self.inner.tools()
 
-    def run(self, call: ToolCall, *, idempotency_key: str) -> ToolResult:
-        result = self.inner.run(call, idempotency_key=idempotency_key)
+    def who(self) -> str:
+        return self.inner.who()
+
+    def run(self, call: ToolCall) -> ToolResult:
+        result = self.inner.run(call)
         if call.name == RUN_TOOL and not result.is_error:
             try:
                 numbers = json.loads(result.content).get("numbers") or []
             except ValueError:
                 numbers = []
             if numbers:
-                self.jobs.start(self.core, [n for n in numbers if isinstance(n, str)])
+                try:
+                    self.jobs.start(self.core, [n for n in numbers if isinstance(n, str)], owner=self.owner)
+                except Busy as e:
+                    return ToolResult(call.id, f"{call.name}: {e}", is_error=True)   # the run was recorded; the job was not started
         return result
 
     def close(self) -> None:

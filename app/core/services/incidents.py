@@ -46,6 +46,7 @@ WIKI_FILE = re.compile(r"^\d{6,12}-[a-z0-9-]{1,80}\.json$")   # the pull names a
 class ListIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     limit: int = Field(default=50, ge=1, le=200, description="How many tickets to return, newest first; the total is reported.")
+    offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
 
 class TicketRow(BaseModel):
@@ -62,6 +63,7 @@ class TicketRow(BaseModel):
 
 class TicketsOut(BaseModel):
     total: int
+    offset: int = 0
     tickets: list[TicketRow]
 
 
@@ -139,7 +141,7 @@ def list_tickets(sources: ObjectStore, workspace: ObjectStore | None = None):
             if t is not None:
                 rows.append(_row(t).model_copy(update={"replay": status.get(_s(t.get("number")), "")}))
         rows.sort(key=lambda r: r.opened_at, reverse=True)
-        return TicketsOut(total=len(rows), tickets=rows[:inp.limit])
+        return TicketsOut(total=len(rows), offset=inp.offset, tickets=rows[inp.offset:inp.offset + inp.limit])
     return run
 
 

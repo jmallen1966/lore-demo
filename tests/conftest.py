@@ -6,6 +6,9 @@ import time
 import pytest
 import uvicorn
 
+os.environ["LORE_LOAD_DOTENV"] = "0"            # the repo's .env stays out: the suite sees only these pins
+os.environ["LORE_MCP_URL"] = ""                   # never a running MCP server; the mcp_url fixture starts its own
+os.environ["LORE_ENV"] = "development"           # the development sign-in; production is the default
 os.environ["LORE_ASSISTANT_PROVIDER"] = "fake"   # the service under test never calls a real model
 os.environ["LORE_OBJECT_STORE"] = "fake"        # never the real lake
 os.environ["LORE_GRAPH_STORE"] = "fake"         # never the real graph

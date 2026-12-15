@@ -15,7 +15,7 @@ An application that holds enterprise context: data describing an organization an
 
 ## 2. Where we are starting from
 
-The prototype in `engine/` is a page-based app with many functional tabs, with queries called directly from application logic. It gave the schema, the data, the replay prompt and the purpose; the app in `app/` was built new to this design and reads the prototype rather than extending it. The reference stack is Claude, FalkorDB for graph and vector, and S3-compatible object storage, each behind a port so a client can choose otherwise.
+The app in `app/` was built new to this design beside the prototype in `engine/`, which it reads and does not extend; how the prototype shaped it is in the work log's first note. The reference stack is Claude, FalkorDB for graph and vector, and S3-compatible object storage, each behind a port so a client can choose otherwise.
 
 ## 3. Decisions
 
@@ -43,6 +43,12 @@ The prototype in `engine/` is a page-based app with many functional tabs, with q
 - No agent framework: our own small loop behind a model interface.
 - OpenTelemetry for telemetry.
 - Role set: viewer, editor, reviewer, administrator.
+- Source templates are product content, researched at build time, one per supported source system, never written at a client (2026-12-09).
+- Matching is never decided by code on load: the AI proposes, a person decides, and a wrong merge costs a split (2026-12-09).
+- The trust order is per entity type and is first set on mapping approval (2026-12-09).
+- In production, ingest is trigger-driven by a worker; the assistant runs one dataset by hand (2026-12-09).
+- Lore is installed at clients as one server in a box with Entra sign-in; the doors are a Teams app, then Slack on request. A desktop window was built and removed (2026-12-10).
+- The replay model is claude-opus-5-5 at low effort; a Sonnet comparison waits for the evaluation set (2026-12-14).
 
 ## 4. Layers
 
@@ -117,6 +123,8 @@ Carried through every layer on every call: user identity, roles, client ID, scop
 
 It is built only by an entry point (API, MCP server, worker) from a verified token. It is never taken from model output, tool arguments, or request body fields.
 
+The calling agent names the door the call came through (the assistant), so panel-only operations can be refused to it; it is not an identity of its own until the agent credential in section 14, "Lore's own identity", exists.
+
 ### 5.3 Shared plumbing
 
 Configuration, telemetry, error types.
@@ -134,14 +142,18 @@ Every operation, from any entry point, runs through one dispatcher that performs
 
 Individual functions never implement their own permission checks.
 
+Pending actions are the dispatcher's own (app/core/dispatcher/pending.py): it writes one for a confirm-tier call and returns the preview, whose `title` says in a few words what the action would do. The three panel operations that decide an action (approve, cancel, list; app/core/dispatcher/actions.py) are registered by the dispatcher itself when it is given the actions, since approving runs the proposed operation on the dispatcher's own path, re-authorized and audited as committed.
+
 ## 6. Hard rules
 
-Enforced by lint rules and tests, not left to convention.
+Rules marked (test) are enforced by tests/test_layers.py, tests/test_registry.py and tests/test_settings.py, which fail the suite; the rest are convention, enforced by the dispatcher's code where it says so and otherwise by the person reading.
 
-- Import direction. core imports only core and shared. adapters import core/ports, shared, and vendor libraries. api, mcp_server, and worker import core and shared. assistant and channels import only shared. Nothing else.
-- Only adapters import a database, object-store, or vendor client library.
+- Import direction (test). core imports only core and shared. adapters import core/ports, core/schema, shared, and vendor libraries. api and mcp_server import core, shared and the composition root. assistant imports only shared and holds its own model and MCP clients. Nothing else; worker and channels are not built.
+- Only adapters import a database, object-store, or vendor client library (test).
 - No query language (Cypher, SQL, or any other) outside an adapter.
-- The assistant reaches the core only through the MCP server, over the network.
+- The assistant reaches the core only through the MCP server, over the network, and through the HTTP API for the two panel-exposed replay operations (section 23).
+- Tool schemas are flat, every list tool reports a total and its limit is capped by its budget, every declared error is one its module raises, and the writes a model may run at direct tier are a named list (test).
+- Every setting the code reads is documented in .env.example, and nothing else is (test).
 - The API and MCP server contain no business logic.
 - Every operation runs through the dispatcher. Every write goes through core services, including from the worker and scripts.
 - Permissions, validation, confirmation, separation of duties, and audit are enforced in the core, never in a prompt, a tool description, or the agent loop.
@@ -160,9 +172,9 @@ Keep each interface small: every operation here must be implemented and tested b
 
 | Port | Operations |
 |---|---|
-| GraphStore | get_entities, find_entities (neutral filter, paging, total), count (filter, group by), upsert_entities (bulk), delete_entities, upsert_relationships (bulk), delete_relationships, neighbors, find_path, apply_batch (idempotent, journaled) |
+| GraphStore | As built: get_entity and get_entities (many ids, one read), list_entities (type, kind, status; offset, limit, total; by name), search (text; offset, limit, total), tally (active entities by type, kind and source), count, find_by_source_key, find_by_fields, duplicates, upsert_entity, link, remove_link, retire, set_status, merge, split, mark_not_this, neighbours, links, link_counts, decided_entities, removed_links, clear. Planned: bulk upserts, find_path, apply_batch (idempotent, journaled). No service reads a whole graph through search; an aggregate over a type pages through list_entities |
 | VectorStore | upsert, delete, search (with filter), rebuild |
-| OperationalStore | Repositories for assertions, cross-references, proposals, sync runs, mapping drafts, pending actions, conversations, and the change sequence |
+| OperationalStore | Planned. Repositories for assertions, cross-references, proposals, sync runs, mapping drafts, pending actions, conversations, and the change sequence |
 | ObjectStore | put, get, list, delete |
 | Embedder | embed; reports its model name and version |
 | IdentityProvider | verify a token (issuer, audience, expiry); return the user and their groups |
@@ -190,7 +202,7 @@ Rules:
 | Store | Holds |
 |---|---|
 | Graph | Approved current state only |
-| Operational store | Per-source assertions, cross-references, proposals, sync runs, mapping drafts, pending actions, conversations, change sequence |
+| Operational store | Planned. Per-source assertions, cross-references, proposals, sync runs, mapping drafts, pending actions, conversations, change sequence. Today proposals, drafts, confirmations, pending actions and replays are files in the workspace object store, and conversations are in the assistant's memory |
 | Object store | Raw snapshots, exports, source text behind embeddings |
 | Vector index | Derived from the graph; rebuildable |
 | Audit sink | The audit log |
@@ -207,6 +219,8 @@ The schema belongs to the core as one database-neutral, versioned file. Adapters
 - A version number. Within a major version, changes are additive only. Client extensions live in their own namespace. A schema change runs a compatibility check that pauses any mapping it affects.
 
 ### Assertions and survivorship
+
+Planned. Today the graph keeps which source gave each field (field_sources, see the GraphStore port) and a trust order per type decides between sources; a person's correction is recorded under the source "human", which heads every order. The full model:
 
 A property graph keeps one value per property and no history beneath it. To support provenance, source precedence, human overrides, and undo:
 
@@ -272,7 +286,8 @@ Lore's own identity (section 14) proposes and never decides, so it is always on 
 - Review tools let the assistant list, summarize, and prepare a decision. The approval itself is a pending action the reviewer commits.
 - For a caller with no interactive user, such as an unattended client agent, confirm-tier operations are handled as review-tier.
 - Read and write are separate tools.
-- Idempotency keys are generated by the entry point or the assistant loop, never by the model.
+- A write retry, when one exists, will carry an idempotency key generated by the entry point or the assistant loop, never by the model. None exists today, and the loop carries no key (2026-12-15).
+- Confirm tier today: the three maintain writes, the three admin deletes, review_delete_confirmation, admin_update_trust and ingest_run_batch (the last three since 2026-12-15: each undoes or outweighs a person's decision). Every write a model may run at direct tier is named in tests/test_layers.py, so adding one is a deliberate act.
 - Proposals carry the entity versions they were built on. A proposal built on a stale version is superseded, not applied.
 - Deletes always preview what they would sever.
 
@@ -315,7 +330,7 @@ A tool is done when all seven exist and the evaluation gate passes (section 16).
 1. Name and description, written for the model.
 2. Typed inputs and outputs, with a compact and consistent output shape.
 3. Classification: group, read or write, allowed roles, risk tier.
-4. Output budget: a limit, a cursor for the next page, and the total count. Large results are returned by reference (IDs the UI renders), not pasted into the conversation.
+4. Output budget: a limit, an offset for the next page, and the total count; the budget's limit is the most a page may hold. Large results are returned by reference (IDs the UI renders), not pasted into the conversation.
 5. Errors the model can act on, including state errors (for example "No draft exists for this source. Create one first.").
 6. Audit event.
 7. Three to five test tasks with expected outcomes, including one where this tool should not be chosen.
@@ -328,6 +343,7 @@ Rules:
 - No hidden tools. A tool that needs prior state returns a state error. The tool list does not change with conversation state. What may vary is how much of the list sits in the prompt: each operation is marked core (always in the prompt) or deferred (declared to the provider with its full list but loaded into the prompt only when the provider's tool search finds it). The list the model may call from is the same either way.
 - Behavior that spans tools is enforced in the core, not described. "Validated data by default" and "proposer is not approver" are code.
 - Guidance on when and how to use a tool lives in its description. A client's own agent never sees a system prompt of ours.
+- An argument that names a schema type carries the schema's type names in its description, added at registration from the schema, so a model never guesses the spelling (test).
 
 ## 12. Capability groups
 
@@ -372,11 +388,6 @@ explore_count and explore_list_entities take a typed filter, so questions such a
 ## 13. Source onboarding
 
 A client administrator connects a data source and defines how it maps to the standard schema. ServiceNow is the first example.
-
-### Two stages
-
-- Stage A: the engine, with a hand-written mapping file. The ingestion engine, staging, identity resolution, and review are built and proven with a mapping written by a developer. No assistant involvement.
-- Stage B: assistant-driven authoring. The assistant helps an administrator produce the same kind of mapping through the tools below.
 
 ### Principles
 
@@ -424,7 +435,7 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 | review_delete_work | Write | A person dismisses a work item until its cause changes |
 | review_update_field | Write | A person's correction of a field, asked for through the assistant and recorded under the source human, which heads every trust order |
 | review_approve_entity | Write | A person confirms an entity as it stands; the confirmation lapses when a field or a link changes and the entity returns to the work list |
-| review_delete_confirmation | Write | Withdraws an entity's confirmation at the user's word, through the assistant |
+| review_delete_confirmation | Write, confirm tier | Proposes withdrawing an entity's confirmation at the user's word; the person commits it in the panel |
 | review_list_actions | Read, panel only | The person's own pending actions: what each would do and when it expires; also a kind in the work list |
 | review_approve_action | Write, panel only | The person who asked commits a pending action: it runs as them, once, audited as committed; void if expired or anything it touches changed |
 | review_delete_action | Write, panel only | The person who asked cancels a pending action |
@@ -449,10 +460,6 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 - If a source holds something the standard schema lacks, the assistant proposes a schema extension for separate approval. It never invents a type.
 - A mapping can be rolled back to its previous version, and a sync run can be reversed (section 8).
 - The mapping table, test report, and version comparison are editable views in the web panel.
-
-### First version scope
-
-File-based source, two entity tables plus the relationship table, the operations above, approval by a second person, no drift detection.
 
 ### Test data
 
@@ -568,6 +575,8 @@ Built in the first slice, not later.
 - Per-model qualification: a client's chosen model must meet the bar before go-live.
 - The coding agent never grades its own tools.
 
+As built (2026-12-15, app/eval/): the seeded estate is a retail bank on the in-memory fakes (seed.py), so a run touches no live store whatever the settings say; a task is a prompt, a role and declarative expectations (tools called in order, one of, not called; what the reply has or lacks; a call limit), graded from the tool-call trace, the audit log (no write ran) and a hash of the graph before and after; the loop is the real one with the real system prompt and model, the dispatcher in process, the MCP transport the one layer not exercised. `make eval` runs the groups and writes `docs/eval/eval-<UTC time>/` with results.json and report.md. Groups are added one at a time with the owner; Explore is the first, fourteen tasks. The bar per group is set in the work log once a group has a baseline.
+
 ## 17. Deployment and operations
 
 Containers from the start, run with Docker Compose. Services follow Kubernetes-ready habits: configuration from environment variables, no state inside service containers, health-check endpoints, logs to standard output.
@@ -617,19 +626,11 @@ One slice per session, agreed with the owner before it is built: a sketch of the
 
 ## 20. Status
 
-What is built is listed under Built in docs/refactor-plan.md. The open decisions are in section 22.
+What is built is listed under Built in docs/refactor-plan.md, and the things to watch in the stack under its "Things to watch". The open decisions are in section 22.
 
-## 21. Prototype stack: things to watch
+## 21. Removed
 
-Verify each against the vendor's current documentation before relying on it.
-
-- FalkorDB implements part of openCypher with its own extensions. Do not assume Neo4j syntax works.
-- FalkorDB vector queries do not combine well with property filters. Test recall with scope filters before partitioning.
-- FalkorDB may not give an all-or-nothing guarantee across several queries, which is why batch apply is journaled.
-- FalkorDB persistence is a configuration choice between snapshots and an append-only log. Set it deliberately and keep backups off the VM.
-- FalkorDB is licensed under SSPLv1 according to its licence page. Check the licence file of the version in use, and get a legal review before any client production use. Do this now: if it fails, the second graph adapter becomes the first.
-- ServiceNow records removals separately from normal change tracking, so a changes-only pull can miss deletions.
-- One VM is a single point of failure. Acceptable for the prototype only.
+Its contents moved to the work log on 2026-12-15; the number is kept so references hold.
 
 ## 22. Open decisions
 

@@ -9,7 +9,7 @@ from app.shared.errors import (AuditFailed, InvalidContext, InvalidInput, NotAut
                                TierNotSupported, UnknownOperation, OperationError)
 from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.adapters.fakes.graph import InMemoryGraphStore
-from app.core.services.pending import PendingActions
+from app.core.dispatcher.pending import PendingActions
 from app.core.schema import load
 from app.wiring import build_registry
 
@@ -38,7 +38,7 @@ def test_role_matrix_every_role_against_every_operation():
     """Nothing runs without a grant, and every attempt is audited either way."""
     work, graph = InMemoryObjectStore(), InMemoryGraphStore(load())
     actions = PendingActions(work, graph)
-    registry = build_registry(InMemoryObjectStore(read_only=True), work, graph, actions)
+    registry = build_registry(InMemoryObjectStore(read_only=True), work, graph)
     assert len(registry) >= 2
     for role in ROLES:
         for operation in registry.all():
@@ -175,3 +175,34 @@ def test_a_panel_only_operation_runs_for_a_person_but_not_for_an_agent():
     with pytest.raises(NotAuthorized) as e:
         d.run(ctx("administrator"), "mapping_approve_draft", {})
     assert "web panel" in str(e.value)
+
+
+def test_ids_in_the_audit_record_are_cut_before_validation_and_taken_as_validated_after():
+    from app.core.dispatcher import ID_CHARS, ID_COUNT
+    r = Registry()
+    r.register(op("explore_get_entity"))
+    audit = InMemoryAuditSink()
+    d = Dispatcher(r, audit)
+    with pytest.raises(InvalidContext):                                             # no user: refused before validation
+        d.run(RequestContext(user_id="", roles=("viewer",), client_id="c1"), "explore_get_entity",
+              {"entity_id": "A" * 100_000, "other_ids": [str(i) for i in range(500)]})
+    rec = audit.records[-1]
+    assert rec.outcome == "invalid_context"
+    assert all(len(t) <= ID_CHARS for t in rec.target_ids) and len(rec.target_ids) <= ID_COUNT
+    d.run(ctx("viewer"), "explore_get_entity", {"entity_id": "e1"})
+    assert audit.records[-1].outcome == "ok" and audit.records[-1].target_ids == ("e1",)
+
+
+def test_a_dispatcher_given_pending_actions_offers_the_operations_that_decide_them():
+    """The three panel operations are the dispatcher's own: registered once when it is given the actions, absent
+    without them, and a second dispatcher on the same registry leaves them as they are."""
+    work, graph = InMemoryObjectStore(), InMemoryGraphStore(load())
+    bare = build_registry(InMemoryObjectStore(read_only=True), work, graph)
+    Dispatcher(bare, InMemoryAuditSink())
+    assert bare.get("review_approve_action") is None
+    r = build_registry(InMemoryObjectStore(read_only=True), work, graph)
+    actions = PendingActions(work, graph)
+    Dispatcher(r, InMemoryAuditSink(), actions)
+    Dispatcher(r, InMemoryAuditSink(), actions)
+    assert {op.name for op in r.all() if op.exposure == "panel" and op.group == "My work"} >= {
+        "review_approve_action", "review_delete_action", "review_list_actions"}

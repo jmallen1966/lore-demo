@@ -125,6 +125,29 @@ class EntityRecord:
 
 
 @dataclass(frozen=True)
+class Tally:
+    """The active entities of one type, counted by kind and by the source that loaded them; most numerous first."""
+    kinds: dict[str, int]           # an entity without a kind counts under ""
+    sources: dict[str, int]         # an entity loaded from two sources counts once for each
+
+
+def by_count(counts: dict[str, int]) -> dict[str, int]:
+    """Counts ordered most numerous first, then by name, so every store answers in the same order."""
+    return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
+def all_entities(store: "GraphStore", scope: "Scope", page: int = 1000, **narrow: Any) -> list[EntityRecord]:
+    """Every entity list_entities would give for the narrowing, read a page at a time: for an aggregate over a whole
+    type, never for a list a person or a model reads, which pages with offset and limit."""
+    out: list[EntityRecord] = []
+    while True:
+        total, batch = store.list_entities(scope, offset=len(out), limit=page, **narrow)
+        out.extend(batch)
+        if not batch or len(out) >= total:
+            return out
+
+
+@dataclass(frozen=True)
 class Link:
     type: str
     direction: str                  # "out": the entity is the from end; "in": it is the to end
@@ -218,6 +241,21 @@ class GraphStore(Protocol):
 
     def get_entity(self, scope: Scope, id: str) -> EntityRecord | None: ...
 
+    def get_entities(self, scope: Scope, ids: Sequence[str]) -> dict[str, EntityRecord]:
+        """Many entities in one read, by id, retired ones included; an id that is not in the scope is left out."""
+        ...
+
+    def list_entities(self, scope: Scope, type: str = "", kind: str = "", status: str = "active", offset: int = 0,
+                      limit: int = 100) -> tuple[int, list[EntityRecord]]:
+        """The entities of the type when given, of the kind when given, with the status when given ("" for any):
+        how many there are, and `limit` of them from `offset` on, by name then id. Raises ValueError for a type the
+        schema lacks."""
+        ...
+
+    def tally(self, scope: Scope) -> dict[str, Tally]:
+        """The active entities by type, each counted by kind and by source; types with nothing are left out."""
+        ...
+
     def neighbours(self, scope: Scope, id: str) -> list[Link]:
         """Every relationship of the entity, in both directions, with the entity at the far end; by type,
         direction (out first) and the far end's name. A retired entity at the far end is left out, with its
@@ -237,11 +275,11 @@ class GraphStore(Protocol):
         ...
 
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
-               limit: int = 20) -> tuple[int, list[EntityRecord]]:
+               limit: int = 20, offset: int = 0) -> tuple[int, list[EntityRecord]]:
         """Entities whose name or a source name contains the text, case folded, whose name_key contains the text
         folded by fold_name (so "payments api" meets "payments-api"), or whose source key ends in it as ":<text>";
         of the type when given; loaded by the source when given; active only unless retired are included.
-        Returns how many matched and the first `limit` of them, most recently seen first, then by name."""
+        Returns how many matched and `limit` of them from `offset` on, most recently seen first, then by name."""
         ...
 
     def count(self, scope: Scope) -> dict[str, int]:

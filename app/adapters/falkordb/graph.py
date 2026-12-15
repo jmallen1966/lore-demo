@@ -8,7 +8,7 @@ import threading
 from collections.abc import Sequence
 from typing import Any
 
-from app.core.ports.graph import EntityRecord, Link, RemovedLink, Scope, fold_name, merge_fields, merge_props, split_props
+from app.core.ports.graph import (by_count, EntityRecord, fold_name, Link, merge_fields, merge_props, RemovedLink, Scope, split_props, Tally)
 from app.core.schema import Schema
 
 SYSTEM = ("id", "client_id", "domain", "status", "status_by", "last_seen_run", "source_keys", "source_names",
@@ -316,8 +316,41 @@ class FalkorGraphStore:
                            {"c": scope.client_id, "d": scope.domain, "ids": list(ids)})
         return {id: int(n) for id, n in rows}
 
+    def get_entities(self, scope: Scope, ids: Sequence[str]) -> dict[str, EntityRecord]:
+        if not ids:
+            return {}
+        rows = self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.id IN $ids "
+                           "RETURN n.id, labels(n)[0], properties(n)",
+                           {"c": scope.client_id, "d": scope.domain, "ids": [str(i) for i in ids]})
+        return {id: EntityRecord(id=id, type=t, fields=_fields(props)) for id, t, props in rows}
+
+    def list_entities(self, scope: Scope, type: str = "", kind: str = "", status: str = "active", offset: int = 0,
+                      limit: int = 100) -> tuple[int, list[EntityRecord]]:
+        label = f":{self._label(type)}" if type else ""
+        where = ("n.client_id = $c AND n.domain = $d" + (" AND n.kind = $k" if kind else "")
+                 + (" AND n.status = $st" if status else ""))
+        params = {"c": scope.client_id, "d": scope.domain, "k": kind, "st": status, "o": offset, "l": limit}
+        total = self._query(f"MATCH (n{label}) WHERE {where} RETURN count(n)", params)
+        rows = self._query(f"MATCH (n{label}) WHERE {where} RETURN labels(n)[0], properties(n) "
+                           "ORDER BY n.name, n.id SKIP $o LIMIT $l", params)
+        return (int(total[0][0]) if total else 0,
+                [EntityRecord(id=props["id"], type=t, fields=_fields(props)) for t, props in rows])
+
+    def tally(self, scope: Scope) -> dict[str, Tally]:
+        where = {"c": scope.client_id, "d": scope.domain}
+        kinds: dict[str, dict[str, int]] = {}
+        sources: dict[str, dict[str, int]] = {}
+        for t, k, n in self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.status = 'active' "
+                                   "RETURN labels(n)[0], coalesce(n.kind, ''), count(n)", where):
+            kinds.setdefault(t, {})[str(k)] = int(n)
+        for t, s, n in self._query("MATCH (n) WHERE n.client_id = $c AND n.domain = $d AND n.status = 'active' "
+                                   "UNWIND n.source_keys AS key WITH labels(n)[0] AS t, n, split(key, ':')[0] AS s "
+                                   "RETURN t, s, count(DISTINCT n)", where):
+            sources.setdefault(t, {})[str(s)] = int(n)
+        return {t: Tally(kinds=by_count(kinds[t]), sources=by_count(sources.get(t, {}))) for t in sorted(kinds)}
+
     def search(self, scope: Scope, text: str, type: str = "", source: str = "", include_retired: bool = False,
-               limit: int = 20) -> tuple[int, list[EntityRecord]]:
+               limit: int = 20, offset: int = 0) -> tuple[int, list[EntityRecord]]:
         label = f":{self._label(type)}" if type else ""
         q, fq = text.lower(), fold_name(text)
         where = ("n.client_id = $c AND n.domain = $d AND (toLower(n.name) CONTAINS $q "
@@ -326,10 +359,11 @@ class FalkorGraphStore:
                  + "OR any(k IN n.source_keys WHERE toLower(k) ENDS WITH $kq))"
                  + ("" if include_retired else " AND n.status = 'active'")
                  + (" AND any(k IN n.source_keys WHERE k STARTS WITH $s)" if source else ""))
-        params = {"c": scope.client_id, "d": scope.domain, "q": q, "fq": fq, "kq": ":" + q, "s": source + ":", "l": limit}
+        params = {"c": scope.client_id, "d": scope.domain, "q": q, "fq": fq, "kq": ":" + q, "s": source + ":",
+                  "l": limit, "o": offset}
         total = self._query(f"MATCH (n{label}) WHERE {where} RETURN count(n)", params)
         rows = self._query(f"MATCH (n{label}) WHERE {where} RETURN labels(n)[0], properties(n) "
-                           "ORDER BY n.last_seen_run DESC, n.name LIMIT $l", params)
+                           "ORDER BY n.last_seen_run DESC, n.name SKIP $o LIMIT $l", params)
         return (int(total[0][0]) if total else 0,
                 [EntityRecord(id=props["id"], type=t, fields=_fields(props))
                  for t, props in rows])

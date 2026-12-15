@@ -8,8 +8,10 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 
 def _load_dotenv() -> None:
+    """The repo's .env, unless LORE_LOAD_DOTENV=0: the tests set that, so a suite never reaches a live store or
+    server by forgetting one pin."""
     f = _ROOT / ".env"
-    if not f.exists():
+    if os.environ.get("LORE_LOAD_DOTENV", "1") == "0" or not f.exists():
         return
     for line in f.read_text().splitlines():
         line = line.strip()
@@ -30,7 +32,7 @@ def get(name: str, default: str | None = None) -> str:
 
 
 def assistant_provider() -> str:
-    """Which ModelProvider adapter the assistant uses: fake (default until the Claude adapter exists)."""
+    """Which ModelProvider adapter the assistant uses: fake (the default; calls no model) or claude."""
     return get("LORE_ASSISTANT_PROVIDER", "fake")
 
 
@@ -80,8 +82,9 @@ def mcp_port() -> int:
 
 
 def environment() -> str:
-    """development or production. The development identity stub loads only in development."""
-    return get("LORE_ENV", "development")
+    """development or production. The development identity stub loads only in development; a missing setting means
+    production, so a deployment that forgets the line fails closed."""
+    return get("LORE_ENV", "production")
 
 
 def client_id() -> str:
@@ -90,7 +93,7 @@ def client_id() -> str:
 
 
 def object_store() -> str:
-    """Which ObjectStore adapter: s3 or fake. Tests pin fake; the demo's .env says s3."""
+    """Which ObjectStore adapter: s3 or fake (the default). Tests pin fake; the demo's .env says s3."""
     return get("LORE_OBJECT_STORE", "fake")
 
 
@@ -105,7 +108,7 @@ def audit_path() -> str:
 
 
 def graph_store() -> str:
-    """Which GraphStore adapter: falkordb or fake. Tests pin fake."""
+    """Which GraphStore adapter: falkordb or fake (the default). Tests pin fake."""
     return get("LORE_GRAPH_STORE", "fake")
 
 

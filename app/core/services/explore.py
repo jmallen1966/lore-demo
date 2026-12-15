@@ -23,6 +23,7 @@ from .trust import trust_table
 from .work import Conflict, ConfirmationOut, confirmation_of, conflicts, latest_records
 from ..registry import NamedError, Operation, OutputBudget
 from ..schema import Schema
+from .typed import naming_types
 
 
 class SearchIn(BaseModel):
@@ -35,6 +36,7 @@ class SearchIn(BaseModel):
     source: str = Field(default="", description="A source, to find only entities it loaded.")
     include_retired: bool = Field(default=False, description="Also return entities no longer seen by their source.")
     limit: int = Field(default=20, ge=1, le=200, description="How many to return; the total found is reported.")
+    offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
     @model_validator(mode="after")
     def _text_or_type(self):
@@ -62,7 +64,8 @@ class Pair(BaseModel):
 
 class SearchOut(BaseModel):
     query: str
-    total: int                      # how many matched, of which up to `limit` are listed
+    total: int                      # how many matched, of which up to `limit` are listed from `offset` on
+    offset: int = 0
     entities: list[Entity]
     proposals: list[Proposal]       # undecided match proposals between two of the entities listed
     pairs: list[Pair]               # entities listed that look alike across sources and nobody has judged
@@ -74,9 +77,9 @@ def search_entities(graph: GraphStore, schema: Schema, workspace: ObjectStore):
             raise OperationError("no_such_type", f"{inp.type} is not an entity type; the types are "
                                                  f"{', '.join(schema.entity_types)}.")
         scope = Scope(ctx.client_id, ctx.scope)
-        total, hits = graph.search(scope, inp.query, inp.type, inp.source, inp.include_retired, inp.limit)
+        total, hits = graph.search(scope, inp.query, inp.type, inp.source, inp.include_retired, inp.limit, inp.offset)
         counts = graph.link_counts(scope, [e.id for e in hits])
-        return SearchOut(query=inp.query, total=total, entities=[
+        return SearchOut(query=inp.query, total=total, offset=inp.offset, entities=[
             Entity(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")), name=str(e.fields.get("name", "")),
                    status=str(e.fields.get("status", "")), source_keys=list(e.fields.get("source_keys", [])),
                    source_names=list(e.fields.get("source_names", [])), links=counts.get(e.id, 0)) for e in hits],
@@ -184,8 +187,7 @@ def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore
                      "person's confirmation with what moved since. For a question about a field or a source value:"
                      " its repo, its tier, which source gave its name, which value stands where sources disagree, "
                      "whether anyone has confirmed it. Not for what it depends on, who owns it or what is "
-                     "connected to it; the graph shows those, and the entity's card is one click away from any "
-                     "node there."),
+                     "connected to it; the graph shows those."),
         input_model=GetEntityIn,
         output_model=EntityOut,
         kind="read",
@@ -210,7 +212,7 @@ def explore_search_entities(graph: GraphStore, schema: Schema, workspace: Object
                      "such pairs, stop here and propose a judgement on each before going further. The first call "
                      "for anything the user names, to find the entity before reading more; narrow by type or "
                      "source when asked. A blank query with a type lists that type."),
-        input_model=SearchIn,
+        input_model=naming_types(SearchIn, schema),
         output_model=SearchOut,
         kind="read",
         risk_tier="direct",

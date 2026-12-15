@@ -10,7 +10,7 @@ from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.core.dispatcher import Dispatcher
 from app.core.ports.graph import Scope
 from app.core.schema import load
-from app.core.services.pending import PendingActions
+from app.core.dispatcher.pending import PendingActions
 from app.core.services.review import Proposal, _save
 from app.shared.context import RequestContext
 from app.shared.errors import NotAuthorized, OperationError
@@ -26,7 +26,7 @@ def ctx(role="administrator", agent=""):
 def stack():
     graph, work = InMemoryGraphStore(load()), InMemoryObjectStore()
     actions = PendingActions(work, graph)
-    return Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph, actions), InMemoryAuditSink(), actions), graph, work
+    return Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph), InMemoryAuditSink(), actions), graph, work
 
 
 def commit(d, c, name, args):
@@ -70,6 +70,8 @@ def test_the_list_holds_merges_confirmations_and_rejects_most_critical_first_and
     assert (confirm["tier"], confirm["type"], confirm["title"]) == (2, "Service", "payments-api has not been confirmed")
     assert rejects["title"] == "2 rows of itsi/services rejected: x = 9 is not routed" and rejects["reason"] == "x = 9 is not routed"
     assert [i["kind"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "rejects"})["items"]] == ["rejects"]
+    page = d.run(ctx("reviewer"), "review_list_work", {"limit": 1, "offset": 1})                     # the next page
+    assert (page["total"], page["offset"], [i["kind"] for i in page["items"]]) == (3, 1, ["confirm"])
     with pytest.raises(OperationError) as e:
         d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})          # the trust order's pick is not work
     assert e.value.code == "invalid_input"
@@ -164,8 +166,11 @@ def test_a_person_confirms_an_entity_and_the_confirmation_lapses_when_it_changes
     assert err.value.code == "no_such_entity"
     with pytest.raises(NotAuthorized):                            # confirming is a person's act, not an agent's
         d.run(ctx(agent="assistant"), "review_approve_entity", {"entity_id": "e1"})
-    # withdrawing is the assistant's, at the person's word: the entity is unconfirmed and back on the list
-    gone = d.run(ctx(agent="assistant"), "review_delete_confirmation", {"entity_id": "e1"})
+    # withdrawing: the assistant proposes it at the person's word, the person commits it in the panel
+    proposed = d.run(ctx(agent="assistant"), "review_delete_confirmation", {"entity_id": "e1"})
+    assert proposed["title"] == "Withdraw the confirmation of payments-api" and proposed["preview"]["was_by"] == "dev-administrator"
+    assert work.get("confirmations/e1.json")                                                 # nothing has changed yet
+    gone = d.run(ctx(), "review_approve_action", {"action_id": proposed["pending_action"]})["result"]
     assert (gone["was_by"], gone["entity_id"]) == ("dev-administrator", "e1") and not work.get("confirmations/e1.json")
     assert d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e1"})["confirmation"] is None
     assert d.run(ctx("reviewer"), "review_list_work", {})["counts"]["confirm"] == 1

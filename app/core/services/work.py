@@ -26,11 +26,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope
+from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, all_entities
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation, OutputBudget
+from ..registry import PROPOSAL, NamedError, Operation, OutputBudget
 from ..schema import Schema
-from .pending import mine as pending_mine
+from ..dispatcher.pending import mine as pending_mine
 from .review import _all as all_proposals
 from .trust import HUMAN, order, trust_table
 
@@ -38,7 +38,6 @@ DISMISSED = "work/dismissed.json"
 CONFIRMATIONS = "confirmations/"    # one record per confirmed entity, by id
 KINDS = ("pending", "merge", "confirm", "rejects")
 CRITICAL = 2                        # a service of this tier or above is asked for a confirmation
-SCAN = 100_000          # entities looked at for conflicts; a named port method replaces this when graphs grow
 
 
 class SourceValue(BaseModel):
@@ -168,16 +167,38 @@ class Withdrawn(BaseModel):
     was_at: str
 
 
+class WouldWithdraw(BaseModel):
+    """What review_delete_confirmation would do: whose confirmation of which entity goes."""
+    title: str
+    entity_id: str
+    name: str
+    was_by: str
+    was_at: str
+
+
+def _confirmed(graph: GraphStore, workspace: ObjectStore, ctx: RequestContext, inp: ConfirmIn):
+    scope = Scope(ctx.client_id, ctx.scope)
+    e = graph.get_entity(scope, inp.entity_id)
+    if e is None:
+        raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
+    raw = workspace.get(f"{CONFIRMATIONS}{inp.entity_id}.json")
+    if not raw:
+        raise OperationError("not_confirmed", f"Nobody has confirmed {inp.entity_id}; there is nothing to withdraw.")
+    return e, Confirmation.model_validate_json(raw)
+
+
+def preview_delete_confirmation(graph: GraphStore, workspace: ObjectStore):
+    def run(ctx: RequestContext, inp: ConfirmIn) -> WouldWithdraw:
+        e, c = _confirmed(graph, workspace, ctx, inp)
+        name = str(e.fields.get("name", ""))
+        return WouldWithdraw(title=f"Withdraw the confirmation of {name}", entity_id=e.id, name=name, was_by=c.by, was_at=c.at)
+    return run
+
+
 def delete_confirmation(graph: GraphStore, workspace: ObjectStore):
-    """A person withdraws the entity's confirmation, through the assistant: the entity is unconfirmed again."""
+    """A person withdraws the entity's confirmation: proposed through the assistant, committed by the person."""
     def run(ctx: RequestContext, inp: ConfirmIn) -> Withdrawn:
-        scope = Scope(ctx.client_id, ctx.scope)
-        if graph.get_entity(scope, inp.entity_id) is None:
-            raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
-        raw = workspace.get(f"{CONFIRMATIONS}{inp.entity_id}.json")
-        if not raw:
-            raise OperationError("not_confirmed", f"Nobody has confirmed {inp.entity_id}; there is nothing to withdraw.")
-        c = Confirmation.model_validate_json(raw)
+        _, c = _confirmed(graph, workspace, ctx, inp)
         workspace.delete(f"{CONFIRMATIONS}{inp.entity_id}.json")
         return Withdrawn(entity_id=inp.entity_id, was_by=c.by, was_at=c.at)
     return run
@@ -189,6 +210,7 @@ class WorkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: str = Field(default="", description="One kind only: pending, merge, confirm or rejects; every kind when blank.")
     limit: int = Field(default=100, ge=1, le=1000, description="At most this many items.")
+    offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
 
 class WorkItem(BaseModel):
@@ -210,6 +232,7 @@ class WorkItem(BaseModel):
 class WorkOut(BaseModel):
     kind: str
     total: int                      # items of the kinds asked for, before the limit
+    offset: int = 0
     counts: dict[str, int]          # open items by kind, every kind
     items: list[WorkItem]
 
@@ -231,16 +254,14 @@ def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope, user_id: str
                               title=a.title, detail=f"asked for at {a.created_at[9:11]}:{a.created_at[11:13]} UTC, "
                                                     f"open until {a.expires_at[9:11]}:{a.expires_at[11:13]}",
                               since=a.created_at, tier=0))
-    _, entities = graph.search(scope, "", limit=SCAN)
-    by_id = {e.id: e for e in entities}
-    for p in all_proposals(workspace):
-        if p.status != "proposed":
-            continue
+    proposals = [p for p in all_proposals(workspace) if p.status == "proposed"]
+    confirmed = _confirmations(workspace)
+    by_id = graph.get_entities(scope, [p.a_id for p in proposals] + list(confirmed))
+    for p in proposals:
         a = by_id.get(p.a_id)
         items.append(WorkItem(item_id=f"merge:{p.proposal_id}", kind="merge", subject_id=p.a_id, subject_name=p.a_name,
                               type=p.type, title=f"Are {p.a_name} and {p.b_name} the same {p.type.lower()}?",
                               detail=p.reason, since=p.created, tier=_tier(a.fields) if a else 9))
-    confirmed = _confirmations(workspace)
     counts = graph.link_counts(scope, [i for i in confirmed if i in by_id]) if confirmed else {}
     for id, c in confirmed.items():
         e = by_id.get(id)
@@ -256,8 +277,8 @@ def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope, user_id: str
                               type=e.type, title=f"{name}: changed since {c.by} confirmed it: {moved}",
                               detail=f"confirmed {c.at}; confirm it again, or correct what moved",
                               since=str(e.fields.get("last_seen_run", "")), tier=_tier(e.fields)))
-    for e in entities:
-        if e.type == "Service" and e.id not in confirmed and _tier(e.fields) <= CRITICAL:
+    for e in all_entities(graph, scope, type="Service"):         # every service, a page at a time, for the critical ones
+        if e.id not in confirmed and _tier(e.fields) <= CRITICAL:
             name = str(e.fields.get("name", ""))
             items.append(WorkItem(item_id=f"confirm:{e.id}:new", kind="confirm", subject_id=e.id, subject_name=name,
                                   type=e.type, title=f"{name} has not been confirmed",
@@ -288,7 +309,8 @@ def list_work(graph: GraphStore, workspace: ObjectStore):
         counts = {k: sum(1 for i in items if i.kind == k) for k in KINDS}
         chosen = sorted((i for i in items if not inp.kind or i.kind == inp.kind),
                         key=lambda i: (KINDS.index(i.kind), i.tier, i.since, i.item_id))
-        return WorkOut(kind=inp.kind, total=len(chosen), counts=counts, items=chosen[:inp.limit])
+        return WorkOut(kind=inp.kind, total=len(chosen), offset=inp.offset, counts=counts,
+                       items=chosen[inp.offset:inp.offset + inp.limit])
     return run
 
 
@@ -452,11 +474,12 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             loading="deferred",
             description=("Withdraws an entity's confirmation when the user says to unconfirm it or take their "
                          "confirmation back, so the entity is unconfirmed again and, if it is a critical service, "
-                         "returns to the work list. Says who had confirmed it and when."),
+                         "returns to the work list. Says who had confirmed it and when. " + PROPOSAL),
             input_model=ConfirmIn,
             output_model=Withdrawn,
             kind="write",
-            risk_tier="direct",
+            risk_tier="confirm",
+            preview=preview_delete_confirmation(graph, workspace),
             audit_event="confirmation_withdrawn",
             display_hint="entity",
             errors=(NamedError("no_such_entity", "No entity has that id."),

@@ -66,3 +66,23 @@ def test_a_model_facing_description_names_no_plumbing_canvas_or_panel():
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
     offenders = {op.name: w for op in registry.for_model(tuple(ROLES)) for w in banned if w in op.description}
     assert offenders == {}
+
+
+def test_an_argument_that_names_a_schema_type_lists_the_names():
+    """Found by the first evaluation run: a model guessed line_of_business. The description carries the spelling."""
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.adapters.fakes.objectstore import InMemoryObjectStore
+    from app.core.schema import load
+    from app.wiring import build_registry
+    schema = load()
+    registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
+    seen = 0
+    for op in registry.all():
+        fld = op.input_model.model_fields.get("type")
+        if fld is None:
+            continue
+        seen += 1
+        names = schema.relationship_types if op.name == "maintain_delete_relationship" else schema.entity_types
+        assert all(n in (fld.description or "") for n in names), op.name
+        assert op.input_schema()["properties"]["type"]["description"].endswith("spelled exactly so.")
+    assert seen >= 7

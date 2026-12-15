@@ -1,0 +1,97 @@
+"""Runs the tasks: for each task and trial a fresh estate on the fakes, the real loop with the real system prompt,
+then the grader. Writes the run under docs/eval/eval-<UTC time>/ and prints the table."""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from ..adapters.fakes.audit import InMemoryAuditSink
+from ..adapters.fakes.graph import InMemoryGraphStore
+from ..adapters.fakes.objectstore import InMemoryObjectStore
+from ..assistant.conversation import InMemoryConversationStore
+from ..assistant.loop import Assistant
+from ..assistant.provider import ModelProvider
+from ..core.dispatcher import Dispatcher
+from ..core.dispatcher.pending import PendingActions
+from ..core.ports.graph import Scope
+from ..core.schema import load as load_schema
+from ..shared import config
+from ..shared.context import RequestContext
+from ..wiring import build_registry
+from . import explore
+from .grade import grade, snapshot
+from .seed import seed
+from .tasks import Task
+from .tools import DispatcherTools
+
+GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS}
+SYSTEM_PROMPT = Path(__file__).resolve().parents[1] / "assistant" / "prompts" / "system.md"
+OUT = Path(__file__).resolve().parents[2] / "docs" / "eval"
+STAMP = "%Y%m%dT%H%M%SZ"
+
+
+def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None = None) -> dict[str, Any]:
+    """One trial of one task on a fresh estate. Returns the record the report is built from."""
+    lake, work, graph, audit = InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load_schema()), InMemoryAuditSink()
+    actions = PendingActions(work, graph)
+    registry = build_registry(lake, work, graph)
+    dispatcher = Dispatcher(registry, audit, actions)
+    scope = Scope("eval", "all")
+    seed(graph, work, scope)
+    ctx = RequestContext(user_id=f"eval-{task.role}", roles=(task.role,), client_id="eval", channel="eval", calling_agent="assistant")
+    tools = DispatcherTools(dispatcher, registry, ctx)
+    assistant = Assistant(provider, InMemoryConversationStore(), tools, system=SYSTEM_PROMPT.read_text(),
+                          max_iterations=max_iterations or config.assistant_max_iterations(), canvas=False)
+    before = snapshot(graph, scope)
+    reply = assistant.run("eval", task.prompt)
+    after = snapshot(graph, scope)
+    checks = grade(task, tools.calls, reply.text, audit.records, registry, before, after)
+    return {"task": task.name, "group": task.group, "kind": task.kind, "prompt": task.prompt, "role": task.role,
+            "passed": all(c.ok for c in checks), "checks": [asdict(c) for c in checks], "calls": tools.calls,
+            "reply": reply.text, "usage": reply.usage}
+
+
+def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out: Path | None = None) -> dict[str, Any]:
+    started = datetime.now(timezone.utc)
+    results = []
+    for g in groups:
+        for task in GROUPS[g]:
+            for trial in range(trials):
+                r = run_task(task, provider)
+                r["trial"] = trial + 1
+                results.append(r)
+    summary = {}
+    for g in groups:
+        mine = [r for r in results if r["group"] == g]
+        summary[g] = {"tasks": len(GROUPS[g]), "trials": trials, "passed": sum(r["passed"] for r in mine), "runs": len(mine),
+                      "rate": round(sum(r["passed"] for r in mine) / max(len(mine), 1), 3)}
+    usage = {k: sum(r["usage"].get(k, 0) for r in results) for k in ("calls", "input", "output", "cache_read", "cache_written")}
+    run = {"started": started.strftime(STAMP), "model": getattr(provider, "model", ""), "groups": summary, "usage": usage,
+           "results": results}
+    folder = (out or OUT) / f"eval-{run['started']}"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "results.json").write_text(json.dumps(run, indent=1))
+    (folder / "report.md").write_text(report(run))
+    run["folder"] = str(folder)
+    return run
+
+
+def report(run: dict[str, Any]) -> str:
+    u = run["usage"]
+    lines = [f"# Evaluation run {run['started']}", "", f"Model: {run['model'] or 'unknown'}. Model calls: {u.get('calls', 0)}; tokens: "
+             f"input {u.get('input', 0)}, cache read {u.get('cache_read', 0)}, cache written {u.get('cache_written', 0)}, "
+             f"output {u.get('output', 0)}.", ""]
+    for g, s in run["groups"].items():
+        lines.append(f"## {g}: {s['passed']}/{s['runs']} passed ({s['rate']:.0%}), {s['tasks']} tasks x {s['trials']} trial(s)")
+        lines += ["", "| Task | Kind | Result | Tools called | Failed checks |", "|---|---|---|---|---|"]
+        for r in run["results"]:
+            if r["group"] != g:
+                continue
+            failed = "; ".join(f"{c['name']}: {c['detail']}" if c["detail"] else c["name"] for c in r["checks"] if not c["ok"])
+            tools = " → ".join(c["tool"] for c in r["calls"]) or "none"
+            lines.append(f"| {r['task']} | {r['kind']} | {'pass' if r['passed'] else 'FAIL'} | {tools} | {failed} |")
+        lines.append("")
+    return "\n".join(lines)

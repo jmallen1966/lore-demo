@@ -6,7 +6,7 @@ from app.assistant.provider import ToolCall
 from app.core.dispatcher import Dispatcher
 from app.core.ports.graph import Scope
 from app.core.services.onboarding import Draft, _with_status
-from app.core.services.pending import PendingActions
+from app.core.dispatcher.pending import PendingActions
 from app.shared.context import RequestContext
 from app.wiring import build_registry
 
@@ -19,7 +19,7 @@ def stack(lake, work, graph=None, audit=None):
     """The registry and dispatcher with pending actions wired, as app/wiring.py has them."""
     graph = graph if graph is not None else InMemoryGraphStore()
     actions = PendingActions(work, graph)
-    return Dispatcher(build_registry(lake, work, graph, actions), audit or InMemoryAuditSink(), actions)
+    return Dispatcher(build_registry(lake, work, graph), audit or InMemoryAuditSink(), actions)
 
 
 def commit(d, c, name, args):
@@ -99,7 +99,7 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
 def test_the_tool_runs_over_mcp_as_admin(mcp_url):
     runner = MCPTools(http_connect(mcp_url, token="dev-admin"))
     try:
-        r = runner.run(ToolCall("c1", "mapping_list_sources", {}), idempotency_key="k")
+        r = runner.run(ToolCall("c1", "mapping_list_sources", {}))
         assert not r.is_error and '"sources"' in r.content
     finally:
         runner.close()
@@ -342,7 +342,7 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
     # once the next version is previewed and approved, it takes over and the first is superseded
     d.run(admin(), "mapping_preview_draft", CMDB)
     # the person may put the source first for a type on the approval, which reorders the row
-    d.run(admin(), "admin_update_trust", {"type": "Service", "sources": ["itsi", "servicenow"]})
+    commit(d, admin(), "admin_update_trust", {"type": "Service", "sources": ["itsi", "servicenow"]})
     approved = d.run(person, "mapping_approve_draft", {**CMDB, "first_for": ["Service"]})
     assert approved["status"] == "active"
     trust = {r["type"]: r["sources"] for r in d.run(admin(), "admin_get_trust", {})["rows"]}
@@ -417,23 +417,29 @@ def test_a_batch_runs_every_active_mapping_or_the_datasets_named_and_skips_what_
     with pytest.raises(OperationError) as e:
         d.run(admin(), "ingest_get_batch", {})
     assert e.value.code == "no_such_batch"
-    empty = d.run(admin(), "ingest_run_batch", {})                    # nothing active yet: nothing runs, nothing skipped
+    would = d.run(admin(), "ingest_run_batch", {})                    # proposed first: what it would load
+    assert would["title"] == "Load every dataset with an active mapping" and would["preview"]["datasets"] == []
+    empty = commit(d, admin(), "ingest_run_batch", {})                # nothing active yet: nothing runs, nothing skipped
     assert (empty["chosen"], empty["runs"], empty["skipped"]) == ("all active", [], [])
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
-    named = d.run(admin(), "ingest_run_batch", {"datasets": [CMDB, {"source": "jira", "dataset": "projects"}]})
+    picks = {"datasets": [CMDB, {"source": "jira", "dataset": "projects"}]}
+    would = d.run(admin(), "ingest_run_batch", picks)
+    assert would["title"] == "Load 2 datasets"
+    assert [(k["dataset"], k["mapping"]) for k in would["preview"]["datasets"]] == [("cmdb", "draft"), ("projects", "no_such_draft")]
+    named = commit(d, admin(), "ingest_run_batch", picks)
     assert named["chosen"] == "named" and named["runs"] == []
     assert [(k["dataset"], k["reason"]) for k in named["skipped"]] == [("cmdb", "no_active_mapping"),
                                                                        ("projects", "no_such_draft")]
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    batch = d.run(admin(), "ingest_run_batch", {})
+    batch = commit(d, admin(), "ingest_run_batch", {})
     assert batch["chosen"] == "all active" and batch["skipped"] == [] and len(batch["runs"]) == 1
     run = batch["runs"][0]
     assert (run["source"], run["dataset"], run["snapshot"], run["status"]) == ("servicenow", "cmdb",
                                                                                "cmdb-20261208T000000Z", "applied")
     assert graph.count(Scope(admin().client_id, admin().scope)) == {"Agreement": 2, "Contact": 3, "Service": 19}
-    older = d.run(admin(), "ingest_run_batch", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
-                                                              {**CMDB, "snapshot": "nope"}]})
+    older = commit(d, admin(), "ingest_run_batch", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
+                                                                  {**CMDB, "snapshot": "nope"}]})
     assert [r["snapshot"] for r in older["runs"]] == ["cmdb-20261201T000000Z"]      # the snapshot chosen, not the newest
     assert [(k["snapshot"], k["reason"]) for k in older["skipped"]] == [("nope", "no_such_snapshot")]
     assert older["runs"][0]["updated"] == 24 and older["batch_id"] > batch["batch_id"]

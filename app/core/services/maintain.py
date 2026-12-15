@@ -27,6 +27,7 @@ from ..ports.graph import EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, PROPOSAL
 from ..schema import Schema
+from .typed import naming_types
 from .trust import HUMAN, order, trust_table
 from .work import correct, known_field
 
@@ -54,6 +55,7 @@ class FieldChange(BaseModel):
 
 class WouldUpdate(BaseModel):
     """What the change would do, for the person to see before they commit."""
+    title: str                      # in a few words: the card's title
     entity_id: str
     type: str
     name: str
@@ -71,6 +73,7 @@ class DeleteLinkIn(BaseModel):
 
 class WouldRemove(BaseModel):
     """What the removal would take out of the pictures."""
+    title: str
     type: str
     from_id: str
     from_name: str
@@ -106,6 +109,7 @@ class SameName(BaseModel):
 
 class WouldCreate(BaseModel):
     """What would be created, and what already carries a name like it."""
+    title: str
     type: str
     kind: str
     name: str
@@ -169,7 +173,15 @@ def preview_update(graph: GraphStore, schema: Schema):
         scope = Scope(ctx.client_id, ctx.scope)
         e = _entity(graph, scope, inp.entity_id)
         change, changes = _check(schema, e, inp)
-        return WouldUpdate(entity_id=e.id, type=e.type, name=str(e.fields.get("name", "")), change=change, changes=changes,
+        name = str(e.fields.get("name", ""))
+        if change == "status":
+            title = f"Retire {name}" if inp.status == "retired" else f"Bring {name} back"
+        elif len(changes) == 1:
+            title = f"Set {changes[0].field} of {name} to {changes[0].to_value}"
+        else:
+            fields = [c.field for c in changes]
+            title = f"Set {', '.join(fields[:-1])} and {fields[-1]} of {name}"
+        return WouldUpdate(title=title, entity_id=e.id, type=e.type, name=name, change=change, changes=changes,
                            links=graph.link_counts(scope, [e.id]).get(e.id, 0))
     return run
 
@@ -202,8 +214,9 @@ def _link(graph: GraphStore, scope: Scope, inp: DeleteLinkIn) -> tuple[EntityRec
 def preview_delete_link(graph: GraphStore):
     def run(ctx: RequestContext, inp: DeleteLinkIn) -> WouldRemove:
         a, b, sources = _link(graph, Scope(ctx.client_id, ctx.scope), inp)
-        return WouldRemove(type=inp.type, from_id=a.id, from_name=str(a.fields.get("name", "")), to_id=b.id,
-                           to_name=str(b.fields.get("name", "")), sources=sources)
+        a_name, b_name = str(a.fields.get("name", "")), str(b.fields.get("name", ""))
+        return WouldRemove(title=f"Remove {inp.type} from {a_name} to {b_name}", type=inp.type, from_id=a.id,
+                           from_name=a_name, to_id=b.id, to_name=b_name, sources=sources)
     return run
 
 
@@ -250,7 +263,8 @@ def preview_create(graph: GraphStore, schema: Schema):
     def run(ctx: RequestContext, inp: CreateIn) -> WouldCreate:
         scope = Scope(ctx.client_id, ctx.scope)
         _shape(schema, inp)
-        return WouldCreate(type=inp.type, kind=inp.kind, name=inp.name, fields=dict(inp.fields),
+        title = " ".join(x for x in ("Create", inp.kind, inp.type.lower(), inp.name) if x)
+        return WouldCreate(title=title, type=inp.type, kind=inp.kind, name=inp.name, fields=dict(inp.fields),
                            same_name=_alike(graph, scope, inp))
     return run
 
@@ -304,7 +318,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          + PROPOSAL
                          + " The relationship then drops out of every picture and stays out through later loads; what "
                          "the sources said is kept."),
-            input_model=DeleteLinkIn,
+            input_model=naming_types(DeleteLinkIn, schema, relationship=True),
             output_model=Removed,
             kind="write",
             risk_tier="confirm",
@@ -327,7 +341,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          + " The answer also lists the entities of the type whose names look the same: say so in a line,"
                          " since the person may mean one of those. The entity is recorded under the human source with "
                          "Lore's own id as its key, and no load touches it."),
-            input_model=CreateIn,
+            input_model=naming_types(CreateIn, schema),
             output_model=Created,
             kind="write",
             risk_tier="confirm",

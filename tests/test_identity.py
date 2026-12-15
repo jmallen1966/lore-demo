@@ -28,7 +28,7 @@ def test_a_signed_in_viewer_sees_tools_and_is_audited_by_name(mcp_url):
     runner = MCPTools(http_connect(mcp_url, token="dev-viewer"))
     try:
         assert [t.name for t in runner.tools()] == ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity", "explore_count_entities", "explore_get_graph", "review_list_work"]
-        r = runner.run(ToolCall("c1", "explore_get_status", {}), idempotency_key="k")
+        r = runner.run(ToolCall("c1", "explore_get_status", {}))
         assert not r.is_error
     finally:
         runner.close()
@@ -40,7 +40,7 @@ def test_no_token_means_no_tools_and_an_audited_refusal(mcp_url):
     runner = MCPTools(http_connect(mcp_url))
     try:
         assert runner.tools() == []
-        r = runner.run(ToolCall("c1", "explore_get_status", {}), idempotency_key="k")
+        r = runner.run(ToolCall("c1", "explore_get_status", {}))
         assert r.is_error and "invalid_context" in r.content
     finally:
         runner.close()

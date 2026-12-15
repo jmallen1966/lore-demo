@@ -31,8 +31,9 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation, PROPOSAL
+from ..registry import NamedError, Operation, OutputBudget, PROPOSAL
 from ..schema import Schema
+from .typed import naming_types
 from .trust import order, trust_table
 
 JUDGEMENTS = ("same", "different", "unsure")
@@ -58,10 +59,14 @@ class Candidate(BaseModel):
 class CandidatesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: str = Field(default="", description="One entity type of the schema; blank for every type with match rules.")
+    limit: int = Field(default=50, ge=1, le=200, description="How many pairs to return; the total found is reported.")
+    offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
 
 class CandidatesOut(BaseModel):
     type: str
+    total: int                      # pairs found, of which up to `limit` are listed from `offset` on
+    offset: int = 0
     candidates: list[Candidate]
 
 
@@ -213,39 +218,42 @@ def _pair(graph: GraphStore, scope: Scope, a_id: str, b_id: str) -> tuple[Entity
     return a, b
 
 
+def find_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Scope, only: str = "") -> list[Candidate]:
+    """Every pair the match rules put together that nobody has judged: of one type when given, else of every type
+    with rules. Shared with the quality list of duplicates."""
+    taken = {frozenset((p.a_id, p.b_id)) for p in _all(workspace) if p.status == "approved"}
+    proposed = {frozenset((p.a_id, p.b_id)): p for p in _all(workspace) if p.status == "proposed"}
+    out, seen = [], set()
+    for type, t in schema.entity_types.items():
+        if only and type != only:
+            continue
+        for rule in t.match:
+            groups = graph.duplicates(scope, type, rule.fields)
+            entities = graph.get_entities(scope, [id for group in groups for id in group])
+            for group in groups:
+                for i, a_id in enumerate(group):
+                    for b_id in group[i + 1:]:
+                        pair = frozenset((a_id, b_id))
+                        if pair in seen or pair in taken:
+                            continue
+                        a, b = entities[a_id], entities[b_id]
+                        if (set(_sources(a)) & set(_sources(b)) or b_id in a.fields.get("not_this", [])
+                                or a_id in b.fields.get("not_this", [])):
+                            continue
+                        seen.add(pair)
+                        out.append(Candidate(type=type, rule=list(rule.fields), a=_side(a), b=_side(b),
+                                             proposal=proposed.get(pair)))
+    return out
+
+
 def list_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     def run(ctx: RequestContext, inp: CandidatesIn) -> CandidatesOut:
         if inp.type and inp.type not in schema.entity_types:
             raise OperationError("no_such_type", f"{inp.type} is not an entity type; the types are "
                                                  f"{', '.join(schema.entity_types)}.")
-        scope = Scope(ctx.client_id, ctx.scope)
-        taken = {frozenset((p.a_id, p.b_id)) for p in _all(workspace) if p.status == "approved"}
-        proposed = {frozenset((p.a_id, p.b_id)): p for p in _all(workspace) if p.status == "proposed"}
-        out, seen, cache = [], set(), {}
-
-        def entity(id: str) -> EntityRecord:
-            if id not in cache:
-                cache[id] = graph.get_entity(scope, id)
-            return cache[id]
-
-        for type, t in schema.entity_types.items():
-            if inp.type and type != inp.type:
-                continue
-            for rule in t.match:
-                for group in graph.duplicates(scope, type, rule.fields):
-                    for i, a_id in enumerate(group):
-                        for b_id in group[i + 1:]:
-                            pair = frozenset((a_id, b_id))
-                            if pair in seen or pair in taken:
-                                continue
-                            a, b = entity(a_id), entity(b_id)
-                            if (set(_sources(a)) & set(_sources(b)) or b_id in a.fields.get("not_this", [])
-                                    or a_id in b.fields.get("not_this", [])):
-                                continue
-                            seen.add(pair)
-                            out.append(Candidate(type=type, rule=list(rule.fields), a=_side(a), b=_side(b),
-                                                 proposal=proposed.get(pair)))
-        return CandidatesOut(type=inp.type, candidates=out)
+        found = find_candidates(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), inp.type)
+        return CandidatesOut(type=inp.type, total=len(found), offset=inp.offset,
+                             candidates=found[inp.offset:inp.offset + inp.limit])
     return run
 
 
@@ -362,13 +370,14 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          "comes with its name, sources and fields; a pair already judged carries the proposal waiting "
                          "on the person. Use when asked to match, reconcile or de-duplicate entities across sources; "
                          "judge each pair without a proposal yourself and propose the judgement."),
-            input_model=CandidatesIn,
+            input_model=naming_types(CandidatesIn, schema),
             output_model=CandidatesOut,
             kind="read",
             risk_tier="direct",
             audit_event="match_candidates_listed",
             display_hint="candidates",
             errors=(NamedError("no_such_type", "The type is not in the schema."),),
+            output_budget=OutputBudget(limit=200),
             handler=list_candidates(graph, workspace, schema),
         ),
         Operation(

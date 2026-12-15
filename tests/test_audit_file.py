@@ -45,3 +45,22 @@ def test_the_running_stack_writes_the_file_sink_unless_told_otherwise(monkeypatc
     monkeypatch.setenv("LORE_AUDIT_SINK", "file")
     monkeypatch.setenv("LORE_AUDIT_PATH", str(tmp_path / "audit.jsonl"))
     assert isinstance(build_audit(), FileAuditSink)
+
+
+def test_two_writers_on_one_file_share_one_chain(tmp_path):
+    """The API and the MCP server are two processes writing the same file."""
+    path = tmp_path / "audit.jsonl"
+    a, b = FileAuditSink(path), FileAuditSink(path)
+    a.append(record(1))
+    b.append(record(2))
+    a.append(record(3))
+    b.append(record(4))
+    assert verify(path) == (4, None)
+
+
+def test_a_line_longer_than_the_tail_window_does_not_stop_the_next_start(tmp_path):
+    path = tmp_path / "audit.jsonl"
+    FileAuditSink(path).append(record(1, detail={f"k{i}": "x" * 60 for i in range(2000)}))   # about 140 KB
+    assert path.stat().st_size > 65536
+    FileAuditSink(path).append(record(2))                                                      # reopens and continues
+    assert verify(path) == (2, None)

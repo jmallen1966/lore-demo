@@ -29,7 +29,6 @@ CONTAINS = "BELONGS_TO"
 DEPENDS = "DEPENDS_ON"
 FRAME = (CONTAINS, DEPENDS)
 BUSINESS = ("business", "offering")
-SCAN = 100_000
 
 
 class GraphIn(BaseModel):
@@ -148,15 +147,15 @@ class _View:
 def _estate(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View) -> None:
     """The lines of business and their business services, each with a count of what sits beneath; the person drills
     from there. An estate of any size starts small this way."""
-    _, lobs = graph.search(scope, "", type="LineOfBusiness", limit=SCAN)
+    _, lobs = graph.list_entities(scope, type="LineOfBusiness", limit=v.limit)
     level = sorted(lobs, key=_name)
     for e in level[: v.limit]:
         v.add(e, "base")
     kids = _children(graph, scope, level)
     services = list({k.id: k for e in level for _, k in kids.get(e.id, [])}.values())
     if not services:                                                # no lines of business loaded: business services
-        _, all = graph.search(scope, "", type="Service", limit=SCAN)
-        services = sorted((e for e in all if e.fields.get("kind") == "business"), key=_name)
+        _, all = graph.list_entities(scope, type="Service", kind="business", limit=v.limit)
+        services = sorted(all, key=_name)
     for e in level:
         for l, k in kids.get(e.id, []):
             if k.id in v.nodes or v.room() > 0:
@@ -315,8 +314,8 @@ def explore_get_graph(graph: GraphStore, workspace: ObjectStore) -> Operation:
                      "dependency counts and whether a person has confirmed it. For what breaks if something fails,"
                      " what depends on it, what it runs on, where it sits, who owns it, or to see the graph, the "
                      "map or the estate. Answer from the node in focus and the picture, such as which business "
-                     "services sit at the top; the person drills by clicking nodes, so do not read an entity to "
-                     "repeat what the picture already carries."),
+                     "services sit at the top; the picture already carries each node's owner and counts, so do "
+                     "not read an entity to repeat them."),
         input_model=GraphIn,
         output_model=GraphViewOut,
         kind="read",

@@ -142,6 +142,7 @@ class ReplayRow(BaseModel):
 
 class ReplaysOut(BaseModel):
     total: int
+    offset: int = 0
     replays: list[ReplayRow]
 
 
@@ -263,7 +264,7 @@ def get_replay(workspace: ObjectStore):
         r = _latest(workspace, inp.number)
         if r is None:
             raise OperationError("no_replay", f"No replay has been written for {inp.number} yet. A reviewer writes "
-                                              "one from the incident's Replay tab on the canvas.")
+                                              "one with incident_run_replay.")
         return r
     return run
 
@@ -276,7 +277,7 @@ def list_replays(workspace: ObjectStore):
             r = _latest(workspace, n)
             if r is not None:
                 rows.append(ReplayRow(number=n, status=r.status, created=r.created, steps=len(r.timeline)))
-        return ReplaysOut(total=len(rows), replays=rows[:inp.limit])
+        return ReplaysOut(total=len(rows), offset=inp.offset, replays=rows[inp.offset:inp.offset + inp.limit])
     return run
 
 

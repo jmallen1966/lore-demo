@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import logging
 import time
-import uuid
 from typing import Any, Callable, Protocol
 
 from .conversation import ConversationStore
@@ -24,15 +23,23 @@ class ToolRunner(Protocol):
 
     def tools(self) -> list[ToolDef]: ...
 
-    def run(self, call: ToolCall, *, idempotency_key: str) -> ToolResult: ...
+    def run(self, call: ToolCall) -> ToolResult: ...
+
+    def who(self) -> str:
+        """The verified user the connection acts for, as the core named them when the tools were listed; empty when
+        the runner cannot say (no server behind it)."""
+        ...
 
 
 class NoTools:
     def tools(self) -> list[ToolDef]:
         return []
 
-    def run(self, call: ToolCall, *, idempotency_key: str) -> ToolResult:
+    def run(self, call: ToolCall) -> ToolResult:
         return ToolResult(call_id=call.id, content=f"No tool named {call.name} is available.", is_error=True)
+
+    def who(self) -> str:
+        return ""
 
 
 class Assistant:
@@ -60,30 +67,41 @@ class Assistant:
         usage: dict[str, int] = {"calls": 0, "input": 0, "output": 0, "cache_read": 0, "cache_written": 0, "cleared": 0}
 
         def done(text: str) -> Reply:
-            log.info("turn conversation=%s calls=%d input=%d output=%d cache_read=%d cache_written=%d cleared=%d steps=%d",
-                     conversation_id, usage["calls"], usage["input"], usage["output"], usage["cache_read"],
-                     usage["cache_written"], usage["cleared"], sum(1 for t in trace if "tool" in t))
+            log.info("turn calls=%d input=%d output=%d cache_read=%d cache_written=%d cleared=%d steps=%d",
+                     usage["calls"], usage["input"], usage["output"], usage["cache_read"],
+                     usage["cache_written"], usage["cleared"], sum(1 for t in trace if "tool" in t))   # counts only; no ids
             return Reply(text=text, views=views, actions=actions, trace=trace, usage=dict(usage))
 
-        for _ in range(self.max_iterations):
-            tools = self.tools.tools()
-            reply = self.provider.complete(history, tools, system=with_tool_map(self.system, tools))
+        def record(reply) -> None:
             _count(usage, reply.usage)
             msg = reply.as_message()
             self.store.append(conversation_id, msg)
             history.append(msg)
+
+        def answer_unrun(reply, why: str) -> None:
+            """Every tool call in a reply that will not run gets an error result, so the conversation never holds
+            a call with no answer: the API refuses the next message of a conversation that does."""
+            if reply.tool_calls:
+                follow = Message(role="user", tool_results=[ToolResult(c.id, why, is_error=True) for c in reply.tool_calls])
+                self.store.append(conversation_id, follow)
+                history.append(follow)
+
+        tools = self.tools.tools()                      # once per turn: the list is static
+        by_name = {t.name: t for t in tools}
+        for _ in range(self.max_iterations):
+            reply = self.provider.complete(history, tools, system=with_tool_map(self.system, tools))
+            record(reply)
             if reply.stop_reason == "max_tokens":
                 trace.append({"event": "max_tokens"})      # the reply was cut off; the panel shows what there is
+                answer_unrun(reply, "The reply was cut off before this call was complete; it did not run.")
+                return done(reply.text or "My reply was cut off before it finished.")
             if reply.stop_reason != "tool_use" or not reply.tool_calls:
-                return done(reply.text or ("My reply was cut off before it finished." if reply.stop_reason
-                                           == "max_tokens" else ""))
+                return done(reply.text)
             results = []
-            by_name = {t.name: t for t in tools}
             for call in reply.tool_calls:
-                key = uuid.uuid4().hex   # generated here, never by the model (section 9)
                 emit({"event": "step", "tool": call.name, "status": "started"})
                 t0 = time.perf_counter()
-                result = self.tools.run(call, idempotency_key=key)
+                result = self.tools.run(call)
                 step = {"tool": call.name, "ms": round((time.perf_counter() - t0) * 1000), "error": result.is_error}
                 trace.append(step)
                 emit({"event": "step", "status": "done", **step})
@@ -103,13 +121,17 @@ class Assistant:
             self.store.append(conversation_id, follow)
             history.append(follow)
         trace.append({"event": "iteration_cap", "cap": self.max_iterations})
-        # the cap: one last call with no tools, so the user hears where things got to rather than nothing
-        history.append(Message(role="user", text="Stop here. In one or two sentences, say what you did and what "
-                                                 "is left; the user will tell you whether to go on."))
-        reply = self.provider.complete(history, [], system=with_tool_map(self.system, tools))
-        _count(usage, reply.usage)
-        self.store.append(conversation_id, reply.as_message())
-        return done(reply.text)
+        # the cap: one last call so the user hears where things got to rather than nothing. The tools go with it,
+        # since the API refuses a conversation that holds tool calls when the request defines none; any call the
+        # model makes here is answered as not run.
+        stop = Message(role="user", text="Stop here. In one or two sentences, say what you did and what is left; "
+                                         "the user will tell you whether to go on.")
+        self.store.append(conversation_id, stop)
+        history.append(stop)
+        reply = self.provider.complete(history, tools, system=with_tool_map(self.system, tools))
+        record(reply)
+        answer_unrun(reply, "Not run: the turn has reached its limit. The user will say whether to go on.")
+        return done(reply.text or f"I stopped after {self.max_iterations} rounds of tool calls; tell me whether to go on.")
 
 
 def tool_map(tools: list[ToolDef]) -> str:
@@ -138,7 +160,7 @@ def _count(total: dict[str, int], usage: dict[str, int]) -> None:
         total[key] += int(usage.get(key, 0))
 
 
-CANVAS_NOTE = "The user is looking at this result on the canvas beside the chat. Do not repeat it; say what it shows."
+CANVAS_NOTE = "This result is shown on the canvas beside the chat. Do not repeat it; say what it shows."
 PENDING_NOTE = ("This action is pending: nothing has changed yet. The person decides it{where}; "
                 "do not ask them to confirm in words and do not call the tool again for the same thing.")
 

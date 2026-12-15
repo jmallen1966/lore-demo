@@ -7,6 +7,7 @@ from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.core.dispatcher import Dispatcher
 from app.core.ports.graph import Scope
 from app.core.schema import load
+from app.core.dispatcher.pending import PendingActions
 from app.shared.context import RequestContext
 from app.shared.errors import LoreError, OperationError
 from app.wiring import build_registry
@@ -20,14 +21,22 @@ def ctx(role="administrator", agent=""):
 
 def stack():
     graph, work = InMemoryGraphStore(load()), InMemoryObjectStore()
-    return Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph), InMemoryAuditSink()), graph, work
+    actions = PendingActions(work, graph)
+    return Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph), InMemoryAuditSink(), actions), graph, work
+
+
+def set_trust(d, c, args):
+    """admin_update_trust as the person makes it: proposed by the call, committed by the same person in the panel."""
+    out = d.run(c, "admin_update_trust", args)
+    assert out["title"].startswith(("Trust ", "Remove the trust order"))
+    return d.run(c, "review_approve_action", {"action_id": out["pending_action"]})["result"]
 
 
 def test_an_administrator_sets_the_order_per_type_and_everyone_sees_it_on_the_schema():
     d, graph, work = stack()
     out = d.run(ctx(), "admin_get_trust", {})
     assert [r["type"] for r in out["rows"]] == list(load().entity_types) and all(r["sources"] == [] for r in out["rows"])
-    out = d.run(ctx(), "admin_update_trust", {"type": "Service", "sources": ["ServiceNow ", "itsi"]})
+    out = set_trust(d, ctx(), {"type": "Service", "sources": ["ServiceNow ", "itsi"]})
     assert {r["type"]: r["sources"] for r in out["rows"]}["Service"] == ["servicenow", "itsi"]
     assert d.run(ctx("viewer"), "explore_get_schema", {})["trust"] == {"Service": ["servicenow", "itsi"]}
     assert work.get("trust.json")
@@ -38,7 +47,7 @@ def test_an_administrator_sets_the_order_per_type_and_everyone_sees_it_on_the_sc
         with pytest.raises(OperationError) as e:
             d.run(ctx(), "admin_update_trust", {"type": "Service", "sources": bad})
         assert e.value.code == "bad_sources"
-    d.run(ctx(), "admin_update_trust", {"type": "Service", "sources": []})           # an empty list removes the row
+    set_trust(d, ctx(), {"type": "Service", "sources": []})                              # an empty list removes the row
     assert d.run(ctx("viewer"), "explore_get_schema", {})["trust"] == {}
     for role in ("viewer", "editor", "reviewer"):
         with pytest.raises(LoreError):
@@ -49,7 +58,7 @@ def test_an_approved_match_keeps_the_trusted_sources_name_and_fields():
     d, graph, work = stack()
     graph.upsert_entity(SCOPE, "p1", "Service", {"kind": "technical", "name": "Payments API", "tier": "3", "description": "Authorizes"}, "itsi", "9", "r1")
     graph.upsert_entity(SCOPE, "p2", "Service", {"kind": "technical", "name": "payments-api", "tier": "2"}, "servicenow", "1", "r2")
-    d.run(ctx(), "admin_update_trust", {"type": "Service", "sources": ["servicenow", "itsi"]})
+    set_trust(d, ctx(), {"type": "Service", "sources": ["servicenow", "itsi"]})
     p = d.run(ctx(agent="assistant"), "review_propose_match", {"a_id": "p1", "b_id": "p2", "judgement": "same", "reason": "same name"})
     d.run(ctx(), "review_approve_match", {"proposal_id": p["proposal_id"]})
     card = d.run(ctx(), "explore_get_entity", {"entity_id": "p1"})
@@ -85,7 +94,7 @@ def test_a_later_source_joins_a_types_row_after_the_earlier_ones_and_keeps_its_p
     join_trust(work, ["Service", "Signal"], "itsi")
     join_trust(work, ["Service"], "servicenow")                                    # a new version changes nothing
     d, graph, _ = stack()
-    d.run(ctx(), "admin_update_trust", {"type": "Service", "sources": ["itsi", "servicenow"]})   # a person reorders
+    set_trust(d, ctx(), {"type": "Service", "sources": ["itsi", "servicenow"]})   # a person reorders
     assert [r.sources for r in join_trust(work, ["Service"], "itsi")] == [["servicenow", "itsi"]]
     # the person approving may put the source first for a type, wherever it stood; other types keep the default
     rows = placement({"Service": ["servicenow", "itsi"], "Contact": ["servicenow"]}, ["Service", "Contact", "Signal"],

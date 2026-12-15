@@ -19,9 +19,11 @@ async def on_list_tools(ctx, params) -> ListToolsResult:
     order = list(GROUPS)
     tools = [Tool(name=op.name, description=op.description, input_schema=op.input_schema(),
                   meta={"kind": op.kind, "display_hint": op.display_hint, "loading": op.loading, "group": op.group,
+                        "version": op.version,
                         "group_about": GROUPS.get(op.group, ""), "group_order": order.index(op.group)})
              for op in registry.for_model(who.roles)]
-    return ListToolsResult(tools=tools)
+    # who the token resolved to, so the assistant can file the conversation under that person and nobody else
+    return ListToolsResult(tools=tools, meta={"user_id": who.user_id})
 
 
 async def on_call_tool(ctx, params) -> CallToolResult:

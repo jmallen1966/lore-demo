@@ -41,6 +41,8 @@ def test_candidates_are_found_by_the_rules_judged_by_the_assistant_and_decided_b
     d, graph, work = two_payments()
     out = d.run(assistant(), "review_list_candidates", {})
     assert [(c["type"], c["rule"], c["a"]["id"], c["b"]["id"]) for c in out["candidates"]] == [("Service", ["kind", "name"], "p1", "p2")]
+    assert (out["total"], out["offset"]) == (1, 0)
+    assert d.run(assistant(), "review_list_candidates", {"offset": 1}) == {"type": "", "total": 1, "offset": 1, "candidates": []}
     assert out["candidates"][0]["a"] == {"id": "p1", "name": "payments-api", "type": "Service", "kind": "technical",
                                          "sources": ["servicenow"], "fields": {"tier": "2"}}
     with pytest.raises(LoreError):

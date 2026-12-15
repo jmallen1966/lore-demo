@@ -2,15 +2,20 @@
 
 The caller's token arrives in the X-Lore-Token header (not Authorization, which the front door's own sign-in
 uses) and is forwarded to the MCP server as a bearer token as is; the assistant asserts nothing about who the user
-is. Sending a message answers with a stream of server-sent events: one per tool step as it starts and ends, then
-the reply; so the panel can show what is happening while the run goes on. No business logic lives here.
+is. The core says, in the tool list's metadata, who the token belongs to, and that name is what a conversation is
+filed under: a conversation id names a thread within one person's own conversations, never anyone else's, and a
+token the core cannot name is refused. Sending a message answers with a stream of server-sent events: one per tool
+step as it starts and ends, then the reply; so the panel can show what is happening while the run goes on. No
+business logic lives here.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import queue
 import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Iterator
 
@@ -25,7 +30,7 @@ from .conversation import InMemoryConversationStore
 from .fake import FakeProvider
 from .loop import Assistant, NoTools
 from .mcp_tools import MCPTools, http_connect
-from .replays import ApiCore, Jobs, ReplayStarter
+from .replays import ApiCore, Busy, Jobs, ReplayStarter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")   # names, sizes and timings only
 
@@ -50,24 +55,75 @@ def build_replay_provider():
 SYSTEM_PROMPT = Path(__file__).with_name("prompts") / "system.md"
 
 
+AT_MOST = 100       # assistants kept at once; past that the least recently used one is closed
+
+
+class Unknown(Exception):
+    """The core could not say who the token belongs to."""
+
+
 class Assistants:
-    """One assistant per caller token: each holds its own MCP connection carrying that token."""
+    """One assistant per person: each holds its own MCP connection carrying that person's token. The person is who
+    the core names when the tools are listed; the cache is keyed by that name, so a fresh token for the same person
+    replaces their connection rather than adding one, and it is bounded."""
 
     def __init__(self) -> None:
         self.provider = build_provider()
         self.store = InMemoryConversationStore()
         self.system = SYSTEM_PROMPT.read_text().strip()
-        self._by_token: dict[str, Assistant] = {}
+        self._by_user: OrderedDict[str, tuple[str, Assistant]] = OrderedDict()
+        self._user_of: dict[str, str] = {}      # token -> the person the core named for it, while it is held
+        self._lock = threading.Lock()
         self.jobs = Jobs(build_replay_provider())
 
-    def for_token(self, token: str) -> Assistant:
-        if token not in self._by_token:
-            url = config.mcp_url()
-            tools = MCPTools(http_connect(url, token or None)) if url else NoTools()
-            tools = ReplayStarter(tools, self.jobs, ApiCore(config.api_url(), token))
-            self._by_token[token] = Assistant(self.provider, self.store, tools, system=self.system,
-                                              max_iterations=config.assistant_max_iterations())
-        return self._by_token[token]
+    def for_token(self, token: str) -> tuple[str, Assistant]:
+        """The person and their assistant. Raises Unknown when the core names nobody for the token. With no MCP
+        server configured there is no core to ask, and a person is the token itself, hashed, never stored raw."""
+        url = config.mcp_url()
+        if not url:
+            return self._cached(hashlib.sha256(token.encode()).hexdigest()[:16], token,
+                                lambda user: ReplayStarter(NoTools(), self.jobs, ApiCore(config.api_url(), token), owner=user))
+        with self._lock:
+            known = self._user_of.get(token)
+            held = self._by_user.get(known) if known else None
+            if held and held[0] == token:
+                self._by_user.move_to_end(known)
+                return known, held[1]       # a token already held: no new connection, no new question to the core
+        tools = MCPTools(http_connect(url, token or None))
+        try:
+            tools.tools()
+            user = tools.who()
+            if not user:
+                raise Unknown("the token names nobody")
+        except BaseException:
+            tools.close()
+            raise
+        return self._cached(user, token, lambda user: ReplayStarter(tools, self.jobs, ApiCore(config.api_url(), token), owner=user))
+
+    def _cached(self, user: str, token: str, make) -> tuple[str, Assistant]:
+        with self._lock:
+            held = self._by_user.get(user)
+            if held and held[0] == token:
+                self._by_user.move_to_end(user)
+                return user, held[1]
+            if held:
+                _close(held[1].tools)       # a new token for the same person: the old connection goes
+                self._user_of.pop(held[0], None)
+            assistant = Assistant(self.provider, self.store, make(user), system=self.system,
+                                  max_iterations=config.assistant_max_iterations())
+            self._by_user[user] = (token, assistant)
+            self._user_of[token] = user
+            while len(self._by_user) > AT_MOST:
+                _, (old_token, old) = self._by_user.popitem(last=False)
+                self._user_of.pop(old_token, None)
+                _close(old.tools)
+            return user, assistant
+
+
+def _close(tools) -> None:
+    close = getattr(tools, "close", None)
+    if close:
+        close()
 
 
 class SendMessage(BaseModel):
@@ -84,21 +140,36 @@ app = FastAPI(title="Lore assistant")
 assistants = Assistants()
 
 
+def _person(token: str) -> str:
+    """Who the token belongs to, as the core names them; 401 when it names nobody."""
+    try:
+        return assistants.for_token(token)[0]
+    except Unknown:
+        raise HTTPException(status_code=401, detail="sign in first") from None
+
+
 @app.post("/replays")
 def start_replays(body: StartReplays, x_lore_token: str = Header(default="")) -> dict:
     """The panel's way to start replays, on the same path as the assistant's tool: the core records and authorises
-    the request through incident_run_replay as the caller, then the job runs here for the incidents it named."""
-    core = ApiCore(config.api_url(), x_lore_token.strip())
+    the request through incident_run_replay as the caller, then the job runs here for the incidents it named, one
+    job per person at a time."""
+    token = x_lore_token.strip()
+    owner = _person(token)
+    core = ApiCore(config.api_url(), token)
     try:
         asked = core.run("incident_run_replay", {"number": body.number, "all": body.all, "rerun": body.rerun})
     except RuntimeError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
-    return assistants.jobs.start(core, asked["numbers"])
+    try:
+        return assistants.jobs.start(core, asked["numbers"], owner=owner)
+    except Busy as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
 
 
 @app.get("/replays/{job_id}")
-def replay_job(job_id: str) -> dict:
-    state = assistants.jobs.status(job_id)
+def replay_job(job_id: str, x_lore_token: str = Header(default="")) -> dict:
+    """A job's progress, to the person who started it."""
+    state = assistants.jobs.status(job_id, owner=_person(x_lore_token.strip()))
     if state is None:
         raise HTTPException(status_code=404, detail="no such job")
     return state
@@ -142,6 +213,10 @@ def _events(assistant: Assistant, conversation_id: str, text: str) -> Iterator[s
 
 @app.post("/conversations/{conversation_id}/messages")
 def send(conversation_id: str, body: SendMessage, x_lore_token: str = Header(default="")) -> StreamingResponse:
-    assistant = assistants.for_token(x_lore_token.strip())
-    return StreamingResponse(_events(assistant, conversation_id, body.text), media_type="text/event-stream",
+    try:
+        user, assistant = assistants.for_token(x_lore_token.strip())
+    except Unknown:
+        raise HTTPException(status_code=401, detail="sign in first") from None
+    # the thread is the person's own: the id the page made up names one of their conversations, nobody else's
+    return StreamingResponse(_events(assistant, f"{user}/{conversation_id}", body.text), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

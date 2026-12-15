@@ -182,6 +182,7 @@ def test_search_matches_name_source_name_or_source_id_and_narrows_by_type_source
     assert hits[0].fields["source_keys"] == ["sn:1234567", "itsi:tfgrg"]
     assert store.search(A, "PAY", include_retired=True)[0] == 3
     assert [e.id for e in store.search(A, "pay", include_retired=True, limit=1)[1]] == ["p1"]
+    assert [e.id for e in store.search(A, "pay", include_retired=True, limit=1, offset=1)[1]] == ["p2"]   # the next page
     assert [e.id for e in store.search(A, "payments-api")[1]] == ["p2"]         # folded: "paymentsapi"
     assert [e.id for e in store.search(A, "PAYMENTS API")[1]] == ["p2"]
     assert [e.id for e in store.search(A, "1234567")[1]] == ["p1"]              # the id part of a source key
@@ -382,3 +383,54 @@ def test_a_field_holding_a_list_of_records_comes_back_as_it_went_in(store):
     assert store.search(A, "error")[1][0].fields["thresholds"] == levels
     store.upsert_entity(A, "s1", "Signal", {"kind": "kpi", "name": "Error rate", "unit": "%"}, "itsi", "k1", "r2")
     assert "thresholds" not in store.get_entity(A, "s1").fields                   # withdrawn like any field
+
+
+def test_get_entities_reads_many_by_id_within_the_scope(store):
+    store.upsert_entity(A, "a1", "Service", {"kind": "technical", "name": "alpha"}, "sn", "1", "r1")
+    store.upsert_entity(A, "a2", "Contact", {"kind": "team", "name": "beta"}, "sn", "2", "r1")
+    store.upsert_entity(B, "b1", "Service", {"kind": "technical", "name": "gamma"}, "sn", "3", "r1")
+    store.retire(A, "sn", "r2")                                                  # retired ones are still read
+    found = store.get_entities(A, ["a1", "a2", "b1", "nope"])
+    assert sorted(found) == ["a1", "a2"] and found["a1"].type == "Service" and found["a2"].fields["name"] == "beta"
+    assert found["a1"].fields["status"] == "retired"
+    assert store.get_entities(A, []) == {}
+
+
+def test_list_entities_pages_by_name_and_narrows_by_type_kind_and_status(store):
+    for i, (kind, name) in enumerate([("technical", "orders"), ("technical", "auth"), ("business", "Payments"),
+                                      ("business", "Billing"), ("technical", "zeta")]):
+        store.upsert_entity(A, f"s{i}", "Service", {"kind": kind, "name": name}, "sn", str(i), "r1")
+    store.upsert_entity(A, "c1", "Contact", {"kind": "team", "name": "Pay Team"}, "wd", "w1", "r1")
+    store.upsert_entity(A, "s9", "Service", {"kind": "technical", "name": "old"}, "itsi", "9", "r0")
+    store.upsert_entity(B, "x1", "Service", {"kind": "technical", "name": "other"}, "sn", "1", "r1")
+    store.retire(A, "itsi", "r1")                                                # "old" retired by its source
+    total, page = store.list_entities(A, type="Service")
+    assert total == 5 and [e.fields["name"] for e in page] == ["Billing", "Payments", "auth", "orders", "zeta"]
+    assert store.list_entities(A)[0] == 6                                        # every active entity of every type
+    assert [e.id for e in store.list_entities(A, type="Service", offset=1, limit=2)[1]] == ["s2", "s1"]
+    assert store.list_entities(A, type="Service", offset=4, limit=2)[1][0].fields["name"] == "zeta"
+    assert store.list_entities(A, type="Service", offset=5, limit=2) == (5, [])
+    assert [e.id for e in store.list_entities(A, type="Service", kind="business")[1]] == ["s3", "s2"]
+    assert [e.id for e in store.list_entities(A, type="Service", status="retired")[1]] == ["s9"]
+    assert store.list_entities(A, type="Service", status="")[0] == 6             # any status
+    assert store.list_entities(B)[0] == 1
+    with pytest.raises(ValueError):
+        store.list_entities(A, type="Thing")
+
+
+def test_tally_counts_active_entities_by_kind_and_by_source(store):
+    store.upsert_entity(A, "s1", "Service", {"kind": "technical", "name": "a"}, "sn", "1", "r1")
+    store.upsert_entity(A, "s2", "Service", {"kind": "technical", "name": "b"}, "sn", "2", "r1")
+    store.upsert_entity(A, "s2", "Service", {"kind": "technical", "name": "b"}, "itsi", "x2", "r1")   # two sources, one entity
+    store.upsert_entity(A, "s3", "Service", {"kind": "business", "name": "c"}, "sn", "3", "r1")
+    store.upsert_entity(A, "s4", "Service", {"kind": "technical", "name": "d"}, "itsi", "x4", "r0")
+    store.upsert_entity(A, "c1", "Contact", {"kind": "team", "name": "t"}, "wd", "w1", "r1")
+    store.upsert_entity(B, "x1", "Service", {"kind": "business", "name": "z"}, "sn", "9", "r1")
+    store.retire(A, "itsi", "r1")                                                # s4 retired: not counted
+    t = store.tally(A)
+    assert list(t) == ["Contact", "Service"]
+    assert t["Service"].kinds == {"technical": 2, "business": 1} and list(t["Service"].kinds) == ["technical", "business"]
+    assert t["Service"].sources == {"sn": 3, "itsi": 1}
+    assert t["Contact"].kinds == {"team": 1} and t["Contact"].sources == {"wd": 1}
+    assert store.tally(B)["Service"].kinds == {"business": 1}
+    assert store.tally(Scope("nobody", "all")) == {}

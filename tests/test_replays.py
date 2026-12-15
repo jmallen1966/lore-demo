@@ -72,7 +72,7 @@ def test_a_replay_is_filed_as_a_proposal_and_read_back_as_sections():
     assert got["replay_id"] == r["replay_id"] and got["timeline"] == r["timeline"] and "text" not in got
     assert [t["replay"] for t in d.run(who("reviewer"), "incident_list_tickets", {})["tickets"]] == ["", "", "proposed"]   # newest first
     listed = d.run(who("reviewer"), "incident_list_replays", {})
-    assert listed == {"total": 1, "replays": [{"number": "INC0010001", "status": "proposed", "created": r["created"], "steps": 5}]}
+    assert listed == {"total": 1, "offset": 0, "replays": [{"number": "INC0010001", "status": "proposed", "created": r["created"], "steps": 5}]}
     again = d.run(admin(), "incident_create_replay", {"number": "INC0010001", "text": REPLAY.replace("45 minutes", "50 minutes"),
                                                       "manifest": manifest, "model": "m", "prompt_sha256": "x"})
     assert again["replay_id"] > r["replay_id"]
@@ -171,14 +171,38 @@ def test_a_job_runs_several_and_counts_them():
     import time
     core = CoreStub()
     jobs = job.Jobs(FakeProvider([reply(REPLAY), reply("not a replay"), reply(REPLAY)]), at_a_time=1)
-    state = jobs.start(core, ["INC0010001", "INC0010002", "INC0010003"])
+    state = jobs.start(core, ["INC0010001", "INC0010002", "INC0010003"], owner="dev-reviewer")
+    assert "owner" not in state
     for _ in range(100):
-        s = jobs.status(state["job"])
+        s = jobs.status(state["job"], owner="dev-reviewer")
         if not s["running"]:
             break
         time.sleep(0.02)
     assert s["total"] == 3 and s["done"] == 3 and s["failed"] == []     # the stub core files anything; the core checks shape
-    assert jobs.status("nope") is None
+    assert jobs.status("nope", owner="dev-reviewer") is None
+    assert jobs.status(state["job"], owner="dev-admin") is None           # someone else's job: nothing, not even that it exists
+
+
+def test_one_job_per_person_at_a_time():
+    import threading
+    gate = threading.Event()
+
+    class Slow(FakeProvider):
+        def complete(self, messages, tools, *, system=None, on_text=None):
+            gate.wait(timeout=5)
+            return super().complete(messages, tools, system=system, on_text=on_text)
+    jobs = job.Jobs(Slow([reply(REPLAY), reply(REPLAY)]), at_a_time=1)
+    first = jobs.start(CoreStub(), ["INC0010001"], owner="dev-reviewer")
+    with pytest.raises(job.Busy):
+        jobs.start(CoreStub(), ["INC0010002"], owner="dev-reviewer")        # theirs is still running
+    other = jobs.start(CoreStub(), ["INC0010002"], owner="dev-admin")       # another person's is not counted against them
+    gate.set()
+    import time
+    for _ in range(100):
+        if not jobs.status(first["job"], owner="dev-reviewer")["running"] and not jobs.status(other["job"], owner="dev-admin")["running"]:
+            break
+        time.sleep(0.02)
+    jobs.start(CoreStub(), ["INC0010003"], owner="dev-reviewer")            # done, so they may start another
 
 
 
@@ -210,20 +234,24 @@ def test_the_starter_runs_the_job_for_the_incidents_the_core_named():
 
     class Inner:
         def tools(self): return []
-        def run(self, call, *, idempotency_key):
+        def run(self, call):
             if call.name == "incident_run_replay":
                 return ToolResult(call.id, json.dumps({"numbers": ["INC0010001", "INC0010003"], "count": 2}))
             return ToolResult(call.id, "{}")
 
     class Recording(job.Jobs):
         started = []
-        def start(self, core, numbers):
-            self.started.append(numbers)
+        def start(self, core, numbers, *, owner):
+            if self.started:
+                raise job.Busy("a replay job of yours is still running; ask again when it has finished")
+            self.started.append((owner, numbers))
             return {"job": "j"}
 
     jobs = Recording(FakeProvider())
-    starter = job.ReplayStarter(Inner(), jobs, CoreStub())
-    starter.run(ToolCall("c1", "incident_get_records", {"number": "INC0010001"}), idempotency_key="k")
+    starter = job.ReplayStarter(Inner(), jobs, CoreStub(), owner="dev-reviewer")
+    starter.run(ToolCall("c1", "incident_get_records", {"number": "INC0010001"}))
     assert jobs.started == []
-    starter.run(ToolCall("c2", "incident_run_replay", {"all": True}), idempotency_key="k")
-    assert jobs.started == [["INC0010001", "INC0010003"]]
+    starter.run(ToolCall("c2", "incident_run_replay", {"all": True}))
+    assert jobs.started == [("dev-reviewer", ["INC0010001", "INC0010003"])]
+    again = starter.run(ToolCall("c3", "incident_run_replay", {"all": True}))
+    assert again.is_error and "still running" in again.content         # the model hears that nothing was started

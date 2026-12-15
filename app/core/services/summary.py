@@ -1,7 +1,6 @@
 """explore_count_entities: what the graph holds, by type, kind and source, and when it was last loaded."""
 from __future__ import annotations
 
-from collections import Counter
 
 from pydantic import BaseModel, ConfigDict
 
@@ -11,7 +10,6 @@ from ..ports.objectstore import ObjectStore
 from ..registry import Operation
 from ..schema import Schema
 
-SCAN = 100_000          # entities looked at; a counting port method replaces this when graphs grow
 
 
 class CountIn(BaseModel):
@@ -39,20 +37,14 @@ class GraphOut(BaseModel):
 def count_entities(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     def run(ctx: RequestContext, inp: CountIn) -> GraphOut:
         scope = Scope(ctx.client_id, ctx.scope)
-        _, entities = graph.search(scope, "", limit=SCAN)
-        kinds: dict[str, Counter[str]] = {}
-        sources: dict[str, Counter[str]] = {}
-        for e in entities:
-            kinds.setdefault(e.type, Counter())[str(e.fields.get("kind", ""))] += 1
-            for s in {k.split(":")[0] for k in e.fields.get("source_keys", [])}:
-                sources.setdefault(e.type, Counter())[s] += 1
-        order = list(schema.entity_types) + sorted(t for t in kinds if t not in schema.entity_types)
-        types = [TypeCount(type=t, count=sum(kinds[t].values()),
-                           kinds=[KindCount(kind=k, count=n) for k, n in kinds[t].most_common()],
-                           sources=[s for s, _ in sources.get(t, Counter()).most_common()])
-                 for t in order if t in kinds]
+        tally = graph.tally(scope)
+        order = list(schema.entity_types) + sorted(t for t in tally if t not in schema.entity_types)
+        types = [TypeCount(type=t, count=sum(tally[t].kinds.values()),
+                           kinds=[KindCount(kind=k, count=n) for k, n in tally[t].kinds.items()],
+                           sources=list(tally[t].sources))
+                 for t in order if t in tally]
         runs = [o.key.split("/")[3] for o in workspace.list("loads/") if o.key.endswith("/run.json") and o.key.count("/") == 4]
-        return GraphOut(entities=len(entities), last_load=max(runs, default=""), types=types)
+        return GraphOut(entities=sum(t.count for t in types), last_load=max(runs, default=""), types=types)
     return run
 
 

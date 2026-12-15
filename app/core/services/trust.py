@@ -19,8 +19,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation
+from ..registry import PROPOSAL, NamedError, Operation
 from ..schema import Schema
+from .typed import naming_types
 
 KEY = "trust.json"
 HUMAN = "human"                 # the source a person's correction is recorded under; it heads every type's order
@@ -49,6 +50,14 @@ class TrustRow(BaseModel):
 
 class TrustOut(BaseModel):
     rows: list[TrustRow]            # one per entity type of the schema, in the schema's order
+
+
+class WouldTrust(BaseModel):
+    """What admin_update_trust would do: the type's order now and after."""
+    title: str
+    type: str
+    before: list[str]
+    after: list[str]
 
 
 def trust_table(workspace: ObjectStore) -> dict[str, list[str]]:
@@ -95,14 +104,28 @@ def get_trust(workspace: ObjectStore, schema: Schema):
     return run
 
 
+def _checked(schema: Schema, inp: UpdateTrustIn) -> list[str]:
+    """The sources as they would be stored, or the named error."""
+    if inp.type not in schema.entity_types:
+        raise OperationError("no_such_type", f"{inp.type} is not an entity type; the types are "
+                                             f"{', '.join(schema.entity_types)}.")
+    sources = [s.strip().lower() for s in inp.sources]
+    if any(not s for s in sources) or len(set(sources)) != len(sources):
+        raise OperationError("bad_sources", "Name each source once, most trusted first.")
+    return sources
+
+
+def preview_trust(workspace: ObjectStore, schema: Schema):
+    def run(ctx: RequestContext, inp: UpdateTrustIn) -> WouldTrust:
+        sources = _checked(schema, inp)
+        title = f"Trust {', '.join(sources)} for {inp.type}" if sources else f"Remove the trust order of {inp.type}"
+        return WouldTrust(title=title, type=inp.type, before=trust_table(workspace).get(inp.type, []), after=sources)
+    return run
+
+
 def update_trust(workspace: ObjectStore, schema: Schema):
     def run(ctx: RequestContext, inp: UpdateTrustIn) -> TrustOut:
-        if inp.type not in schema.entity_types:
-            raise OperationError("no_such_type", f"{inp.type} is not an entity type; the types are "
-                                                 f"{', '.join(schema.entity_types)}.")
-        sources = [s.strip().lower() for s in inp.sources]
-        if any(not s for s in sources) or len(set(sources)) != len(sources):
-            raise OperationError("bad_sources", "Name each source once, most trusted first.")
+        sources = _checked(schema, inp)
         table = trust_table(workspace)
         if sources:
             table[inp.type] = sources
@@ -142,11 +165,12 @@ def operations(workspace: ObjectStore, schema: Schema) -> list[Operation]:
                          "more trusted source overwrites at its next load, a less trusted one only fills gaps, and an "
                          "approved match keeps the trusted source's name. Entities already loaded change at their next"
                          " load or match, so say so. Only when the user says which source to trust for a type; an "
-                         "empty list removes the order."),
-            input_model=UpdateTrustIn,
+                         "empty list removes the order. " + PROPOSAL),
+            input_model=naming_types(UpdateTrustIn, schema),
             output_model=TrustOut,
             kind="write",
-            risk_tier="direct",
+            risk_tier="confirm",
+            preview=preview_trust(workspace, schema),
             audit_event="trust_updated",
             display_hint="trust",
             errors=(NamedError("no_such_type", "The type is not in the schema."),

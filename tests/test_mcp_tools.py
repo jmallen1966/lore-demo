@@ -24,12 +24,12 @@ def test_lists_the_placeholder_tool_with_a_flat_schema(runner):
 
 
 def test_calls_the_tool_and_returns_its_text(runner):
-    r = runner.run(ToolCall("c1", "explore_get_status", {}), idempotency_key="k1")
+    r = runner.run(ToolCall("c1", "explore_get_status", {}))
     assert r.call_id == "c1" and not r.is_error and '"connected"' in r.content and "true" in r.content
 
 
 def test_unknown_tool_is_an_error_result_not_an_exception(runner):
-    r = runner.run(ToolCall("c2", "explore_get_nothing", {}), idempotency_key="k2")
+    r = runner.run(ToolCall("c2", "explore_get_nothing", {}))
     assert r.is_error and r.call_id == "c2"
 
 
@@ -45,3 +45,12 @@ def test_loop_drives_a_tool_call_through_mcp(runner):
     assert [t.name for t in provider.calls[0][1]] == ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity", "explore_count_entities", "explore_get_graph", "review_list_work"]   # the tool list
     assert '"connected"' in provider.calls[1][0][-1].tool_results[0].content   # and got the result back
 
+
+def test_the_runner_learns_who_the_token_belongs_to_from_the_core(runner, mcp_url):
+    runner.tools()
+    assert runner.who() == "dev-viewer"
+    nobody = MCPTools(http_connect(mcp_url, token="not-a-user"))
+    try:
+        assert nobody.tools() == [] and nobody.who() == ""      # the core names nobody, so the runner says nobody
+    finally:
+        nobody.close()

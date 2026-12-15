@@ -66,7 +66,7 @@ class OneReadTool:
         return [ToolDef("explore_get_entity", "d", {"type": "object"}, kind="read", display_hint="entity"),
                 ToolDef("maintain_update_entity", "d", {"type": "object"}, kind="write", display_hint="entity")]
 
-    def run(self, call, *, idempotency_key):
+    def run(self, call):
         return ToolResult(call.id, "{}", is_error=call.name == "explore_get_missing")
 
 
@@ -88,7 +88,7 @@ def test_a_write_shows_through_the_matching_read_when_its_result_names_the_id():
                                                 "required": ["thing_id"]}, kind="read", display_hint="thing"),
                     ToolDef("x_run_job", "", {"type": "object"}, kind="write")]
 
-        def run(self, call, *, idempotency_key):
+        def run(self, call):
             return ToolResult(call.id, '{"thing_id": "t1", "status": "draft"}' if call.name == "x_create_thing"
                               else '{"ok": true}')
 
@@ -105,7 +105,7 @@ def test_a_write_without_a_get_of_its_own_shows_through_its_groups_read_with_the
                             kind="read", display_hint="store"),
                     ToolDef("y_get_store", "", {"type": "object"}, kind="read", display_hint="store")]
 
-        def run(self, call, *, idempotency_key):
+        def run(self, call):
             return ToolResult(call.id, '{"source": "s1", "deleted": 3}')
 
     reply = Assistant(FakeProvider([tool_reply("x_delete_things"), text_reply("done")]), InMemoryConversationStore(),
@@ -118,7 +118,7 @@ def test_each_tool_step_is_announced_as_it_starts_and_ends():
         def tools(self):
             return [ToolDef("x_get_thing", "", {"type": "object"})]
 
-        def run(self, call, *, idempotency_key):
+        def run(self, call):
             return ToolResult(call.id, "{}")
 
     heard = []
@@ -135,7 +135,7 @@ class ReadAndDelete:
                 ToolDef("admin_delete_graph", "d", {"type": "object"}, kind="write"),
                 ToolDef("explore_get_missing", "d", {"type": "object"}, kind="read")]
 
-    def run(self, call, *, idempotency_key):
+    def run(self, call):
         if call.name == "admin_delete_graph":
             return ToolResult(call.id, '{"pending_action": "p1", "operation": "admin_delete_graph", "title": "Empty the graph"}')
         return ToolResult(call.id, "{}", is_error=call.name == "explore_get_missing")
@@ -183,7 +183,7 @@ def test_the_prompt_ends_with_one_line_per_group_the_caller_has_a_tool_in_in_reg
                     ToolDef("explore_search_entities", "", {"type": "object"}, group="Explore",
                             group_about="Find and understand what is in the graph", group_order=0)]
 
-        def run(self, call, *, idempotency_key):
+        def run(self, call):
             return ToolResult(call.id, "{}")
 
     provider = FakeProvider([text_reply("ok")])
@@ -198,3 +198,45 @@ def test_without_tools_the_prompt_is_sent_as_it_is():
     provider = FakeProvider([text_reply("ok")])
     Assistant(provider, InMemoryConversationStore(), NoTools(), system="S").run("c", "hi")
     assert provider.calls[0][2] == "S"
+
+
+class CountingTools(OneReadTool):
+    listed = 0
+
+    def tools(self):
+        self.listed += 1
+        return super().tools()
+
+
+def test_the_tool_list_is_fetched_once_per_turn():
+    provider = FakeProvider([tool_reply("explore_get_entity"), tool_reply("explore_get_entity"), text_reply("done")])
+    runner = CountingTools()
+    Assistant(provider, InMemoryConversationStore(), runner).run("c", "go")
+    assert len(provider.calls) == 3 and runner.listed == 1
+
+
+def test_at_the_cap_the_last_call_carries_the_tools_and_a_call_made_there_is_answered_as_not_run():
+    provider = FakeProvider([tool_reply("explore_get_entity")] * 4)      # the model never stops asking
+    store = InMemoryConversationStore()
+    reply = Assistant(provider, store, OneReadTool(), max_iterations=3).run("c", "go")
+    assert len(provider.calls) == 4
+    assert [t.name for t in provider.calls[-1][1]] == ["explore_get_entity", "maintain_update_entity"]   # tools sent
+    last = store.load("c")[-1]
+    assert last.tool_results and last.tool_results[0].is_error and "Not run" in last.tool_results[0].content
+    assert reply.text.startswith("I stopped after 3 rounds")
+
+
+def test_a_reply_cut_off_mid_call_leaves_no_call_unanswered_so_the_conversation_goes_on():
+    cut = ModelReply(text="Let me look", tool_calls=[ToolCall("c1", "explore_get_entity", {})], stop_reason="max_tokens",
+                     blocks=[{"type": "text", "text": "Let me look"}, {"type": "tool_use", "id": "c1", "name": "explore_get_entity", "input": {}}])
+    provider = FakeProvider([cut])
+    store = InMemoryConversationStore()
+    a = Assistant(provider, store, OneReadTool())
+    first = a.run("c", "go")
+    assert first.text == "Let me look" and first.trace == [{"event": "max_tokens"}]
+    answered = store.load("c")[-1]
+    assert answered.tool_results[0].call_id == "c1" and answered.tool_results[0].is_error
+    second = a.run("c", "and then?")                                       # the next turn sends a consistent history
+    sent = provider.calls[-1][0]
+    assert sent[-3].blocks[-1]["type"] == "tool_use" and sent[-2].tool_results[0].call_id == "c1"
+    assert second.text == "Fake model. You said: and then?"

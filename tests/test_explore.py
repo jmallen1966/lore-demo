@@ -31,8 +31,10 @@ def test_a_viewer_searches_and_sees_paired_sources():
     assert out["proposals"] == [] and out["pairs"] == []                      # a Service and a Contact never pair
     assert [e["id"] for e in d.run(viewer(), "explore_search_entities", {"query": "pay", "type": "Contact"})["entities"]] == ["c1"]
     assert d.run(viewer(), "explore_search_entities", {"query": "tfgrg"})["entities"][0]["id"] == "p1"
-    assert d.run(viewer(), "explore_search_entities", {"query": "nothing"}) == {"query": "nothing", "total": 0, "entities": [],
-                                                                                "proposals": [], "pairs": []}
+    assert d.run(viewer(), "explore_search_entities", {"query": "nothing"}) == {"query": "nothing", "total": 0, "offset": 0,
+                                                                                "entities": [], "proposals": [], "pairs": []}
+    page = d.run(viewer(), "explore_search_entities", {"query": "payments", "limit": 1, "offset": 1})   # the next page
+    assert (page["total"], page["offset"], [e["id"] for e in page["entities"]]) == (2, 1, ["c1"])
     with pytest.raises(OperationError) as e:
         d.run(viewer(), "explore_search_entities", {"query": "pay", "type": "Thing"})
     assert e.value.code == "no_such_type" and "Service" in str(e.value)
@@ -98,7 +100,7 @@ def test_the_graph_is_counted_by_type_kind_and_source_and_a_type_can_be_listed_w
     out = d.run(viewer(), "explore_count_entities", {})
     assert (out["entities"], out["last_load"]) == (3, "r2")
     assert [(t["type"], t["count"], t["kinds"], t["sources"]) for t in out["types"]] == [
-        ("Service", 2, [{"kind": "technical", "count": 1}, {"kind": "platform", "count": 1}], ["servicenow", "itsi"]),
+        ("Service", 2, [{"kind": "platform", "count": 1}, {"kind": "technical", "count": 1}], ["servicenow", "itsi"]),   # a tie: by name
         ("Contact", 1, [{"kind": "team", "count": 1}], ["servicenow"])]
     listed = d.run(viewer(), "explore_search_entities", {"query": "", "type": "Contact"})
     assert [e["name"] for e in listed["entities"]] == ["Team"]

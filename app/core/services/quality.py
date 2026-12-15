@@ -11,15 +11,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ..ports.graph import GraphStore, Scope
+from ..ports.graph import GraphStore, Scope, all_entities
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
 from ..schema import Schema
+from .typed import naming_types
 from .explore import Entity, SearchOut
-from .review import list_candidates
+from .review import find_candidates
 from .trust import HUMAN
-
-SCAN = 100_000          # entities looked at per type; a named port method replaces this when graphs grow
 
 
 class TypeIn(BaseModel):
@@ -29,6 +28,7 @@ class TypeIn(BaseModel):
 
 class PageIn(TypeIn):
     limit: int = Field(default=20, ge=1, le=200, description="How many to return; the total found is reported.")
+    offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
 
 class FieldCoverage(BaseModel):
@@ -64,7 +64,7 @@ def get_coverage(graph: GraphStore, schema: Schema):
         for type, t in schema.entity_types.items():
             if inp.type and type != inp.type:
                 continue
-            _, all = graph.search(scope, "", type=type, limit=SCAN)
+            all = all_entities(graph, scope, type=type)
             if not all:
                 continue
             counts = graph.link_counts(scope, [e.id for e in all])
@@ -102,20 +102,20 @@ class Duplicate(BaseModel):
 
 class DuplicatesOut(BaseModel):
     type: str
-    total: int                      # pairs found, of which up to `limit` are listed
+    total: int                      # pairs found, of which up to `limit` are listed from `offset` on
+    offset: int = 0
     duplicates: list[Duplicate]
 
 
 def list_duplicates(graph: GraphStore, workspace: ObjectStore, schema: Schema):
-    inner = list_candidates(graph, workspace, schema)
-
     def run(ctx: RequestContext, inp: PageIn) -> DuplicatesOut:
-        found = inner(ctx, TypeIn(type=inp.type))
-        return DuplicatesOut(type=inp.type, total=len(found.candidates), duplicates=[
+        _type(schema, inp.type)
+        found = find_candidates(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), inp.type)
+        return DuplicatesOut(type=inp.type, total=len(found), offset=inp.offset, duplicates=[
             Duplicate(type=c.type, rule=c.rule, a=Twin(id=c.a.id, name=c.a.name, kind=c.a.kind, sources=c.a.sources),
                       b=Twin(id=c.b.id, name=c.b.name, kind=c.b.kind, sources=c.b.sources),
                       judgement=c.proposal.judgement if c.proposal else "")
-            for c in found.candidates[:inp.limit]])
+            for c in found[inp.offset:inp.offset + inp.limit]])
     return run
 
 
@@ -127,15 +127,14 @@ def list_stale(graph: GraphStore, schema: Schema):
         for type in schema.entity_types:
             if inp.type and type != inp.type:
                 continue
-            _, entities = graph.search(scope, "", type=type, include_retired=True, limit=SCAN)
-            stale += [e for e in entities if e.fields.get("status") == "retired" and e.fields.get("status_by") != HUMAN]
+            stale += [e for e in all_entities(graph, scope, type=type, status="retired") if e.fields.get("status_by") != HUMAN]
         counts = graph.link_counts(scope, [e.id for e in stale]) if stale else {}
         stale.sort(key=lambda e: (str(e.fields.get("last_seen_run", "")), str(e.fields.get("name", ""))))
-        return SearchOut(query="stale", total=len(stale), proposals=[], pairs=[], entities=[
+        return SearchOut(query="stale", total=len(stale), offset=inp.offset, proposals=[], pairs=[], entities=[
             Entity(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")), name=str(e.fields.get("name", "")),
                    status=str(e.fields.get("status", "")), source_keys=list(e.fields.get("source_keys", [])),
                    source_names=list(e.fields.get("source_names", [])), links=counts.get(e.id, 0))
-            for e in stale[:inp.limit]])
+            for e in stale[inp.offset:inp.offset + inp.limit]])
     return run
 
 
@@ -152,7 +151,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          "share, with required fields marked; one type when named. Use when the user asks what is "
                          "missing, how complete the graph is, or which fields the sources do not give; worth saying: "
                          "the weakest fields."),
-            input_model=TypeIn,
+            input_model=naming_types(TypeIn, schema),
             output_model=CoverageOut,
             kind="read",
             risk_tier="direct",
@@ -171,7 +170,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          "them, and the assistant's judgement when one waits on a person; one type when named. Use "
                          "when the user asks what is duplicated or which entities may be one thing. This only lists; "
                          "to judge a pair, propose a match."),
-            input_model=PageIn,
+            input_model=naming_types(PageIn, schema),
             output_budget=OutputBudget(limit=200),
             output_model=DuplicatesOut,
             kind="read",
@@ -190,7 +189,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                          "oldest first, each with how many active entities still point at it; one type when named. Use"
                          " when the user asks what is stale, what has gone from the sources, or what still depends on "
                          "something that is gone; worth saying: the count and what still depends on something gone."),
-            input_model=PageIn,
+            input_model=naming_types(PageIn, schema),
             output_budget=OutputBudget(limit=200),
             output_model=SearchOut,
             kind="read",

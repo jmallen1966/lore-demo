@@ -52,6 +52,7 @@ class MCPTools:
     def __init__(self, connect: Connect, *, timeout: float = 60):
         self._connect = connect
         self._timeout = timeout
+        self._who = ""
         self._queue: asyncio.Queue | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         ready: Future = Future()
@@ -97,19 +98,26 @@ class MCPTools:
 
     def tools(self) -> list[ToolDef]:
         result = self._call(lambda s: s.list_tools())
+        self._who = str((result.meta or {}).get("user_id") or "")
         return [ToolDef(t.name, t.description or "", t.input_schema, kind=(t.meta or {}).get("kind", "read"),
                         display_hint=(t.meta or {}).get("display_hint", ""),
                         loading=(t.meta or {}).get("loading", "core"),
                         group=(t.meta or {}).get("group", ""), group_about=(t.meta or {}).get("group_about", ""),
-                        group_order=int((t.meta or {}).get("group_order", 0))) for t in result.tools]
+                        group_order=int((t.meta or {}).get("group_order", 0)),
+                        version=int((t.meta or {}).get("version", 1))) for t in result.tools]
 
-    def run(self, call: ToolCall, *, idempotency_key: str) -> ToolResult:
+    def run(self, call: ToolCall) -> ToolResult:
         try:
             result = self._call(lambda s: s.call_tool(call.name, call.arguments))
         except Exception as e:
             return ToolResult(call.id, f"{call.name} failed: {type(e).__name__}", is_error=True)
         text = "\n".join(c.text for c in result.content if getattr(c, "type", None) == "text")
         return ToolResult(call.id, text, is_error=bool(result.is_error))
+
+    def who(self) -> str:
+        """Who the server says the token belongs to, learned when the tools were last listed; empty until then or
+        when the token resolved to nobody."""
+        return self._who
 
     def close(self) -> None:
         if self._loop and self._queue:

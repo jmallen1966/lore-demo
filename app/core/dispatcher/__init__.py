@@ -15,16 +15,21 @@ from ...shared.errors import (AuditFailed, InvalidContext, InvalidInput, LoreErr
                               TierNotSupported, UnknownOperation)
 from ..ports.audit import AuditRecord, AuditSink
 from ..registry import Registry
-from ..services.pending import PendingAction, PendingActions
+from . import actions
+from .pending import PendingAction, PendingActions, ids_in
 
 
 class Dispatcher:
     def __init__(self, registry: Registry, audit: AuditSink, pending: PendingActions | None = None):
+        """A dispatcher given pending actions offers the three panel operations that decide them (actions.py),
+        registered here once; without them a confirm-tier operation is refused as not wired."""
         self.registry = registry
         self.audit = audit
         self.pending = pending
         if pending is not None:
-            pending.dispatcher = self
+            for op in actions.operations(self):
+                if registry.get(op.name) is None:
+                    registry.register(op)
 
     def run(self, ctx: RequestContext, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         op = self.registry.get(name)
@@ -50,6 +55,7 @@ class Dispatcher:
             fields = sorted({str(err["loc"][0]) for err in e.errors() if err.get("loc")})
             self._audit(ctx, name, "invalid", op.audit_event, targets, {"problems": len(e.errors())})
             raise InvalidInput(f"{name}: invalid input" + (f" in {', '.join(fields)}" if fields else "")) from None
+        targets = _target_ids(inp.model_dump())    # from here on, the ids as validated
         # 4. enforce the risk tier: confirm writes a pending action and returns its preview; the person commits it
         if op.risk_tier == "confirm" and self.pending is not None:
             action = self._guarded(ctx, name, op, targets, lambda: self.pending.create(ctx, op, inp))
@@ -73,6 +79,13 @@ class Dispatcher:
         if op is None:
             raise UnknownOperation(f"no operation named {action.operation}")
         targets = _target_ids(action.arguments)
+        # the committer is authorized again now, not only when they asked: roles can change in fifteen minutes
+        if not op.allowed_roles & set(ctx.roles) or (op.exposure == "panel" and ctx.calling_agent):
+            self._audit(ctx, action.operation, "denied", op.audit_event, targets, {"action_id": action.id})
+            raise NotAuthorized(f"{action.operation} is not available to your role")
+        if action.version != op.version:
+            self._audit(ctx, action.operation, "invalid", op.audit_event, targets, {"action_id": action.id})
+            raise InvalidInput(f"{action.operation} changed since this action was proposed; ask for it again")
         inp = op.input_model.model_validate(action.arguments)
         out = self._guarded(ctx, action.operation, op, targets, lambda: op.handler(ctx, inp))
         self._audit(ctx, action.operation, "committed", op.audit_event, targets, {"action_id": action.id})
@@ -99,12 +112,11 @@ class Dispatcher:
             raise AuditFailed(f"audit record for {name} could not be written: {type(e).__name__}") from e
 
 
+ID_CHARS = 128      # an id is short; anything longer is not one and is cut before it reaches the audit log
+ID_COUNT = 50       # and a call names a few, not thousands
+
+
 def _target_ids(arguments: dict[str, Any]) -> tuple[str, ...]:
-    """IDs named in the arguments (id, *_id, *_ids). Only ids are recorded, never other values."""
-    out: list[str] = []
-    for k, v in arguments.items():
-        if k == "id" or k.endswith("_id"):
-            out.append(str(v))
-        elif k.endswith("_ids") and isinstance(v, (list, tuple)):
-            out.extend(str(x) for x in v)
-    return tuple(out)
+    """The ids the arguments name, cut to ID_CHARS each and ID_COUNT in all, so a record written before validation
+    (unknown, denied, invalid) cannot carry a payload. Only ids are recorded, never other values."""
+    return tuple(x[:ID_CHARS] for x in ids_in(arguments)[:ID_COUNT])
