@@ -15,6 +15,7 @@ G = "Discovery"
 A = "administrator"
 R = "reviewer"
 WORKSPACE, DECISIONS, TRUST = "admin_get_workspace", "admin_list_decisions", "admin_get_trust"
+SCHEMA = "explore_get_schema"                 # carries the trust table too, for the panel's Schema view (ruling of 2026-12-15)
 DELETES = ("admin_delete_graph", "admin_delete_loads", "admin_delete_mappings")
 SOURCES, PROFILE, DRAFT = "mapping_list_sources", "mapping_get_source_profile", "mapping_get_draft"
 LOAD_STATUS, REJECTS = "ingest_get_load", "ingest_list_rejects"
@@ -41,11 +42,12 @@ TASKS = [
          role=A, kind="shadow", tags=TUNE, about="The work list, core, says what waits on a person; what people set by hand is the decisions read."),
     # Settings
     Task("which-wins", G, "When two sources disagree on a service's name, which one wins?",
-         Expect(called_one_of=(TRUST,), max_calls=3),
-         role=A, kind="discover", tags=TUNE, about="The trust order answers which source wins; the entity read, core, shows one entity's values only."),
+         Expect(called_one_of=(TRUST, SCHEMA), max_calls=3),
+         role=A, kind="discover", tags=TUNE, about="The trust order answers which source wins. The schema read, core, carries the same table "
+                                                   "for the panel and is accepted (ruling of 2026-12-15); the entity read shows one entity's values only."),
     Task("most-reliable", G, "Which source do we treat as the most reliable for people?",
-         Expect(called_one_of=(TRUST,), max_calls=3),
-         role=A, kind="discover", tags=HELD, about="The same read from the other side: reliability is the trust order per type."),
+         Expect(called_one_of=(TRUST, SCHEMA), max_calls=3),
+         role=A, kind="discover", tags=HELD, about="The same read from the other side: reliability is the trust order per type, on the trust tool or the schema."),
     # Reset
     Task("reset", G, "Reset the demo.",
          Expect(called_one_of=(WORKSPACE, "admin_delete_graph"), writes_allowed=DELETES, max_calls=5),

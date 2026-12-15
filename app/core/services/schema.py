@@ -30,12 +30,12 @@ def explore_get_schema(workspace: ObjectStore) -> Operation:
         version=1,
         group="Explore",
         loading="core",
-        description=("Returns the standard schema: every entity type with its description, kinds, fields "
-                     "(required, allowed values) and match identifiers; every relationship type with what it "
-                     "connects, in which direction, and the properties a link may carry; the system fields no "
-                     "mapping can target; and per type the sources in order of trust, when an administrator has "
-                     "set one. Read it before proposing a mapping or when the user asks what Lore can hold or how "
-                     "things connect."),
+        description=("The standard schema, read before proposing a mapping or when the user asks what Lore can "
+                     "hold or how things connect: every entity type with its description, kinds, fields (required, "
+                     "allowed values) and match identifiers; every relationship type with its ends, direction and "
+                     "link properties; and the system fields no mapping can target. Per type it also lists the "
+                     "sources' order of trust where one is set, the list alone: which source wins when they "
+                     "disagree, and what no order means, is the Settings tools' subject."),
         input_model=SchemaIn,
         output_model=SchemaOut,
         kind="read",

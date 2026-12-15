@@ -19,11 +19,11 @@ GROUPS: dict[str, str] = {
     "Confirm": "Attest an entity's values and settle conflicts between sources",
     "Data quality": "See gaps and stale data",
     "Incidents": "What happened when something failed: find the incident, bring its records together from every source, and read or write its replay",
-    "Mapping": "Connect a source and define how it maps",
+    "Mapping": "Which sources and datasets the lake holds, loaded or not, and how a new one is connected and mapped onto the schema",
     "Ingest": "Load a dataset through its active mapping",
     "Reset": "Empty the workspace or the graph, whole or in part",
-    "Settings": "The trust order per entity type",
-    "Audit": "What the workspace holds and what people decided by hand",
+    "Settings": "Which source's value stands when sources disagree, the order of trust per entity type, read or set",
+    "Audit": "What Lore holds for each source and dataset, from profile to load, and what people changed in the graph by hand",
 }
 
 ROLE_GROUPS: dict[str, frozenset[str]] = {

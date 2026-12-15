@@ -55,8 +55,10 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
         group="Explore",
         loading="core",
         description=("How many entities of each type the graph holds, by kind, which sources loaded them and when "
-                     "the last load ran. For what is in the graph, what Lore knows, or how much of something there"
-                     " is. Worth saying from it: the largest type or the one notable thing."),
+                     "the last load ran. The right call for what is in the graph now or how much of something there "
+                     "is. Its sources are the ones whose data reached the graph; the sources the lake holds, which can "
+                     "be onboarded whether loaded or not, are the Mapping tools' subject. Worth saying from it: the "
+                     "largest type or the one notable thing."),
         input_model=CountIn,
         output_model=GraphOut,
         kind="read",
