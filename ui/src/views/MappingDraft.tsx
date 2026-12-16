@@ -11,10 +11,11 @@ type Mapping = { source: string; dataset: string; schema_version: number; entiti
 type Gap = { gap: string; table: string; column: string; field: string; value: string; rows: number };
 export type DraftData = { source: string; dataset: string; status: string; version: string;
   created_by: string; checked_against: string; problems: string[]; notes: string[]; gaps: Gap[]; open_questions: string[];
-  template: boolean; mapping: Mapping };
+  template: boolean; additions: Record<string, unknown>[]; mapping: Mapping };
 
-import { ViewRef } from "../api";
-import { Approve, ChangeRequest, Map, OpenQuestions } from "./Preview";
+import { useState } from "react";
+import { OnView } from "../Canvas";
+import { Approve, OpenQuestions, TrustRows, usePreview } from "./Preview";
 
 const gap = (g: Gap) => g.gap === "route_value" ? `${g.table}: ${g.column} = ${g.value} (${g.rows} rows) has no target`
   : g.gap === "lookup_value" ? `${g.table}: ${g.field}'s lookup does not cover ${g.column} = ${g.value} (${g.rows} rows)`
@@ -32,20 +33,36 @@ function how(f: FieldMap) {
 }
 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
-export function MappingDraft({ data, act, map, onView }: { data: DraftData; act?: Act; map?: Map; onView?: (view: ViewRef, said: string) => void }) {
+/** The mapping: the rules a person reads, talks over in the chat and approves. The dry run over the pull is read
+ *  beside it as evidence, with the trust choice the approval carries; the load is a later step of its own. */
+export function MappingDraft({ data, act, load, onView }: { data: DraftData; act?: Act; load?: Load; onView?: OnView }) {
+  const added = data.additions?.length ?? 0;
   const m = data.mapping;
+  const [firstFor, setFirstFor] = useState<string[]>([]);
+  const preview = usePreview(load, data.source, data.dataset, data.problems.length === 0 && data.status !== "draft");
+  const openPreview = () => onView?.({ kind: "preview", operation: "mapping_preview_draft", arguments: { source: data.source, dataset: data.dataset } },
+                                     `I opened the preview of the ${data.source} ${data.dataset} mapping on the canvas.`);
   return (
     <div className="profile mapping">
       <p className="summary-line">
         <span className="hint">
           {m.source} / {m.dataset} · {data.status}{data.version && ` · version ${data.version}`} · checked against {data.checked_against || "flat"} ·
           {" "}schema v{m.schema_version}{data.template && " · from the shipped template"}
+          {added > 0 && ` · ${added} rule${added === 1 ? "" : "s"} added by the mapping model`}
         </span>
-        {act && data.version && <Approve data={data} act={act} />}
+        {act && data.version && <Approve data={data} act={act} firstFor={firstFor} />}
       </p>
+      {preview && (
+        <p className="muted small">
+          Dry run over {preview.snapshot || "the flat files"}: <b>{preview.entities}</b> entities, <b>{preview.relationships}</b> relationships,{" "}
+          <b className={preview.rejected ? "warn" : ""}>{preview.rejected}</b> rejected
+          {onView && <> · <button type="button" className="link" onClick={openPreview}>open the preview</button></>}
+        </p>
+      )}
+      {preview && <TrustRows data={{ source: data.source, trust: preview.trust }} firstFor={firstFor} setFirstFor={setFirstFor} choosable={data.status === "tested"} />}
       <OpenQuestions questions={data.open_questions ?? []} />
-      {map && data.status !== "active" && <ChangeRequest source={data.source} dataset={data.dataset} map={map} onView={onView} />}
       {data.problems.length > 0 ? (
         <div className="problems">
           <b>{data.problems.length} problem{data.problems.length === 1 ? "" : "s"}</b>

@@ -34,6 +34,7 @@ from .mappings import MappingJobs
 from .replays import ApiCore, Busy, Jobs, ReplayStarter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")   # names, sizes and timings only
+log = logging.getLogger("lore.assistant.service")
 
 
 def build_provider():
@@ -150,7 +151,6 @@ class StartMapping(BaseModel):
     source: str
     dataset: str
     snapshot: str = ""      # the pull to map against; empty means the newest
-    change: str = ""        # a change a person asks for on an existing mapping, in their words
 
 
 app = FastAPI(title="Lore assistant")
@@ -196,9 +196,9 @@ def replay_job(job_id: str, x_lore_token: str = Header(default="")) -> dict:
 
 @app.post("/mappings")
 def start_mapping(body: StartMapping, x_lore_token: str = Header(default="")) -> dict:
-    """The panel's way to map a dataset: the tick on the inventory list, Map, Remap against a pull, or a change asked
-    on the mapping page. The job runs here as the signed-in person through the API, so the core authorises every
-    step as theirs; one job per person at a time."""
+    """The panel's way to map a dataset: the tick on the inventory list, Map, or Remap against a pull. The job runs
+    here as the signed-in person through the API, so the core authorises every step as theirs, and ends with the
+    mapping model's opening words; one job per person at a time."""
     token = x_lore_token.strip()
     owner = _person(token)
     try:
@@ -214,6 +214,40 @@ def mapping_job(job_id: str, x_lore_token: str = Header(default="")) -> dict:
     if state is None:
         raise HTTPException(status_code=404, detail="no such job")
     return state
+
+
+def _talk_events(talk, text: str) -> Iterator[str]:
+    """The talk's stages as they happen, the reply last, as the chat route streams them."""
+    q: queue.Queue = queue.Queue()
+    done = object()
+
+    def work() -> None:
+        try:
+            result = talk.say(text, progress=lambda stage: q.put({"event": "stage", "stage": stage}))
+            q.put({"event": "reply", **result})
+        except Busy as e:
+            q.put({"event": "error", "message": str(e)})
+        except Exception as e:            # the panel shows the failure's name; the detail stays in the log
+            log.warning("mapping talk %s/%s failed: %s", talk.source, talk.dataset, type(e).__name__)
+            q.put({"event": "error", "message": f"the mapping model failed: {type(e).__name__}"})
+        finally:
+            q.put(done)
+
+    threading.Thread(target=work, daemon=True).start()
+    while (item := q.get()) is not done:
+        yield f"data: {json.dumps(item)}\n\n"
+
+
+@app.post("/mappings/{source}/{dataset}/messages")
+def talk_mapping(source: str, dataset: str, body: SendMessage, x_lore_token: str = Header(default="")) -> StreamingResponse:
+    """The chat panel's turn while the dataset's mapping or its preview is on the canvas: the person's words go to
+    the mapping model with the mapping's whole state, as the signed-in person through the API. The conversation is
+    the person's own for that dataset, started by the job or on the first message."""
+    token = x_lore_token.strip()
+    owner = _person(token)
+    talk = assistants.mappings.talk(ApiCore(config.api_url(), token), source, dataset, owner=owner)
+    return StreamingResponse(_talk_events(talk, body.text), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/health")

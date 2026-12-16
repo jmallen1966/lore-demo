@@ -1,7 +1,14 @@
 import { FormEvent, MutableRefObject, useEffect, useRef, useState } from "react";
-import { sendMessage, Step, ViewRef } from "./api";
+import { sendMappingMessage, sendMessage, Step, ViewRef } from "./api";
 
 type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[] };
+
+/** The dataset whose mapping or preview is on the canvas: while it is, the chat talks to the mapping model. */
+export type MappingOnCanvas = { source: string; dataset: string };
+
+/** The stages of the mapping model's turn, as a line. */
+const STAGE: Record<string, string> = { reading: "reading the mapping and its preview", thinking: "the mapping model is thinking",
+  checking: "checking the new rules", fixing: "fixing what the checker found", previewing: "making the preview" };
 
 // "mapping_get_source_profile" -> "reading the source profile" / "read the source profile"
 const VERBS: Record<string, [string, string]> = {
@@ -30,20 +37,31 @@ function Steps({ steps }: { steps: Step[] }) {
   );
 }
 
-/** The assistant panel. `say` lets the rest of the page put a message into the conversation as the signed-in
- *  user: what they did on the canvas reaches the assistant as their own words, so it can carry on. */
-export function Assistant({ token, onViews, say, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
-  say?: MutableRefObject<((text: string) => void) | null>; folded?: boolean; onFold?: () => void }) {
+/** The assistant panel: one conversation. `say` lets the rest of the page put a message into it: what the person
+ *  did on the canvas, as their own words, so the assistant can carry on; or, from "assistant", words the mapping
+ *  model said when its job ended. While `mapping` names the dataset on the canvas, the person's words go to the
+ *  mapping model with that mapping's whole state, and back to the assistant when the canvas moves on. */
+export function Assistant({ token, onViews, say, mapping, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
+  say?: MutableRefObject<((text: string, from?: "assistant") => void) | null>; mapping?: MappingOnCanvas | null;
+  folded?: boolean; onFold?: () => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [steps, setSteps] = useState<Step[]>([]);
+  const [stage, setStage] = useState("");          // the mapping model's turn, by stage
   const conversationId = useRef(crypto.randomUUID());
   const end = useRef<HTMLDivElement>(null);
   const waiting = useRef<string[]>([]);          // messages that arrived while a turn was running
   const running = useRef(false);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy, steps]);   // keep the newest turn in view
-  useEffect(() => { if (say) say.current = (text) => void submit(text); });
+  const current = useRef<MappingOnCanvas | null>(null);
+  current.current = mapping ?? null;
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy, steps, stage]);   // keep the newest turn in view
+  useEffect(() => {
+    if (say) say.current = (text, from) => {
+      if (from === "assistant") setTurns((t) => [...t, { role: "assistant", text }]);
+      else void submit(text);
+    };
+  });
 
   function send(e: FormEvent) {
     e.preventDefault();
@@ -58,6 +76,27 @@ export function Assistant({ token, onViews, say, folded, onFold }: { token: stri
     running.current = true;
     setTurns((t) => [...t, { role: "user", text }]);
     setBusy(true);
+    const to = current.current;
+    if (to) {
+      // the mapping model answers, with the mapping's whole state; a changed mapping shows on the canvas again
+      try {
+        const reply = await sendMappingMessage(to.source, to.dataset, text, token, setStage);
+        setTurns((t) => [...t, { role: "assistant", text: reply.text }]);
+        if (reply.changed) {
+          onViews([reply.previewed ? { kind: "preview", operation: "mapping_preview_draft", arguments: { source: to.source, dataset: to.dataset } }
+                                   : { kind: "mapping", operation: "mapping_get_draft", arguments: { source: to.source, dataset: to.dataset } }]);
+        }
+      } catch (err) {
+        setTurns((t) => [...t, { role: "assistant", text: String(err), error: true }]);
+      } finally {
+        setBusy(false);
+        setStage("");
+        running.current = false;
+        const next = waiting.current.shift();
+        if (next) void submit(next);
+      }
+      return;
+    }
     const seen: Step[] = [];
     const onStep = (s: Step) => {
       // a "done" replaces the "started" of the same step; the list keeps the order the steps ran in
@@ -84,12 +123,12 @@ export function Assistant({ token, onViews, say, folded, onFold }: { token: stri
   return (
     <aside className={`assistant${folded ? " folded" : ""}`}>
       <header className="panel-head">
-        <span>Assistant</span>
+        <span>{mapping ? `Mapping · ${mapping.source}/${mapping.dataset}` : "Assistant"}</span>
         {onFold && <button type="button" className="fold" onClick={onFold} title="Collapse the assistant">◂</button>}
       </header>
       <button type="button" className="strip" onClick={onFold} title="Expand the assistant">Assistant ▸</button>
       <div className="turns">
-        {turns.length === 0 && <p className="hint">Ask about the organisation.</p>}
+        {turns.length === 0 && <p className="hint">{mapping ? "Ask about this mapping, or ask for a change." : "Ask about the organisation."}</p>}
         {turns.map((t, i) => (
           <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}`}>
             {t.text}
@@ -99,7 +138,7 @@ export function Assistant({ token, onViews, say, folded, onFold }: { token: stri
         {busy && (
           <div className="turn assistant hint" aria-live="polite">
             {!steps.some((s) => s.status === "started") && (
-              <div className="thinking"><span /><span /><span /> thinking</div>
+              <div className="thinking"><span /><span /><span /> {stage ? (STAGE[stage] ?? stage) : "thinking"}</div>
             )}
             {steps.length > 0 && <Steps steps={steps} />}
           </div>
@@ -110,7 +149,7 @@ export function Assistant({ token, onViews, say, folded, onFold }: { token: stri
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Message"
+          placeholder={mapping ? "Ask about this mapping, or ask for a change" : "Message"}
           autoFocus
         />
         <button type="submit" disabled={!draft.trim() || busy}>{busy ? "Sending…" : "Send"}</button>

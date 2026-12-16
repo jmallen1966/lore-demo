@@ -14,6 +14,6 @@ When to use:
 
 What it does not do:
 - It does not show file contents.
-- It does not start a load or a mapping. Only an administrator can, by ticking the dataset in this listing. When the user asks to load or to map inventory data or a named dataset, call this tool, tell them an administrator starts it from the listing, and make no further tool calls. If the dataset's mapping is not active, say so: the tick maps it first, the administrator approves the mapping on its preview, and the load follows.
+- It does not start a load or a mapping. Only an administrator can, by ticking the dataset in this listing. When the user asks to load or to map inventory data or a named dataset, call this tool, tell them an administrator starts it from the listing, and make no further tool calls. If the dataset's mapping is not active, say so: the tick maps it first, the administrator approves the mapping on its page, and the next tick loads it.
 
 If the user asks about sources, datasets or loading and it is unclear whether they mean inventory or incidents data, ask which before calling any tool. Inventory data is this tool; incidents data is incident_list_tickets. Loads of incidents data are not available.

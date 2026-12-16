@@ -59,7 +59,7 @@ PANEL = Guide(
             ["Administrator", "Everything, and load sources, map datasets, set which source is trusted, reset."],
         ]),
         Section(title="Where a decision is made", columns=["Decision", "Where"], rows=[
-            ["Approve a mapping", "The preview."],
+            ["Approve a mapping", "The mapping page; the preview beside it is the evidence."],
             ["Approve or reject a match", "The matches list, or the entity."],
             ["Confirm an entity", "The entity."],
             ["Approve or reject a replay", "The incident's Replay tab."],
@@ -99,7 +99,8 @@ LOAD = Guide(
         Section(title="Ways to do it", columns=["Way", "Who", "How"], rows=[
             ["In the panel", "An administrator on the inventory list.",
              "Ticks the datasets and presses Load selected, or opens a row and ticks one pull. A dataset with no "
-             "approved mapping is mapped with the assistant first; approving it on the preview also runs the load."],
+             "approved mapping is mapped by Lore's mapping job first and waits for approval on its mapping page; the "
+             "next tick loads it."],
             ["Over the API", "A script or scheduler with an administrator's token.",
              "Runs the same load operation over datasets that already have an approved mapping."],
         ], after="A load covers one of three scopes, whichever way it is started. The assistant and a client's own "
@@ -111,15 +112,16 @@ LOAD = Guide(
         ]),
         Section(title="First load", columns=YOU, numbered=True, rows=[
             ["On the inventory list, tick the dataset and press Load selected.",
-             "With no approved mapping yet, creates one, from the template if there is one. Presents it with its "
-             "open questions."],
-            ["Resolve each open question. Make any edits.",
-             "Applies each answer and checks the mapping again. Presents what is still open."],
-            ["Ask for a preview.",
-             "Presents what the load will produce: counts by type, samples, rejected rows with reasons."],
-            ["Approve the mapping on the preview: the button reads Approve and load.",
-             "Nothing: the panel records the approval and runs the load as you, then shows the inventory list with "
-             "the load on the pull's row."],
+             "Nothing: with no approved mapping yet, Lore's mapping job writes one, from the template if there is one, "
+             "checks it, makes the dry run and opens the mapping page; the mapping model says in the chat what it decided "
+             "and what it could not."],
+            ["Read the mapping and the mapping model's words. Answer its questions or ask for changes in the chat.",
+             "Nothing: the mapping model answers; a change it makes is saved, checked and previewed again."],
+            ["On the mapping page, where another source already gives a type, choose whether this source is trusted "
+             "first for it. Press Approve this mapping.",
+             "Nothing: the panel records the approval."],
+            ["On the inventory list, tick the dataset again and press Load selected.",
+             "Nothing: the panel runs the load as you, then shows the inventory list with the load on the pull's row."],
         ], after="Approval is yours, and so is the load. The assistant does not approve and does not load."),
         Section(title="Later loads", columns=YOU, numbered=True, rows=[
             ["On the inventory list, tick the datasets and press Load selected: each at its newest pull. Open a row "
@@ -155,7 +157,8 @@ MAP = Guide(
          "the graph should hold and does not.",
     intro="A mapping is the rules that turn a dataset's records into the graph's types: which table becomes which type, "
           "which column fills which field, which rows link what. One per dataset. Lore writes it when the dataset is "
-          "first ticked for a load, from the template where one ships, and a person approves it on its preview.",
+          "first ticked for a load, from the template where one ships, and a person approves it on its page, with the "
+          "preview, a dry run over the pull, as the evidence.",
     sections=[
         Section(title="Artifacts", columns=MADE, rows=[
             ["Template", "A ready-made mapping for a known source.",
@@ -174,7 +177,8 @@ MAP = Guide(
              "Written by the mapping model; shown on the preview and the mapping page."],
             ["Preview", "What the mapping would produce from the newest pull, writing nothing: counts by type, samples, "
                         "rejected rows with reasons, the open questions, and per type which source is trusted first.",
-             "Made by the job once the mapping has no problems. Approval is given on it."],
+             "Made by the job once the mapping has no problems. The evidence for the approval, which is given on the "
+             "mapping page; once the mapping is active, the place to load the pull it was run over."],
         ]),
         Section(title="Prerequisites", items=[
             "The dataset is in the lake.",
@@ -183,24 +187,31 @@ MAP = Guide(
         Section(title="Building the first mapping", columns=YOU, numbered=True, rows=[
             ["On the inventory list, tick the dataset and press Load selected.",
              "Nothing: Lore's mapping job runs. It copies the template, checks it against the pull, asks the mapping model "
-             "for what this instance adds, checks again and opens the preview. A minute or two."],
-            ["Read the preview and its open questions. To answer one, or to change anything, write the change on the "
-             "preview, for example “Route class u_cmdb_ci_kiosk to Service/infrastructure.”",
-             "Nothing: the job applies the change as a new version, checks it and opens the preview again."],
-            ["On the preview, where another source already gives a type, choose whether this source is trusted first for "
-             "it. Press Approve and load.",
-             "Nothing: the panel records the approval and runs the load as you."],
+             "for what this instance adds, checks again, makes the dry run and opens the mapping page; then the mapping "
+             "model says in the chat what it decided, what the rules leave out and what it could not decide. A minute "
+             "or two."],
+            ["Read the mapping model's words, the preview and its open questions. While the preview or the mapping is on "
+             "the canvas the chat talks to the mapping model: ask about the mapping or the pull, answer a question, or ask "
+             "for a change, for example “Route class u_cmdb_ci_kiosk to Service/infrastructure.”",
+             "Nothing: the mapping model answers in the chat. A change it makes is saved as a new version, checked and "
+             "previewed again before it answers."],
+            ["On the mapping page, where another source already gives a type, choose whether this source is trusted first "
+             "for it. Press Approve this mapping. The preview, the dry run over the pull, is a click away as evidence.",
+             "Nothing: the panel records the approval."],
+            ["On the inventory list, tick the dataset and press Load selected.",
+             "Nothing: the panel runs the load as you."],
         ]),
         Section(title="Updating a mapping", columns=YOU, numbered=True, rows=[
-            ["Open the mapping from the inventory list and write the change. Or open the dataset's pulls and press Remap "
-             "against a pull, to check the mapping against that pull.",
-             "Nothing: the job saves the change as a new version, checks it against the pull named or the newest, and "
-             "opens the preview."],
-            ["Approve on the preview.", "Nothing: the next load uses the new version."],
+            ["Open the mapping from the inventory list and ask for the change in the chat. Or open the dataset's pulls and "
+             "press Remap against a pull, to check the mapping against that pull.",
+             "Nothing: the mapping model saves the change as a new version, checks it against the pull named or the "
+             "newest, and opens the preview."],
+            ["Approve on the mapping page.", "Nothing: the next load uses the new version."],
         ]),
         Section(title="Notes", items=[
             "The assistant does not write mappings. Asked to map or onboard a dataset, it opens the inventory list, where "
-            "the tick starts the job.",
+            "the tick starts the job. While a mapping or its preview is on the canvas, the chat talks to the mapping model "
+            "instead, and to the assistant again when the canvas moves on.",
             "A changed mapping is a draft again until approved. A load skips the dataset until then.",
             "Earlier versions are kept.",
             "A source with no template is mapped from its data and the schema by the mapping model. Expect more open "
@@ -213,7 +224,7 @@ MAP = Guide(
         Step(order=1, tool="explore_list_inventory", by="administrator",
              does="Open the inventory list, where the dataset's row shows its mapping's state, problems and open questions.",
              stop="Always. A mapping is written by Lore's mapping job and approved by a person, never by the assistant: say "
-                  "that ticking the dataset on the list starts it and that approval is given on the preview, and end the "
+                  "that ticking the dataset on the list starts it and that approval is given on the mapping page, and end the "
                   "turn."),
     ],
 )

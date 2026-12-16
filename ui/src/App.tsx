@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DEV_USERS, DevUser, ViewRef } from "./api";
 
 const ABOUT: ViewRef = { kind: "about", operation: "explore_get_about", arguments: {} };
-import { Assistant } from "./Assistant";
+import { Assistant, MappingOnCanvas } from "./Assistant";
 import { Canvas } from "./Canvas";
 import { Session, renew, signIn } from "./signin";
 
@@ -45,7 +45,10 @@ export function App() {
   });
   const back = history.at > 0 ? () => setHistory((h) => ({ ...h, at: h.at - 1 })) : undefined;
   const forward = history.at >= 0 && history.at < history.views.length - 1 ? () => setHistory((h) => ({ ...h, at: h.at + 1 })) : undefined;
-  const say = useRef<((text: string) => void) | null>(null);
+  const say = useRef<((text: string, from?: "assistant") => void) | null>(null);
+  // the dataset whose mapping or preview the canvas shows: the chat talks to the mapping model while it does
+  const mapping: MappingOnCanvas | null = view && (view.kind === "mapping" || view.kind === "preview")
+    ? { source: String(view.arguments.source ?? ""), dataset: String(view.arguments.dataset ?? "") } : null;
   const [split, setSplit] = useState<number>(() => remembered("lore.split", 380));
   const [folded, setFolded] = useState<boolean>(() => remembered("lore.chat_folded", false));
   useEffect(() => remember("lore.split", split), [split]);
@@ -88,12 +91,12 @@ export function App() {
           </label>
         )}
       </header>
-      <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say}
+      <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say} mapping={mapping}
         folded={folded} onFold={fold} />
       <div className={`handle${folded ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
       <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas; nothing is showing now."); }}
-        onView={(v, said) => { setView(v); say.current?.(said); }} onBack={back} onForward={forward} />
+        onView={(v, said, from) => { setView(v); if (said) say.current?.(said, from); }} onBack={back} onForward={forward} />
     </div>
   );
 }

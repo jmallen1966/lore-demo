@@ -91,3 +91,32 @@ def test_a_mapping_jobs_progress_is_its_owners_and_needs_a_token():
     assert client.get("/mappings/m1", headers={"X-Lore-Token": "dev-admin"}).json()["stage"] == "done"
     assert client.get("/mappings/m1", headers={"X-Lore-Token": "dev-reviewer"}).status_code == 404   # someone else: nothing
     assert client.get("/mappings/m1").status_code == 404                                             # no token: nothing
+
+
+def test_the_chat_about_a_mapping_goes_to_the_mapping_model_with_the_mappings_state(monkeypatch):
+    """While a mapping is on the canvas the panel posts the person's words here; the talk is theirs for that dataset."""
+    import json
+    from app.adapters.fakes.objectstore import InMemoryObjectStore
+    from app.assistant import service
+    from app.assistant.fake import FakeProvider
+    from tests.test_mappings import DispatcherCore, person, reply
+    from tests.test_onboarding import admin, cmdb_mapping, nested_lake, stack
+    d = stack(nested_lake(), InMemoryObjectStore())
+    d.run(admin(), "mapping_create_draft", cmdb_mapping())
+    core = DispatcherCore(d, person())
+    monkeypatch.setattr(service, "ApiCore", lambda url, token: core)
+    owner = service.assistants.for_token("dev-admin")[0]
+    service.assistants.mappings._talks.pop((owner, "servicenow", "cmdb"), None)
+    service.assistants.mappings.provider = FakeProvider([reply("It maps the cmdb table onto services, people and teams.")])
+    r = client.post("/mappings/servicenow/cmdb/messages", json={"text": "what does it map?"}, headers={"X-Lore-Token": "dev-admin"})
+    events = [json.loads(line[6:]) for line in r.text.split("\n") if line.startswith("data: ")]
+    assert [e["stage"] for e in events if e["event"] == "stage"][:3] == ["reading", "previewing", "thinking"]
+    assert events[-1]["event"] == "reply" and events[-1]["text"] == "It maps the cmdb table onto services, people and teams." and not events[-1]["changed"]
+    talk = service.assistants.mappings._talks[(owner, "servicenow", "cmdb")]
+    assert talk.transcript == [("person", "what does it map?"), ("you", "It maps the cmdb table onto services, people and teams.")]
+    assert "mapping_update_draft" not in core.calls
+    other = service.assistants.for_token("dev-reviewer")[0]
+    service.assistants.mappings.provider = FakeProvider([reply("Nothing yet from me.")])
+    client.post("/mappings/servicenow/cmdb/messages", json={"text": "and for me?"}, headers={"X-Lore-Token": "dev-reviewer"})
+    assert service.assistants.mappings._talks[(other, "servicenow", "cmdb")].transcript[0] == ("person", "and for me?")   # a talk of their own
+    assert talk.transcript[-1] == ("you", "It maps the cmdb table onto services, people and teams.")                      # this one untouched

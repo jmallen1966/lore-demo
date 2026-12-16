@@ -27,11 +27,15 @@ import { Graph, GraphData } from "./views/Graph";
 import { GraphView, GraphViewData, GraphArgs } from "./views/GraphView";
 import { Generic } from "./views/Generic";
 
+/** A view to open, and what to say in the chat about it: the person's words, or from "assistant" the mapping
+ *  model's own words when its job ended. Empty says nothing. */
+export type OnView = (view: ViewRef, said: string, from?: "assistant") => void;
+
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
   | { status: "ready"; view: ViewRef; data: unknown };   // the data is kept with the view it answers
 
 export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward }: { view: ViewRef | null; token: string;
-  onSaid?: (text: string) => void; onClear?: () => void; onView?: (view: ViewRef, said: string) => void;
+  onSaid?: (text: string) => void; onClear?: () => void; onView?: OnView;
   onBack?: () => void; onForward?: () => void }) {
   const [state, setState] = useState<State>({ status: "empty" });
   const [fetched, setFetched] = useState(0);         // bumped after a panel action, to fetch the view again
@@ -111,7 +115,7 @@ class Guard extends Component<{ children: ReactNode }, { message: string | null 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
-function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load, me?: string,
+function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: Load, me?: string,
                 write?: Write, map?: Map) {
   const open = (id: string, name: string) => onView?.(
     { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
@@ -121,8 +125,8 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "sources": return <Sources data={data as SourcesData} onView={onView} act={act} map={map} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
-    case "mapping": return <MappingDraft data={data as DraftData} act={act} map={map} onView={onView} />;
-    case "preview": return <Preview data={data as PreviewData} act={act} map={map} onView={onView} />;
+    case "mapping": return <MappingDraft data={data as DraftData} act={act} load={load} onView={onView} />;
+    case "preview": return <Preview data={data as PreviewData} act={act} onView={onView} />;
     case "rejects": return <Rejects data={data as RejectsData} load={load} />;
     case "status": return <Status data={data as StatusData} />;
     case "workspace": return <Workspace data={data as WorkspaceData} />;

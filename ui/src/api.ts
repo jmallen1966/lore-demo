@@ -28,14 +28,10 @@ function headers(token: string) {
 export type Step = { tool: string; status: "started" | "done"; ms?: number; error?: boolean };
 
 /** Sends a message and reads the assistant's stream: each tool step as it starts and ends, then the reply. */
-export async function sendMessage(conversationId: string, text: string, token: string,
-                                  onStep: (step: Step) => void): Promise<Reply> {
-  const r = await fetch(`${assistant}/conversations/${encodeURIComponent(conversationId)}/messages`, {
-    method: "POST",
-    headers: headers(token),
-    body: JSON.stringify({ text }),
-  });
-  if (!r.ok || !r.body) throw new Error(`assistant: ${r.status} ${r.statusText}`);
+/** Reads a stream of server-sent events until the reply: every other event goes to `onEvent`, an error event
+ *  throws, and a stream that ends without a reply is an error. */
+async function streamed<T>(r: Response, who: string, onEvent: (event: Record<string, unknown>) => void): Promise<T> {
+  if (!r.ok || !r.body) throw new Error(`${who}: ${r.status} ${r.statusText}`);
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
@@ -49,12 +45,39 @@ export async function sendMessage(conversationId: string, text: string, token: s
       const line = frame.split("\n").find((l) => l.startsWith("data: "));
       if (!line) continue;
       const event = JSON.parse(line.slice(6));
-      if (event.event === "step") onStep(event as Step);
-      else if (event.event === "reply") return event as Reply;
-      else if (event.event === "error") throw new Error(event.message);
+      if (event.event === "reply") return event as T;
+      if (event.event === "error") throw new Error(event.message);
+      onEvent(event);
     }
   }
-  throw new Error("assistant: the stream ended without a reply");
+  throw new Error(`${who}: the stream ended without a reply`);
+}
+
+export async function sendMessage(conversationId: string, text: string, token: string,
+                                  onStep: (step: Step) => void): Promise<Reply> {
+  const r = await fetch(`${assistant}/conversations/${encodeURIComponent(conversationId)}/messages`, {
+    method: "POST",
+    headers: headers(token),
+    body: JSON.stringify({ text }),
+  });
+  return streamed<Reply>(r, "assistant", (e) => { if (e.event === "step") onStep(e as unknown as Step); });
+}
+
+/** The mapping model's answer to a turn in the chat while a mapping is on the canvas: its words, and when it
+ *  changed the rules, the new version's state. */
+export type MappingReply = { text: string; version: string; problems: number; open_questions: number; previewed: boolean;
+  changed: boolean; model_calls: number };
+
+/** Sends the person's words to the mapping model about one dataset, as the signed-in user, and follows the stages
+ *  (reading, thinking, checking, fixing, previewing) until the reply. */
+export async function sendMappingMessage(source: string, dataset: string, text: string, token: string,
+                                         onStage: (stage: string) => void): Promise<MappingReply> {
+  const r = await fetch(`${assistant}/mappings/${encodeURIComponent(source)}/${encodeURIComponent(dataset)}/messages`, {
+    method: "POST",
+    headers: headers(token),
+    body: JSON.stringify({ text }),
+  });
+  return streamed<MappingReply>(r, "mapping", (e) => { if (e.event === "stage") onStage(String(e.stage)); });
 }
 
 export type ReplayJob = { job: string; total: number; done: number; failed: { number: string; why: string }[]; running: boolean };
@@ -79,13 +102,15 @@ export async function writeReplays(ask: ReplayAsk, token: string, onProgress?: (
   return job;
 }
 
-export type MappingResult = { version: string; template: boolean; problems: number; open_questions: number; previewed: boolean; model_calls: number };
+export type MappingResult = { version: string; template: boolean; problems: number; open_questions: number; previewed: boolean; model_calls: number;
+  text: string };     // the mapping model's opening words about the mapping
 export type MappingJob = { job: string; source: string; dataset: string; stage: string; running: boolean; failed: string;
   result: MappingResult | null };
-export type MappingAsk = { source: string; dataset: string; snapshot?: string; change?: string };
+export type MappingAsk = { source: string; dataset: string; snapshot?: string };
 
 /** Asks the assistant service to map a dataset as the signed-in user, and follows the job until it ends: the
- * template copied and checked by code, the mapping model called for what code cannot decide, the preview made. */
+ * template copied and checked by code, the mapping model called for what code cannot decide, the preview made, and
+ * the model's opening words about what it did. */
 export async function writeMapping(ask: MappingAsk, token: string, onProgress?: (job: MappingJob) => void): Promise<MappingJob> {
   const r = await fetch(`${assistant}/mappings`, { method: "POST", headers: headers(token), body: JSON.stringify(ask) });
   if (!r.ok) {

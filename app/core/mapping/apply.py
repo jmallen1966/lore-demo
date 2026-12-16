@@ -49,6 +49,9 @@ class Result(BaseModel):
     relationships: list[Relationship]
     rejects: list[Reject]
     unmapped: dict[str, list[str]]      # columns no entry of the mapping reads, by table
+    left_out: dict[str, dict[str, int]] = {}    # rows of an entity table dropped with nothing to map, by table and
+                                                # by rule: where (the filter), skip (a route value), blank (no key or
+                                                # no route value)
 
 
 def tables_from_files(files: list[tuple[str, bytes]], depth: int = MAX_DEPTH) -> dict[str, list[dict[str, Any]]]:
@@ -151,16 +154,22 @@ def _fits(schema: Schema, rtype: str, from_target: str, to_target: str) -> bool:
 
 
 def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dict[tuple[str, str], Entity],
-              rejects: list[Reject]) -> None:
+              rejects: list[Reject], left: dict[str, int]) -> None:
+    def leave(rule: str) -> None:
+        left[rule] = left.get(rule, 0) + 1
+
     for row in rows:
         if m.where and not m.where.keeps(_text(row.get(m.where.column))):
+            leave("where")
             continue
         key = _text(row.get(m.key)).strip()
         if not key:
+            leave("blank")
             continue
         if m.route:
             value = _text(row.get(m.route.column)).strip()
             if not value:
+                leave("blank")
                 continue
             target = m.route.values.get(value)
             if target is None:
@@ -168,6 +177,7 @@ def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dic
                                       cause="mapping", values={m.route.column: value}))
                 continue
             if target == SKIP:
+                leave("skip")
                 continue                    # dropped on purpose: the mapping says these rows are not things the graph holds
         else:
             target = m.target or ""
@@ -292,8 +302,9 @@ def apply(mapping: Mapping, schema: Schema, tables: dict[str, list[dict[str, Any
     entities: dict[tuple[str, str], Entity] = {}
     relationships: list[Relationship] = []
     rejects: list[Reject] = []
+    left_out: dict[str, dict[str, int]] = {}
     for m in mapping.entities:
-        _entities(m, tables.get(m.table, []), schema, entities, rejects)
+        _entities(m, tables.get(m.table, []), schema, entities, rejects, left_out.setdefault(m.table, {}))
     by_key = {e.key: e.target for e in entities.values()}
     for m in mapping.relationships:
         _relationships(m, tables.get(m.table, []), schema, by_key, relationships, rejects)
@@ -305,4 +316,5 @@ def apply(mapping: Mapping, schema: Schema, tables: dict[str, list[dict[str, Any
             if left:
                 unmapped[table] = left
     return Result(rows_in={t: len(r) for t, r in tables.items()}, entities=list(entities.values()),
-                  relationships=relationships, rejects=rejects, unmapped=unmapped)
+                  relationships=relationships, rejects=rejects, unmapped=unmapped,
+                  left_out={t: n for t, n in left_out.items() if n})

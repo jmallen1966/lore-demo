@@ -10,7 +10,7 @@ while the dataset's pointer under active/ names it, and superseded once the poin
 is computed once and kept under profiles/. Drafts live in the lake's workspace until the operational store exists."""
 from __future__ import annotations
 
-from typing import Callable
+from typing import Any, Callable
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -84,6 +84,7 @@ class CreateDraftIn(BaseModel):
     entities: list[EntityMap] | None = None     # omitted: start from the shipped template
     relationships: list[RelationshipMap] = []
     open_questions: list[str] = []              # what the mapping job could not decide, for a person
+    additions: list[dict[str, Any]] = []        # the rules the mapping model added to the template, as it wrote them
 
 
 class UpdateDraftIn(Mapping):
@@ -91,6 +92,7 @@ class UpdateDraftIn(Mapping):
     against the pull named or the newest."""
     snapshot: str = ""
     open_questions: list[str] = []
+    additions: list[dict[str, Any]] = []        # carried from version to version by the job that made them
 
 
 class DatasetIn(BaseModel):
@@ -112,6 +114,8 @@ class Draft(BaseModel):
     gaps: list[Gap] = []        # the problems and notes a mapping job can close, structured
     open_questions: list[str] = []   # what the mapping job could not decide; a person answers with a change
     template: bool = False      # version one was the shipped template
+    additions: list[dict[str, Any]] = []    # what the mapping model added to the template, so a reader can tell
+                                            # the template's choices from the model's
     mapping: Mapping
 
 
@@ -179,10 +183,10 @@ def _check(sources: ObjectStore, workspace: ObjectStore, lake: Lake, mapping: Ma
 
 
 def _draft(ctx: RequestContext, mapping: Mapping, version: str, snapshot: str, report: Report, open_questions: list[str],
-           template: bool) -> Draft:
+           template: bool, additions: list[dict[str, Any]]) -> Draft:
     return Draft(source=mapping.source, dataset=mapping.dataset, status="draft", version=version, created_by=ctx.user_id,
                  checked_against=snapshot, problems=report.problems, notes=report.notes, gaps=report.gaps,
-                 open_questions=open_questions, template=template, mapping=mapping)
+                 open_questions=open_questions, template=template, additions=additions, mapping=mapping)
 
 
 def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
@@ -204,7 +208,7 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lak
                               entities=inp.entities, relationships=inp.relationships)
             template = False
         snapshot, report = _check(sources, workspace, lake, mapping, inp.snapshot)
-        draft = _draft(ctx, mapping, now(), snapshot, report, inp.open_questions, template)
+        draft = _draft(ctx, mapping, now(), snapshot, report, inp.open_questions, template, inp.additions)
         save(workspace, draft)
         return draft
     return run
@@ -212,10 +216,11 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lak
 
 def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: UpdateDraftIn) -> Draft:
-        mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot", "open_questions"}))
+        mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot", "open_questions", "additions"}))
         before = current(workspace, mapping.source, mapping.dataset)
         snapshot, report = _check(sources, workspace, lake, mapping, inp.snapshot)
-        draft = _draft(ctx, mapping, later_than(before.version), snapshot, report, inp.open_questions, before.template)
+        draft = _draft(ctx, mapping, later_than(before.version), snapshot, report, inp.open_questions, before.template,
+                       inp.additions)
         save(workspace, draft)
         return draft
     return run
@@ -264,6 +269,7 @@ class PreviewOut(BaseModel):
     by_type: list[RelationshipCount]
     rejects: list[RejectCount]
     unmapped: dict[str, list[str]]
+    left_out: dict[str, dict[str, int]] = {}    # rows an entity table dropped with nothing to map, by rule: where, skip, blank
     trust: list[TrustRow] = []      # per type produced, the trust row as it stands once this mapping is approved
     open_questions: list[str] = []  # the draft's, so the person approving sees what the mapping job could not decide
 
@@ -292,7 +298,7 @@ def _summary(draft: Draft, snapshot: str, r: Result) -> PreviewOut:
                       snapshot=snapshot,
                       rows_in=r.rows_in, entities=len(r.entities), relationships=len(r.relationships),
                       rejected=len(r.rejects), by_target=list(by_target.values()), by_type=list(by_type.values()),
-                      rejects=reject_counts(r.rejects), unmapped=r.unmapped)
+                      rejects=reject_counts(r.rejects), unmapped=r.unmapped, left_out=r.left_out)
 
 
 def preview_mapping(sources: ObjectStore, workspace: ObjectStore, lake: Lake):

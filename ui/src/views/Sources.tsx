@@ -3,10 +3,12 @@
 // the last load. Loading is the person's own click and happens nowhere else: tick the rows, Load selected, one call
 // with every ticked dataset and its pull. A row with an approved mapping loads; a row without one is mapped first by
 // Lore's mapping job (the template copied and checked by code, the mapping model called for what code cannot decide,
-// the preview made), and the tick is remembered so that approving the mapping on the preview also loads it. A row
-// opens to its last ten pulls, each with the load that took it, the load's whole record a click away.
+// the dry run made) and opens on its mapping page for the person to read, talk over and approve; the load is a tick
+// of its own once the mapping is active. A row opens to its last ten pulls, each with the load that took it, the
+// load's whole record a click away.
 import { Fragment, useState } from "react";
-import { MappingJob, ViewRef } from "../api";
+import { MappingJob } from "../api";
+import { OnView } from "../Canvas";
 import { Map, STAGE } from "./Preview";
 import { Run, RunData } from "./Run";
 
@@ -20,19 +22,6 @@ type Act = (operation: string, args: Record<string, unknown>, said?: string) => 
 type Row = { source: string; d: Dataset };
 
 const STATE: Record<string, string> = { draft: "draft", tested: "awaiting approval", active: "active", superseded: "superseded" };
-
-/** The load a person asked for by ticking a dataset without an approved mapping, kept in this browser session until
- *  the mapping is approved, so the approval runs it. The value is the pull ticked, "" for the newest. */
-const REQUESTED = (source: string, dataset: string) => `lore.load-requested:${source}/${dataset}`;
-export function loadRequested(source: string, dataset: string): string | null {
-  try { return sessionStorage.getItem(REQUESTED(source, dataset)); } catch { return null; }
-}
-function requestLoad(source: string, dataset: string, pull: string) {
-  try { sessionStorage.setItem(REQUESTED(source, dataset), pull); } catch { /* blocked storage: the person ticks again */ }
-}
-export function loadDone(source: string, dataset: string) {
-  try { sessionStorage.removeItem(REQUESTED(source, dataset)); } catch { /* nothing to forget */ }
-}
 
 /** "2026-12-08 19:26" from a 20261208T192600Z stamp. */
 function when(stamp: string): string {
@@ -103,7 +92,7 @@ function Pulls({ r, picked, busy, toggle, remap, show, profile }: { r: Row; pick
 
 type Choice = { r: Row; pull: string };    // one pull of one dataset; a row's tick is its newest pull
 
-export function Sources({ data, onView, act, map }: { data: SourcesData; onView?: (view: ViewRef, said: string) => void;
+export function Sources({ data, onView, act, map }: { data: SourcesData; onView?: OnView;
   act?: Act; map?: Map }) {
   const rows: Row[] = data.sources.flatMap((s) => s.datasets.map((d) => ({ source: s.name, d })));
   const key = (r: Row) => `${r.source}/${r.d.name}`;
@@ -120,20 +109,13 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
   const chosen: Choice[] = rows.flatMap((r) => r.d.pulls.filter((p) => ticked.has(ckey(r, p.name))).map((p) => ({ r, pull: p.name })));
   const name = (r: Row) => `${r.source} ${r.d.name}`;
   const words = (c: Choice) => (c.pull && c.pull !== newest(c.r) ? `the ${c.pull} pull of the ${name(c.r)}` : `the ${name(c.r)}`);
-  /** The mapping job for one dataset against one pull, followed to its end; then the preview opens, or the mapping
-   *  when problems remain. What happened goes to the conversation in the person's words. */
+  /** The mapping job for one dataset against one pull, followed to its end; then the mapping opens, with the dry run
+   *  behind it, and the mapping model's opening words go to the chat as its own. */
   const runJob = async (r: Row, pull: string, n: number, of: number): Promise<MappingJob> => {
     setJob({ name: name(r), stage: "starting", n, of });
     const done = await map!({ source: r.source, dataset: r.d.name, snapshot: pull }, (j) => setJob({ name: name(r), stage: j.stage, n, of }));
     if (done.failed) throw new Error(`${name(r)}: ${done.failed}`);
-    const res = done.result!;
-    const against = pull && pull !== newest(r) ? ` against the ${pull} pull` : "";
-    const how = res.template ? (res.model_calls ? "the template, with what this instance adds written by the mapping model" : "the template, which fits as it is")
-                             : "written whole by the mapping model";
-    const said = `Lore mapped the ${name(r)}${against} in the panel: version ${res.version}, from ${how}; ${res.problems} problem${res.problems === 1 ? "" : "s"}, `
-      + `${res.open_questions} open question${res.open_questions === 1 ? "" : "s"}. ` + (res.previewed ? "Its preview is on the canvas for approval." : "The mapping is on the canvas.");
-    onView?.(res.previewed ? { kind: "preview", operation: "mapping_preview_draft", arguments: { source: r.source, dataset: r.d.name } }
-                           : { kind: "mapping", operation: "mapping_get_draft", arguments: { source: r.source, dataset: r.d.name } }, said);
+    onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source: r.source, dataset: r.d.name } }, done.result!.text, "assistant");
     return done;
   };
 
@@ -149,7 +131,6 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
                    `I loaded ${direct.map(words).join(", ")} in the panel.`);
       }
       for (const [i, c] of first.entries()) {                       // one job at a time: the service allows one per person
-        requestLoad(c.r.source, c.r.d.name, c.pull);                 // remembered: approving the mapping loads this pull
         await runJob(c.r, c.pull, i + 1, first.length);
       }
       setTicked(new Set());
@@ -164,11 +145,8 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(false); setJob(null); }
   };
-  const mapping = (r: Row) => r.d.mapping === "tested"
-    ? onView?.({ kind: "preview", operation: "mapping_preview_draft", arguments: { source: r.source, dataset: r.d.name } },
-               `I opened the preview of the ${r.source} ${r.d.name} mapping on the canvas.`)
-    : onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source: r.source, dataset: r.d.name } },
-               `I opened the mapping of ${r.source} ${r.d.name} on the canvas.`);
+  const mapping = (r: Row) => onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source: r.source, dataset: r.d.name } },
+                                       `I opened the mapping of ${r.source} ${r.d.name} on the canvas.`);
   const remap = (r: Row, p: Pull) => start(r, p.name);             // the job checks the mapping against that pull, or writes it
   const show = (run: RunData) => setShown((s) => (s && s.run_id === run.run_id && s.dataset === run.dataset ? null : run));
   const rejects = (run: RunData) => (reason: string) => onView?.(
@@ -187,7 +165,7 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
             {busy ? (job ? "Mapping…" : "Loading…") : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
           </button>
           {job ? <span className="hint small">mapping the {job.name}{job.of > 1 && ` (${job.n} of ${job.of})`}: {STAGE[job.stage] ?? job.stage}… a minute or two</span>
-               : <span className="hint small">tick a dataset for its newest pull, or open it and tick a pull; a dataset with no approved mapping is mapped first, by Lore, and approving the mapping on its preview loads it</span>}
+               : <span className="hint small">tick a dataset for its newest pull, or open it and tick a pull; a dataset with no approved mapping is mapped first, by Lore, for you to approve on its page, and loads on its next tick</span>}
           {problem && <span className="error"> {problem}</span>}
         </div>
       )}
@@ -201,7 +179,7 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
             <tr>
               <td className="act">
                 <input type="checkbox" checked={ticked.has(ckey(r, newest(r)))} disabled={busy} onChange={() => toggle(r, newest(r))}
-                       title={approved(r) ? "Load at the newest pull" : "No approved mapping yet: Lore maps it first; approving the mapping on its preview loads it"} />
+                       title={approved(r) ? "Load at the newest pull" : "No approved mapping yet: Lore maps it first, for you to approve on its page; the next tick loads it"} />
               </td>
               <td>{r.source}</td>
               <td>{r.d.name}</td>
