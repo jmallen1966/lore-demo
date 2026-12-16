@@ -1,0 +1,89 @@
+{
+ "schedule": {
+  "id": "P16A3RF",
+  "type": "schedule",
+  "summary": "Fraud Eng On-Call",
+  "self": "https://api.pagerduty.com/schedules/P16A3RF",
+  "html_url": "https://kestrelpay.pagerduty.com/schedules/P16A3RF",
+  "name": "Fraud Eng On-Call",
+  "time_zone": "America/New_York",
+  "description": null,
+  "escalation_policies": [
+   {
+    "id": "PB2PZTB",
+    "type": "escalation_policy_reference",
+    "summary": "Fraud Eng",
+    "self": "https://api.pagerduty.com/escalation_policies/PB2PZTB",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PB2PZTB"
+   }
+  ],
+  "users": [
+   {
+    "id": "PU6DECQ",
+    "type": "user_reference",
+    "summary": "Hana Sato",
+    "self": "https://api.pagerduty.com/users/PU6DECQ",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PU6DECQ"
+   },
+   {
+    "id": "P0P4LIK",
+    "type": "user_reference",
+    "summary": "Luis Ortega",
+    "self": "https://api.pagerduty.com/users/P0P4LIK",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P0P4LIK"
+   }
+  ],
+  "teams": [
+   {
+    "id": "PDAY3WS",
+    "type": "team_reference",
+    "summary": "Fraud Eng",
+    "self": "https://api.pagerduty.com/teams/PDAY3WS",
+    "html_url": "https://kestrelpay.pagerduty.com/teams/PDAY3WS"
+   }
+  ],
+  "schedule_layers": [
+   {
+    "id": "P7QT537",
+    "name": "Weekly",
+    "start": "2026-01-05T09:00:00-05:00",
+    "end": null,
+    "rotation_virtual_start": "2026-01-05T09:00:00-05:00",
+    "rotation_turn_length_seconds": 604800,
+    "users": [
+     {
+      "user": {
+       "id": "PU6DECQ",
+       "type": "user_reference",
+       "summary": "Hana Sato",
+       "self": "https://api.pagerduty.com/users/PU6DECQ",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PU6DECQ"
+      }
+     },
+     {
+      "user": {
+       "id": "P0P4LIK",
+       "type": "user_reference",
+       "summary": "Luis Ortega",
+       "self": "https://api.pagerduty.com/users/P0P4LIK",
+       "html_url": "https://kestrelpay.pagerduty.com/users/P0P4LIK"
+      }
+     }
+    ],
+    "restrictions": [],
+    "rendered_schedule_entries": [],
+    "rendered_coverage_percentage": null
+   }
+  ],
+  "overrides_subschedule": {
+   "name": "Overrides",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  },
+  "final_schedule": {
+   "name": "Final Schedule",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  }
+ }
+}

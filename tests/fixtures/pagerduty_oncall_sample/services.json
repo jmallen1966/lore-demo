@@ -1,0 +1,440 @@
+{
+ "services": [
+  {
+   "id": "P6ORNI2",
+   "type": "service",
+   "summary": "Payments API",
+   "self": "https://api.pagerduty.com/services/P6ORNI2",
+   "html_url": "https://kestrelpay.pagerduty.com/service-directory/P6ORNI2",
+   "name": "Payments API",
+   "description": "Authorizes card payments. Holds the connection pool to payments-db and ledger-db-2.",
+   "auto_resolve_timeout": 14400,
+   "acknowledgement_timeout": 1800,
+   "created_at": "2025-01-02T00:19:20-05:00",
+   "status": "active",
+   "last_incident_timestamp": "2026-11-29T21:38:21-05:00",
+   "alert_creation": "create_alerts_and_incidents",
+   "alert_grouping_parameters": {
+    "type": "intelligent"
+   },
+   "integrations": [
+    {
+     "id": "PWCOO0B",
+     "type": "generic_events_api_inbound_integration_reference",
+     "summary": "Splunk ITSI",
+     "self": "https://api.pagerduty.com/services/P6ORNI2/integrations/PWCOO0B",
+     "html_url": "https://kestrelpay.pagerduty.com/services/P6ORNI2/integrations/PWCOO0B"
+    }
+   ],
+   "escalation_policy": {
+    "id": "PJL72QF",
+    "type": "escalation_policy_reference",
+    "summary": "Payments SRE",
+    "self": "https://api.pagerduty.com/escalation_policies/PJL72QF",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PJL72QF"
+   },
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ],
+   "incident_urgency_rule": {
+    "type": "constant",
+    "urgency": "high"
+   },
+   "support_hours": null,
+   "scheduled_actions": [],
+   "auto_pause_notifications_parameters": {
+    "enabled": false,
+    "timeout": null
+   },
+   "addons": [],
+   "response_play": null
+  },
+  {
+   "id": "P9N2B8K",
+   "type": "service",
+   "summary": "payments-db",
+   "self": "https://api.pagerduty.com/services/P9N2B8K",
+   "html_url": "https://kestrelpay.pagerduty.com/service-directory/P9N2B8K",
+   "name": "payments-db",
+   "description": "Payments primary database, with a synchronous standby.",
+   "auto_resolve_timeout": 14400,
+   "acknowledgement_timeout": 1800,
+   "created_at": "2025-02-07T19:38:21-05:00",
+   "status": "active",
+   "last_incident_timestamp": "2026-11-19T00:21:58-05:00",
+   "alert_creation": "create_alerts_and_incidents",
+   "alert_grouping_parameters": {
+    "type": "intelligent"
+   },
+   "integrations": [
+    {
+     "id": "P730N7R",
+     "type": "generic_events_api_inbound_integration_reference",
+     "summary": "Splunk ITSI",
+     "self": "https://api.pagerduty.com/services/P9N2B8K/integrations/P730N7R",
+     "html_url": "https://kestrelpay.pagerduty.com/services/P9N2B8K/integrations/P730N7R"
+    }
+   ],
+   "escalation_policy": {
+    "id": "PJL72QF",
+    "type": "escalation_policy_reference",
+    "summary": "Payments SRE",
+    "self": "https://api.pagerduty.com/escalation_policies/PJL72QF",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PJL72QF"
+   },
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ],
+   "incident_urgency_rule": {
+    "type": "constant",
+    "urgency": "high"
+   },
+   "support_hours": null,
+   "scheduled_actions": [],
+   "auto_pause_notifications_parameters": {
+    "enabled": false,
+    "timeout": null
+   },
+   "addons": [],
+   "response_play": null
+  },
+  {
+   "id": "PR4YTEA",
+   "type": "service",
+   "summary": "Ledger Database",
+   "self": "https://api.pagerduty.com/services/PR4YTEA",
+   "html_url": "https://kestrelpay.pagerduty.com/service-directory/PR4YTEA",
+   "name": "Ledger Database",
+   "description": "Ledger database read replica.",
+   "auto_resolve_timeout": 14400,
+   "acknowledgement_timeout": 1800,
+   "created_at": "2025-03-16T21:57:22-05:00",
+   "status": "active",
+   "last_incident_timestamp": "2026-11-07T20:04:35-05:00",
+   "alert_creation": "create_alerts_and_incidents",
+   "alert_grouping_parameters": {
+    "type": "intelligent"
+   },
+   "integrations": [
+    {
+     "id": "PJVU0FX",
+     "type": "generic_events_api_inbound_integration_reference",
+     "summary": "Splunk ITSI",
+     "self": "https://api.pagerduty.com/services/PR4YTEA/integrations/PJVU0FX",
+     "html_url": "https://kestrelpay.pagerduty.com/services/PR4YTEA/integrations/PJVU0FX"
+    }
+   ],
+   "escalation_policy": {
+    "id": "P7XT20S",
+    "type": "escalation_policy_reference",
+    "summary": "Database Engineering",
+    "self": "https://api.pagerduty.com/escalation_policies/P7XT20S",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/P7XT20S"
+   },
+   "teams": [
+    {
+     "id": "PYMKRVQ",
+     "type": "team_reference",
+     "summary": "Database Engineering",
+     "self": "https://api.pagerduty.com/teams/PYMKRVQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PYMKRVQ"
+    }
+   ],
+   "incident_urgency_rule": {
+    "type": "constant",
+    "urgency": "high"
+   },
+   "support_hours": null,
+   "scheduled_actions": [],
+   "auto_pause_notifications_parameters": {
+    "enabled": false,
+    "timeout": null
+   },
+   "addons": [],
+   "response_play": null
+  },
+  {
+   "id": "PENQ6QM",
+   "type": "service",
+   "summary": "Fraud Scoring",
+   "self": "https://api.pagerduty.com/services/PENQ6QM",
+   "html_url": "https://kestrelpay.pagerduty.com/service-directory/PENQ6QM",
+   "name": "Fraud Scoring",
+   "description": "Scores payments for fraud before authorization. Calls payments-db.",
+   "auto_resolve_timeout": 14400,
+   "acknowledgement_timeout": 1800,
+   "created_at": "2025-04-22T23:16:23-05:00",
+   "status": "active",
+   "last_incident_timestamp": "2026-10-27T23:47:12-05:00",
+   "alert_creation": "create_alerts_and_incidents",
+   "alert_grouping_parameters": {
+    "type": "intelligent"
+   },
+   "integrations": [
+    {
+     "id": "P0ZGI88",
+     "type": "generic_events_api_inbound_integration_reference",
+     "summary": "Splunk ITSI",
+     "self": "https://api.pagerduty.com/services/PENQ6QM/integrations/P0ZGI88",
+     "html_url": "https://kestrelpay.pagerduty.com/services/PENQ6QM/integrations/P0ZGI88"
+    }
+   ],
+   "escalation_policy": {
+    "id": "PB2PZTB",
+    "type": "escalation_policy_reference",
+    "summary": "Fraud Eng",
+    "self": "https://api.pagerduty.com/escalation_policies/PB2PZTB",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PB2PZTB"
+   },
+   "teams": [
+    {
+     "id": "PDAY3WS",
+     "type": "team_reference",
+     "summary": "Fraud Eng",
+     "self": "https://api.pagerduty.com/teams/PDAY3WS",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PDAY3WS"
+    }
+   ],
+   "incident_urgency_rule": {
+    "type": "constant",
+    "urgency": "high"
+   },
+   "support_hours": null,
+   "scheduled_actions": [],
+   "auto_pause_notifications_parameters": {
+    "enabled": false,
+    "timeout": null
+   },
+   "addons": [],
+   "response_play": null
+  },
+  {
+   "id": "P1EUFV6",
+   "type": "service",
+   "summary": "Settlement & Recon",
+   "self": "https://api.pagerduty.com/services/P1EUFV6",
+   "html_url": "https://kestrelpay.pagerduty.com/service-directory/P1EUFV6",
+   "name": "Settlement & Recon",
+   "description": "Nightly reconciliation batch. Scheduled at 02:00 US Eastern.",
+   "auto_resolve_timeout": 14400,
+   "acknowledgement_timeout": 1800,
+   "created_at": "2025-05-29T18:35:24-05:00",
+   "status": "active",
+   "last_incident_timestamp": "2026-10-16T19:30:49-05:00",
+   "alert_creation": "create_alerts_and_incidents",
+   "alert_grouping_parameters": {
+    "type": "intelligent"
+   },
+   "integrations": [
+    {
+     "id": "PHT2IHZ",
+     "type": "generic_events_api_inbound_integration_reference",
+     "summary": "Splunk ITSI",
+     "self": "https://api.pagerduty.com/services/P1EUFV6/integrations/PHT2IHZ",
+     "html_url": "https://kestrelpay.pagerduty.com/services/P1EUFV6/integrations/PHT2IHZ"
+    }
+   ],
+   "escalation_policy": {
+    "id": "P1SDA03",
+    "type": "escalation_policy_reference",
+    "summary": "Finance Tech",
+    "self": "https://api.pagerduty.com/escalation_policies/P1SDA03",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/P1SDA03"
+   },
+   "teams": [
+    {
+     "id": "PC1QK6Y",
+     "type": "team_reference",
+     "summary": "Finance Tech",
+     "self": "https://api.pagerduty.com/teams/PC1QK6Y",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PC1QK6Y"
+    }
+   ],
+   "incident_urgency_rule": {
+    "type": "constant",
+    "urgency": "high"
+   },
+   "support_hours": null,
+   "scheduled_actions": [],
+   "auto_pause_notifications_parameters": {
+    "enabled": false,
+    "timeout": null
+   },
+   "addons": [],
+   "response_play": null
+  },
+  {
+   "id": "P49VTDP",
+   "type": "service",
+   "summary": "Merchant Portal",
+   "self": "https://api.pagerduty.com/services/P49VTDP",
+   "html_url": "https://kestrelpay.pagerduty.com/service-directory/P49VTDP",
+   "name": "Merchant Portal",
+   "description": "Merchant web portal for statements, disputes and settings.",
+   "auto_resolve_timeout": 14400,
+   "acknowledgement_timeout": 1800,
+   "created_at": "2025-07-05T20:54:25-05:00",
+   "status": "active",
+   "last_incident_timestamp": "2026-10-05T22:13:26-05:00",
+   "alert_creation": "create_alerts_and_incidents",
+   "alert_grouping_parameters": {
+    "type": "intelligent"
+   },
+   "integrations": [
+    {
+     "id": "P5S1VFP",
+     "type": "generic_events_api_inbound_integration_reference",
+     "summary": "Splunk ITSI",
+     "self": "https://api.pagerduty.com/services/P49VTDP/integrations/P5S1VFP",
+     "html_url": "https://kestrelpay.pagerduty.com/services/P49VTDP/integrations/P5S1VFP"
+    }
+   ],
+   "escalation_policy": {
+    "id": "PGBY0SB",
+    "type": "escalation_policy_reference",
+    "summary": "Data & Reporting (legacy)",
+    "self": "https://api.pagerduty.com/escalation_policies/PGBY0SB",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PGBY0SB"
+   },
+   "teams": [],
+   "incident_urgency_rule": {
+    "type": "constant",
+    "urgency": "high"
+   },
+   "support_hours": null,
+   "scheduled_actions": [],
+   "auto_pause_notifications_parameters": {
+    "enabled": false,
+    "timeout": null
+   },
+   "addons": [],
+   "response_play": null
+  },
+  {
+   "id": "PDF6FXI",
+   "type": "service",
+   "summary": "Platform - EKS",
+   "self": "https://api.pagerduty.com/services/PDF6FXI",
+   "html_url": "https://kestrelpay.pagerduty.com/service-directory/PDF6FXI",
+   "name": "Platform - EKS",
+   "description": "Production Kubernetes cluster (EKS) for the payments applications.",
+   "auto_resolve_timeout": 14400,
+   "acknowledgement_timeout": 1800,
+   "created_at": "2025-08-11T22:13:26-05:00",
+   "status": "active",
+   "last_incident_timestamp": "2026-09-24T18:56:03-05:00",
+   "alert_creation": "create_alerts_and_incidents",
+   "alert_grouping_parameters": {
+    "type": "intelligent"
+   },
+   "integrations": [
+    {
+     "id": "PEEMMK6",
+     "type": "generic_events_api_inbound_integration_reference",
+     "summary": "Splunk ITSI",
+     "self": "https://api.pagerduty.com/services/PDF6FXI/integrations/PEEMMK6",
+     "html_url": "https://kestrelpay.pagerduty.com/services/PDF6FXI/integrations/PEEMMK6"
+    }
+   ],
+   "escalation_policy": {
+    "id": "PHPB5QJ",
+    "type": "escalation_policy_reference",
+    "summary": "Platform Infra",
+    "self": "https://api.pagerduty.com/escalation_policies/PHPB5QJ",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PHPB5QJ"
+   },
+   "teams": [
+    {
+     "id": "PQ7HESQ",
+     "type": "team_reference",
+     "summary": "Platform Infra",
+     "self": "https://api.pagerduty.com/teams/PQ7HESQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PQ7HESQ"
+    }
+   ],
+   "incident_urgency_rule": {
+    "type": "constant",
+    "urgency": "high"
+   },
+   "support_hours": null,
+   "scheduled_actions": [],
+   "auto_pause_notifications_parameters": {
+    "enabled": false,
+    "timeout": null
+   },
+   "addons": [],
+   "response_play": null
+  },
+  {
+   "id": "P9O1G26",
+   "type": "service",
+   "summary": "Major Incidents",
+   "self": "https://api.pagerduty.com/services/P9O1G26",
+   "html_url": "https://kestrelpay.pagerduty.com/service-directory/P9O1G26",
+   "name": "Major Incidents",
+   "description": null,
+   "auto_resolve_timeout": 14400,
+   "acknowledgement_timeout": 1800,
+   "created_at": "2025-09-18T00:32:27-05:00",
+   "status": "active",
+   "last_incident_timestamp": null,
+   "alert_creation": "create_alerts_and_incidents",
+   "alert_grouping_parameters": {
+    "type": "intelligent"
+   },
+   "integrations": [
+    {
+     "id": "P6VQKAD",
+     "type": "generic_events_api_inbound_integration_reference",
+     "summary": "Splunk ITSI",
+     "self": "https://api.pagerduty.com/services/P9O1G26/integrations/P6VQKAD",
+     "html_url": "https://kestrelpay.pagerduty.com/services/P9O1G26/integrations/P6VQKAD"
+    }
+   ],
+   "escalation_policy": {
+    "id": "PIF4N8H",
+    "type": "escalation_policy_reference",
+    "summary": "Incident Commanders",
+    "self": "https://api.pagerduty.com/escalation_policies/PIF4N8H",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PIF4N8H"
+   },
+   "teams": [
+    {
+     "id": "PLX8GNT",
+     "type": "team_reference",
+     "summary": "Incident Commanders",
+     "self": "https://api.pagerduty.com/teams/PLX8GNT",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PLX8GNT"
+    }
+   ],
+   "incident_urgency_rule": {
+    "type": "constant",
+    "urgency": "high"
+   },
+   "support_hours": null,
+   "scheduled_actions": [],
+   "auto_pause_notifications_parameters": {
+    "enabled": false,
+    "timeout": null
+   },
+   "addons": [],
+   "response_play": null
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

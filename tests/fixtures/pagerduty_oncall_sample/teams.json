@@ -1,0 +1,71 @@
+{
+ "teams": [
+  {
+   "id": "P1AX5XC",
+   "type": "team",
+   "summary": "Payments SRE",
+   "self": "https://api.pagerduty.com/teams/P1AX5XC",
+   "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC",
+   "name": "Payments SRE",
+   "description": null
+  },
+  {
+   "id": "PYMKRVQ",
+   "type": "team",
+   "summary": "Database Engineering",
+   "self": "https://api.pagerduty.com/teams/PYMKRVQ",
+   "html_url": "https://kestrelpay.pagerduty.com/teams/PYMKRVQ",
+   "name": "Database Engineering",
+   "description": null
+  },
+  {
+   "id": "PBA1414",
+   "type": "team",
+   "summary": "Payments Platform",
+   "self": "https://api.pagerduty.com/teams/PBA1414",
+   "html_url": "https://kestrelpay.pagerduty.com/teams/PBA1414",
+   "name": "Payments Platform",
+   "description": null
+  },
+  {
+   "id": "PDAY3WS",
+   "type": "team",
+   "summary": "Fraud Eng",
+   "self": "https://api.pagerduty.com/teams/PDAY3WS",
+   "html_url": "https://kestrelpay.pagerduty.com/teams/PDAY3WS",
+   "name": "Fraud Eng",
+   "description": null
+  },
+  {
+   "id": "PC1QK6Y",
+   "type": "team",
+   "summary": "Finance Tech",
+   "self": "https://api.pagerduty.com/teams/PC1QK6Y",
+   "html_url": "https://kestrelpay.pagerduty.com/teams/PC1QK6Y",
+   "name": "Finance Tech",
+   "description": null
+  },
+  {
+   "id": "PQ7HESQ",
+   "type": "team",
+   "summary": "Platform Infra",
+   "self": "https://api.pagerduty.com/teams/PQ7HESQ",
+   "html_url": "https://kestrelpay.pagerduty.com/teams/PQ7HESQ",
+   "name": "Platform Infra",
+   "description": null
+  },
+  {
+   "id": "PLX8GNT",
+   "type": "team",
+   "summary": "Incident Commanders",
+   "self": "https://api.pagerduty.com/teams/PLX8GNT",
+   "html_url": "https://kestrelpay.pagerduty.com/teams/PLX8GNT",
+   "name": "Incident Commanders",
+   "description": null
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

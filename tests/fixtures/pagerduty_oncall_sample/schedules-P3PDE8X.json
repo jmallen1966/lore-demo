@@ -1,0 +1,146 @@
+{
+ "schedule": {
+  "id": "P3PDE8X",
+  "type": "schedule",
+  "summary": "Incident Commander",
+  "self": "https://api.pagerduty.com/schedules/P3PDE8X",
+  "html_url": "https://kestrelpay.pagerduty.com/schedules/P3PDE8X",
+  "name": "Incident Commander",
+  "time_zone": "America/New_York",
+  "description": null,
+  "escalation_policies": [
+   {
+    "id": "PIF4N8H",
+    "type": "escalation_policy_reference",
+    "summary": "Incident Commanders",
+    "self": "https://api.pagerduty.com/escalation_policies/PIF4N8H",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PIF4N8H"
+   }
+  ],
+  "users": [
+   {
+    "id": "PSF54MI",
+    "type": "user_reference",
+    "summary": "Jun Park",
+    "self": "https://api.pagerduty.com/users/PSF54MI",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PSF54MI"
+   },
+   {
+    "id": "PSEDMY0",
+    "type": "user_reference",
+    "summary": "Aisha Bello",
+    "self": "https://api.pagerduty.com/users/PSEDMY0",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PSEDMY0"
+   },
+   {
+    "id": "PFP0LEF",
+    "type": "user_reference",
+    "summary": "Priya Raman",
+    "self": "https://api.pagerduty.com/users/PFP0LEF",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PFP0LEF"
+   },
+   {
+    "id": "PYNQ1EJ",
+    "type": "user_reference",
+    "summary": "Dana Whitfield",
+    "self": "https://api.pagerduty.com/users/PYNQ1EJ",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PYNQ1EJ"
+   }
+  ],
+  "teams": [
+   {
+    "id": "PLX8GNT",
+    "type": "team_reference",
+    "summary": "Incident Commanders",
+    "self": "https://api.pagerduty.com/teams/PLX8GNT",
+    "html_url": "https://kestrelpay.pagerduty.com/teams/PLX8GNT"
+   }
+  ],
+  "schedule_layers": [
+   {
+    "id": "PR5LBK0",
+    "name": "Business hours",
+    "start": "2026-01-05T08:00:00-05:00",
+    "end": null,
+    "rotation_virtual_start": "2026-01-05T08:00:00-05:00",
+    "rotation_turn_length_seconds": 604800,
+    "users": [
+     {
+      "user": {
+       "id": "PSF54MI",
+       "type": "user_reference",
+       "summary": "Jun Park",
+       "self": "https://api.pagerduty.com/users/PSF54MI",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PSF54MI"
+      }
+     },
+     {
+      "user": {
+       "id": "PSEDMY0",
+       "type": "user_reference",
+       "summary": "Aisha Bello",
+       "self": "https://api.pagerduty.com/users/PSEDMY0",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PSEDMY0"
+      }
+     }
+    ],
+    "restrictions": [
+     {
+      "type": "daily_restriction",
+      "start_time_of_day": "08:00:00",
+      "duration_seconds": 43200
+     }
+    ],
+    "rendered_schedule_entries": [],
+    "rendered_coverage_percentage": null
+   },
+   {
+    "id": "PQWRLDH",
+    "name": "After hours",
+    "start": "2026-01-05T20:00:00-05:00",
+    "end": null,
+    "rotation_virtual_start": "2026-01-05T20:00:00-05:00",
+    "rotation_turn_length_seconds": 604800,
+    "users": [
+     {
+      "user": {
+       "id": "PFP0LEF",
+       "type": "user_reference",
+       "summary": "Priya Raman",
+       "self": "https://api.pagerduty.com/users/PFP0LEF",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PFP0LEF"
+      }
+     },
+     {
+      "user": {
+       "id": "PYNQ1EJ",
+       "type": "user_reference",
+       "summary": "Dana Whitfield",
+       "self": "https://api.pagerduty.com/users/PYNQ1EJ",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PYNQ1EJ"
+      }
+     }
+    ],
+    "restrictions": [
+     {
+      "type": "daily_restriction",
+      "start_time_of_day": "20:00:00",
+      "duration_seconds": 43200
+     }
+    ],
+    "rendered_schedule_entries": [],
+    "rendered_coverage_percentage": null
+   }
+  ],
+  "overrides_subschedule": {
+   "name": "Overrides",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  },
+  "final_schedule": {
+   "name": "Final Schedule",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  }
+ }
+}

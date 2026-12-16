@@ -1,0 +1,38 @@
+{
+ "members": [
+  {
+   "user": {
+    "id": "PV82GA2",
+    "type": "user_reference",
+    "summary": "Marco Rossi",
+    "self": "https://api.pagerduty.com/users/PV82GA2",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PV82GA2"
+   },
+   "role": "manager"
+  },
+  {
+   "user": {
+    "id": "PSESXGG",
+    "type": "user_reference",
+    "summary": "Dmitri Volkov",
+    "self": "https://api.pagerduty.com/users/PSESXGG",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PSESXGG"
+   },
+   "role": "responder"
+  },
+  {
+   "user": {
+    "id": "PPAOSIP",
+    "type": "user_reference",
+    "summary": "Arjun Nair",
+    "self": "https://api.pagerduty.com/users/PPAOSIP",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PPAOSIP"
+   },
+   "role": "responder"
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

@@ -1,0 +1,112 @@
+{
+ "schedule": {
+  "id": "PBUA8FP",
+  "type": "schedule",
+  "summary": "DBA On-Call",
+  "self": "https://api.pagerduty.com/schedules/PBUA8FP",
+  "html_url": "https://kestrelpay.pagerduty.com/schedules/PBUA8FP",
+  "name": "DBA On-Call",
+  "time_zone": "America/New_York",
+  "description": null,
+  "escalation_policies": [
+   {
+    "id": "P7XT20S",
+    "type": "escalation_policy_reference",
+    "summary": "Database Engineering",
+    "self": "https://api.pagerduty.com/escalation_policies/P7XT20S",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/P7XT20S"
+   }
+  ],
+  "users": [
+   {
+    "id": "PV82GA2",
+    "type": "user_reference",
+    "summary": "Marco Rossi",
+    "self": "https://api.pagerduty.com/users/PV82GA2",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PV82GA2"
+   },
+   {
+    "id": "PSESXGG",
+    "type": "user_reference",
+    "summary": "Dmitri Volkov",
+    "self": "https://api.pagerduty.com/users/PSESXGG",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PSESXGG"
+   },
+   {
+    "id": "PPAOSIP",
+    "type": "user_reference",
+    "summary": "Arjun Nair",
+    "self": "https://api.pagerduty.com/users/PPAOSIP",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PPAOSIP"
+   }
+  ],
+  "teams": [
+   {
+    "id": "PYMKRVQ",
+    "type": "team_reference",
+    "summary": "Database Engineering",
+    "self": "https://api.pagerduty.com/teams/PYMKRVQ",
+    "html_url": "https://kestrelpay.pagerduty.com/teams/PYMKRVQ"
+   }
+  ],
+  "schedule_layers": [
+   {
+    "id": "POAT6DF",
+    "name": "Weekly",
+    "start": "2026-01-05T00:00:00-05:00",
+    "end": null,
+    "rotation_virtual_start": "2026-01-05T00:00:00-05:00",
+    "rotation_turn_length_seconds": 604800,
+    "users": [
+     {
+      "user": {
+       "id": "PV82GA2",
+       "type": "user_reference",
+       "summary": "Marco Rossi",
+       "self": "https://api.pagerduty.com/users/PV82GA2",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PV82GA2"
+      }
+     },
+     {
+      "user": {
+       "id": "PSESXGG",
+       "type": "user_reference",
+       "summary": "Dmitri Volkov",
+       "self": "https://api.pagerduty.com/users/PSESXGG",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PSESXGG"
+      }
+     },
+     {
+      "user": {
+       "id": "PPAOSIP",
+       "type": "user_reference",
+       "summary": "Arjun Nair",
+       "self": "https://api.pagerduty.com/users/PPAOSIP",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PPAOSIP"
+      }
+     }
+    ],
+    "restrictions": [
+     {
+      "type": "weekly_restriction",
+      "start_time_of_day": "00:00:00",
+      "start_day_of_week": 1,
+      "duration_seconds": 583200
+     }
+    ],
+    "rendered_schedule_entries": [],
+    "rendered_coverage_percentage": null
+   }
+  ],
+  "overrides_subschedule": {
+   "name": "Overrides",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  },
+  "final_schedule": {
+   "name": "Final Schedule",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  }
+ }
+}

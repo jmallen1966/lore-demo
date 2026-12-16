@@ -1,0 +1,1461 @@
+{
+ "total": 28,
+ "data": [
+  {
+   "id": "b0a7c1b6e997844f3deca274d40a209e",
+   "descriptor": "Jordan Ellis",
+   "workerId": "21000",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "bc6fc266210b85c61aa938d67b7c8dc2",
+    "email": "jordan.ellis@kestrelpay.com",
+    "phone": "+1 (212) 555-1000"
+   },
+   "primaryJob": {
+    "id": "9b2fe4217d9c41356b1ec4364ae2fa80",
+    "descriptor": "Director of Site Reliability - Jordan Ellis",
+    "Position_ID": "P-004000",
+    "businessTitle": "Director of Site Reliability",
+    "jobProfile": {
+     "id": "da6b5aca032247bd4609ec7eddf8b064",
+     "descriptor": "Director of Site Reliability",
+     "Job_Profile_ID": "JP-DOSR"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "1df80a9043821fde6d4ecd9f3c3e445a",
+     "descriptor": "NEW-3-100",
+     "Location_ID": "WS-NEW-3-100",
+     "locationChain": "New York > Floor 3"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "e4fb7f43f3b0fd143af773e1c0b0458d",
+   "descriptor": "Lena Okafor",
+   "workerId": "21013",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "14a5c7fa61c36a3a98ea9ba59c9ae4c5",
+    "email": "lena.okafor@kestrelpay.com",
+    "phone": "+1 (212) 555-1037"
+   },
+   "primaryJob": {
+    "id": "be49cbe248badcdab8d7fd82da825032",
+    "descriptor": "SRE Lead - Lena Okafor",
+    "Position_ID": "P-004011",
+    "businessTitle": "SRE Lead",
+    "jobProfile": {
+     "id": "4588cd7ab30d45b76483f467d2f48dde",
+     "descriptor": "SRE Lead",
+     "Job_Profile_ID": "JP-SL"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "ea40a282f003edf6ff3f3c204461d5fe",
+     "descriptor": "NEW-4-107",
+     "Location_ID": "WS-NEW-4-107",
+     "locationChain": "New York > Floor 4"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "2c070beb9592ad7774b2c327ebfb8a25",
+   "descriptor": "Ravi Menon",
+   "workerId": "21026",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "d08f039305999248cb6640e6848d544c",
+    "email": "ravi.menon@kestrelpay.com",
+    "phone": "+1 (212) 555-1074"
+   },
+   "primaryJob": {
+    "id": "39bc50e3446d1dafb1e23cfdf8c1a7b7",
+    "descriptor": "Site Reliability Engineer II - Ravi Menon",
+    "Position_ID": "P-004022",
+    "businessTitle": "Site Reliability Engineer II",
+    "jobProfile": {
+     "id": "fbb1d7fef80acd3a2ced4375bea91672",
+     "descriptor": "Site Reliability Engineer II",
+     "Job_Profile_ID": "JP-SREI"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "8c99b039c76a93f636da8f803cbde9fc",
+     "descriptor": "NEW-5-114",
+     "Location_ID": "WS-NEW-5-114",
+     "locationChain": "New York > Floor 5"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "3e47fc88745f11cba9b54c80206467c3",
+   "descriptor": "Mei Chen",
+   "workerId": "21039",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "c1998bcc32f845980b74a441b5f040bf",
+    "email": "mei.chen@kestrelpay.com",
+    "phone": "+1 (212) 555-1111"
+   },
+   "primaryJob": {
+    "id": "b8fa86cac27551e1f3bd4b4b20feb8ba",
+    "descriptor": "Site Reliability Engineer II - Mei Chen",
+    "Position_ID": "P-004033",
+    "businessTitle": "Site Reliability Engineer II",
+    "jobProfile": {
+     "id": "fbb1d7fef80acd3a2ced4375bea91672",
+     "descriptor": "Site Reliability Engineer II",
+     "Job_Profile_ID": "JP-SREI"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "7e3dfd438eb4dae106a13ea555c9ca8b",
+     "descriptor": "Toronto",
+     "Location_ID": "LOC-TOR",
+     "country": {
+      "descriptor": "Canada",
+      "ISO_3166-1_Alpha-3_Code": "CAN"
+     }
+    },
+    "workSpace": {
+     "id": "e290ca14aa056f88a5a9607216589b16",
+     "descriptor": "TOR-6-121",
+     "Location_ID": "WS-TOR-6-121",
+     "locationChain": "Toronto > Floor 6"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "ab801b55722db173493bc995f48806d6",
+   "descriptor": "Dana Whitfield",
+   "workerId": "21052",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "0a53e51c29909883a420c1e9b482e7d0",
+    "email": "dana.whitfield@kestrelpay.com",
+    "phone": "+1 (212) 555-1148"
+   },
+   "primaryJob": {
+    "id": "8609f109d2ca9e999611c3c1851e1a40",
+    "descriptor": "Senior Site Reliability Engineer - Dana Whitfield",
+    "Position_ID": "P-004044",
+    "businessTitle": "Senior Site Reliability Engineer",
+    "jobProfile": {
+     "id": "3cde6e7f49912b7eddf51ca2d4be106f",
+     "descriptor": "Senior Site Reliability Engineer",
+     "Job_Profile_ID": "JP-SSRE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "2adf1f59f2db39eac6ebdb58eba8aaa8",
+     "descriptor": "NEW-3-128",
+     "Location_ID": "WS-NEW-3-128",
+     "locationChain": "New York > Floor 3"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "7778891c56f6900cdae2a0cb1dd58dd7",
+   "descriptor": "Priya Raman",
+   "workerId": "21065",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "55a28efc31f373b30fa013ada69480f0",
+    "email": "priya.raman@kestrelpay.com",
+    "phone": "+1 (212) 555-1185"
+   },
+   "primaryJob": {
+    "id": "96dea1d07071d38424e23e80fea11d4b",
+    "descriptor": "Senior Site Reliability Engineer - Priya Raman",
+    "Position_ID": "P-004055",
+    "businessTitle": "Senior Site Reliability Engineer",
+    "jobProfile": {
+     "id": "3cde6e7f49912b7eddf51ca2d4be106f",
+     "descriptor": "Senior Site Reliability Engineer",
+     "Job_Profile_ID": "JP-SSRE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "0be47ec780b2e69f609d30829cd20b7c",
+     "descriptor": "Austin",
+     "Location_ID": "LOC-AUS",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "858738b968c8abbc7b916edc96772439",
+     "descriptor": "AUS-4-135",
+     "Location_ID": "WS-AUS-4-135",
+     "locationChain": "Austin > Floor 4"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "541bdc7a051059f15f08be9381654e58",
+   "descriptor": "Priya Raman",
+   "workerId": "C30115",
+   "prehireId": "",
+   "workerType": {
+    "id": "7d1583031282e00b32e3d548c5fe302b",
+    "descriptor": "Contingent Worker",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/7d1583031282e00b32e3d548c5fe302b"
+   },
+   "person": {
+    "id": "6535b0c0de1ed2881cc8ef3d13dc0aa3",
+    "email": "priya.raman.ext@kestrelpay.com",
+    "phone": "+1 (212) 555-1185"
+   },
+   "primaryJob": {
+    "id": "5cc75dc75a94c75390824b7eaaff70ba",
+    "descriptor": "SRE Contractor - Priya Raman",
+    "Position_ID": "P-004055",
+    "businessTitle": "SRE Contractor",
+    "jobProfile": {
+     "id": "f8e8cfedc0a838ddc58443fcbbe3e587",
+     "descriptor": "SRE Contractor",
+     "Job_Profile_ID": "JP-SC"
+    },
+    "jobType": {
+     "descriptor": "Contractor",
+     "Job_Type_Name_ID": "Contractor"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "0be47ec780b2e69f609d30829cd20b7c",
+     "descriptor": "Austin",
+     "Location_ID": "LOC-AUS",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "858738b968c8abbc7b916edc96772439",
+     "descriptor": "AUS-4-135",
+     "Location_ID": "WS-AUS-4-135",
+     "locationChain": "Austin > Floor 4"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "bcc01dab3d95b58ef8ba69fd7c566e9a",
+   "descriptor": "Ana Souza",
+   "workerId": "21078",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "628b33b73ff6b099f1a22a6a5f8a7492",
+    "email": "ana.souza@kestrelpay.com",
+    "phone": "+1 (212) 555-1222"
+   },
+   "primaryJob": {
+    "id": "774ead50da19486d35b938af58213785",
+    "descriptor": "Site Reliability Engineer I - Ana Souza",
+    "Position_ID": "P-004066",
+    "businessTitle": "Site Reliability Engineer I",
+    "jobProfile": {
+     "id": "e996c8539894775fb1f10be0d7c3e3a5",
+     "descriptor": "Site Reliability Engineer I",
+     "Job_Profile_ID": "JP-SREI"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "068736aef96475414888ec18ca559d02",
+     "descriptor": "NEW-5-142",
+     "Location_ID": "WS-NEW-5-142",
+     "locationChain": "New York > Floor 5"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "dca9c99031338f06756f8548bb67fb86",
+   "descriptor": "Tom Becker",
+   "workerId": "21091",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "6206fee9512ed5b0a8ffe2d3a950fb0e",
+    "email": "tom.becker@kestrelpay.com",
+    "phone": "+1 (212) 555-1259"
+   },
+   "primaryJob": {
+    "id": "a9178970689be2bf8c62d512e2552eca",
+    "descriptor": "Site Reliability Engineer II - Tom Becker",
+    "Position_ID": "P-004077",
+    "businessTitle": "Site Reliability Engineer II",
+    "jobProfile": {
+     "id": "fbb1d7fef80acd3a2ced4375bea91672",
+     "descriptor": "Site Reliability Engineer II",
+     "Job_Profile_ID": "JP-SREI"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "ae79a840029724610e20ed1edb2e89ef",
+     "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+     "Organization_Reference_ID": "SUP-SITE-RELI-ENGI"
+    },
+    "location": {
+     "id": "e4187eaf3c31484e3327ef7d7e53c8e2",
+     "descriptor": "Berlin",
+     "Location_ID": "LOC-BER",
+     "country": {
+      "descriptor": "Germany",
+      "ISO_3166-1_Alpha-3_Code": "DEU"
+     }
+    },
+    "workSpace": {
+     "id": "683eb330e0a037f2e9d041b32c29bc2d",
+     "descriptor": "BER-6-149",
+     "Location_ID": "WS-BER-6-149",
+     "locationChain": "Berlin > Floor 6"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "9c1e235a0f55fdb9493a4c9d1dc74845",
+   "descriptor": "Marco Rossi",
+   "workerId": "21117",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "2bc7ce16a0c1243295b6810faae64b35",
+    "email": "marco.rossi@kestrelpay.com",
+    "phone": "+1 (212) 555-1333"
+   },
+   "primaryJob": {
+    "id": "d8d92fdff3f57afc64746a9a506d527d",
+    "descriptor": "Staff Database Engineer - Marco Rossi",
+    "Position_ID": "P-004099",
+    "businessTitle": "Staff Database Engineer",
+    "jobProfile": {
+     "id": "95d9e087fdc0c96bf0792db06849f3f5",
+     "descriptor": "Staff Database Engineer",
+     "Job_Profile_ID": "JP-SDE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "4cacf1378a878efe20088ae5ff5acdf3",
+     "descriptor": "Database Engineering (Marco Rossi)",
+     "Organization_Reference_ID": "SUP-DATA-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "3c0710b4967efa265ddef5e538fbcddf",
+     "descriptor": "NEW-4-163",
+     "Location_ID": "WS-NEW-4-163",
+     "locationChain": "New York > Floor 4"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "4efbe6834b8fed1a58aff7fe87e10b5c",
+   "descriptor": "Dmitri Volkov",
+   "workerId": "21130",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "bf31ac5d8b51eef9da407badcae152b9",
+    "email": "dmitri.volkov@kestrelpay.com",
+    "phone": "+1 (212) 555-1370"
+   },
+   "primaryJob": {
+    "id": "ddcd5298157a31aeaf73bf46a9a44488",
+    "descriptor": "Database Administrator - Dmitri Volkov",
+    "Position_ID": "P-004110",
+    "businessTitle": "Database Administrator",
+    "jobProfile": {
+     "id": "f4e165ee76ffaad075c5cc756669c3a7",
+     "descriptor": "Database Administrator",
+     "Job_Profile_ID": "JP-DA"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "4cacf1378a878efe20088ae5ff5acdf3",
+     "descriptor": "Database Engineering (Marco Rossi)",
+     "Organization_Reference_ID": "SUP-DATA-ENGI"
+    },
+    "location": {
+     "id": "0be47ec780b2e69f609d30829cd20b7c",
+     "descriptor": "Austin",
+     "Location_ID": "LOC-AUS",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "19fc98e734bb556d9249e75379a3cb61",
+     "descriptor": "AUS-5-170",
+     "Location_ID": "WS-AUS-5-170",
+     "locationChain": "Austin > Floor 5"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "d23d5b164bc78f3d1cececf1ec7137b7",
+   "descriptor": "Arjun Nair",
+   "workerId": "21143",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "3a1f4085f499d197d679076172dd37dd",
+    "email": "arjun.nair@kestrelpay.com",
+    "phone": "+1 (212) 555-1407"
+   },
+   "primaryJob": {
+    "id": "b561c6019e90c0c5255fcd81a25acc36",
+    "descriptor": "Database Administrator - Arjun Nair",
+    "Position_ID": "P-004121",
+    "businessTitle": "Database Administrator",
+    "jobProfile": {
+     "id": "f4e165ee76ffaad075c5cc756669c3a7",
+     "descriptor": "Database Administrator",
+     "Job_Profile_ID": "JP-DA"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "4cacf1378a878efe20088ae5ff5acdf3",
+     "descriptor": "Database Engineering (Marco Rossi)",
+     "Organization_Reference_ID": "SUP-DATA-ENGI"
+    },
+    "location": {
+     "id": "390fa128978ab5957910ee5de8b6ec03",
+     "descriptor": "Bengaluru",
+     "Location_ID": "LOC-BEN",
+     "country": {
+      "descriptor": "India",
+      "ISO_3166-1_Alpha-3_Code": "IND"
+     }
+    },
+    "workSpace": {
+     "id": "ccb57a565dafa40fc6b7dcc060f7bba1",
+     "descriptor": "BEN-6-177",
+     "Location_ID": "WS-BEN-6-177",
+     "locationChain": "Bengaluru > Floor 6"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "cc338565e73586bf093c3f965d915096",
+   "descriptor": "Tomas Novak",
+   "workerId": "21156",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "50137caae5c22effe8d5388a340dc386",
+    "email": "tomas.novak@kestrelpay.com",
+    "phone": "+1 (212) 555-1444"
+   },
+   "primaryJob": {
+    "id": "9c612b04c2b7bf26f03dad565803444c",
+    "descriptor": "Engineering Manager - Tomas Novak",
+    "Position_ID": "P-004132",
+    "businessTitle": "Engineering Manager",
+    "jobProfile": {
+     "id": "582a1ccad408c09f45b5e6f44543362b",
+     "descriptor": "Engineering Manager",
+     "Job_Profile_ID": "JP-EM"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "1ba866e1ae586761650fd04f4442e084",
+     "descriptor": "Payments Engineering (Tomas Novak)",
+     "Organization_Reference_ID": "SUP-PAYM-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "0ac6576bce33d0531f1a2b4e8644ad07",
+     "descriptor": "NEW-3-184",
+     "Location_ID": "WS-NEW-3-184",
+     "locationChain": "New York > Floor 3"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "8cc387db9556bd5ecb7ea6ebce109d53",
+   "descriptor": "Marcus Lee",
+   "workerId": "21169",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "3a6458902c528889021a0527dc2382b6",
+    "email": "marcus.lee@kestrelpay.com",
+    "phone": "+1 (212) 555-1481"
+   },
+   "primaryJob": {
+    "id": "8acbd2f542599f8eb2c711272ed76b9e",
+    "descriptor": "Release Engineer - Marcus Lee",
+    "Position_ID": "P-004143",
+    "businessTitle": "Release Engineer",
+    "jobProfile": {
+     "id": "6e25d6e7c478319d1fbaad0cec208e4e",
+     "descriptor": "Release Engineer",
+     "Job_Profile_ID": "JP-RE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "1ba866e1ae586761650fd04f4442e084",
+     "descriptor": "Payments Engineering (Tomas Novak)",
+     "Organization_Reference_ID": "SUP-PAYM-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "a81c63109c5cf088c53d0886b6ed9000",
+     "descriptor": "NEW-4-191",
+     "Location_ID": "WS-NEW-4-191",
+     "locationChain": "New York > Floor 4"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "e06b9822515e70325d5c36b8b422addc",
+   "descriptor": "Kofi Mensah",
+   "workerId": "21182",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "7fea3609fa261fb37df5cf1c30c5bd9c",
+    "email": "kofi.mensah@kestrelpay.com",
+    "phone": "+1 (212) 555-1518"
+   },
+   "primaryJob": {
+    "id": "a37ce5245aa765221849c3a5d247d93a",
+    "descriptor": "Senior Software Engineer - Kofi Mensah",
+    "Position_ID": "P-004154",
+    "businessTitle": "Senior Software Engineer",
+    "jobProfile": {
+     "id": "0880acc111558a85896ad46b37ef3e3e",
+     "descriptor": "Senior Software Engineer",
+     "Job_Profile_ID": "JP-SSE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "1ba866e1ae586761650fd04f4442e084",
+     "descriptor": "Payments Engineering (Tomas Novak)",
+     "Organization_Reference_ID": "SUP-PAYM-ENGI"
+    },
+    "location": {
+     "id": "7e3dfd438eb4dae106a13ea555c9ca8b",
+     "descriptor": "Toronto",
+     "Location_ID": "LOC-TOR",
+     "country": {
+      "descriptor": "Canada",
+      "ISO_3166-1_Alpha-3_Code": "CAN"
+     }
+    },
+    "workSpace": {
+     "id": "ac8fa605457abf0e52197d7fabf47a14",
+     "descriptor": "TOR-5-198",
+     "Location_ID": "WS-TOR-5-198",
+     "locationChain": "Toronto > Floor 5"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "d61a6522b30ad8eaef4b9168d7b3207d",
+   "descriptor": "Elena Petrova",
+   "workerId": "21195",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "bcd02a95a6fa2bc2cda92419315749d2",
+    "email": "elena.petrova@kestrelpay.com",
+    "phone": "+1 (212) 555-1555"
+   },
+   "primaryJob": {
+    "id": "5e13b4a1e3a60e4e293e7cf41320398c",
+    "descriptor": "Software Engineer II - Elena Petrova",
+    "Position_ID": "P-004165",
+    "businessTitle": "Software Engineer II",
+    "jobProfile": {
+     "id": "44d1edb0159f6a26ad702dc55939afad",
+     "descriptor": "Software Engineer II",
+     "Job_Profile_ID": "JP-SEI"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "1ba866e1ae586761650fd04f4442e084",
+     "descriptor": "Payments Engineering (Tomas Novak)",
+     "Organization_Reference_ID": "SUP-PAYM-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "fd2e78962d4420f25708f3c0434bec4b",
+     "descriptor": "NEW-6-205",
+     "Location_ID": "WS-NEW-6-205",
+     "locationChain": "New York > Floor 6"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "8599469cfa7fce131fb100f725c7ec89",
+   "descriptor": "Hana Sato",
+   "workerId": "21208",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "31ed84e0eaca1c0ae00d605541010687",
+    "email": "hana.sato@kestrelpay.com",
+    "phone": "+1 (212) 555-1592"
+   },
+   "primaryJob": {
+    "id": "7e3df62b40b20a07d29885209d3a263e",
+    "descriptor": "Engineering Manager - Hana Sato",
+    "Position_ID": "P-004176",
+    "businessTitle": "Engineering Manager",
+    "jobProfile": {
+     "id": "582a1ccad408c09f45b5e6f44543362b",
+     "descriptor": "Engineering Manager",
+     "Job_Profile_ID": "JP-EM"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "263ecd8395891a2c0e33174f298e34d6",
+     "descriptor": "Fraud and Risk Engineering (Hana Sato)",
+     "Organization_Reference_ID": "SUP-FRAU-AND-RISK"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "6752eee382fbed15fe11917d00cb3be1",
+     "descriptor": "NEW-3-212",
+     "Location_ID": "WS-NEW-3-212",
+     "locationChain": "New York > Floor 3"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "ca8c64a83d260c14f1520dc8dc49399c",
+   "descriptor": "Luis Ortega",
+   "workerId": "21221",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "bb6c253c3811278c3fe73696e68687cd",
+    "email": "luis.ortega@kestrelpay.com",
+    "phone": "+1 (212) 555-1629"
+   },
+   "primaryJob": {
+    "id": "1700972de3fb4ec18bc989cb28ce6d36",
+    "descriptor": "Senior Software Engineer - Luis Ortega",
+    "Position_ID": "P-004187",
+    "businessTitle": "Senior Software Engineer",
+    "jobProfile": {
+     "id": "0880acc111558a85896ad46b37ef3e3e",
+     "descriptor": "Senior Software Engineer",
+     "Job_Profile_ID": "JP-SSE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "263ecd8395891a2c0e33174f298e34d6",
+     "descriptor": "Fraud and Risk Engineering (Hana Sato)",
+     "Organization_Reference_ID": "SUP-FRAU-AND-RISK"
+    },
+    "location": {
+     "id": "0be47ec780b2e69f609d30829cd20b7c",
+     "descriptor": "Austin",
+     "Location_ID": "LOC-AUS",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "92c855b0e7bbb65bc763fecfa241573b",
+     "descriptor": "AUS-4-219",
+     "Location_ID": "WS-AUS-4-219",
+     "locationChain": "Austin > Floor 4"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "958b2a80fe7e5304bcbdc9669cf34e21",
+   "descriptor": "Grace Kim",
+   "workerId": "21234",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "bfeca6b3577318334aba10cd219941b8",
+    "email": "grace.kim@kestrelpay.com",
+    "phone": "+1 (212) 555-1666"
+   },
+   "primaryJob": {
+    "id": "369029681532803e0cf567dff69ea4d8",
+    "descriptor": "Director of Finance Technology - Grace Kim",
+    "Position_ID": "P-004198",
+    "businessTitle": "Director of Finance Technology",
+    "jobProfile": {
+     "id": "7864308baba159eb64f0c3155c8cbe36",
+     "descriptor": "Director of Finance Technology",
+     "Job_Profile_ID": "JP-DOFT"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "61ad24ec715e0b517252b0f1c42aef38",
+     "descriptor": "Finance Technology (Grace Kim)",
+     "Organization_Reference_ID": "SUP-FINA-TECH"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "ac3e04aa2299920acaf801fc10931d37",
+     "descriptor": "NEW-5-226",
+     "Location_ID": "WS-NEW-5-226",
+     "locationChain": "New York > Floor 5"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "008bb6e6db1abe0b9cd0b6e3fe9508b1",
+   "descriptor": "Olu Adeyemi",
+   "workerId": "21247",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "39dee78016722cde4b48049334cc4f58",
+    "email": "olu.adeyemi@kestrelpay.com",
+    "phone": "+1 (212) 555-1703"
+   },
+   "primaryJob": {
+    "id": "6c2995b160ec75482763f9709d4479a0",
+    "descriptor": "Senior Software Engineer - Olu Adeyemi",
+    "Position_ID": "P-004209",
+    "businessTitle": "Senior Software Engineer",
+    "jobProfile": {
+     "id": "0880acc111558a85896ad46b37ef3e3e",
+     "descriptor": "Senior Software Engineer",
+     "Job_Profile_ID": "JP-SSE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "61ad24ec715e0b517252b0f1c42aef38",
+     "descriptor": "Finance Technology (Grace Kim)",
+     "Organization_Reference_ID": "SUP-FINA-TECH"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "52b9663668781b8878fbc7d51b5fc89f",
+     "descriptor": "NEW-6-233",
+     "Location_ID": "WS-NEW-6-233",
+     "locationChain": "New York > Floor 6"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "7cc3b9498b1344a7348b4250890c0df4",
+   "descriptor": "Sam Patel",
+   "workerId": "21260",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "98d01bba45320bf2d18b0cb256a04ea6",
+    "email": "sam.patel@kestrelpay.com",
+    "phone": "+1 (212) 555-1740"
+   },
+   "primaryJob": {
+    "id": "0a3cbb6fea4ff46cdbde40b1f0e5d3f1",
+    "descriptor": "Treasury Operations Manager - Sam Patel",
+    "Position_ID": "P-004220",
+    "businessTitle": "Treasury Operations Manager",
+    "jobProfile": {
+     "id": "3d9072d10fd578f80b565e512fa519d8",
+     "descriptor": "Treasury Operations Manager",
+     "Job_Profile_ID": "JP-TOM"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "6c5694fa82f1d6ff632d451b3428ed4f",
+     "descriptor": "Treasury Operations (Sam Patel)",
+     "Organization_Reference_ID": "SUP-TREA-OPER"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "78e8f4866508dd50ed7c44eafeaf86c1",
+     "descriptor": "NEW-3-240",
+     "Location_ID": "WS-NEW-3-240",
+     "locationChain": "New York > Floor 3"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "def055845c0375489ac5009425fdd561",
+   "descriptor": "Rachel Stein",
+   "workerId": "21273",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "d61b592c6f2409f64f0ff8d31b3e28e2",
+    "email": "rachel.stein@kestrelpay.com",
+    "phone": "+1 (212) 555-1777"
+   },
+   "primaryJob": {
+    "id": "d8b0e49cbcd380ef3ba6465d810738bc",
+    "descriptor": "Treasury Analyst - Rachel Stein",
+    "Position_ID": "P-004231",
+    "businessTitle": "Treasury Analyst",
+    "jobProfile": {
+     "id": "3ade652f9a581e79f5da6a84bb5df1b6",
+     "descriptor": "Treasury Analyst",
+     "Job_Profile_ID": "JP-TA"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "6c5694fa82f1d6ff632d451b3428ed4f",
+     "descriptor": "Treasury Operations (Sam Patel)",
+     "Organization_Reference_ID": "SUP-TREA-OPER"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "33a7ca34996c2c7272578b2c305cb06e",
+     "descriptor": "NEW-4-247",
+     "Location_ID": "WS-NEW-4-247",
+     "locationChain": "New York > Floor 4"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "9ac780833e52022f3533fbf13ca887bb",
+   "descriptor": "Dan Murphy",
+   "workerId": "21286",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "f87f5d809b11521de578529eb830e876",
+    "email": "dan.murphy@kestrelpay.com",
+    "phone": "+1 (212) 555-1814"
+   },
+   "primaryJob": {
+    "id": "6ca4eebfc153d31cf1f794c5741e6563",
+    "descriptor": "Data Engineering Manager - Dan Murphy",
+    "Position_ID": "P-004242",
+    "businessTitle": "Data Engineering Manager",
+    "jobProfile": {
+     "id": "33e45589f8f7db6f9436c5ca44e22b2a",
+     "descriptor": "Data Engineering Manager",
+     "Job_Profile_ID": "JP-DEM"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "3ca3e8fa4a254f758583da895a33fcd2",
+     "descriptor": "Data Engineering (Dan Murphy)",
+     "Organization_Reference_ID": "SUP-DATA-ENGI"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "6c6f4c7789636aedce99382eb8db0e25",
+     "descriptor": "NEW-5-254",
+     "Location_ID": "WS-NEW-5-254",
+     "locationChain": "New York > Floor 5"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "193b90c928da4d8a38b4c3c769eef755",
+   "descriptor": "Ines Duarte",
+   "workerId": "21299",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "69cbdfb24b059437ef422d0bd422eda5",
+    "email": "ines.duarte@kestrelpay.com",
+    "phone": "+1 (212) 555-1851"
+   },
+   "primaryJob": {
+    "id": "fd1e388ed5eada4627b7e1e8236792dc",
+    "descriptor": "Data Engineer - Ines Duarte",
+    "Position_ID": "P-004253",
+    "businessTitle": "Data Engineer",
+    "jobProfile": {
+     "id": "c5401e52a1bfeac25588981b14cd3852",
+     "descriptor": "Data Engineer",
+     "Job_Profile_ID": "JP-DE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "3ca3e8fa4a254f758583da895a33fcd2",
+     "descriptor": "Data Engineering (Dan Murphy)",
+     "Organization_Reference_ID": "SUP-DATA-ENGI"
+    },
+    "location": {
+     "id": "4b6a8715912be0c92c91cbd1bdf4be78",
+     "descriptor": "Lisbon",
+     "Location_ID": "LOC-LIS",
+     "country": {
+      "descriptor": "Portugal",
+      "ISO_3166-1_Alpha-3_Code": "PRT"
+     }
+    },
+    "workSpace": {
+     "id": "c4176315c95086df655667e7b8d74d21",
+     "descriptor": "LIS-6-261",
+     "Location_ID": "WS-LIS-6-261",
+     "locationChain": "Lisbon > Floor 6"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "a0bd8f06803e045516172f26daee8263",
+   "descriptor": "Noah Fischer",
+   "workerId": "21312",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "f95513c04a635880a8ca7d1cfd90b8ef",
+    "email": "noah.fischer@kestrelpay.com",
+    "phone": "+1 (212) 555-1888"
+   },
+   "primaryJob": {
+    "id": "9ab30778ad59383312f2aaaa4830437f",
+    "descriptor": "Platform Engineering Manager - Noah Fischer",
+    "Position_ID": "P-004264",
+    "businessTitle": "Platform Engineering Manager",
+    "jobProfile": {
+     "id": "3814a55e27d63d2588696c2b2835b8c6",
+     "descriptor": "Platform Engineering Manager",
+     "Job_Profile_ID": "JP-PEM"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "f31d790f291247726277e2661bdf7eb3",
+     "descriptor": "Cloud Platform (Noah Fischer)",
+     "Organization_Reference_ID": "SUP-CLOU-PLAT"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "503ee08e991e08d6660183f831f1d1db",
+     "descriptor": "NEW-3-268",
+     "Location_ID": "WS-NEW-3-268",
+     "locationChain": "New York > Floor 3"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "d6a8bea6530c22f971d5872eec1c9264",
+   "descriptor": "Yusuf Demir",
+   "workerId": "21325",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "8df636647e58104615984b258d10cdaa",
+    "email": "yusuf.demir@kestrelpay.com",
+    "phone": "+1 (212) 555-1925"
+   },
+   "primaryJob": {
+    "id": "5c07c093abb20d8c0a79e7cb4b9727e3",
+    "descriptor": "Platform Engineer - Yusuf Demir",
+    "Position_ID": "P-004275",
+    "businessTitle": "Platform Engineer",
+    "jobProfile": {
+     "id": "8bd2c36bd75fbbad3e9905e21e7a9e79",
+     "descriptor": "Platform Engineer",
+     "Job_Profile_ID": "JP-PE"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "f31d790f291247726277e2661bdf7eb3",
+     "descriptor": "Cloud Platform (Noah Fischer)",
+     "Organization_Reference_ID": "SUP-CLOU-PLAT"
+    },
+    "location": {
+     "id": "e4187eaf3c31484e3327ef7d7e53c8e2",
+     "descriptor": "Berlin",
+     "Location_ID": "LOC-BER",
+     "country": {
+      "descriptor": "Germany",
+      "ISO_3166-1_Alpha-3_Code": "DEU"
+     }
+    },
+    "workSpace": {
+     "id": "428794185b16be46e6448903b6fa3e38",
+     "descriptor": "BER-4-275",
+     "Location_ID": "WS-BER-4-275",
+     "locationChain": "Berlin > Floor 4"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "50e2d36de48d089c2e0ca1078b6b0eff",
+   "descriptor": "Jun Park",
+   "workerId": "21338",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "cd2ac40866fea17d5a5d24444bf4c32e",
+    "email": "jun.park@kestrelpay.com",
+    "phone": "+1 (212) 555-1962"
+   },
+   "primaryJob": {
+    "id": "16d66702b26267700a416f9a240c089e",
+    "descriptor": "Major Incident Manager - Jun Park",
+    "Position_ID": "P-004286",
+    "businessTitle": "Major Incident Manager",
+    "jobProfile": {
+     "id": "c0e4ba99812657045e3277afdff745de",
+     "descriptor": "Major Incident Manager",
+     "Job_Profile_ID": "JP-MIM"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "bdc7546acb87cb8ad8fb3f3830a00ba9",
+     "descriptor": "IT Service Management (Jun Park)",
+     "Organization_Reference_ID": "SUP-IT-SERV-MANA"
+    },
+    "location": {
+     "id": "13ddd0b2b6793c29fa0b493bc7f24b41",
+     "descriptor": "New York",
+     "Location_ID": "LOC-NEW",
+     "country": {
+      "descriptor": "United States of America",
+      "ISO_3166-1_Alpha-3_Code": "USA"
+     }
+    },
+    "workSpace": {
+     "id": "1207ae56a138e1ab667380b9a705e3ba",
+     "descriptor": "NEW-5-282",
+     "Location_ID": "WS-NEW-5-282",
+     "locationChain": "New York > Floor 5"
+    }
+   },
+   "additionalJobs": []
+  },
+  {
+   "id": "70b844a14c36c501fa4d5fd3bd167632",
+   "descriptor": "Aisha Bello",
+   "workerId": "21351",
+   "prehireId": "",
+   "workerType": {
+    "id": "3a5fa4c73f4ea5815e079b5e0e43c6e8",
+    "descriptor": "Employee",
+    "href": "https://wd5-services1.myworkday.com/ccx/api/staffing/v6/kestrelpay/values/workerType/3a5fa4c73f4ea5815e079b5e0e43c6e8"
+   },
+   "person": {
+    "id": "7903f0df711f876de7c4028b8671e112",
+    "email": "aisha.bello@kestrelpay.com",
+    "phone": "+1 (212) 555-1999"
+   },
+   "primaryJob": {
+    "id": "0a67aaaebc189b7a5beb1f30c1d052f5",
+    "descriptor": "Major Incident Manager - Aisha Bello",
+    "Position_ID": "P-004297",
+    "businessTitle": "Major Incident Manager",
+    "jobProfile": {
+     "id": "c0e4ba99812657045e3277afdff745de",
+     "descriptor": "Major Incident Manager",
+     "Job_Profile_ID": "JP-MIM"
+    },
+    "jobType": {
+     "descriptor": "Professional",
+     "Job_Type_Name_ID": "Professional"
+    },
+    "supervisoryOrganization": {
+     "id": "bdc7546acb87cb8ad8fb3f3830a00ba9",
+     "descriptor": "IT Service Management (Jun Park)",
+     "Organization_Reference_ID": "SUP-IT-SERV-MANA"
+    },
+    "location": {
+     "id": "83b00558bc7eb42ca90a08025eb6820e",
+     "descriptor": "London",
+     "Location_ID": "LOC-LON",
+     "country": {
+      "descriptor": "United Kingdom",
+      "ISO_3166-1_Alpha-3_Code": "GBR"
+     }
+    },
+    "workSpace": {
+     "id": "b2785f0279574b53d9f1f360ba2ab4c0",
+     "descriptor": "LON-6-289",
+     "Location_ID": "WS-LON-6-289",
+     "locationChain": "London > Floor 6"
+    }
+   },
+   "additionalJobs": []
+  }
+ ]
+}

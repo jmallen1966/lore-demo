@@ -1,0 +1,97 @@
+# The Workday workers source template: a starter mapping of Workday's workers and supervisory organizations onto
+# the standard schema, written at build time from the Workday Staffing REST API v6 reference (the REST API
+# directory on community.workday.com, staffing v6: GET /workers "Retrieves a collection of workers and current
+# staffing information", GET /supervisoryOrganizations), for the pull format those two calls return: one {total,
+# data} envelope per call, one record per worker with its person, primary job and additional jobs inline, one
+# record per supervisory organization with its managers inline.
+#
+# What Workday holds and where it goes:
+#   workers                              -> Contact/person; descriptor ("the display name of the instance") is the
+#                                           name, the primary job's businessTitle the role, the person's public
+#                                           primary work email the email
+#   supervisoryOrganizations             -> Contact/team; name "as of the processing effective moment"
+#   workers.primaryJob.supervisoryOrganization,
+#   workers.additionalJobs.supervisoryOrganization
+#                                        -> Contact/team too, one per distinct reference, so a pull of workers.json
+#                                           alone still yields the teams; the same organization from both files is
+#                                           one node, the list's name first
+#   supervisoryOrganizations.managers    -> Contact/person, one per distinct reference, for a manager the worker
+#                                           list lacks
+#   workers -> primaryJob.supervisoryOrganization          -> BELONGS_TO, the person to the team, as member
+#   workers.additionalJobs -> supervisoryOrganization      -> BELONGS_TO, the person to each team of an additional
+#                                                              job or international assignment, as member
+#   supervisoryOrganizations -> managers                   -> OWNED_BY, the team to its lead, as manager
+#
+# The key of every entity is Workday's own id (the WID): the references between the two files carry it (a job's
+# supervisoryOrganization.id, a manager's id), so the links resolve by it. workerId, the Employee ID or Contingent
+# Worker ID people quote, is left as it is: the schema has no field for a second identifier.
+#
+# Left out on purpose:
+#   person.phone: the schema has no telephone field on a contact
+#   workerType (Employee or Contingent Worker), prehireId: a category and an id, not a description of the person
+#   primaryJob.jobProfile: the HR classification of the position; businessTitle is the title the position shows and
+#     is what people call a person's job. An instance that titles by job profile swaps the source of role
+#   primaryJob.location, workSpace, jobType: where a position sits and whether it is primary; no place for them
+#     on a person
+#   code and Organization_Reference_ID of an organization: identifiers, carried on no field; the WID is the key
+#   inactive organizations: GET /supervisoryOrganizations omits them unless includeInactive=true is asked; a pull
+#     that asked drops them here, since the graph retires what a run no longer sees and never loads a retired
+#     thing as active
+#   the manager's own membership: in Workday the manager's position sits in the organization they manage or in
+#     the one above, as the tenant arranges it; their worker row's primary job says which, so no membership is
+#     made from the managers list
+#   a supervisory organization's place in the hierarchy: the list call carries no superior organization (the
+#     orgChart subresource does, and is not pulled), and the schema links no team to a team
+#
+# The checker reports a table or value a snapshot lacks (a worker list with no additional jobs, say) as a note.
+source: workday
+dataset: workers
+schema_version: 1
+
+entities:
+  # the supervisory organizations first: their name wins over the descriptor a worker's job carries for the same one
+  - table: supervisoryOrganizations
+    key: id
+    target: Contact/team
+    # "Indicates whether the organization is inactive"; a JSON false reads as False, a CSV export writes false
+    where: {column: inactive, in: ["False", "false"]}
+    fields:
+      - {target: name, source: name}                      # "the name of the organization as of the processing effective moment"
+
+  - table: workers
+    key: id
+    target: Contact/person
+    fields:
+      - {target: name, source: descriptor}                # "The display name of the instance"
+      - {target: role, source: primaryJob.businessTitle}  # "The business title for the position"
+      - {target: email, source: person.email}             # "the public primary work email address for the worker"
+
+  # the teams the jobs point at: one entity per distinct reference
+  - table: workers
+    key: primaryJob.supervisoryOrganization.id
+    target: Contact/team
+    fields:
+      - {target: name, source: primaryJob.supervisoryOrganization.descriptor}
+  - table: workers.additionalJobs
+    key: supervisoryOrganization.id
+    target: Contact/team
+    fields:
+      - {target: name, source: supervisoryOrganization.descriptor}
+
+  # the managers the organizations point at, for one the worker list lacks
+  - table: supervisoryOrganizations.managers
+    key: id
+    target: Contact/person
+    fields:
+      - {target: name, source: descriptor}
+
+relationships:
+  # membership: "The worker's primary job" sits in one supervisory organization
+  - {table: workers, type: BELONGS_TO, from: id, to: primaryJob.supervisoryOrganization.id, properties: {role: member}}
+  # "The employee's additional jobs and international assignments": the person is in those organizations too; the
+  # job row carries its worker as parent.id
+  - {table: workers.additionalJobs, type: BELONGS_TO, from: parent.id, to: supervisoryOrganization.id,
+     properties: {role: member}}
+  # "The manager(s) for the supervisory organization": the team's lead; the manager row carries its organization as
+  # parent.id
+  - {table: supervisoryOrganizations.managers, type: OWNED_BY, from: parent.id, to: id, properties: {role: manager}}

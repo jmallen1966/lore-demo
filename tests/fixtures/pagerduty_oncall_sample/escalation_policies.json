@@ -1,0 +1,406 @@
+{
+ "escalation_policies": [
+  {
+   "id": "PJL72QF",
+   "type": "escalation_policy",
+   "summary": "Payments SRE",
+   "self": "https://api.pagerduty.com/escalation_policies/PJL72QF",
+   "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PJL72QF",
+   "name": "Payments SRE",
+   "description": "",
+   "on_call_handoff_notifications": "if_has_services",
+   "num_loops": 2,
+   "escalation_rules": [
+    {
+     "id": "P40OIE7",
+     "escalation_delay_in_minutes": 15,
+     "targets": [
+      {
+       "id": "PHQA528",
+       "type": "schedule_reference",
+       "summary": "Payments SRE - Primary",
+       "self": "https://api.pagerduty.com/schedules/PHQA528",
+       "html_url": "https://kestrelpay.pagerduty.com/schedules/PHQA528"
+      }
+     ]
+    },
+    {
+     "id": "POWWBP9",
+     "escalation_delay_in_minutes": 15,
+     "targets": [
+      {
+       "id": "P9IGSEU",
+       "type": "schedule_reference",
+       "summary": "Payments SRE - Secondary",
+       "self": "https://api.pagerduty.com/schedules/P9IGSEU",
+       "html_url": "https://kestrelpay.pagerduty.com/schedules/P9IGSEU"
+      }
+     ]
+    },
+    {
+     "id": "P4Y7O5F",
+     "escalation_delay_in_minutes": 30,
+     "targets": [
+      {
+       "id": "PUGXH19",
+       "type": "user_reference",
+       "summary": "Lena Okafor",
+       "self": "https://api.pagerduty.com/users/PUGXH19",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PUGXH19"
+      }
+     ]
+    }
+   ],
+   "services": [
+    {
+     "id": "P6ORNI2",
+     "type": "service_reference",
+     "summary": "Payments API",
+     "self": "https://api.pagerduty.com/services/P6ORNI2",
+     "html_url": "https://kestrelpay.pagerduty.com/service-directory/P6ORNI2"
+    },
+    {
+     "id": "P9N2B8K",
+     "type": "service_reference",
+     "summary": "payments-db",
+     "self": "https://api.pagerduty.com/services/P9N2B8K",
+     "html_url": "https://kestrelpay.pagerduty.com/service-directory/P9N2B8K"
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "P7XT20S",
+   "type": "escalation_policy",
+   "summary": "Database Engineering",
+   "self": "https://api.pagerduty.com/escalation_policies/P7XT20S",
+   "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/P7XT20S",
+   "name": "Database Engineering",
+   "description": "",
+   "on_call_handoff_notifications": "if_has_services",
+   "num_loops": 1,
+   "escalation_rules": [
+    {
+     "id": "PZCMNLW",
+     "escalation_delay_in_minutes": 30,
+     "targets": [
+      {
+       "id": "PBUA8FP",
+       "type": "schedule_reference",
+       "summary": "DBA On-Call",
+       "self": "https://api.pagerduty.com/schedules/PBUA8FP",
+       "html_url": "https://kestrelpay.pagerduty.com/schedules/PBUA8FP"
+      }
+     ]
+    },
+    {
+     "id": "PV0MGH6",
+     "escalation_delay_in_minutes": 30,
+     "targets": [
+      {
+       "id": "PV82GA2",
+       "type": "user_reference",
+       "summary": "Marco Rossi",
+       "self": "https://api.pagerduty.com/users/PV82GA2",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PV82GA2"
+      }
+     ]
+    }
+   ],
+   "services": [
+    {
+     "id": "PR4YTEA",
+     "type": "service_reference",
+     "summary": "Ledger Database",
+     "self": "https://api.pagerduty.com/services/PR4YTEA",
+     "html_url": "https://kestrelpay.pagerduty.com/service-directory/PR4YTEA"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PYMKRVQ",
+     "type": "team_reference",
+     "summary": "Database Engineering",
+     "self": "https://api.pagerduty.com/teams/PYMKRVQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PYMKRVQ"
+    }
+   ]
+  },
+  {
+   "id": "PB2PZTB",
+   "type": "escalation_policy",
+   "summary": "Fraud Eng",
+   "self": "https://api.pagerduty.com/escalation_policies/PB2PZTB",
+   "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PB2PZTB",
+   "name": "Fraud Eng",
+   "description": "",
+   "on_call_handoff_notifications": "if_has_services",
+   "num_loops": 1,
+   "escalation_rules": [
+    {
+     "id": "P2WM4PI",
+     "escalation_delay_in_minutes": 30,
+     "targets": [
+      {
+       "id": "P16A3RF",
+       "type": "schedule_reference",
+       "summary": "Fraud Eng On-Call",
+       "self": "https://api.pagerduty.com/schedules/P16A3RF",
+       "html_url": "https://kestrelpay.pagerduty.com/schedules/P16A3RF"
+      }
+     ]
+    },
+    {
+     "id": "P6ROT3E",
+     "escalation_delay_in_minutes": 30,
+     "targets": [
+      {
+       "id": "PU6DECQ",
+       "type": "user_reference",
+       "summary": "Hana Sato",
+       "self": "https://api.pagerduty.com/users/PU6DECQ",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PU6DECQ"
+      }
+     ]
+    }
+   ],
+   "services": [
+    {
+     "id": "PENQ6QM",
+     "type": "service_reference",
+     "summary": "Fraud Scoring",
+     "self": "https://api.pagerduty.com/services/PENQ6QM",
+     "html_url": "https://kestrelpay.pagerduty.com/service-directory/PENQ6QM"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PDAY3WS",
+     "type": "team_reference",
+     "summary": "Fraud Eng",
+     "self": "https://api.pagerduty.com/teams/PDAY3WS",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PDAY3WS"
+    }
+   ]
+  },
+  {
+   "id": "P1SDA03",
+   "type": "escalation_policy",
+   "summary": "Finance Tech",
+   "self": "https://api.pagerduty.com/escalation_policies/P1SDA03",
+   "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/P1SDA03",
+   "name": "Finance Tech",
+   "description": "",
+   "on_call_handoff_notifications": "if_has_services",
+   "num_loops": 0,
+   "escalation_rules": [
+    {
+     "id": "PFO0PD6",
+     "escalation_delay_in_minutes": 60,
+     "targets": [
+      {
+       "id": "PPSTRR3",
+       "type": "schedule_reference",
+       "summary": "Finance Tech Business Hours",
+       "self": "https://api.pagerduty.com/schedules/PPSTRR3",
+       "html_url": "https://kestrelpay.pagerduty.com/schedules/PPSTRR3"
+      }
+     ]
+    },
+    {
+     "id": "PCE7DMP",
+     "escalation_delay_in_minutes": 60,
+     "targets": [
+      {
+       "id": "PPA8MIY",
+       "type": "user_reference",
+       "summary": "Grace Kim",
+       "self": "https://api.pagerduty.com/users/PPA8MIY",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PPA8MIY"
+      }
+     ]
+    }
+   ],
+   "services": [
+    {
+     "id": "P1EUFV6",
+     "type": "service_reference",
+     "summary": "Settlement & Recon",
+     "self": "https://api.pagerduty.com/services/P1EUFV6",
+     "html_url": "https://kestrelpay.pagerduty.com/service-directory/P1EUFV6"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PC1QK6Y",
+     "type": "team_reference",
+     "summary": "Finance Tech",
+     "self": "https://api.pagerduty.com/teams/PC1QK6Y",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PC1QK6Y"
+    }
+   ]
+  },
+  {
+   "id": "PGBY0SB",
+   "type": "escalation_policy",
+   "summary": "Data & Reporting (legacy)",
+   "self": "https://api.pagerduty.com/escalation_policies/PGBY0SB",
+   "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PGBY0SB",
+   "name": "Data & Reporting (legacy)",
+   "description": "",
+   "on_call_handoff_notifications": "if_has_services",
+   "num_loops": 0,
+   "escalation_rules": [
+    {
+     "id": "PRVL3OX",
+     "escalation_delay_in_minutes": 30,
+     "targets": [
+      {
+       "id": "P8XEMSM",
+       "type": "user_reference",
+       "summary": "Greg Hall",
+       "self": "https://api.pagerduty.com/users/P8XEMSM",
+       "html_url": "https://kestrelpay.pagerduty.com/users/P8XEMSM"
+      }
+     ]
+    }
+   ],
+   "services": [
+    {
+     "id": "P49VTDP",
+     "type": "service_reference",
+     "summary": "Merchant Portal",
+     "self": "https://api.pagerduty.com/services/P49VTDP",
+     "html_url": "https://kestrelpay.pagerduty.com/service-directory/P49VTDP"
+    }
+   ],
+   "teams": []
+  },
+  {
+   "id": "PHPB5QJ",
+   "type": "escalation_policy",
+   "summary": "Platform Infra",
+   "self": "https://api.pagerduty.com/escalation_policies/PHPB5QJ",
+   "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PHPB5QJ",
+   "name": "Platform Infra",
+   "description": "",
+   "on_call_handoff_notifications": "if_has_services",
+   "num_loops": 1,
+   "escalation_rules": [
+    {
+     "id": "PN6PNS2",
+     "escalation_delay_in_minutes": 15,
+     "targets": [
+      {
+       "id": "PECJNKG",
+       "type": "schedule_reference",
+       "summary": "Platform Infra On-Call",
+       "self": "https://api.pagerduty.com/schedules/PECJNKG",
+       "html_url": "https://kestrelpay.pagerduty.com/schedules/PECJNKG"
+      }
+     ]
+    },
+    {
+     "id": "PBU4Q8U",
+     "escalation_delay_in_minutes": 30,
+     "targets": [
+      {
+       "id": "PLAVR9R",
+       "type": "user_reference",
+       "summary": "Noah Fischer",
+       "self": "https://api.pagerduty.com/users/PLAVR9R",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PLAVR9R"
+      }
+     ]
+    }
+   ],
+   "services": [
+    {
+     "id": "PDF6FXI",
+     "type": "service_reference",
+     "summary": "Platform - EKS",
+     "self": "https://api.pagerduty.com/services/PDF6FXI",
+     "html_url": "https://kestrelpay.pagerduty.com/service-directory/PDF6FXI"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PQ7HESQ",
+     "type": "team_reference",
+     "summary": "Platform Infra",
+     "self": "https://api.pagerduty.com/teams/PQ7HESQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PQ7HESQ"
+    }
+   ]
+  },
+  {
+   "id": "PIF4N8H",
+   "type": "escalation_policy",
+   "summary": "Incident Commanders",
+   "self": "https://api.pagerduty.com/escalation_policies/PIF4N8H",
+   "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PIF4N8H",
+   "name": "Incident Commanders",
+   "description": "",
+   "on_call_handoff_notifications": "if_has_services",
+   "num_loops": 3,
+   "escalation_rules": [
+    {
+     "id": "PHVM622",
+     "escalation_delay_in_minutes": 10,
+     "targets": [
+      {
+       "id": "P3PDE8X",
+       "type": "schedule_reference",
+       "summary": "Incident Commander",
+       "self": "https://api.pagerduty.com/schedules/P3PDE8X",
+       "html_url": "https://kestrelpay.pagerduty.com/schedules/P3PDE8X"
+      }
+     ]
+    },
+    {
+     "id": "P001IL9",
+     "escalation_delay_in_minutes": 10,
+     "targets": [
+      {
+       "id": "PSF54MI",
+       "type": "user_reference",
+       "summary": "Jun Park",
+       "self": "https://api.pagerduty.com/users/PSF54MI",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PSF54MI"
+      }
+     ]
+    }
+   ],
+   "services": [
+    {
+     "id": "P9O1G26",
+     "type": "service_reference",
+     "summary": "Major Incidents",
+     "self": "https://api.pagerduty.com/services/P9O1G26",
+     "html_url": "https://kestrelpay.pagerduty.com/service-directory/P9O1G26"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PLX8GNT",
+     "type": "team_reference",
+     "summary": "Incident Commanders",
+     "self": "https://api.pagerduty.com/teams/PLX8GNT",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PLX8GNT"
+    }
+   ]
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

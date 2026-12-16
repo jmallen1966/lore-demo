@@ -1,0 +1,124 @@
+# The PagerDuty on-call source template: a starter mapping of PagerDuty's services, escalation policies, schedules,
+# users and teams onto the standard schema, written at build time from PagerDuty's REST API v2 reference (the
+# published OpenAPI document, github.com/PagerDuty/api-schema reference/REST/openapiv3.json, and the reference pages
+# for the list calls at docs.pagerduty.com/developer/api/reference/rest), for the pull format of one file per call as
+# the API returns it: services.json, escalation_policies.json, schedules.json, users.json and teams.json, each the
+# list page, an envelope of one list of records beside the paging fields (limit, offset, more, total).
+#
+# What PagerDuty holds and where it goes:
+#   services                 -> Service/technical ("an application, component, or team you wish to open incidents
+#                               against"); name and description are the service's own, status is the lifecycle state
+#   services.escalation_policy -> NOTIFIES_VIA, the service to the policy that pages for it
+#   services.teams           -> OWNED_BY (support), "the set of teams associated with this service"
+#   escalation_policies      -> Rule/notify; num_loops ("the number of times the escalation policy will repeat
+#                               after reaching the end of its escalation") is repeats
+#   escalation_policies.escalation_rules.targets -> NOTIFIES, the policy to each target, a user or a schedule ("the
+#                               targets an incident should be assigned to upon reaching this rule")
+#   escalation_policies.teams -> OWNED_BY, "team associated with the policy"
+#   schedules                -> Contact/rota; time_zone is "the time zone of the schedule"
+#   schedules.users          -> ON_ROTA, "an array of all of the users on the schedule"
+#   schedules.teams          -> OWNED_BY, "an array of all of the teams on the schedule"
+#   users                    -> Contact/person; email, job_title as the role, description ("the user's bio")
+#   users.teams              -> BELONGS_TO (member), "the list of teams to which the user belongs"
+#   teams                    -> Contact/team
+#
+# A reference inside a record (a service's escalation_policy, a policy's teams, a rule's targets) carries id, type
+# and summary only; the entity it points at comes from its own file, so no entity is made from a reference here.
+# A link the API gives from both ends is mapped once, from the end that owns it: the service's escalation_policy
+# rather than the policy's services, and the rule's targets rather than the schedule's escalation_policies.
+#
+# Left out on purpose:
+#   schedules-<id>.json, schedules-<id>-overrides.json and teams-<id>-members.json: a mapping names a table by its
+#     file name, and these are named per record, so no template entry can reach them. They hold what the list pages
+#     do not: a schedule's layers with each layer's ordered users (ON_ROTA's layer and position), the overrides (a
+#     cover's from and until) and a member's team role (manager, responder, observer; BELONGS_TO's manager). The
+#     list page's users and teams give the links without those properties.
+#   NOTIFIES' step and after_minutes: a link property is a constant in this mapping format, and the step is the
+#     rule's place in escalation_rules, after_minutes its escalation_delay_in_minutes; neither can be written per row
+#   user.role (admin, user, observer, ...): PagerDuty's account permission, not a job; job_title is the role
+#   user.time_zone, user.color, user.avatar_url, contact_methods, notification_rules: how a person is reached and
+#     shown, not who they are
+#   team.default_role: the permission a non-member gets, not a team property
+#   service.integrations, incident_urgency_rule, support_hours, scheduled_actions, alert_creation, alert_grouping,
+#     auto_resolve_timeout, acknowledgement_timeout, auto_pause_notifications_parameters: how PagerDuty turns events
+#     into incidents, not what the service is; last_incident_timestamp and created_at: no field takes them
+#   escalation_policy.on_call_handoff_notifications, send_ochons_through_level, escalation_rule_assignment_strategy:
+#     how the paging is delivered, not who is told
+#   schedule.final_schedule, overrides_subschedule and the rendered entries: computed for a time range, returned only
+#     when since or until are set, so not in the list page as pulled
+#   the html_url, self and summary of every record: the API's own addressing; no field takes a page URL
+#
+# The checker reports a table or value a snapshot lacks (a schedule with no teams, say) as a note, not a problem. The
+# profile does not list parent columns, so the two-level reach from a target to its policy (parent.parent.id) is
+# noted against a snapshot too; the load resolves it.
+source: pagerduty
+dataset: oncall
+schema_version: 1
+
+entities:
+  - table: services
+    key: id
+    target: Service/technical
+    fields:
+      - {target: name, source: name}                        # "The name of the service."
+      - {target: description, source: description}          # "The user-provided description of the service."
+      # "The current state of the Service": active, warning and critical say whether incidents are open on an
+      # enabled service, so all three are operational; maintenance ("no new incidents will be triggered during
+      # maintenance mode") and disabled ("will not have any new triggered incidents") are states of their own
+      - {target: lifecycle_state, source: status,
+         lookup: {active: operational, warning: operational, critical: operational,
+                  maintenance: maintenance, disabled: disabled}}
+
+  - table: escalation_policies
+    key: id
+    target: Rule/notify
+    fields:
+      - {target: name, source: name}                        # "The name of the escalation policy."
+      - {target: description, source: description}          # "Escalation policy description."
+      - {target: repeats, source: num_loops, cast: number}
+
+  - table: schedules
+    key: id
+    target: Contact/rota
+    fields:
+      - {target: name, source: name}                        # "The name of the schedule"
+      - {target: description, source: description}          # "The description of the schedule"
+      - {target: time_zone, source: time_zone}              # "The time zone of the schedule."
+
+  - table: users
+    key: id
+    target: Contact/person
+    fields:
+      - {target: name, source: name}                        # "The name of the user."
+      - {target: email, source: email}                      # "The user's email address."
+      - {target: role, source: job_title}                   # "The user's title."
+      - {target: description, source: description}          # "The user's bio."
+
+  - table: teams
+    key: id
+    target: Contact/team
+    fields:
+      - {target: name, source: name}                        # "The name of the team."
+      - {target: description, source: description}          # "The description of the team."
+
+relationships:
+  # who is paged for a service: its escalation policy, a reference flattened to escalation_policy.id
+  - {table: services, type: NOTIFIES_VIA, from: id, to: escalation_policy.id}
+  # "The set of teams associated with this service": the team that takes its incidents; a team row carries its
+  # service as parent.id
+  - {table: services.teams, type: OWNED_BY, from: parent.id, to: id, properties: {role: support}}
+
+  # a policy's steps: each rule's targets, "the entity that will be assigned an incident upon escalation", a user or
+  # a schedule; the target row carries its rule as parent.id and the rule's policy as parent.parent.id. The step and
+  # the minutes before it are per row, which a link property cannot be (see above)
+  - {table: escalation_policies.escalation_rules.targets, type: NOTIFIES, from: parent.parent.id, to: id}
+  # "Team associated with the policy. Only one team may be associated with the policy."
+  - {table: escalation_policies.teams, type: OWNED_BY, from: parent.id, to: id}
+
+  # "An array of all of the users on the schedule": who is on the rota, without layer or position
+  - {table: schedules.users, type: ON_ROTA, from: id, to: parent.id}
+  # "An array of all of the teams on the schedule"
+  - {table: schedules.teams, type: OWNED_BY, from: parent.id, to: id}
+
+  # "The list of teams to which the user belongs"; the team role is in teams-<id>-members (see above), so member
+  - {table: users.teams, type: BELONGS_TO, from: parent.id, to: id, properties: {role: member}}

@@ -1,0 +1,379 @@
+{
+ "schedules": [
+  {
+   "id": "PHQA528",
+   "type": "schedule",
+   "summary": "Payments SRE - Primary",
+   "self": "https://api.pagerduty.com/schedules/PHQA528",
+   "html_url": "https://kestrelpay.pagerduty.com/schedules/PHQA528",
+   "name": "Payments SRE - Primary",
+   "time_zone": "America/New_York",
+   "description": null,
+   "escalation_policies": [
+    {
+     "id": "PJL72QF",
+     "type": "escalation_policy_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/escalation_policies/PJL72QF",
+     "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PJL72QF"
+    }
+   ],
+   "users": [
+    {
+     "id": "P4RXUNI",
+     "type": "user_reference",
+     "summary": "Ravi Menon",
+     "self": "https://api.pagerduty.com/users/P4RXUNI",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P4RXUNI"
+    },
+    {
+     "id": "P3OM7VI",
+     "type": "user_reference",
+     "summary": "Mei Chen",
+     "self": "https://api.pagerduty.com/users/P3OM7VI",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P3OM7VI"
+    },
+    {
+     "id": "PYNQ1EJ",
+     "type": "user_reference",
+     "summary": "Dana Whitfield",
+     "self": "https://api.pagerduty.com/users/PYNQ1EJ",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PYNQ1EJ"
+    },
+    {
+     "id": "PFP0LEF",
+     "type": "user_reference",
+     "summary": "Priya Raman",
+     "self": "https://api.pagerduty.com/users/PFP0LEF",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PFP0LEF"
+    },
+    {
+     "id": "P9H5E6V",
+     "type": "user_reference",
+     "summary": "Ana Souza",
+     "self": "https://api.pagerduty.com/users/P9H5E6V",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P9H5E6V"
+    },
+    {
+     "id": "P8XEMSM",
+     "type": "user_reference",
+     "summary": "Greg Hall",
+     "self": "https://api.pagerduty.com/users/P8XEMSM",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P8XEMSM"
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "P9IGSEU",
+   "type": "schedule",
+   "summary": "Payments SRE - Secondary",
+   "self": "https://api.pagerduty.com/schedules/P9IGSEU",
+   "html_url": "https://kestrelpay.pagerduty.com/schedules/P9IGSEU",
+   "name": "Payments SRE - Secondary",
+   "time_zone": "America/New_York",
+   "description": null,
+   "escalation_policies": [
+    {
+     "id": "PJL72QF",
+     "type": "escalation_policy_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/escalation_policies/PJL72QF",
+     "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PJL72QF"
+    }
+   ],
+   "users": [
+    {
+     "id": "P6LAW1L",
+     "type": "user_reference",
+     "summary": "Tom Becker",
+     "self": "https://api.pagerduty.com/users/P6LAW1L",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P6LAW1L"
+    },
+    {
+     "id": "P9H5E6V",
+     "type": "user_reference",
+     "summary": "Ana Souza",
+     "self": "https://api.pagerduty.com/users/P9H5E6V",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P9H5E6V"
+    },
+    {
+     "id": "P4RXUNI",
+     "type": "user_reference",
+     "summary": "Ravi Menon",
+     "self": "https://api.pagerduty.com/users/P4RXUNI",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P4RXUNI"
+    },
+    {
+     "id": "P3OM7VI",
+     "type": "user_reference",
+     "summary": "Mei Chen",
+     "self": "https://api.pagerduty.com/users/P3OM7VI",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P3OM7VI"
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "PBUA8FP",
+   "type": "schedule",
+   "summary": "DBA On-Call",
+   "self": "https://api.pagerduty.com/schedules/PBUA8FP",
+   "html_url": "https://kestrelpay.pagerduty.com/schedules/PBUA8FP",
+   "name": "DBA On-Call",
+   "time_zone": "America/New_York",
+   "description": null,
+   "escalation_policies": [
+    {
+     "id": "P7XT20S",
+     "type": "escalation_policy_reference",
+     "summary": "Database Engineering",
+     "self": "https://api.pagerduty.com/escalation_policies/P7XT20S",
+     "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/P7XT20S"
+    }
+   ],
+   "users": [
+    {
+     "id": "PV82GA2",
+     "type": "user_reference",
+     "summary": "Marco Rossi",
+     "self": "https://api.pagerduty.com/users/PV82GA2",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PV82GA2"
+    },
+    {
+     "id": "PSESXGG",
+     "type": "user_reference",
+     "summary": "Dmitri Volkov",
+     "self": "https://api.pagerduty.com/users/PSESXGG",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PSESXGG"
+    },
+    {
+     "id": "PPAOSIP",
+     "type": "user_reference",
+     "summary": "Arjun Nair",
+     "self": "https://api.pagerduty.com/users/PPAOSIP",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PPAOSIP"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PYMKRVQ",
+     "type": "team_reference",
+     "summary": "Database Engineering",
+     "self": "https://api.pagerduty.com/teams/PYMKRVQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PYMKRVQ"
+    }
+   ]
+  },
+  {
+   "id": "P16A3RF",
+   "type": "schedule",
+   "summary": "Fraud Eng On-Call",
+   "self": "https://api.pagerduty.com/schedules/P16A3RF",
+   "html_url": "https://kestrelpay.pagerduty.com/schedules/P16A3RF",
+   "name": "Fraud Eng On-Call",
+   "time_zone": "America/New_York",
+   "description": null,
+   "escalation_policies": [
+    {
+     "id": "PB2PZTB",
+     "type": "escalation_policy_reference",
+     "summary": "Fraud Eng",
+     "self": "https://api.pagerduty.com/escalation_policies/PB2PZTB",
+     "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PB2PZTB"
+    }
+   ],
+   "users": [
+    {
+     "id": "PU6DECQ",
+     "type": "user_reference",
+     "summary": "Hana Sato",
+     "self": "https://api.pagerduty.com/users/PU6DECQ",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PU6DECQ"
+    },
+    {
+     "id": "P0P4LIK",
+     "type": "user_reference",
+     "summary": "Luis Ortega",
+     "self": "https://api.pagerduty.com/users/P0P4LIK",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P0P4LIK"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PDAY3WS",
+     "type": "team_reference",
+     "summary": "Fraud Eng",
+     "self": "https://api.pagerduty.com/teams/PDAY3WS",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PDAY3WS"
+    }
+   ]
+  },
+  {
+   "id": "PPSTRR3",
+   "type": "schedule",
+   "summary": "Finance Tech Business Hours",
+   "self": "https://api.pagerduty.com/schedules/PPSTRR3",
+   "html_url": "https://kestrelpay.pagerduty.com/schedules/PPSTRR3",
+   "name": "Finance Tech Business Hours",
+   "time_zone": "America/New_York",
+   "description": null,
+   "escalation_policies": [
+    {
+     "id": "P1SDA03",
+     "type": "escalation_policy_reference",
+     "summary": "Finance Tech",
+     "self": "https://api.pagerduty.com/escalation_policies/P1SDA03",
+     "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/P1SDA03"
+    }
+   ],
+   "users": [
+    {
+     "id": "P2FA1BM",
+     "type": "user_reference",
+     "summary": "Olu Adeyemi",
+     "self": "https://api.pagerduty.com/users/P2FA1BM",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P2FA1BM"
+    },
+    {
+     "id": "PPA8MIY",
+     "type": "user_reference",
+     "summary": "Grace Kim",
+     "self": "https://api.pagerduty.com/users/PPA8MIY",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PPA8MIY"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PC1QK6Y",
+     "type": "team_reference",
+     "summary": "Finance Tech",
+     "self": "https://api.pagerduty.com/teams/PC1QK6Y",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PC1QK6Y"
+    }
+   ]
+  },
+  {
+   "id": "PECJNKG",
+   "type": "schedule",
+   "summary": "Platform Infra On-Call",
+   "self": "https://api.pagerduty.com/schedules/PECJNKG",
+   "html_url": "https://kestrelpay.pagerduty.com/schedules/PECJNKG",
+   "name": "Platform Infra On-Call",
+   "time_zone": "America/New_York",
+   "description": null,
+   "escalation_policies": [
+    {
+     "id": "PHPB5QJ",
+     "type": "escalation_policy_reference",
+     "summary": "Platform Infra",
+     "self": "https://api.pagerduty.com/escalation_policies/PHPB5QJ",
+     "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PHPB5QJ"
+    }
+   ],
+   "users": [
+    {
+     "id": "P4QKOK5",
+     "type": "user_reference",
+     "summary": "Yusuf Demir",
+     "self": "https://api.pagerduty.com/users/P4QKOK5",
+     "html_url": "https://kestrelpay.pagerduty.com/users/P4QKOK5"
+    },
+    {
+     "id": "PLAVR9R",
+     "type": "user_reference",
+     "summary": "Noah Fischer",
+     "self": "https://api.pagerduty.com/users/PLAVR9R",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PLAVR9R"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PQ7HESQ",
+     "type": "team_reference",
+     "summary": "Platform Infra",
+     "self": "https://api.pagerduty.com/teams/PQ7HESQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PQ7HESQ"
+    }
+   ]
+  },
+  {
+   "id": "P3PDE8X",
+   "type": "schedule",
+   "summary": "Incident Commander",
+   "self": "https://api.pagerduty.com/schedules/P3PDE8X",
+   "html_url": "https://kestrelpay.pagerduty.com/schedules/P3PDE8X",
+   "name": "Incident Commander",
+   "time_zone": "America/New_York",
+   "description": null,
+   "escalation_policies": [
+    {
+     "id": "PIF4N8H",
+     "type": "escalation_policy_reference",
+     "summary": "Incident Commanders",
+     "self": "https://api.pagerduty.com/escalation_policies/PIF4N8H",
+     "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PIF4N8H"
+    }
+   ],
+   "users": [
+    {
+     "id": "PSF54MI",
+     "type": "user_reference",
+     "summary": "Jun Park",
+     "self": "https://api.pagerduty.com/users/PSF54MI",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PSF54MI"
+    },
+    {
+     "id": "PSEDMY0",
+     "type": "user_reference",
+     "summary": "Aisha Bello",
+     "self": "https://api.pagerduty.com/users/PSEDMY0",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PSEDMY0"
+    },
+    {
+     "id": "PFP0LEF",
+     "type": "user_reference",
+     "summary": "Priya Raman",
+     "self": "https://api.pagerduty.com/users/PFP0LEF",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PFP0LEF"
+    },
+    {
+     "id": "PYNQ1EJ",
+     "type": "user_reference",
+     "summary": "Dana Whitfield",
+     "self": "https://api.pagerduty.com/users/PYNQ1EJ",
+     "html_url": "https://kestrelpay.pagerduty.com/users/PYNQ1EJ"
+    }
+   ],
+   "teams": [
+    {
+     "id": "PLX8GNT",
+     "type": "team_reference",
+     "summary": "Incident Commanders",
+     "self": "https://api.pagerduty.com/teams/PLX8GNT",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PLX8GNT"
+    }
+   ]
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

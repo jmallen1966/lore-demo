@@ -1,0 +1,153 @@
+{
+ "schedule": {
+  "id": "PHQA528",
+  "type": "schedule",
+  "summary": "Payments SRE - Primary",
+  "self": "https://api.pagerduty.com/schedules/PHQA528",
+  "html_url": "https://kestrelpay.pagerduty.com/schedules/PHQA528",
+  "name": "Payments SRE - Primary",
+  "time_zone": "America/New_York",
+  "description": null,
+  "escalation_policies": [
+   {
+    "id": "PJL72QF",
+    "type": "escalation_policy_reference",
+    "summary": "Payments SRE",
+    "self": "https://api.pagerduty.com/escalation_policies/PJL72QF",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PJL72QF"
+   }
+  ],
+  "users": [
+   {
+    "id": "P4RXUNI",
+    "type": "user_reference",
+    "summary": "Ravi Menon",
+    "self": "https://api.pagerduty.com/users/P4RXUNI",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P4RXUNI"
+   },
+   {
+    "id": "P3OM7VI",
+    "type": "user_reference",
+    "summary": "Mei Chen",
+    "self": "https://api.pagerduty.com/users/P3OM7VI",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P3OM7VI"
+   },
+   {
+    "id": "PYNQ1EJ",
+    "type": "user_reference",
+    "summary": "Dana Whitfield",
+    "self": "https://api.pagerduty.com/users/PYNQ1EJ",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PYNQ1EJ"
+   },
+   {
+    "id": "PFP0LEF",
+    "type": "user_reference",
+    "summary": "Priya Raman",
+    "self": "https://api.pagerduty.com/users/PFP0LEF",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PFP0LEF"
+   },
+   {
+    "id": "P9H5E6V",
+    "type": "user_reference",
+    "summary": "Ana Souza",
+    "self": "https://api.pagerduty.com/users/P9H5E6V",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P9H5E6V"
+   },
+   {
+    "id": "P8XEMSM",
+    "type": "user_reference",
+    "summary": "Greg Hall",
+    "self": "https://api.pagerduty.com/users/P8XEMSM",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P8XEMSM"
+   }
+  ],
+  "teams": [
+   {
+    "id": "P1AX5XC",
+    "type": "team_reference",
+    "summary": "Payments SRE",
+    "self": "https://api.pagerduty.com/teams/P1AX5XC",
+    "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+   }
+  ],
+  "schedule_layers": [
+   {
+    "id": "PSAZC5B",
+    "name": "Weekly",
+    "start": "2026-01-05T09:00:00-05:00",
+    "end": null,
+    "rotation_virtual_start": "2026-01-05T09:00:00-05:00",
+    "rotation_turn_length_seconds": 604800,
+    "users": [
+     {
+      "user": {
+       "id": "P4RXUNI",
+       "type": "user_reference",
+       "summary": "Ravi Menon",
+       "self": "https://api.pagerduty.com/users/P4RXUNI",
+       "html_url": "https://kestrelpay.pagerduty.com/users/P4RXUNI"
+      }
+     },
+     {
+      "user": {
+       "id": "P3OM7VI",
+       "type": "user_reference",
+       "summary": "Mei Chen",
+       "self": "https://api.pagerduty.com/users/P3OM7VI",
+       "html_url": "https://kestrelpay.pagerduty.com/users/P3OM7VI"
+      }
+     },
+     {
+      "user": {
+       "id": "PYNQ1EJ",
+       "type": "user_reference",
+       "summary": "Dana Whitfield",
+       "self": "https://api.pagerduty.com/users/PYNQ1EJ",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PYNQ1EJ"
+      }
+     },
+     {
+      "user": {
+       "id": "PFP0LEF",
+       "type": "user_reference",
+       "summary": "Priya Raman",
+       "self": "https://api.pagerduty.com/users/PFP0LEF",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PFP0LEF"
+      }
+     },
+     {
+      "user": {
+       "id": "P9H5E6V",
+       "type": "user_reference",
+       "summary": "Ana Souza",
+       "self": "https://api.pagerduty.com/users/P9H5E6V",
+       "html_url": "https://kestrelpay.pagerduty.com/users/P9H5E6V"
+      }
+     },
+     {
+      "user": {
+       "id": "P8XEMSM",
+       "type": "user_reference",
+       "summary": "Greg Hall",
+       "self": "https://api.pagerduty.com/users/P8XEMSM",
+       "html_url": "https://kestrelpay.pagerduty.com/users/P8XEMSM"
+      }
+     }
+    ],
+    "restrictions": [],
+    "rendered_schedule_entries": [],
+    "rendered_coverage_percentage": null
+   }
+  ],
+  "overrides_subschedule": {
+   "name": "Overrides",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  },
+  "final_schedule": {
+   "name": "Final Schedule",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  }
+ }
+}

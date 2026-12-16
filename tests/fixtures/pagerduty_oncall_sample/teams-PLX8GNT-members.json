@@ -1,0 +1,28 @@
+{
+ "members": [
+  {
+   "user": {
+    "id": "PSF54MI",
+    "type": "user_reference",
+    "summary": "Jun Park",
+    "self": "https://api.pagerduty.com/users/PSF54MI",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PSF54MI"
+   },
+   "role": "manager"
+  },
+  {
+   "user": {
+    "id": "PSEDMY0",
+    "type": "user_reference",
+    "summary": "Aisha Bello",
+    "self": "https://api.pagerduty.com/users/PSEDMY0",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PSEDMY0"
+   },
+   "role": "responder"
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

@@ -1,0 +1,16 @@
+{
+ "overrides": [
+  {
+   "id": "P5SDSFT",
+   "start": "2026-12-07T00:00:00-05:00",
+   "end": "2026-12-10T00:00:00-05:00",
+   "user": {
+    "id": "PPAOSIP",
+    "type": "user_reference",
+    "summary": "Arjun Nair",
+    "self": "https://api.pagerduty.com/users/PPAOSIP",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PPAOSIP"
+   }
+  }
+ ]
+}

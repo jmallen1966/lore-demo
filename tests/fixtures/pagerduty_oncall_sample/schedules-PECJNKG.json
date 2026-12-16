@@ -1,0 +1,89 @@
+{
+ "schedule": {
+  "id": "PECJNKG",
+  "type": "schedule",
+  "summary": "Platform Infra On-Call",
+  "self": "https://api.pagerduty.com/schedules/PECJNKG",
+  "html_url": "https://kestrelpay.pagerduty.com/schedules/PECJNKG",
+  "name": "Platform Infra On-Call",
+  "time_zone": "America/New_York",
+  "description": null,
+  "escalation_policies": [
+   {
+    "id": "PHPB5QJ",
+    "type": "escalation_policy_reference",
+    "summary": "Platform Infra",
+    "self": "https://api.pagerduty.com/escalation_policies/PHPB5QJ",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/PHPB5QJ"
+   }
+  ],
+  "users": [
+   {
+    "id": "P4QKOK5",
+    "type": "user_reference",
+    "summary": "Yusuf Demir",
+    "self": "https://api.pagerduty.com/users/P4QKOK5",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P4QKOK5"
+   },
+   {
+    "id": "PLAVR9R",
+    "type": "user_reference",
+    "summary": "Noah Fischer",
+    "self": "https://api.pagerduty.com/users/PLAVR9R",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PLAVR9R"
+   }
+  ],
+  "teams": [
+   {
+    "id": "PQ7HESQ",
+    "type": "team_reference",
+    "summary": "Platform Infra",
+    "self": "https://api.pagerduty.com/teams/PQ7HESQ",
+    "html_url": "https://kestrelpay.pagerduty.com/teams/PQ7HESQ"
+   }
+  ],
+  "schedule_layers": [
+   {
+    "id": "PE9VHYL",
+    "name": "Weekly",
+    "start": "2026-01-05T09:00:00-05:00",
+    "end": null,
+    "rotation_virtual_start": "2026-01-05T09:00:00-05:00",
+    "rotation_turn_length_seconds": 604800,
+    "users": [
+     {
+      "user": {
+       "id": "P4QKOK5",
+       "type": "user_reference",
+       "summary": "Yusuf Demir",
+       "self": "https://api.pagerduty.com/users/P4QKOK5",
+       "html_url": "https://kestrelpay.pagerduty.com/users/P4QKOK5"
+      }
+     },
+     {
+      "user": {
+       "id": "PLAVR9R",
+       "type": "user_reference",
+       "summary": "Noah Fischer",
+       "self": "https://api.pagerduty.com/users/PLAVR9R",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PLAVR9R"
+      }
+     }
+    ],
+    "restrictions": [],
+    "rendered_schedule_entries": [],
+    "rendered_coverage_percentage": null
+   }
+  ],
+  "overrides_subschedule": {
+   "name": "Overrides",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  },
+  "final_schedule": {
+   "name": "Final Schedule",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  }
+ }
+}

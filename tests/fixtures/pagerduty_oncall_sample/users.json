@@ -1,0 +1,1328 @@
+{
+ "users": [
+  {
+   "id": "PQ9Q5X4",
+   "type": "user",
+   "summary": "Jordan Ellis",
+   "self": "https://api.pagerduty.com/users/PQ9Q5X4",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PQ9Q5X4",
+   "name": "Jordan Ellis",
+   "email": "jordan.ellis@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "green",
+   "role": "admin",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Director of Site Reliability",
+   "contact_methods": [
+    {
+     "id": "P7XL6EN",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PQ9Q5X4/contact_methods/P7XL6EN"
+    },
+    {
+     "id": "PYEPOBX",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PQ9Q5X4/contact_methods/PYEPOBX"
+    },
+    {
+     "id": "PCA6260",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PQ9Q5X4/contact_methods/PCA6260"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "P9Q1PVW",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PQ9Q5X4/notification_rules/P9Q1PVW",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "PUGXH19",
+   "type": "user",
+   "summary": "Lena Okafor",
+   "self": "https://api.pagerduty.com/users/PUGXH19",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PUGXH19",
+   "name": "Lena Okafor",
+   "email": "lena.okafor@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "purple",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "SRE Lead",
+   "contact_methods": [
+    {
+     "id": "P5WQS4P",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PUGXH19/contact_methods/P5WQS4P"
+    },
+    {
+     "id": "PRAGN0Y",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PUGXH19/contact_methods/PRAGN0Y"
+    },
+    {
+     "id": "PKLO17G",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PUGXH19/contact_methods/PKLO17G"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "POIGEI8",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PUGXH19/notification_rules/POIGEI8",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "P4RXUNI",
+   "type": "user",
+   "summary": "Ravi Menon",
+   "self": "https://api.pagerduty.com/users/P4RXUNI",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P4RXUNI",
+   "name": "Ravi Menon",
+   "email": "ravi.menon@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "teal",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Site Reliability Engineer II",
+   "contact_methods": [
+    {
+     "id": "PDTJUVA",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P4RXUNI/contact_methods/PDTJUVA"
+    },
+    {
+     "id": "PZ87X3H",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P4RXUNI/contact_methods/PZ87X3H"
+    },
+    {
+     "id": "PHXUUYA",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P4RXUNI/contact_methods/PHXUUYA"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PPFB7PK",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P4RXUNI/notification_rules/PPFB7PK",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "P3OM7VI",
+   "type": "user",
+   "summary": "Mei Chen",
+   "self": "https://api.pagerduty.com/users/P3OM7VI",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P3OM7VI",
+   "name": "Mei Chen",
+   "email": "mei.chen@kestrelpay.com",
+   "time_zone": "America/Toronto",
+   "color": "orange",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Site Reliability Engineer II",
+   "contact_methods": [
+    {
+     "id": "PNM00ZY",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P3OM7VI/contact_methods/PNM00ZY"
+    },
+    {
+     "id": "PF616G3",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P3OM7VI/contact_methods/PF616G3"
+    },
+    {
+     "id": "PI9OO67",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P3OM7VI/contact_methods/PI9OO67"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PDKB3EF",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P3OM7VI/notification_rules/PDKB3EF",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "PYNQ1EJ",
+   "type": "user",
+   "summary": "Dana Whitfield",
+   "self": "https://api.pagerduty.com/users/PYNQ1EJ",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PYNQ1EJ",
+   "name": "Dana Whitfield",
+   "email": "dana.whitfield@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "red",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Senior Site Reliability Engineer",
+   "contact_methods": [
+    {
+     "id": "PXYWZ3Z",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PYNQ1EJ/contact_methods/PXYWZ3Z"
+    },
+    {
+     "id": "PUAT0DH",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PYNQ1EJ/contact_methods/PUAT0DH"
+    },
+    {
+     "id": "PH1ET87",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PYNQ1EJ/contact_methods/PH1ET87"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PFI1N7K",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PYNQ1EJ/notification_rules/PFI1N7K",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "PFP0LEF",
+   "type": "user",
+   "summary": "Priya Raman",
+   "self": "https://api.pagerduty.com/users/PFP0LEF",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PFP0LEF",
+   "name": "Priya Raman",
+   "email": "priya.raman@kestrelpay.com",
+   "time_zone": "America/Chicago",
+   "color": "blue",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Senior Site Reliability Engineer",
+   "contact_methods": [
+    {
+     "id": "P8C9LTI",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PFP0LEF/contact_methods/P8C9LTI"
+    },
+    {
+     "id": "PWMOWAP",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PFP0LEF/contact_methods/PWMOWAP"
+    },
+    {
+     "id": "PCU37Q1",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PFP0LEF/contact_methods/PCU37Q1"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "P7UZWFT",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PFP0LEF/notification_rules/P7UZWFT",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "P9H5E6V",
+   "type": "user",
+   "summary": "Ana Souza",
+   "self": "https://api.pagerduty.com/users/P9H5E6V",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P9H5E6V",
+   "name": "Ana Souza",
+   "email": "ana.souza@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "brown",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Site Reliability Engineer I",
+   "contact_methods": [
+    {
+     "id": "P0PSNFJ",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P9H5E6V/contact_methods/P0PSNFJ"
+    },
+    {
+     "id": "PBZUTF4",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P9H5E6V/contact_methods/PBZUTF4"
+    },
+    {
+     "id": "P2WTU8R",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P9H5E6V/contact_methods/P2WTU8R"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "P42U0OO",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P9H5E6V/notification_rules/P42U0OO",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "P6LAW1L",
+   "type": "user",
+   "summary": "Tom Becker",
+   "self": "https://api.pagerduty.com/users/P6LAW1L",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P6LAW1L",
+   "name": "Tom Becker",
+   "email": "tom.becker@kestrelpay.com",
+   "time_zone": "Europe/Berlin",
+   "color": "green",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Site Reliability Engineer II",
+   "contact_methods": [
+    {
+     "id": "PPSF5L8",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P6LAW1L/contact_methods/PPSF5L8"
+    },
+    {
+     "id": "PT1BIZG",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P6LAW1L/contact_methods/PT1BIZG"
+    },
+    {
+     "id": "PV5QRXR",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P6LAW1L/contact_methods/PV5QRXR"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PI93AYG",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P6LAW1L/notification_rules/PI93AYG",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "P8XEMSM",
+   "type": "user",
+   "summary": "Greg Hall",
+   "self": "https://api.pagerduty.com/users/P8XEMSM",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P8XEMSM",
+   "name": "Greg Hall",
+   "email": "greg.hall@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "purple",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Site Reliability Engineer II",
+   "contact_methods": [
+    {
+     "id": "PFAZ4W8",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P8XEMSM/contact_methods/PFAZ4W8"
+    },
+    {
+     "id": "P7AHHPL",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P8XEMSM/contact_methods/P7AHHPL"
+    },
+    {
+     "id": "PVX026K",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P8XEMSM/contact_methods/PVX026K"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PO5M9H5",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P8XEMSM/notification_rules/PO5M9H5",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "P1AX5XC",
+     "type": "team_reference",
+     "summary": "Payments SRE",
+     "self": "https://api.pagerduty.com/teams/P1AX5XC",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/P1AX5XC"
+    }
+   ]
+  },
+  {
+   "id": "PV82GA2",
+   "type": "user",
+   "summary": "Marco Rossi",
+   "self": "https://api.pagerduty.com/users/PV82GA2",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PV82GA2",
+   "name": "Marco Rossi",
+   "email": "marco.rossi@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "teal",
+   "role": "admin",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Staff Database Engineer",
+   "contact_methods": [
+    {
+     "id": "PARBDAT",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PV82GA2/contact_methods/PARBDAT"
+    },
+    {
+     "id": "P97LV1C",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PV82GA2/contact_methods/P97LV1C"
+    },
+    {
+     "id": "PDM7M2Y",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PV82GA2/contact_methods/PDM7M2Y"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PEZEFQT",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PV82GA2/notification_rules/PEZEFQT",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PYMKRVQ",
+     "type": "team_reference",
+     "summary": "Database Engineering",
+     "self": "https://api.pagerduty.com/teams/PYMKRVQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PYMKRVQ"
+    }
+   ]
+  },
+  {
+   "id": "PSESXGG",
+   "type": "user",
+   "summary": "Dmitri Volkov",
+   "self": "https://api.pagerduty.com/users/PSESXGG",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PSESXGG",
+   "name": "Dmitri Volkov",
+   "email": "dmitri.volkov@kestrelpay.com",
+   "time_zone": "America/Chicago",
+   "color": "orange",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Database Administrator",
+   "contact_methods": [
+    {
+     "id": "PCQ55CP",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PSESXGG/contact_methods/PCQ55CP"
+    },
+    {
+     "id": "P0GY7FP",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PSESXGG/contact_methods/P0GY7FP"
+    },
+    {
+     "id": "P1ILMDE",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PSESXGG/contact_methods/P1ILMDE"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PGKEJ7N",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PSESXGG/notification_rules/PGKEJ7N",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PYMKRVQ",
+     "type": "team_reference",
+     "summary": "Database Engineering",
+     "self": "https://api.pagerduty.com/teams/PYMKRVQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PYMKRVQ"
+    }
+   ]
+  },
+  {
+   "id": "PPAOSIP",
+   "type": "user",
+   "summary": "Arjun Nair",
+   "self": "https://api.pagerduty.com/users/PPAOSIP",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PPAOSIP",
+   "name": "Arjun Nair",
+   "email": "arjun.nair@kestrelpay.com",
+   "time_zone": "Asia/Kolkata",
+   "color": "red",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Database Administrator",
+   "contact_methods": [
+    {
+     "id": "P6EJDEQ",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PPAOSIP/contact_methods/P6EJDEQ"
+    },
+    {
+     "id": "PX5HTE5",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PPAOSIP/contact_methods/PX5HTE5"
+    },
+    {
+     "id": "PHT9YAL",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PPAOSIP/contact_methods/PHT9YAL"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "P5AFUHN",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PPAOSIP/notification_rules/P5AFUHN",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PYMKRVQ",
+     "type": "team_reference",
+     "summary": "Database Engineering",
+     "self": "https://api.pagerduty.com/teams/PYMKRVQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PYMKRVQ"
+    }
+   ]
+  },
+  {
+   "id": "P5URVJ0",
+   "type": "user",
+   "summary": "Tomas Novak",
+   "self": "https://api.pagerduty.com/users/P5URVJ0",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P5URVJ0",
+   "name": "Tomas Novak",
+   "email": "tomas.novak@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "blue",
+   "role": "admin",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Engineering Manager",
+   "contact_methods": [
+    {
+     "id": "P08YDFD",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P5URVJ0/contact_methods/P08YDFD"
+    },
+    {
+     "id": "PU2E7UV",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P5URVJ0/contact_methods/PU2E7UV"
+    },
+    {
+     "id": "PRK69L6",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P5URVJ0/contact_methods/PRK69L6"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PP6U7TI",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P5URVJ0/notification_rules/PP6U7TI",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PBA1414",
+     "type": "team_reference",
+     "summary": "Payments Platform",
+     "self": "https://api.pagerduty.com/teams/PBA1414",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PBA1414"
+    }
+   ]
+  },
+  {
+   "id": "PNNYV0K",
+   "type": "user",
+   "summary": "Marcus Lee",
+   "self": "https://api.pagerduty.com/users/PNNYV0K",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PNNYV0K",
+   "name": "Marcus Lee",
+   "email": "marcus.lee@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "brown",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Release Engineer",
+   "contact_methods": [
+    {
+     "id": "P2ULL3Q",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PNNYV0K/contact_methods/P2ULL3Q"
+    },
+    {
+     "id": "P4M2TQ9",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PNNYV0K/contact_methods/P4M2TQ9"
+    },
+    {
+     "id": "PUYDZGM",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PNNYV0K/contact_methods/PUYDZGM"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "P0MVLFQ",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PNNYV0K/notification_rules/P0MVLFQ",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PBA1414",
+     "type": "team_reference",
+     "summary": "Payments Platform",
+     "self": "https://api.pagerduty.com/teams/PBA1414",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PBA1414"
+    }
+   ]
+  },
+  {
+   "id": "PJ9D3TS",
+   "type": "user",
+   "summary": "Kofi Mensah",
+   "self": "https://api.pagerduty.com/users/PJ9D3TS",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PJ9D3TS",
+   "name": "Kofi Mensah",
+   "email": "kofi.mensah@kestrelpay.com",
+   "time_zone": "America/Toronto",
+   "color": "green",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Senior Software Engineer",
+   "contact_methods": [
+    {
+     "id": "PSADUAM",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PJ9D3TS/contact_methods/PSADUAM"
+    },
+    {
+     "id": "PO7PSIB",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PJ9D3TS/contact_methods/PO7PSIB"
+    },
+    {
+     "id": "PQ4DL9M",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PJ9D3TS/contact_methods/PQ4DL9M"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PNPAY1Y",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PJ9D3TS/notification_rules/PNPAY1Y",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PBA1414",
+     "type": "team_reference",
+     "summary": "Payments Platform",
+     "self": "https://api.pagerduty.com/teams/PBA1414",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PBA1414"
+    }
+   ]
+  },
+  {
+   "id": "PDEQYBE",
+   "type": "user",
+   "summary": "Elena Petrova",
+   "self": "https://api.pagerduty.com/users/PDEQYBE",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PDEQYBE",
+   "name": "Elena Petrova",
+   "email": "elena.petrova@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "purple",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Software Engineer II",
+   "contact_methods": [
+    {
+     "id": "PUJGLBH",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PDEQYBE/contact_methods/PUJGLBH"
+    },
+    {
+     "id": "PQ10VDT",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PDEQYBE/contact_methods/PQ10VDT"
+    },
+    {
+     "id": "PERO1QJ",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PDEQYBE/contact_methods/PERO1QJ"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "P0G6PI3",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PDEQYBE/notification_rules/P0G6PI3",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PBA1414",
+     "type": "team_reference",
+     "summary": "Payments Platform",
+     "self": "https://api.pagerduty.com/teams/PBA1414",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PBA1414"
+    }
+   ]
+  },
+  {
+   "id": "PU6DECQ",
+   "type": "user",
+   "summary": "Hana Sato",
+   "self": "https://api.pagerduty.com/users/PU6DECQ",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PU6DECQ",
+   "name": "Hana Sato",
+   "email": "hana.sato@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "teal",
+   "role": "admin",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Engineering Manager",
+   "contact_methods": [
+    {
+     "id": "PS55452",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PU6DECQ/contact_methods/PS55452"
+    },
+    {
+     "id": "PUJXQ17",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PU6DECQ/contact_methods/PUJXQ17"
+    },
+    {
+     "id": "P9OHQ0V",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PU6DECQ/contact_methods/P9OHQ0V"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PWGC8SX",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PU6DECQ/notification_rules/PWGC8SX",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PDAY3WS",
+     "type": "team_reference",
+     "summary": "Fraud Eng",
+     "self": "https://api.pagerduty.com/teams/PDAY3WS",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PDAY3WS"
+    }
+   ]
+  },
+  {
+   "id": "P0P4LIK",
+   "type": "user",
+   "summary": "Luis Ortega",
+   "self": "https://api.pagerduty.com/users/P0P4LIK",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P0P4LIK",
+   "name": "Luis Ortega",
+   "email": "luis.ortega@kestrelpay.com",
+   "time_zone": "America/Chicago",
+   "color": "orange",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Senior Software Engineer",
+   "contact_methods": [
+    {
+     "id": "PB2RV5B",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P0P4LIK/contact_methods/PB2RV5B"
+    },
+    {
+     "id": "PM5BU1L",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P0P4LIK/contact_methods/PM5BU1L"
+    },
+    {
+     "id": "PWOM6FA",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P0P4LIK/contact_methods/PWOM6FA"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PLX8GHW",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P0P4LIK/notification_rules/PLX8GHW",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PDAY3WS",
+     "type": "team_reference",
+     "summary": "Fraud Eng",
+     "self": "https://api.pagerduty.com/teams/PDAY3WS",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PDAY3WS"
+    }
+   ]
+  },
+  {
+   "id": "PPA8MIY",
+   "type": "user",
+   "summary": "Grace Kim",
+   "self": "https://api.pagerduty.com/users/PPA8MIY",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PPA8MIY",
+   "name": "Grace Kim",
+   "email": "grace.kim@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "red",
+   "role": "admin",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Director of Finance Technology",
+   "contact_methods": [
+    {
+     "id": "PE74Z7R",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PPA8MIY/contact_methods/PE74Z7R"
+    },
+    {
+     "id": "PAHOO2V",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PPA8MIY/contact_methods/PAHOO2V"
+    },
+    {
+     "id": "PCZF5MO",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PPA8MIY/contact_methods/PCZF5MO"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PEKMKIO",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PPA8MIY/notification_rules/PEKMKIO",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PC1QK6Y",
+     "type": "team_reference",
+     "summary": "Finance Tech",
+     "self": "https://api.pagerduty.com/teams/PC1QK6Y",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PC1QK6Y"
+    }
+   ]
+  },
+  {
+   "id": "P2FA1BM",
+   "type": "user",
+   "summary": "Olu Adeyemi",
+   "self": "https://api.pagerduty.com/users/P2FA1BM",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P2FA1BM",
+   "name": "Olu Adeyemi",
+   "email": "olu.adeyemi@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "blue",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Senior Software Engineer",
+   "contact_methods": [
+    {
+     "id": "PNS0N6K",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P2FA1BM/contact_methods/PNS0N6K"
+    },
+    {
+     "id": "PZ4DQ09",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P2FA1BM/contact_methods/PZ4DQ09"
+    },
+    {
+     "id": "PKBUKLI",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P2FA1BM/contact_methods/PKBUKLI"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PE1NNWX",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P2FA1BM/notification_rules/PE1NNWX",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PC1QK6Y",
+     "type": "team_reference",
+     "summary": "Finance Tech",
+     "self": "https://api.pagerduty.com/teams/PC1QK6Y",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PC1QK6Y"
+    }
+   ]
+  },
+  {
+   "id": "PLAVR9R",
+   "type": "user",
+   "summary": "Noah Fischer",
+   "self": "https://api.pagerduty.com/users/PLAVR9R",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PLAVR9R",
+   "name": "Noah Fischer",
+   "email": "noah.fischer@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "brown",
+   "role": "admin",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Platform Engineering Manager",
+   "contact_methods": [
+    {
+     "id": "PXPB316",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PLAVR9R/contact_methods/PXPB316"
+    },
+    {
+     "id": "PWJL48I",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PLAVR9R/contact_methods/PWJL48I"
+    },
+    {
+     "id": "PA7ZZ9F",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PLAVR9R/contact_methods/PA7ZZ9F"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PKBSBQ6",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PLAVR9R/notification_rules/PKBSBQ6",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PQ7HESQ",
+     "type": "team_reference",
+     "summary": "Platform Infra",
+     "self": "https://api.pagerduty.com/teams/PQ7HESQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PQ7HESQ"
+    }
+   ]
+  },
+  {
+   "id": "P4QKOK5",
+   "type": "user",
+   "summary": "Yusuf Demir",
+   "self": "https://api.pagerduty.com/users/P4QKOK5",
+   "html_url": "https://kestrelpay.pagerduty.com/users/P4QKOK5",
+   "name": "Yusuf Demir",
+   "email": "yusuf.demir@kestrelpay.com",
+   "time_zone": "Europe/Berlin",
+   "color": "green",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Platform Engineer",
+   "contact_methods": [
+    {
+     "id": "PDG9VJ3",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P4QKOK5/contact_methods/PDG9VJ3"
+    },
+    {
+     "id": "PPLEZZD",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/P4QKOK5/contact_methods/PPLEZZD"
+    },
+    {
+     "id": "PAP0EZ8",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/P4QKOK5/contact_methods/PAP0EZ8"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "PQY9TJI",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/P4QKOK5/notification_rules/PQY9TJI",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PQ7HESQ",
+     "type": "team_reference",
+     "summary": "Platform Infra",
+     "self": "https://api.pagerduty.com/teams/PQ7HESQ",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PQ7HESQ"
+    }
+   ]
+  },
+  {
+   "id": "PSF54MI",
+   "type": "user",
+   "summary": "Jun Park",
+   "self": "https://api.pagerduty.com/users/PSF54MI",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PSF54MI",
+   "name": "Jun Park",
+   "email": "jun.park@kestrelpay.com",
+   "time_zone": "America/New_York",
+   "color": "purple",
+   "role": "admin",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Major Incident Manager",
+   "contact_methods": [
+    {
+     "id": "PATVOK9",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PSF54MI/contact_methods/PATVOK9"
+    },
+    {
+     "id": "PZ3HL3W",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PSF54MI/contact_methods/PZ3HL3W"
+    },
+    {
+     "id": "P3VQW3W",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PSF54MI/contact_methods/P3VQW3W"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "P8R0UE3",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PSF54MI/notification_rules/P8R0UE3",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PLX8GNT",
+     "type": "team_reference",
+     "summary": "Incident Commanders",
+     "self": "https://api.pagerduty.com/teams/PLX8GNT",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PLX8GNT"
+    }
+   ]
+  },
+  {
+   "id": "PSEDMY0",
+   "type": "user",
+   "summary": "Aisha Bello",
+   "self": "https://api.pagerduty.com/users/PSEDMY0",
+   "html_url": "https://kestrelpay.pagerduty.com/users/PSEDMY0",
+   "name": "Aisha Bello",
+   "email": "aisha.bello@kestrelpay.com",
+   "time_zone": "Europe/London",
+   "color": "teal",
+   "role": "user",
+   "avatar_url": "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+   "description": null,
+   "invitation_sent": false,
+   "created_via_sso": true,
+   "job_title": "Major Incident Manager",
+   "contact_methods": [
+    {
+     "id": "PW8IIST",
+     "type": "email_contact_method_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PSEDMY0/contact_methods/PW8IIST"
+    },
+    {
+     "id": "P3DZRNG",
+     "type": "phone_contact_method_reference",
+     "summary": "Mobile",
+     "self": "https://api.pagerduty.com/users/PSEDMY0/contact_methods/P3DZRNG"
+    },
+    {
+     "id": "P19O4PB",
+     "type": "push_notification_contact_method_reference",
+     "summary": "iPhone",
+     "self": "https://api.pagerduty.com/users/PSEDMY0/contact_methods/P19O4PB"
+    }
+   ],
+   "notification_rules": [
+    {
+     "id": "P9D8T85",
+     "type": "assignment_notification_rule_reference",
+     "summary": "Default",
+     "self": "https://api.pagerduty.com/users/PSEDMY0/notification_rules/P9D8T85",
+     "html_url": null
+    }
+   ],
+   "teams": [
+    {
+     "id": "PLX8GNT",
+     "type": "team_reference",
+     "summary": "Incident Commanders",
+     "self": "https://api.pagerduty.com/teams/PLX8GNT",
+     "html_url": "https://kestrelpay.pagerduty.com/teams/PLX8GNT"
+    }
+   ]
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

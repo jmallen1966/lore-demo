@@ -1,0 +1,48 @@
+{
+ "members": [
+  {
+   "user": {
+    "id": "P5URVJ0",
+    "type": "user_reference",
+    "summary": "Tomas Novak",
+    "self": "https://api.pagerduty.com/users/P5URVJ0",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P5URVJ0"
+   },
+   "role": "manager"
+  },
+  {
+   "user": {
+    "id": "PNNYV0K",
+    "type": "user_reference",
+    "summary": "Marcus Lee",
+    "self": "https://api.pagerduty.com/users/PNNYV0K",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PNNYV0K"
+   },
+   "role": "responder"
+  },
+  {
+   "user": {
+    "id": "PJ9D3TS",
+    "type": "user_reference",
+    "summary": "Kofi Mensah",
+    "self": "https://api.pagerduty.com/users/PJ9D3TS",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PJ9D3TS"
+   },
+   "role": "responder"
+  },
+  {
+   "user": {
+    "id": "PDEQYBE",
+    "type": "user_reference",
+    "summary": "Elena Petrova",
+    "self": "https://api.pagerduty.com/users/PDEQYBE",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PDEQYBE"
+   },
+   "role": "responder"
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

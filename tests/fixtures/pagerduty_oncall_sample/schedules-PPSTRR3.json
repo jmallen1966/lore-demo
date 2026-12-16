@@ -1,0 +1,120 @@
+{
+ "schedule": {
+  "id": "PPSTRR3",
+  "type": "schedule",
+  "summary": "Finance Tech Business Hours",
+  "self": "https://api.pagerduty.com/schedules/PPSTRR3",
+  "html_url": "https://kestrelpay.pagerduty.com/schedules/PPSTRR3",
+  "name": "Finance Tech Business Hours",
+  "time_zone": "America/New_York",
+  "description": null,
+  "escalation_policies": [
+   {
+    "id": "P1SDA03",
+    "type": "escalation_policy_reference",
+    "summary": "Finance Tech",
+    "self": "https://api.pagerduty.com/escalation_policies/P1SDA03",
+    "html_url": "https://kestrelpay.pagerduty.com/escalation_policies/P1SDA03"
+   }
+  ],
+  "users": [
+   {
+    "id": "P2FA1BM",
+    "type": "user_reference",
+    "summary": "Olu Adeyemi",
+    "self": "https://api.pagerduty.com/users/P2FA1BM",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P2FA1BM"
+   },
+   {
+    "id": "PPA8MIY",
+    "type": "user_reference",
+    "summary": "Grace Kim",
+    "self": "https://api.pagerduty.com/users/PPA8MIY",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PPA8MIY"
+   }
+  ],
+  "teams": [
+   {
+    "id": "PC1QK6Y",
+    "type": "team_reference",
+    "summary": "Finance Tech",
+    "self": "https://api.pagerduty.com/teams/PC1QK6Y",
+    "html_url": "https://kestrelpay.pagerduty.com/teams/PC1QK6Y"
+   }
+  ],
+  "schedule_layers": [
+   {
+    "id": "PYHTTLE",
+    "name": "Weekdays",
+    "start": "2026-01-05T08:00:00-05:00",
+    "end": null,
+    "rotation_virtual_start": "2026-01-05T08:00:00-05:00",
+    "rotation_turn_length_seconds": 604800,
+    "users": [
+     {
+      "user": {
+       "id": "P2FA1BM",
+       "type": "user_reference",
+       "summary": "Olu Adeyemi",
+       "self": "https://api.pagerduty.com/users/P2FA1BM",
+       "html_url": "https://kestrelpay.pagerduty.com/users/P2FA1BM"
+      }
+     },
+     {
+      "user": {
+       "id": "PPA8MIY",
+       "type": "user_reference",
+       "summary": "Grace Kim",
+       "self": "https://api.pagerduty.com/users/PPA8MIY",
+       "html_url": "https://kestrelpay.pagerduty.com/users/PPA8MIY"
+      }
+     }
+    ],
+    "restrictions": [
+     {
+      "type": "weekly_restriction",
+      "start_time_of_day": "08:00:00",
+      "start_day_of_week": 1,
+      "duration_seconds": 36000
+     },
+     {
+      "type": "weekly_restriction",
+      "start_time_of_day": "08:00:00",
+      "start_day_of_week": 2,
+      "duration_seconds": 36000
+     },
+     {
+      "type": "weekly_restriction",
+      "start_time_of_day": "08:00:00",
+      "start_day_of_week": 3,
+      "duration_seconds": 36000
+     },
+     {
+      "type": "weekly_restriction",
+      "start_time_of_day": "08:00:00",
+      "start_day_of_week": 4,
+      "duration_seconds": 36000
+     },
+     {
+      "type": "weekly_restriction",
+      "start_time_of_day": "08:00:00",
+      "start_day_of_week": 5,
+      "duration_seconds": 36000
+     }
+    ],
+    "rendered_schedule_entries": [],
+    "rendered_coverage_percentage": null
+   }
+  ],
+  "overrides_subschedule": {
+   "name": "Overrides",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  },
+  "final_schedule": {
+   "name": "Final Schedule",
+   "rendered_schedule_entries": [],
+   "rendered_coverage_percentage": null
+  }
+ }
+}

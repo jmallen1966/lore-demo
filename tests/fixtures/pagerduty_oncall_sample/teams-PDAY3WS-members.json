@@ -1,0 +1,28 @@
+{
+ "members": [
+  {
+   "user": {
+    "id": "PU6DECQ",
+    "type": "user_reference",
+    "summary": "Hana Sato",
+    "self": "https://api.pagerduty.com/users/PU6DECQ",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PU6DECQ"
+   },
+   "role": "manager"
+  },
+  {
+   "user": {
+    "id": "P0P4LIK",
+    "type": "user_reference",
+    "summary": "Luis Ortega",
+    "self": "https://api.pagerduty.com/users/P0P4LIK",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P0P4LIK"
+   },
+   "role": "responder"
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

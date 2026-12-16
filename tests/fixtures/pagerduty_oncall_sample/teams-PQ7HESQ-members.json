@@ -1,0 +1,28 @@
+{
+ "members": [
+  {
+   "user": {
+    "id": "PLAVR9R",
+    "type": "user_reference",
+    "summary": "Noah Fischer",
+    "self": "https://api.pagerduty.com/users/PLAVR9R",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PLAVR9R"
+   },
+   "role": "manager"
+  },
+  {
+   "user": {
+    "id": "P4QKOK5",
+    "type": "user_reference",
+    "summary": "Yusuf Demir",
+    "self": "https://api.pagerduty.com/users/P4QKOK5",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P4QKOK5"
+   },
+   "role": "responder"
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

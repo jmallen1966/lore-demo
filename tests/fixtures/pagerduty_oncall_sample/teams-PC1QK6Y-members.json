@@ -1,0 +1,28 @@
+{
+ "members": [
+  {
+   "user": {
+    "id": "PPA8MIY",
+    "type": "user_reference",
+    "summary": "Grace Kim",
+    "self": "https://api.pagerduty.com/users/PPA8MIY",
+    "html_url": "https://kestrelpay.pagerduty.com/users/PPA8MIY"
+   },
+   "role": "manager"
+  },
+  {
+   "user": {
+    "id": "P2FA1BM",
+    "type": "user_reference",
+    "summary": "Olu Adeyemi",
+    "self": "https://api.pagerduty.com/users/P2FA1BM",
+    "html_url": "https://kestrelpay.pagerduty.com/users/P2FA1BM"
+   },
+   "role": "responder"
+  }
+ ],
+ "limit": 100,
+ "offset": 0,
+ "more": false,
+ "total": null
+}

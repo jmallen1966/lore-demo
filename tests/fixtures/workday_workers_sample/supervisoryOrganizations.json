@@ -1,0 +1,131 @@
+{
+ "total": 9,
+ "data": [
+  {
+   "id": "ae79a840029724610e20ed1edb2e89ef",
+   "descriptor": "Site Reliability Engineering - Payments (Jordan Ellis)",
+   "Organization_Reference_ID": "SUP-SITE-RELI-ENGI",
+   "name": "Site Reliability Engineering - Payments",
+   "code": "SUP-SITE-RELI-ENGI",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "b0a7c1b6e997844f3deca274d40a209e",
+     "descriptor": "Jordan Ellis"
+    }
+   ]
+  },
+  {
+   "id": "4cacf1378a878efe20088ae5ff5acdf3",
+   "descriptor": "Database Engineering (Marco Rossi)",
+   "Organization_Reference_ID": "SUP-DATA-ENGI",
+   "name": "Database Engineering",
+   "code": "SUP-DATA-ENGI",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "9c1e235a0f55fdb9493a4c9d1dc74845",
+     "descriptor": "Marco Rossi"
+    }
+   ]
+  },
+  {
+   "id": "1ba866e1ae586761650fd04f4442e084",
+   "descriptor": "Payments Engineering (Tomas Novak)",
+   "Organization_Reference_ID": "SUP-PAYM-ENGI",
+   "name": "Payments Engineering",
+   "code": "SUP-PAYM-ENGI",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "cc338565e73586bf093c3f965d915096",
+     "descriptor": "Tomas Novak"
+    }
+   ]
+  },
+  {
+   "id": "263ecd8395891a2c0e33174f298e34d6",
+   "descriptor": "Fraud and Risk Engineering (Hana Sato)",
+   "Organization_Reference_ID": "SUP-FRAU-AND-RISK",
+   "name": "Fraud and Risk Engineering",
+   "code": "SUP-FRAU-AND-RISK",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "8599469cfa7fce131fb100f725c7ec89",
+     "descriptor": "Hana Sato"
+    }
+   ]
+  },
+  {
+   "id": "61ad24ec715e0b517252b0f1c42aef38",
+   "descriptor": "Finance Technology (Grace Kim)",
+   "Organization_Reference_ID": "SUP-FINA-TECH",
+   "name": "Finance Technology",
+   "code": "SUP-FINA-TECH",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "958b2a80fe7e5304bcbdc9669cf34e21",
+     "descriptor": "Grace Kim"
+    }
+   ]
+  },
+  {
+   "id": "6c5694fa82f1d6ff632d451b3428ed4f",
+   "descriptor": "Treasury Operations (Sam Patel)",
+   "Organization_Reference_ID": "SUP-TREA-OPER",
+   "name": "Treasury Operations",
+   "code": "SUP-TREA-OPER",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "7cc3b9498b1344a7348b4250890c0df4",
+     "descriptor": "Sam Patel"
+    }
+   ]
+  },
+  {
+   "id": "3ca3e8fa4a254f758583da895a33fcd2",
+   "descriptor": "Data Engineering (Dan Murphy)",
+   "Organization_Reference_ID": "SUP-DATA-ENGI",
+   "name": "Data Engineering",
+   "code": "SUP-DATA-ENGI",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "9ac780833e52022f3533fbf13ca887bb",
+     "descriptor": "Dan Murphy"
+    }
+   ]
+  },
+  {
+   "id": "f31d790f291247726277e2661bdf7eb3",
+   "descriptor": "Cloud Platform (Noah Fischer)",
+   "Organization_Reference_ID": "SUP-CLOU-PLAT",
+   "name": "Cloud Platform",
+   "code": "SUP-CLOU-PLAT",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "a0bd8f06803e045516172f26daee8263",
+     "descriptor": "Noah Fischer"
+    }
+   ]
+  },
+  {
+   "id": "bdc7546acb87cb8ad8fb3f3830a00ba9",
+   "descriptor": "IT Service Management (Jun Park)",
+   "Organization_Reference_ID": "SUP-IT-SERV-MANA",
+   "name": "IT Service Management",
+   "code": "SUP-IT-SERV-MANA",
+   "inactive": false,
+   "managers": [
+    {
+     "id": "50e2d36de48d089c2e0ca1078b6b0eff",
+     "descriptor": "Jun Park"
+    }
+   ]
+  }
+ ]
+}
