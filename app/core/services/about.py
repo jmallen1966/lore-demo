@@ -30,12 +30,11 @@ HOLDS = [("Systems and services", "what runs, what it depends on, and what break
          ("Runbooks", "what to do when a known problem fires"),
          ("Lessons", "what people learned from each incident, kept with the system it belongs to")]
 HOLDS_NOTE = "One picture: what depends on what, who looks after it, what happened, what was learned."
-ASKS = ["What depends on the payments service, and what breaks if it goes down?",
-        "Who owns the order database, and has anyone confirmed that?",
-        "What happened in INC0010002, and what did the runbook say to do?",
-        "What is still open from last week?",
-        "How do I load a new source?"]
-ASKS_NOTE = "Ask in your own words. The answer appears here; the chat says what you are looking at."
+DELIVERS = ["Answers in plain words, to people and to other systems: what runs, who owns it, how it connects.",
+            "The blast radius: what depends on a service, and what breaks if it fails.",
+            "Every incident replayed step by step from its records, with what was tried and what held it back.",
+            "Runbooks that stay true, corrected by what each incident taught, kept with the system they belong to.",
+            "One picture across your sources, kept current, with every change decided by a person."]
 DECIDES = "The assistant finds and proposes. A person decides, with a button."
 DECIDES_NOTE = "Nothing Lore knows changes until someone says yes."
 
@@ -61,8 +60,7 @@ class AboutOut(BaseModel):
     sources_note: str
     holds: list[Holding]
     holds_note: str
-    asks: list[str]
-    asks_note: str
+    delivers: list[str]     # what a person gets from Lore, one line each
     decides: str
     decides_note: str
 
@@ -73,7 +71,7 @@ def get_about():
             headline=HEADLINE, paragraph=PARAGRAPH,
             kinds=[Kind(kind=k, gives=g) for k, g in KINDS], sources_note=SOURCES_NOTE,
             holds=[Holding(what=w, detail=d) for w, d in HOLDS], holds_note=HOLDS_NOTE,
-            asks=list(ASKS), asks_note=ASKS_NOTE, decides=DECIDES, decides_note=DECIDES_NOTE)
+            delivers=list(DELIVERS), decides=DECIDES, decides_note=DECIDES_NOTE)
     return run
 
 
@@ -84,7 +82,7 @@ def explore_get_about() -> Operation:
         group="Explore",
         loading="core",
         description=("What Lore is, in plain words: the headline and a paragraph, the kinds of source it reads and "
-                     "what each gives, what it holds, five things to ask, and who decides. Words only, no numbers. For when someone asks what Lore is, what it is for, what "
+                     "what each gives, what it holds, what it delivers, and who decides. Words only, no numbers. For when someone asks what Lore is, what it is for, what "
                      "it can do, or for help getting started. Not for a question about a particular thing, a "
                      "source's contents, a count, a load, what the workspace holds or the tools: search, the "
                      "profile, the count, the workspace read and the status answer those."),
