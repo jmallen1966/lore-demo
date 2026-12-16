@@ -55,18 +55,14 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
         group="Explore",
         loading="core",
         leads_to=("mapping_list_sources",),   # a count of what reached the graph, then what the lake holds
-        description=("How many entities of each type the graph holds, by kind, which sources loaded them and when "
-                     "the last load ran. The right call for what is in the graph now or how much of something there "
-                     "is. Its sources are the ones whose data reached the graph. For the sources the lake holds, the "
-                     "templates and the mappings, loaded or not, read mapping_list_sources, which this result leads "
-                     "to. Asked to list data with no word on which kind, ask whether inventory data or incidents "
-                     "data is meant before reading anything, since the two are in different tools: inventory data is "
-                     "mapping_list_sources, incidents data is incident_list_tickets. Asked to load a dataset or "
-                     "inventory data, read mapping_list_sources and stop: a load is started by the person on that "
-                     "listing, by ticking the dataset. Asked to load data with no word on which kind, ask the same "
-                     "question first; incidents data loads are not available yet. Not for what the workspace "
-                     "holds, has onboarded, loaded or drafted: admin_get_workspace holds that, and this tool cannot see it. Worth "
-                     "saying from it: the largest type or the one notable thing."),
+        description=("Returns a summary of what is currently loaded in the graph. The result gives the total number of "
+                     "entities, the most recent load run as an id that is the UTC time it started, and, for each "
+                     "entity type with at least one entity: its count, the breakdown by kind, the type's "
+                     "sub-classification, and the sources whose loads produced it. Use this when the user asks how "
+                     "many entities of a type exist or what the graph contains right now. It takes no parameters and "
+                     "returns totals only; it cannot filter or return individual entities, which "
+                     "explore_search_entities does. It covers loaded data only. For the lake's datasets and their "
+                     "mappings, whether or not they have been loaded, use mapping_list_sources."),
         input_model=CountIn,
         output_model=GraphOut,
         kind="read",
