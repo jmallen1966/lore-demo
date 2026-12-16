@@ -5,7 +5,7 @@
 #   inventory   what there is: services, hosts, people, teams, rotations.
 #               Mapped by an approved mapping and loaded into the graph.
 #   incidents   what happened, each with a time: a ticket, an episode, a page,
-#               a channel, a wiki page. Read as it is, by its own ids. Never mapped.
+#               a channel, a wiki page. Read as it is, by its own ids; not mapped today.
 #
 # pulls says how the dataset lands:
 #   true     one folder per pull under the path, named by the pull; the newest by name is the current one

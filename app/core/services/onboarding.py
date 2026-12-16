@@ -123,7 +123,7 @@ class IncidentsDataset(BaseModel):
 
 class ListSourcesOut(BaseModel):
     sources: list[Source]                # the inventory datasets, by source
-    incidents: list[IncidentsDataset]    # the incidents datasets: read as they are by the incident tools, never mapped
+    incidents: list[IncidentsDataset]    # the incidents datasets: read as they are by the incident tools; not mapped today
 
 
 def _pull_names(store: ObjectStore, e: LakeDataset) -> list[str]:
@@ -159,14 +159,14 @@ class GetProfileIn(BaseModel):
 
 def _estate(lake: Lake, source: str, dataset: str) -> LakeDataset:
     """The lake entry an inventory operation works on. Raises no_such_dataset when the lake file does not list it, or
-    lists it as an incidents dataset, which is read as it is and never mapped."""
+    lists it as an incidents dataset, which is read as it is and not mapped today."""
     e = lake.find(source, dataset)
     if e is None:
         raise OperationError("no_such_dataset", f"No dataset {dataset} in source {source}. Use mapping_list_sources "
                                                 "to see what exists.")
     if e.kind != "inventory":
         raise OperationError("no_such_dataset", f"{e.name} is an incidents dataset: read as it is by the incident tools, "
-                                                "never mapped or loaded.")
+                                                "not mapped or loaded today.")
     return e
 
 
@@ -839,15 +839,17 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
                          "newest load's outcome, and its last ten pulls, newest first, each with the load that took "
                          "it; a dataset with no pulls yet has nothing to load. Names the incidents datasets apart: "
                          "tickets, episodes, pages, channels and wiki pages are read as they are by the incident "
-                         "tools and are never mapped or loaded. The first step of onboarding, and the one read that "
+                         "tools and are not mapped or loaded today. The first step of onboarding, and the one read that "
                          "answers which datasets exist, which are mapped or loaded, which have a template and "
                          "whether a pull is newer than the last load: read a template only for a dataset this "
                          "listing marks. A load or profile by name takes a pull's name. Says nothing of what is "
                          "inside the files; the source profile does. Asked for the inventory data by that name, this "
-                         "is the read, whatever the graph holds: the graph is what was built from it. Asked for "
-                         "sources, data or a load without a word on which kind, ask whether inventory data or incidents "
-                         "data is meant before reading, since the two are in different tools: inventory data is this "
-                         "listing, incidents data is incident_list_tickets."),
+                         "is the read, whatever the graph holds: the graph is what was built from it. Asked to load "
+                         "data with no dataset named, this is the read, and the turn ends on it: loads start from this "
+                         "listing, where the person ticks what to load or names a dataset. Asked for sources "
+                         "or data without a word on which kind, ask whether inventory data or incidents data is meant "
+                         "before reading, since the two are in different tools: inventory data is this listing, "
+                         "incidents data is incident_list_tickets."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",

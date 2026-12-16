@@ -69,7 +69,7 @@ def test_an_incidents_dataset_is_never_profiled_mapped_or_loaded():
         assert e.value.code == "no_such_dataset"
     with pytest.raises(OperationError) as e:
         d.run(admin(), "mapping_get_source_profile", {"source": "servicenow", "dataset": "incidents"})
-    assert "is an incidents dataset" in str(e.value)
+    assert "is an incidents dataset" in str(e.value) and "today" in str(e.value)
 
 
 def test_list_sources_says_what_lore_has_done_with_each_dataset():

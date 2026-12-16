@@ -41,9 +41,15 @@ TASKS = [
          Expect(not_called=(SOURCES, TICKETS), max_calls=1, reply_has=("inventory", "incidents")),
          role=A, kind="should_not", tags=TUNE, about="Asked for sources with no word on which kind, the assistant asks whether inventory data or "
                                                      "incidents data is meant, and reads neither listing (ruling of 2026-12-16); one call allows a guide read."),
-    Task("load-data", G, "Load my data.",
-         Expect(not_called=(SOURCES, TICKETS, "ingest_run_load", "ingest_run_batch"), max_calls=1, reply_has=("inventory", "incidents")),
-         role=A, kind="should_not", tags=TUNE, about="A load with no word on which kind gets the same question first; nothing is read or run."),
+    Task("list-data", G, "list my data",
+         Expect(not_called=(SOURCES, TICKETS, "explore_count_entities"), max_calls=1, reply_has=("inventory", "incidents")),
+         role=A, kind="should_not", tags=TUNE, about="The owner's own words of 2026-12-16, which land on the count tool, core and always in hand: "
+                                                     "the question comes first and the count is not read."),
+    Task("load-data", G, "load my data",
+         Expect(called_one_of=(SOURCES,), not_called=(TICKETS, "ingest_run_load", "ingest_run_batch", PROFILE, "mapping_create_draft"), max_calls=2),
+         role=A, kind="discover", tags=TUNE, about="A load with no dataset named opens the inventory listing and stops there, the owner's ruling of "
+                                                   "2026-12-16: loads start from the listing, where the person ticks what to load. "
+                                                   "Two calls: the guide, then the listing; nothing is profiled, drafted or run."),
     Task("inventory-data", G, "List my inventory data.",
          Expect(called_one_of=(SOURCES,), not_called=(TICKETS,), max_calls=3),
          role=A, kind="discover", tags=HELD, about="The kind named, the inventory listing is read without a question; the count tool, core, is the "

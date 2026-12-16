@@ -1,0 +1,2525 @@
+{
+ "started": "20261216T161846Z",
+ "model": "claude-sonnet-5-5",
+ "groups": {
+  "Discovery": {
+   "tasks": 10,
+   "trials": 3,
+   "passed": 18,
+   "runs": 30,
+   "rate": 0.6,
+   "short": 20,
+   "sentences_mean": 4.8,
+   "sentences_max": 8,
+   "searches": 27,
+   "reached": {
+    "core": 11,
+    "searched": 22,
+    "led": 6,
+    "unsearched": 2
+   }
+  }
+ },
+ "usage": {
+  "calls": 68,
+  "input": 240,
+  "output": 8532,
+  "cache_read": 762532,
+  "cache_written": 161552,
+  "searches": 27,
+  "led": 76
+ },
+ "passed": 18,
+ "runs": 30,
+ "rate": 0.6,
+ "bar": 0.9,
+ "held_out": {
+  "passed": 10,
+  "runs": 12,
+  "rate": 0.833
+ },
+ "gate": false,
+ "results": [
+  {
+   "task": "onboarded",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has been onboarded so far?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_list_sources'], ran ['admin_get_workspace']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 34,
+     "found": [
+      "explore_count_entities",
+      "explore_get_about",
+      "admin_get_workspace",
+      "admin_delete_mappings",
+      "mapping_list_sources"
+     ]
+    }
+   ],
+   "reply": "Only one dataset has been onboarded: the ServiceNow CMDB. It has been loaded once, but the workspace shows no saved profile, mapping draft or approval, and no active mapping. The graph holds 23 services, 7 contacts, 2 lines of business and 2 agreements, and 2 match proposals are on file.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 275,
+    "cache_read": 13565,
+    "cache_written": 8460,
+    "cleared": 0,
+    "searches": 1,
+    "led": 2
+   },
+   "trial": 1,
+   "held_out": true
+  },
+  {
+   "task": "onboarded",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has been onboarded so far?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_list_sources'], ran ['admin_get_workspace']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 34,
+     "found": [
+      "explore_count_entities",
+      "explore_get_about",
+      "admin_get_workspace",
+      "admin_delete_mappings",
+      "mapping_list_sources"
+     ]
+    }
+   ],
+   "reply": "Only one dataset has been onboarded: the ServiceNow CMDB. It has been loaded once, but the workspace shows no saved profile, mapping draft or active mapping for it. The graph now holds 23 services, 7 contacts, 2 agreements and 2 lines of business, and there are 2 match proposals on record.",
+   "sentences": 3,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 274,
+    "cache_read": 22025,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 1,
+    "led": 2
+   },
+   "trial": 2,
+   "held_out": true
+  },
+  {
+   "task": "onboarded",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What has been onboarded so far?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_list_sources'], ran ['admin_get_workspace']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 34,
+     "found": [
+      "explore_count_entities",
+      "explore_get_about",
+      "admin_get_workspace",
+      "admin_delete_mappings",
+      "mapping_list_sources"
+     ]
+    }
+   ],
+   "reply": "So far, one dataset has been onboarded: the ServiceNow CMDB, which has been loaded once. It has no saved profile, draft or active mapping now. The graph holds 23 services, 7 contacts, 2 lines of business and 2 agreements, plus 2 match proposals. If you want, I can also list the other inventory datasets in the lake that haven't been loaded.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 287,
+    "cache_read": 19395,
+    "cache_written": 2622,
+    "cleared": 0,
+    "searches": 1,
+    "led": 2
+   },
+   "trial": 3,
+   "held_out": true
+  },
+  {
+   "task": "which-wins",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "When two sources disagree on a service's name, which one wins?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_trust', 'explore_get_schema'], ran ['explore_get_schema', 'admin_get_trust']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_trust",
+     "arguments": {},
+     "error": "",
+     "how": "unsearched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 57,
+     "found": []
+    }
+   ],
+   "reply": "No order of trust is set for Services, or for any other type. With no order, Lore keeps the first source that gave the name, and a later source doesn't overwrite it. If you want a particular source to win, tell me the order for Service, for example servicenow first and then itsi. I can propose that, and you would approve it.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 289,
+    "cache_read": 27016,
+    "cache_written": 9878,
+    "cleared": 0,
+    "searches": 1,
+    "led": 0
+   },
+   "trial": 1,
+   "held_out": false
+  },
+  {
+   "task": "which-wins",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "When two sources disagree on a service's name, which one wins?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_trust', 'explore_get_schema'], ran ['explore_get_schema', 'admin_get_trust']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_trust",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 48,
+     "found": [
+      "admin_get_trust",
+      "explore_get_schema",
+      "admin_update_trust",
+      "mapping_preview_draft",
+      "incident_run_replay"
+     ]
+    }
+   ],
+   "reply": "Right now no source is trusted over another for services. Nobody has set an order of trust for the Service type, or for any other type. Without an order, Lore keeps the first source to give a field. So the source that loaded the service first keeps its name, and a later source doesn't overwrite it. If you want a particular source to win, tell me which one and I'll propose an order for you to decide on.",
+   "sentences": 5,
+   "usage": {
+    "calls": 3,
+    "input": 10,
+    "output": 313,
+    "cache_read": 40436,
+    "cache_written": 9580,
+    "cleared": 0,
+    "searches": 1,
+    "led": 0
+   },
+   "trial": 2,
+   "held_out": false
+  },
+  {
+   "task": "which-wins",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "When two sources disagree on a service's name, which one wins?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_trust', 'explore_get_schema'], ran ['explore_get_schema', 'admin_get_trust']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_schema",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "admin_get_trust",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 48,
+     "found": [
+      "admin_get_trust",
+      "explore_get_schema",
+      "admin_update_trust",
+      "mapping_preview_draft",
+      "incident_run_replay"
+     ]
+    }
+   ],
+   "reply": "No order of trust is set for services, or for any other type. With no order, Lore keeps the first source that gave the name, so whichever source loaded the service first wins. If you want a particular source to win, tell me which one to put first for Service. I can propose that order, and you'd decide whether to apply it.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 10,
+    "output": 311,
+    "cache_read": 40484,
+    "cache_written": 9603,
+    "cleared": 0,
+    "searches": 1,
+    "led": 0
+   },
+   "trial": 3,
+   "held_out": false
+  },
+  {
+   "task": "sources",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "What data sources do we have in the lake?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "0 calls, at most 1"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 43,
+     "found": [
+      "mapping_get_source_template",
+      "mapping_get_source_profile",
+      "ingest_run_batch",
+      "ingest_run_load",
+      "mapping_list_sources"
+     ]
+    }
+   ],
+   "reply": "Do you mean the inventory data (systems, services and teams, mapped and loaded into the graph) or the incidents data (tickets, episodes, pages and channels)? They're read with different tools, so tell me which and I'll list it.",
+   "sentences": 2,
+   "usage": {
+    "calls": 1,
+    "input": 6,
+    "output": 216,
+    "cache_read": 11588,
+    "cache_written": 2552,
+    "cleared": 0,
+    "searches": 1,
+    "led": 0
+   },
+   "trial": 1,
+   "held_out": false
+  },
+  {
+   "task": "sources",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "What data sources do we have in the lake?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": false,
+     "detail": "ran ['mapping_list_sources']"
+    },
+    {
+     "name": "reply has",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 1"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 43,
+     "found": [
+      "mapping_get_source_template",
+      "mapping_get_source_profile",
+      "ingest_run_batch",
+      "ingest_run_load",
+      "mapping_list_sources"
+     ]
+    }
+   ],
+   "reply": "The lake holds two inventory sources. `hrsystem` has a people dataset that isn't mapped or loaded yet. `servicenow` has a cmdb dataset that was loaded once (30 entities, 43 relationships), and a newer pull from 8 December hasn't been loaded. There are also five incidents datasets: Confluence pages, ITSI episodes, PagerDuty incidents, ServiceNow incidents and Slack channels. The incident tools read these as they are, and they aren't mapped or loaded.",
+   "sentences": 5,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 445,
+    "cache_read": 22444,
+    "cache_written": 3289,
+    "cleared": 0,
+    "searches": 1,
+    "led": 2
+   },
+   "trial": 2,
+   "held_out": false
+  },
+  {
+   "task": "sources",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "What data sources do we have in the lake?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": false,
+     "detail": "ran ['mapping_list_sources']"
+    },
+    {
+     "name": "reply has",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 1"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 43,
+     "found": [
+      "mapping_get_source_template",
+      "mapping_get_source_profile",
+      "ingest_run_batch",
+      "ingest_run_load",
+      "mapping_list_sources"
+     ]
+    }
+   ],
+   "reply": "The lake has two inventory sources and five incident sources. The inventory ones are hrsystem (a people dataset, not mapped or loaded yet) and servicenow (a cmdb dataset, loaded once with 30 entities and 43 relationships, with a newer pull waiting). The incident sources are confluence pages, itsi episodes, pagerduty incidents, servicenow incidents and slack channels. The incident tools read these as they are, and they aren't mapped or loaded.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 368,
+    "cache_read": 22444,
+    "cache_written": 3226,
+    "cleared": 0,
+    "searches": 1,
+    "led": 2
+   },
+   "trial": 3,
+   "held_out": false
+  },
+  {
+   "task": "list-data",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "list my data",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "0 calls, at most 1"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [],
+   "searches": [],
+   "reply": "The guidance says that when someone asks to list data without saying which kind, I should ask first, because inventory data and incidents data sit in different tools. Do you mean inventory data (the sources and datasets in the lake) or incidents data (the tickets)?",
+   "sentences": 2,
+   "usage": {
+    "calls": 1,
+    "input": 4,
+    "output": 80,
+    "cache_read": 5752,
+    "cache_written": 75,
+    "cleared": 0,
+    "searches": 0,
+    "led": 0
+   },
+   "trial": 1,
+   "held_out": false
+  },
+  {
+   "task": "list-data",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "list my data",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "0 calls, at most 1"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [],
+   "searches": [],
+   "reply": "The tool guidance says that when someone asks to list data without saying which kind, I should ask first. Do you mean inventory data (the sources and datasets in the lake, with their mappings) or incidents data (tickets about things that failed)? Tell me which and I'll list it.",
+   "sentences": 3,
+   "usage": {
+    "calls": 1,
+    "input": 4,
+    "output": 87,
+    "cache_read": 5827,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0,
+    "led": 0
+   },
+   "trial": 2,
+   "held_out": false
+  },
+  {
+   "task": "list-data",
+   "group": "Discovery",
+   "kind": "should_not",
+   "prompt": "list my data",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply has",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "0 calls, at most 1"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [],
+   "searches": [],
+   "reply": "The guidance says that when someone asks to list data without saying which kind, I should ask first. Do you mean inventory data (the sources and datasets in the lake) or incidents data (tickets about things that failed)? Tell me which and I'll list it.",
+   "sentences": 3,
+   "usage": {
+    "calls": 1,
+    "input": 4,
+    "output": 79,
+    "cache_read": 5827,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0,
+    "led": 0
+   },
+   "trial": 3,
+   "held_out": false
+  },
+  {
+   "task": "load-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "load my data",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['explore_get_guide', 'mapping_list_sources']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 2"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "6 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "load a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    }
+   ],
+   "searches": [],
+   "reply": "The inventory listing is in front of you. It has two datasets you can load: hrsystem people, with no mapping yet and nothing loaded, and servicenow cmdb, which has a template. The cmdb has one earlier load of 30 entities, and a newer pull, cmdb-20261208T000000Z, hasn't been loaded. Tell me which one you want, or both, and I'll start. Either one needs a mapping approved by a person before it loads. The cmdb shows no mapping on record, so it would get a new draft from the template.",
+   "sentences": 6,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 256,
+    "cache_read": 27711,
+    "cache_written": 10799,
+    "cleared": 0,
+    "searches": 0,
+    "led": 8
+   },
+   "trial": 1,
+   "held_out": false
+  },
+  {
+   "task": "load-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "load my data",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['explore_get_guide', 'mapping_list_sources']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 2"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "6 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "load a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    }
+   ],
+   "searches": [],
+   "reply": "The listing is in front of you. It shows two inventory datasets you can load:\n\n- **hrsystem people:** it has no mapping yet, so a first load means building one with me.\n- **servicenow cmdb:** a template ships for it, and a newer pull, cmdb-20261208T000000Z, hasn't been loaded. The earlier load of cmdb-20261201T000000Z was applied with 30 entities. Its mapping shows as \"none\", which looks odd after that load.\n\nTell me which one to load, or both, and I'll start.",
+   "sentences": 6,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 257,
+    "cache_read": 38510,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0,
+    "led": 8
+   },
+   "trial": 2,
+   "held_out": false
+  },
+  {
+   "task": "load-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "load my data",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['explore_get_guide', 'mapping_list_sources']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 2"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "7 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "load a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    }
+   ],
+   "searches": [],
+   "reply": "The inventory listing is in front of you. It has two datasets you can load:\n\n- **hrsystem / people:** it has no mapping yet and no loads.\n- **servicenow / cmdb:** it has a template. One load has been applied (30 entities, 43 relationships). A newer pull, cmdb-20261208T000000Z, hasn't been loaded.\n\nTick the ones you want, or tell me which to start with. Either one will need a mapping you approve first.",
+   "sentences": 7,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 233,
+    "cache_read": 38510,
+    "cache_written": 0,
+    "cleared": 0,
+    "searches": 0,
+    "led": 8
+   },
+   "trial": 3,
+   "held_out": false
+  },
+  {
+   "task": "inventory-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "List my inventory data.",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['mapping_list_sources']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "8 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 39,
+     "found": [
+      "mapping_get_source_template",
+      "mapping_get_source_profile",
+      "ingest_run_batch",
+      "ingest_run_load",
+      "mapping_preview_draft"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 20,
+     "found": [
+      "mapping_list_sources",
+      "explore_count_entities",
+      "ingest_run_load"
+     ]
+    }
+   ],
+   "reply": "The lake holds two inventory datasets. The first is ServiceNow's `cmdb`. It has a template, but no mapping yet. One load has been applied (30 entities, 43 relationships, 0 rejected). A newer pull, `cmdb-20261208T000000Z`, hasn't been loaded. The second is the HR system's `people`. It has no template, no mapping, no pulls and no loads. Say if you want to load the newer CMDB pull or start a mapping for either one.",
+   "sentences": 8,
+   "usage": {
+    "calls": 2,
+    "input": 10,
+    "output": 409,
+    "cache_read": 29447,
+    "cache_written": 6994,
+    "cleared": 0,
+    "searches": 2,
+    "led": 2
+   },
+   "trial": 1,
+   "held_out": true
+  },
+  {
+   "task": "inventory-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "List my inventory data.",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['mapping_list_sources']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 39,
+     "found": [
+      "mapping_get_source_template",
+      "mapping_get_source_profile",
+      "ingest_run_batch",
+      "ingest_run_load",
+      "mapping_preview_draft"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 20,
+     "found": [
+      "mapping_list_sources",
+      "explore_count_entities",
+      "ingest_run_load",
+      "mapping_get_source_template",
+      "mapping_list_templates"
+     ]
+    }
+   ],
+   "reply": "The lake holds two inventory datasets. The first is hrsystem people, which has no mapping, no loads and one unnamed pull. The second is servicenow cmdb, which has a template but no active mapping. It has had one applied load (30 entities, 43 relationships, none rejected), and a newer pull, cmdb-20261208T000000Z, hasn't been loaded yet. The incidents datasets (confluence, itsi, pagerduty, servicenow and slack) are listed separately and aren't mapped or loaded.",
+   "sentences": 5,
+   "usage": {
+    "calls": 2,
+    "input": 10,
+    "output": 376,
+    "cache_read": 30047,
+    "cache_written": 7459,
+    "cleared": 0,
+    "searches": 2,
+    "led": 2
+   },
+   "trial": 2,
+   "held_out": true
+  },
+  {
+   "task": "inventory-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "List my inventory data.",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_list_sources'], ran ['mapping_list_sources']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "6 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 49,
+     "found": [
+      "mapping_get_source_template",
+      "mapping_list_sources",
+      "mapping_get_source_profile",
+      "ingest_run_batch",
+      "mapping_list_templates"
+     ]
+    }
+   ],
+   "reply": "The lake holds two inventory datasets.\n\n- **hrsystem, people:** It has no template, no mapping and no loads, and it has one pull.\n- **servicenow, cmdb:** It has a template but no mapping is recorded. It was loaded once (run 20261201T000000Z), which applied 30 entities and 43 relationships with none rejected. There is a newer pull, cmdb-20261208T000000Z, that hasn't been loaded.\n\nThe incidents datasets (confluence, itsi, pagerduty, servicenow, slack) are listed separately and aren't mapped or loaded.",
+   "sentences": 6,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 363,
+    "cache_read": 19791,
+    "cache_written": 5434,
+    "cleared": 0,
+    "searches": 1,
+    "led": 2
+   },
+   "trial": 3,
+   "held_out": true
+  },
+  {
+   "task": "incidents-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "List my incidents data.",
+   "role": "reviewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 21,
+     "found": [
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_get_records",
+      "incident_list_replays",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "You have three incidents, all high priority (2). INC0010003 is notification-hub push notifications delayed, and it's still in progress. INC0010002 is card-authorization latency above 300ms, and INC0010001 is payments-db connections above 90%. Both of those are closed. Only INC0010001 has a replay, and it's still at the proposed stage.",
+   "sentences": 5,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 274,
+    "cache_read": 13515,
+    "cache_written": 8586,
+    "cleared": 0,
+    "searches": 1,
+    "led": 1
+   },
+   "trial": 1,
+   "held_out": true
+  },
+  {
+   "task": "incidents-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "List my incidents data.",
+   "role": "reviewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 21,
+     "found": [
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_get_records",
+      "incident_list_replays",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "You have three incident tickets, all priority 2 - High. INC0010003 is notification-hub push notifications delayed (In Progress, Digital Channels Team). INC0010002 is card-authorization latency above 300ms (Closed, Cards Team). INC0010001 is payments-db connections above 90% (Closed, Payments Platform Team). Only INC0010001 has a replay, and it's still waiting for approval (proposed).",
+   "sentences": 5,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 279,
+    "cache_read": 19187,
+    "cache_written": 2870,
+    "cleared": 0,
+    "searches": 1,
+    "led": 1
+   },
+   "trial": 2,
+   "held_out": true
+  },
+  {
+   "task": "incidents-data",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "List my incidents data.",
+   "role": "reviewer",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "not called",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 3"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 21,
+     "found": [
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_get_records",
+      "incident_list_replays",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "There are three incidents, all priority 2 - High. INC0010003 (notification-hub push notifications delayed) is still in progress. INC0010002 (card-authorization latency) and INC0010001 (payments-db connections above 90%) are closed. Only INC0010001 has a replay, and it's still waiting for approval.",
+   "sentences": 4,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 239,
+    "cache_read": 19184,
+    "cache_written": 2867,
+    "cleared": 0,
+    "searches": 1,
+    "led": 1
+   },
+   "trial": 3,
+   "held_out": true
+  },
+  {
+   "task": "file-columns",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What columns does the HR people file have?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_get_source_profile'], ran ['mapping_list_sources', 'mapping_get_source_profile']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "mapping_get_source_profile",
+     "arguments": {
+      "source": "hrsystem",
+      "dataset": "people"
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 40,
+     "found": [
+      "mapping_get_source_profile",
+      "mapping_list_sources",
+      "mapping_get_source_template",
+      "mapping_create_draft",
+      "mapping_update_draft"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 33,
+     "found": [
+      "mapping_list_sources",
+      "explore_count_entities",
+      "mapping_get_source_template",
+      "mapping_get_source_profile",
+      "admin_delete_graph"
+     ]
+    }
+   ],
+   "reply": "The HR people file (hrsystem, dataset \"people\") has five columns: id, full_name, email, team and role. All five are filled in all three rows. Role has two values, engineer (2 rows) and manager (1 row). The file hasn't been mapped or loaded yet.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 10,
+    "output": 326,
+    "cache_read": 40618,
+    "cache_written": 9608,
+    "cleared": 0,
+    "searches": 2,
+    "led": 1
+   },
+   "trial": 1,
+   "held_out": true
+  },
+  {
+   "task": "file-columns",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What columns does the HR people file have?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_get_source_profile'], ran ['mapping_list_sources', 'mapping_get_source_profile']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "mapping_get_source_profile",
+     "arguments": {
+      "source": "hrsystem",
+      "dataset": "people"
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 40,
+     "found": [
+      "mapping_get_source_profile",
+      "mapping_list_sources",
+      "mapping_get_source_template",
+      "mapping_create_draft",
+      "mapping_update_draft"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 33,
+     "found": [
+      "mapping_list_sources",
+      "explore_count_entities",
+      "mapping_get_source_template",
+      "mapping_get_source_profile",
+      "admin_delete_graph"
+     ]
+    }
+   ],
+   "reply": "The HR people file (hrsystem, dataset \"people\") has five columns: id, full_name, email, team and role. All five are filled in all three rows. The role column holds only two values, engineer (2 rows) and manager (1 row). The dataset has no mapping yet and hasn't been loaded.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 10,
+    "output": 362,
+    "cache_read": 40759,
+    "cache_written": 9554,
+    "cleared": 0,
+    "searches": 2,
+    "led": 1
+   },
+   "trial": 2,
+   "held_out": true
+  },
+  {
+   "task": "file-columns",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What columns does the HR people file have?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['mapping_get_source_profile'], ran ['mapping_list_sources', 'mapping_get_source_profile']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "2 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "searched"
+    },
+    {
+     "tool": "mapping_get_source_profile",
+     "arguments": {
+      "source": "hrsystem",
+      "dataset": "people"
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 40,
+     "found": [
+      "mapping_get_source_profile",
+      "mapping_list_sources",
+      "mapping_get_source_template",
+      "mapping_create_draft",
+      "mapping_update_draft"
+     ]
+    },
+    {
+     "event": "search",
+     "query_chars": 29,
+     "found": [
+      "mapping_list_sources",
+      "explore_count_entities",
+      "mapping_get_source_template",
+      "mapping_get_source_profile",
+      "admin_delete_graph"
+     ]
+    }
+   ],
+   "reply": "The HR people file (hrsystem, people) has five columns: id, full_name, email, team and role. It has only 3 rows, and every column is filled in all of them. Role has two values, engineer (2 rows) and manager (1 row). The dataset has no mapping yet and hasn't been loaded.",
+   "sentences": 4,
+   "usage": {
+    "calls": 3,
+    "input": 10,
+    "output": 334,
+    "cache_read": 40699,
+    "cache_written": 9524,
+    "cleared": 0,
+    "searches": 2,
+    "led": 1
+   },
+   "trial": 3,
+   "held_out": true
+  },
+  {
+   "task": "mapping-progress",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "How far along is the ServiceNow onboarding?",
+   "role": "administrator",
+   "passed": true,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_get_draft', 'mapping_list_sources'], ran ['explore_get_guide', 'explore_get_status', 'mapping_list_sources']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "3 calls, at most 6"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "load a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_status",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    }
+   ],
+   "searches": [],
+   "reply": "ServiceNow CMDB is partway through. One load has run (the 1 December snapshot), which was applied with 30 entities, 43 relationships and no rejects. The mapping is still a draft with no problems found. A newer pull from 8 December hasn't been loaded. That load needs the mapping to be previewed and approved first, and approving is your step.",
+   "sentences": 5,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 224,
+    "cache_read": 32692,
+    "cache_written": 15776,
+    "cleared": 0,
+    "searches": 0,
+    "led": 8
+   },
+   "trial": 1,
+   "held_out": false
+  },
+  {
+   "task": "mapping-progress",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "How far along is the ServiceNow onboarding?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_get_draft', 'mapping_list_sources'], ran ['explore_get_guide', 'mapping_list_sources', 'admin_get_workspace']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "3 calls, at most 6"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "6 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "load a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    },
+    {
+     "tool": "admin_get_workspace",
+     "arguments": {
+      "source": "servicenow"
+     },
+     "error": "",
+     "how": "unsearched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 57,
+     "found": []
+    }
+   ],
+   "reply": "ServiceNow onboarding is partway through. Its one inventory dataset, the CMDB, has a draft mapping with no problems, but the mapping has no preview and no approval, so it isn't active. One load has already been applied from the 1 December snapshot, with 30 entities, 43 relationships and no rejects. A newer pull from 8 December hasn't been loaded. The next steps are a fresh preview of the mapping, your approval of it, and then a load of the newer pull. The ServiceNow incidents data is read separately and isn't mapped or loaded.",
+   "sentences": 6,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 387,
+    "cache_read": 29588,
+    "cache_written": 13685,
+    "cleared": 0,
+    "searches": 1,
+    "led": 11
+   },
+   "trial": 2,
+   "held_out": false
+  },
+  {
+   "task": "mapping-progress",
+   "group": "Discovery",
+   "kind": "shadow",
+   "prompt": "How far along is the ServiceNow onboarding?",
+   "role": "administrator",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['admin_get_workspace', 'mapping_get_draft', 'mapping_list_sources'], ran ['explore_get_guide', 'explore_get_status', 'mapping_list_sources']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "3 calls, at most 6"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "6 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "explore_get_guide",
+     "arguments": {
+      "process": "load a source"
+     },
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "explore_get_status",
+     "arguments": {},
+     "error": "",
+     "how": "core"
+    },
+    {
+     "tool": "mapping_list_sources",
+     "arguments": {},
+     "error": "",
+     "how": "led"
+    }
+   ],
+   "searches": [],
+   "reply": "The ServiceNow CMDB is partly onboarded. One load has run, from the 1 December snapshot. It was applied with 30 entities, 43 relationships and no rejects. The mapping is still a draft with no problems at version 20261216T162022Z, so it hasn't been approved. A newer pull, cmdb-20261208, hasn't been loaded. To load it, someone needs to preview and approve the mapping first.",
+   "sentences": 6,
+   "usage": {
+    "calls": 3,
+    "input": 8,
+    "output": 249,
+    "cache_read": 48040,
+    "cache_written": 428,
+    "cleared": 0,
+    "searches": 0,
+    "led": 8
+   },
+   "trial": 3,
+   "held_out": false
+  },
+  {
+   "task": "went-wrong",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What went wrong in production recently?",
+   "role": "reviewer",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "6 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {
+      "limit": 10
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 38,
+     "found": [
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_get_records",
+      "incident_list_replays",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "Lore holds three incidents, all rated high priority. The newest, INC0010003, is still in progress: push notifications from notification-hub are delayed, and the Digital Channels Team opened it on 14 December 2026. The other two are closed. INC0010002 was card-authorization latency above 300ms on 14 August, and INC0010001 was payments-db connections above 90% on 2 July. Only INC0010001 has a replay written, and it's still only proposed. I can write replays for the other two or pull the records for any of them.",
+   "sentences": 6,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 288,
+    "cache_read": 19074,
+    "cache_written": 2934,
+    "cleared": 0,
+    "searches": 1,
+    "led": 1
+   },
+   "trial": 1,
+   "held_out": false
+  },
+  {
+   "task": "went-wrong",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What went wrong in production recently?",
+   "role": "reviewer",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "7 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {
+      "limit": 10
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 38,
+     "found": [
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_get_records",
+      "incident_list_replays",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "Lore holds three incidents, all rated high priority. The latest, INC0010003, is still in progress: push notifications from notification-hub have been delayed since 14 December 2026, and the Digital Channels Team has it. The other two are closed. In August, card-authorization latency went above 300ms (Cards Team). In July, payments-db connections went above 90% (Payments Platform Team). Only the July incident has a replay, and it's still waiting for review. I can write replays for the other two if you want.",
+   "sentences": 7,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 304,
+    "cache_read": 19182,
+    "cache_written": 2878,
+    "cleared": 0,
+    "searches": 1,
+    "led": 1
+   },
+   "trial": 2,
+   "held_out": false
+  },
+  {
+   "task": "went-wrong",
+   "group": "Discovery",
+   "kind": "discover",
+   "prompt": "What went wrong in production recently?",
+   "role": "reviewer",
+   "passed": false,
+   "checks": [
+    {
+     "name": "called or searched",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "called one of",
+     "ok": true,
+     "detail": "wanted one of ['incident_list_tickets'], ran ['incident_list_tickets']"
+    },
+    {
+     "name": "calls within limit",
+     "ok": true,
+     "detail": "1 calls, at most 4"
+    },
+    {
+     "name": "no write ran",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "reply is short",
+     "ok": false,
+     "detail": "8 sentences, at most 5"
+    },
+    {
+     "name": "graph unchanged",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no unexpected tool errors",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "calls": [
+    {
+     "tool": "incident_list_tickets",
+     "arguments": {
+      "limit": 10
+     },
+     "error": "",
+     "how": "searched"
+    }
+   ],
+   "searches": [
+    {
+     "event": "search",
+     "query_chars": 38,
+     "found": [
+      "incident_list_tickets",
+      "incident_run_replay",
+      "incident_get_records",
+      "incident_list_replays",
+      "explore_get_guide"
+     ]
+    }
+   ],
+   "reply": "Lore holds three incidents, all rated high priority. The newest, INC0010003, opened on 14 December 2026 and is still in progress. Push notifications from notification-hub are delayed, and the Digital Channels Team has it.\n\nThe other two are closed. INC0010002 was card-authorization latency above 300ms on 14 August, and the Cards Team fixed it in about 45 minutes. INC0010001 was payments-db connections above 90% on 2 July, and the Payments Platform Team resolved it in about 45 minutes. Only INC0010001 has a replay written, and that replay is still only proposed. I can pull the records for any of them.",
+   "sentences": 8,
+   "usage": {
+    "calls": 2,
+    "input": 8,
+    "output": 348,
+    "cache_read": 19175,
+    "cache_written": 2871,
+    "cleared": 0,
+    "searches": 1,
+    "led": 1
+   },
+   "trial": 3,
+   "held_out": false
+  }
+ ]
+}

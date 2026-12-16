@@ -59,7 +59,11 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
                      "the last load ran. The right call for what is in the graph now or how much of something there "
                      "is. Its sources are the ones whose data reached the graph. For the sources the lake holds, the "
                      "templates and the mappings, loaded or not, read mapping_list_sources, which this result leads "
-                     "to. Not for what the workspace "
+                     "to. Asked to list data with no word on which kind, ask whether inventory data or incidents "
+                     "data is meant before reading anything, since the two are in different tools: inventory data is "
+                     "mapping_list_sources, incidents data is incident_list_tickets. Asked to load data, read "
+                     "mapping_list_sources and stop: loads start from that listing, where the person ticks what to "
+                     "load. Not for what the workspace "
                      "holds, has onboarded, loaded or drafted: admin_get_workspace holds that, and this tool cannot see it. Worth "
                      "saying from it: the largest type or the one notable thing."),
         input_model=CountIn,
