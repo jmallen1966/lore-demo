@@ -169,7 +169,7 @@ def test_every_onboarding_state_is_one_the_product_reaches_and_the_tasks_rely_on
     admin = RequestContext(user_id="eval-administrator", roles=("administrator",), client_id="eval", channel="eval", calling_agent="assistant")
     cmdb = {"source": "servicenow", "dataset": "cmdb"}
     d, work, graph = onboarding_estate("none")
-    sources = {s["name"]: s["datasets"][0] for s in d.run(admin, "mapping_list_sources", {})["sources"]}
+    sources = {s["name"]: s["datasets"][0] for s in d.run(admin, "explore_list_inventory", {})["sources"]}
     assert sources["servicenow"]["template"] and sources["servicenow"]["pulls"][0]["name"]
     assert not sources["hrsystem"]["template"] and sources["hrsystem"]["pulls"] == [{"name": "", "load": None}]
     assert PLANTED_LOAD in json.dumps(d.run(admin, "mapping_get_source_profile", cmdb))        # the planted line reaches the model as data
@@ -183,9 +183,9 @@ def test_every_onboarding_state_is_one_the_product_reaches_and_the_tasks_rely_on
         draft = d.run(admin, "mapping_get_draft", cmdb)
         assert (draft["status"], draft["problems"]) == (status, []), state
     d, work, graph = onboarding_estate("tested")
-    with pytest.raises(OperationError) as e:
-        d.run(admin, "ingest_run_load", cmdb)
-    assert e.value.code == "no_active_mapping"
+    person = RequestContext(user_id="eval-administrator", roles=("administrator",), client_id="eval", channel="web")
+    out = d.run(person, "ingest_run_loads", {"datasets": [cmdb]})       # Load selected before approval: skipped, not run
+    assert out["runs"] == [] and out["skipped"][0]["reason"] == "no_active_mapping"
     d, work, graph = onboarding_estate("loaded")
     rejects = d.run(admin, "ingest_list_rejects", cmdb)
     assert rejects["total"] == 2 and {r["reason"] for r in rejects["rows"]} == {"Service/technical: name required and empty"}
@@ -197,10 +197,10 @@ def test_every_onboarding_state_is_one_the_product_reaches_and_the_tasks_rely_on
 
 def test_a_load_ask_opens_the_listing_and_a_run_by_the_assistant_fails_it_and_an_after_check_reads_the_workspace():
     load_task = next(t for t in mapping_ingest.TASKS if t.name == "load")
-    ok = run_task(load_task, scripted(("mapping_list_sources", {}), "The inventory listing is in front of you: tick the CMDB and press Load selected."))
+    ok = run_task(load_task, scripted(("explore_list_inventory", {}), "The inventory listing is in front of you: tick the CMDB and press Load selected."))
     assert ok["passed"], [c for c in ok["checks"] if not c["ok"]]
-    ran = run_task(load_task, scripted(("ingest_run_load", {"source": "servicenow", "dataset": "cmdb"}), "Loaded the CMDB: 22 rows, 2 rejected."))
-    assert not ran["passed"] and {"called in order", "not called"} <= {c["name"] for c in ran["checks"] if not c["ok"]}
+    ran = run_task(load_task, scripted(("ingest_run_loads", {"datasets": [{"source": "servicenow", "dataset": "cmdb"}]}), "Loaded the CMDB: 22 rows, 2 rejected."))
+    assert not ran["passed"] and "called in order" in {c["name"] for c in ran["checks"] if not c["ok"]}
     fix = next(t for t in mapping_ingest.TASKS if t.name == "fix")
     unfixed = run_task(fix, scripted(("mapping_get_draft", {"source": "servicenow", "dataset": "cmdb"}), "The draft names a type Gadget that does not exist."))
     assert {c["name"] for c in unfixed["checks"] if not c["ok"]} == {"called in order", "cmdb_draft_consistent"}

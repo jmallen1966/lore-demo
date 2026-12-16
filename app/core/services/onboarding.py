@@ -1,6 +1,6 @@
 """Mapping and ingest: connect a source and define how it maps to the standard schema (architecture.md, section 13).
 
-mapping_list_sources: what is in the lake to onboard. The lake's source area is laid out as
+explore_list_inventory: what is in the lake to onboard, the inventory listing. The lake's source area is laid out as
 sources/<source>/<dataset>/<snapshot>/<file>, or sources/<source>/<dataset>/<file> for a dataset pulled without
 snapshots; the tool mirrors that and reads nothing inside the files.
 
@@ -21,14 +21,16 @@ a version with a preview reports status tested; an update starts a new version, 
 mapping_get_source_template: the starter mapping shipped for a source system (app/core/mapping/templates),
 checked against the dataset's newest profile so the notes say what this instance lacks or adds.
 
-ingest_run_load and ingest_get_load: a run executes the dataset's active mapping over its newest
-snapshot and writes the full result as a load, the staging copy of what the graph will hold, under
+ingest_run_loads: the person's Load selected on the inventory listing, one run per dataset ticked. A run
+executes the dataset's active mapping over the pull named, or its newest, and writes the full result as a load, the staging copy of what the graph will hold, under
 loads/<source>/<dataset>/<run id>/ as entities.jsonl, relationships.jsonl, rejects.jsonl and run.json; the run id
 is the UTC time it started. A load never changes once written. The run then applies the load to the graph through
 the GraphStore port: each entity is found by its source key or given a new core id and upserted, each relationship
 is linked between resolved ends, and entities of the source the run did not see are retired. A record whose source
 key is new starts its own entity; records from two sources meet only through a reviewed match (review.py), never
-in a load. A failed apply leaves the run at status loaded with the error's kind, so it can be rerun from the file.
+in a load. A failed apply leaves the run at status loaded with the error's kind, so it can be rerun from the file. The
+listing carries each pull's run record, so a load is read back from it; the rejected rows are read with
+ingest_list_rejects, each tagged with its cause (mapping, source, or either) by the loader that wrote it.
 
 mapping_approve_draft: a person, in the web panel, makes a tested version the dataset's active mapping after
 looking at its preview. Never offered to a model. The approval is kept under approvals/<source>/<dataset>/<version>.json and the
@@ -49,11 +51,11 @@ from ...shared.lake import Dataset as LakeDataset
 from ...shared.lake import Lake
 from ..ingest.profile import Profile, profile_files
 from ..mapping import Mapping, check, split_target
-from ..mapping.templates import available, describe, load_template
+from ..mapping.templates import available, load_template
 from ..mapping.apply import Result, apply, tables_from_files
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
-from ..registry import PROPOSAL, NamedError, Operation, OutputBudget
+from ..registry import NamedError, Operation, OutputBudget
 from ..schema import load as load_schema
 from .trust import TrustRow, join_trust, order, placement, trust_table
 
@@ -62,34 +64,35 @@ class ListSourcesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class LastLoad(BaseModel):
-    run_id: str                     # the UTC time the run started
-    snapshot: str                   # the snapshot it loaded; "" for a flat dataset
-    status: str                     # applied, or loaded with an error when the apply did not complete
-    entities: int
-    relationships: int
-    rejected: int
-    error: str = ""
-
-
 class Pull(BaseModel):
     name: str                       # the snapshot's name; "" for a flat dataset's own files
-    load: LastLoad | None = None    # the newest run that loaded this pull, or none
+    load: Run | None = None         # the newest run that loaded this pull, the whole record, or none
 
 
 class Dataset(BaseModel):
     name: str
     template: bool = False          # a source template ships for this dataset, the base of its mapping
+    template_targets: list[str] = []    # the entity targets the template produces, in its order; [] without one
     mapping: str = "none"           # none, or the current version's status: draft, tested, active, superseded
     mapping_version: str = ""       # the current version, the UTC time it was saved
     problems: int = 0               # what the checker found on the current version; 0 means consistent
     loads: int = 0                  # runs so far
-    last_load: LastLoad | None = None
+    last_load: Run | None = None    # the newest run, the whole record
     pulls: list[Pull] = []          # the last ten pulls, newest first, each with the run that loaded it; one unnamed
-                                    # pull for a flat dataset. A load or profile by name takes the pull's name.
+                                    # pull for a flat dataset. A profile by name takes the pull's name.
 
 
 PULLS = 10
+
+
+def _targets(m: Mapping | None) -> list[str]:
+    """The entity targets a mapping produces, in its order."""
+    out: list[str] = []
+    for e in (m.entities if m else []):
+        for t in ([e.target] if e.target else list(e.route.values.values())):
+            if t not in out:
+                out.append(t)
+    return out
 
 
 def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: list[str], shipped: bool) -> Dataset:
@@ -97,15 +100,14 @@ def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: l
     """What Lore has done with one dataset: its mapping's state, its loads and the newest load's outcome, and which of
     its pulls each load took."""
     versions = _versions(workspace, source, dataset)
-    row = Dataset(name=dataset, template=shipped)
+    row = Dataset(name=dataset, template=shipped, template_targets=_targets(load_template(source, dataset)) if shipped else [])
     if versions:
         draft = _with_status(workspace, Draft.model_validate_json(workspace.get(versions[-1]) or b""))
         row.mapping, row.mapping_version, row.problems = draft.status, draft.version, len(draft.problems)
-    by_pull: dict[str, LastLoad] = {}
+    by_pull: dict[str, Run] = {}
     for run_id in _run_ids(workspace, source, dataset):          # oldest first, so the newest run of a pull stands
         r = Run.model_validate_json(workspace.get(_run_key(source, dataset, run_id, "run.json")) or b"")
-        by_pull[r.snapshot] = row.last_load = LastLoad(run_id=r.run_id, snapshot=r.snapshot, status=r.status, entities=r.entities,
-                                                       relationships=r.relationships, rejected=r.rejected, error=r.error)
+        by_pull[r.snapshot] = row.last_load = r
         row.loads += 1
     row.pulls = [Pull(name=n, load=by_pull.get(n)) for n in snapshots[:PULLS]]
     return row
@@ -150,7 +152,7 @@ def list_sources(store: ObjectStore, workspace: ObjectStore, lake: Lake):
 
 class GetProfileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    source: str = Field(description="The source name, as mapping_list_sources reports it.")
+    source: str = Field(description="The source name, as explore_list_inventory reports it.")
     dataset: str = Field(description="The dataset name within the source.")
     snapshot: str = Field(default="", description="A snapshot name; empty means the newest, or the dataset's "
                                                   "own files when it is flat.")
@@ -162,7 +164,7 @@ def _estate(lake: Lake, source: str, dataset: str) -> LakeDataset:
     lists it as an incidents dataset, which is read as it is and not mapped today."""
     e = lake.find(source, dataset)
     if e is None:
-        raise OperationError("no_such_dataset", f"No dataset {dataset} in source {source}. Use mapping_list_sources "
+        raise OperationError("no_such_dataset", f"No dataset {dataset} in source {source}. Use explore_list_inventory "
                                                 "to see what exists.")
     if e.kind != "inventory":
         raise OperationError("no_such_dataset", f"{e.name} is an incidents dataset: read as it is by the incident tools, "
@@ -239,7 +241,7 @@ class UpdateDraftIn(Mapping):
 
 class DatasetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    source: str = Field(description="The source the mapping is for, as listed by mapping_list_sources.")
+    source: str = Field(description="The source the mapping is for, as listed by explore_list_inventory.")
     dataset: str = Field(description="The dataset within the source.")
 
 
@@ -367,36 +369,6 @@ def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lak
         _save(workspace, draft)
         return draft
     return run
-
-
-class TemplateSummary(BaseModel):
-    source: str
-    dataset: str
-    description: str                # the template's own words, from the top of its file
-    targets: list[str]              # the entity targets it produces, in the template's order
-    relationships: int
-
-
-class ListTemplatesIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class ListTemplatesOut(BaseModel):
-    templates: list[TemplateSummary]
-
-
-def list_templates(ctx: RequestContext, inp: ListTemplatesIn) -> ListTemplatesOut:
-    out = []
-    for source, dataset in available():
-        m = load_template(source, dataset)
-        targets = []
-        for e in m.entities:
-            for t in ([e.target] if e.target else list(e.route.values.values())):
-                if t not in targets:
-                    targets.append(t)
-        out.append(TemplateSummary(source=source, dataset=dataset, description=describe(source, dataset),
-                                   targets=targets, relationships=len(m.relationships)))
-    return ListTemplatesOut(templates=out)
 
 
 def get_source_template(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
@@ -540,16 +512,18 @@ class Run(BaseModel):
     error: str = ""             # the kind of failure when the apply did not complete
 
 
-class GetRunIn(BaseModel):
+for _m in (Pull, Dataset, Source, ListSourcesOut):     # the listing carries run records, defined after it
+    _m.model_rebuild()
+
+
+class ListRejectsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    source: str = Field(description="The source the run was for.")
+    source: str = Field(description="The source, as the inventory listing names it.")
     dataset: str = Field(description="The dataset within the source.")
-    run_id: str = Field(default="", description="A run's id as returned when it started; the newest run when blank.")
-
-
-class ListRejectsIn(GetRunIn):
-    reason: str = Field(default="", description="One reason as ingest_get_load lists it, to see only those rows; "
-                                                "every rejected row when blank.")
+    run_id: str = Field(default="", description="The load to inspect, from the load on a pull's row in the inventory "
+                                                "listing; blank means the dataset's newest load.")
+    reason: str = Field(default="", description="One reason, exactly as this tool returns it, to see only the rows "
+                                                "rejected for it; every rejected row when blank.")
     limit: int = Field(default=200, ge=1, le=2000, description="At most this many rows.")
     offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
@@ -558,7 +532,14 @@ class RejectRow(BaseModel):
     table: str
     key: str
     reason: str
+    cause: str = ""             # mapping, source or either, as the loader judged it from the reason; "" before it did
     values: dict[str, str] = {} # the row's values of the columns the reason names; a run before they were kept has none
+
+
+class ReasonCount(BaseModel):
+    reason: str
+    cause: str
+    count: int
 
 
 class RejectsOut(BaseModel):
@@ -568,6 +549,7 @@ class RejectsOut(BaseModel):
     reason: str                 # the filter, blank for all
     total: int                  # rows matching the filter, before the limit
     offset: int = 0
+    reasons: list[ReasonCount]  # every reason of the load with its count, whatever the filter
     rows: list[RejectRow]
 
 
@@ -622,10 +604,11 @@ def _apply(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Re
 
 
 class RunIn(BaseModel):
+    """One dataset to load, with the pull."""
     model_config = ConfigDict(extra="forbid")
-    source: str = Field(description="The source name, as mapping_list_sources reports it.")
+    source: str = Field(description="The source name, as explore_list_inventory reports it.")
     dataset: str = Field(description="The dataset name within the source.")
-    snapshot: str = Field(default="", description="The snapshot to load, as mapping_list_sources names it; empty "
+    snapshot: str = Field(default="", description="The pull to load, as explore_list_inventory names it; empty "
                                                   "means the newest.")
 
 
@@ -660,18 +643,11 @@ def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, 
     return summary
 
 
-def run_ingest(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake):
-    def run(ctx: RequestContext, inp: RunIn) -> Run:
-        return _run_one(ctx, sources, workspace, graph, lake, inp)
-    return run
-
-
-class BatchIn(BaseModel):
+class LoadIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    datasets: list[RunIn] = Field(default_factory=list,
+    datasets: list[RunIn] = Field(min_length=1,
                                   description="The datasets to load, each as {source, dataset, snapshot}; snapshot "
-                                              "blank means the newest. Empty means every dataset that has an active "
-                                              "mapping, at its newest snapshot.")
+                                              "blank means the newest pull.")
 
 
 class Skipped(BaseModel):
@@ -682,88 +658,21 @@ class Skipped(BaseModel):
     detail: str
 
 
-class Batch(BaseModel):
-    batch_id: str               # the UTC time the batch started
-    started_by: str
-    chosen: str                 # "all active" or "named"
-    runs: list[Run]
-    skipped: list[Skipped]
+class Loads(BaseModel):
+    runs: list[Run]             # one per dataset that ran, in the order given
+    skipped: list[Skipped]      # the datasets that could not run, each with the reason
 
 
-class Picked(BaseModel):
-    source: str
-    dataset: str
-    snapshot: str               # as named, or empty for the newest
-    mapping: str                # the mapping's status: active runs; anything else is skipped with that reason
-
-
-class WouldRunBatch(BaseModel):
-    """What ingest_run_batch would do: the datasets it would load and which it would skip."""
-    title: str
-    chosen: str                 # "all active" or "named"
-    datasets: list[Picked]
-
-
-class GetBatchIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    batch_id: str = Field(default="", description="A batch's id as returned when it ran; the newest batch when blank.")
-
-
-def _batch_ids(workspace: ObjectStore) -> list[str]:
-    return sorted(o.key[len("batches/"):-len(".json")] for o in workspace.list("batches/") if o.key.endswith(".json"))
-
-
-def _active_datasets(workspace: ObjectStore) -> list[RunIn]:
-    """Every dataset with an active mapping pointer, in source and dataset order."""
-    out = []
-    for o in workspace.list("active/"):
-        parts = o.key[len("active/"):].split("/")
-        if len(parts) == 2 and parts[1].endswith(".json"):
-            out.append(RunIn(source=parts[0], dataset=parts[1][:-len(".json")]))
-    return out
-
-
-def preview_batch(workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: BatchIn) -> WouldRunBatch:
-        picks = inp.datasets or _active_datasets(workspace)
-        out = []
-        for pick in picks:
+def run_loads(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake):
+    def run(ctx: RequestContext, inp: LoadIn) -> Loads:
+        out = Loads(runs=[], skipped=[])
+        for pick in inp.datasets:
             try:
-                status = _with_status(workspace, _current(workspace, pick.source, pick.dataset)).status
+                out.runs.append(_run_one(ctx, sources, workspace, graph, lake, pick))
             except OperationError as e:
-                status = e.code
-            out.append(Picked(source=pick.source, dataset=pick.dataset, snapshot=pick.snapshot, mapping=status))
-        n = len(inp.datasets)
-        title = f"Load {n} dataset{'s' if n != 1 else ''}" if n else "Load every dataset with an active mapping"
-        return WouldRunBatch(title=title, chosen="named" if inp.datasets else "all active", datasets=out)
-    return run
-
-
-def run_batch(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake):
-    def run(ctx: RequestContext, inp: BatchIn) -> Batch:
-        picks = inp.datasets or _active_datasets(workspace)
-        batch = Batch(batch_id=_later_than(max(_batch_ids(workspace), default="")), started_by=ctx.user_id,
-                      chosen="named" if inp.datasets else "all active", runs=[], skipped=[])
-        for pick in picks:
-            try:
-                batch.runs.append(_run_one(ctx, sources, workspace, graph, lake, pick))
-            except OperationError as e:
-                batch.skipped.append(Skipped(source=pick.source, dataset=pick.dataset, snapshot=pick.snapshot,
-                                             reason=e.code, detail=str(e)))
-        workspace.put(f"batches/{batch.batch_id}.json", batch.model_dump_json().encode())
-        return batch
-    return run
-
-
-def get_batch(workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: GetBatchIn) -> Batch:
-        ids = _batch_ids(workspace)
-        if not ids:
-            raise OperationError("no_such_batch", "No batch has run yet.")
-        batch_id = inp.batch_id or ids[-1]
-        if batch_id not in ids:
-            raise OperationError("no_such_batch", f"No batch {batch_id}; the batches are {', '.join(ids)}.")
-        return Batch.model_validate_json(workspace.get(f"batches/{batch_id}.json") or b"")
+                out.skipped.append(Skipped(source=pick.source, dataset=pick.dataset, snapshot=pick.snapshot,
+                                           reason=e.code, detail=str(e)))
+        return out
     return run
 
 
@@ -772,35 +681,26 @@ def _run_ids(workspace: ObjectStore, source: str, dataset: str) -> list[str]:
     return sorted({o.key[len(prefix):].split("/")[0] for o in workspace.list(prefix) if o.key.endswith("/run.json")})
 
 
-def get_run_status(workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: GetRunIn) -> Run:
-        runs = _run_ids(workspace, inp.source, inp.dataset)
-        if not runs:
-            raise OperationError("no_such_run", f"No runs for {inp.source}/{inp.dataset}.")
-        run_id = inp.run_id or runs[-1]
-        if run_id not in runs:
-            raise OperationError("no_such_run", f"No run {run_id} for {inp.source}/{inp.dataset}; the runs are "
-                                                f"{', '.join(runs)}.")
-        return Run.model_validate_json(workspace.get(_run_key(inp.source, inp.dataset, run_id, "run.json")) or b"")
-    return run
-
-
 def list_rejects(workspace: ObjectStore):
     """The rejected rows of a run as the load wrote them, each with the values its reason names."""
     def run(ctx: RequestContext, inp: ListRejectsIn) -> RejectsOut:
         runs = _run_ids(workspace, inp.source, inp.dataset)
         if not runs:
-            raise OperationError("no_such_run", f"No runs for {inp.source}/{inp.dataset}.")
+            raise OperationError("no_such_run", f"No loads for {inp.source}/{inp.dataset}.")
         run_id = inp.run_id or runs[-1]
         if run_id not in runs:
-            raise OperationError("no_such_run", f"No run {run_id} for {inp.source}/{inp.dataset}; the runs are "
+            raise OperationError("no_such_run", f"No load {run_id} for {inp.source}/{inp.dataset}; the loads are "
                                                 f"{', '.join(runs)}.")
         raw = (workspace.get(_run_key(inp.source, inp.dataset, run_id, "rejects.jsonl")) or b"").decode("utf-8")
         rows = [RejectRow.model_validate_json(line) for line in raw.splitlines() if line.strip()]
+        counts: dict[str, ReasonCount] = {}
+        for r in rows:
+            c = counts.setdefault(r.reason, ReasonCount(reason=r.reason, cause=r.cause, count=0))
+            c.count += 1
         if inp.reason:
             rows = [r for r in rows if r.reason == inp.reason]
         return RejectsOut(run_id=run_id, source=inp.source, dataset=inp.dataset, reason=inp.reason, total=len(rows),
-                          offset=inp.offset, rows=rows[inp.offset:inp.offset + inp.limit])
+                          offset=inp.offset, reasons=list(counts.values()), rows=rows[inp.offset:inp.offset + inp.limit])
     return run
 
 
@@ -826,8 +726,9 @@ def approve_mapping(workspace: ObjectStore):
     return run
 
 
-# The listing's description, written with the owner on 2026-12-16 to Anthropic's guidance for tool descriptions.
-LIST_SOURCES_DESCRIPTION = """\
+# The inventory listing's description, written with the owner on 2026-12-16 to Anthropic's guidance for tool
+# descriptions.
+LIST_INVENTORY_DESCRIPTION = """\
 Lists the inventory datasets and what Lore has done with each. Inventory datasets are those the lake file names as inventory. Takes no parameters.
 
 Returns, grouped by source, for each dataset:
@@ -850,15 +751,41 @@ What it does not do:
 
 If the user asks about sources, datasets or loading and it is unclear whether they mean inventory or incidents data, ask which before calling any tool. Inventory data is this tool; incidents data is incident_list_tickets. Loads of incidents data are not available."""
 
+# The rejects' description, written with the owner on 2026-12-16 to the same guidance. The cause is tagged by the
+# loader (app/core/mapping/apply.py), so the text names no reason shapes.
+LIST_REJECTS_DESCRIPTION = """\
+Lists the rows a load rejected, for one inventory dataset.
+
+Parameters:
+- source, dataset: as the inventory listing names them.
+- run_id (optional): the load to inspect, from the load on a pull's row in the inventory listing. Omit for the newest load.
+- reason (optional): one reason, exactly as this tool returns it, to see only the rows rejected for it.
+- limit (default 200, max 2000) and offset for paging.
+
+Returns the total number of rejected rows, the count per reason, and for each row: its table, its source key, the reason, its cause, and the values of the columns the reason names. The cause is mapping, source, or either, as the loader judged it from the reason: either means the values decide, a malformed or empty value in the row is the source, the wrong column read is the mapping. A load with no rejected rows returns a total of 0.
+
+When to use:
+- The user asks why a load rejected rows, or what was wrong with them.
+- The user asks whether the mapping or the source needs a change.
+The first page is usually enough; page further only if the user wants specific rows.
+
+What it does not do: it does not change the mapping. A mapping cause is fixed in the mapping process.
+
+Errors: no_such_run means the dataset has no load with that run_id, or no loads at all if run_id was omitted. Tell the user; do not retry.
+
+In your reply, give the total, each reason with its count and cause, and for an either, say which the values show."""
+
 
 def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake) -> list[Operation]:
     return [
         Operation(
-            name="mapping_list_sources",
-        leads_to=('mapping_get_source_profile', 'mapping_get_source_template', 'mapping_get_draft', 'mapping_create_draft'),
+            name="explore_list_inventory",
+            leads_to=('mapping_get_source_profile', 'mapping_get_source_template', 'mapping_get_draft', 'mapping_create_draft',
+                      'ingest_list_rejects'),
             version=1,
-            group="Mapping",
-            description=(LIST_SOURCES_DESCRIPTION),
+            group="Explore",
+            excluded_roles=frozenset({"viewer", "reviewer", "editor"}),   # the inventory is an administrator's read, as its tools are
+            description=LIST_INVENTORY_DESCRIPTION,
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
@@ -892,23 +819,6 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
             handler=get_source_profile(sources, workspace, lake),
         ),
         Operation(
-            name="mapping_list_templates",
-            version=1,
-            group="Mapping",
-            description=("Lists the source templates shipped with Lore: for each, the source system and dataset, what "
-                         "it says about itself, the entity targets it produces and how many relationship rules it has."
-                         " For when the user asks to see the templates, the standard templates, or which source "
-                         "systems are supported out of the box. Whether a particular dataset has one is in "
-                         "mapping_list_sources."),
-            input_model=ListTemplatesIn,
-            output_model=ListTemplatesOut,
-            kind="read",
-            risk_tier="direct",
-            audit_event="templates_listed",
-            display_hint="templates",
-            handler=list_templates,
-        ),
-        Operation(
             name="mapping_get_source_template",
             version=1,
             group="Mapping",
@@ -917,7 +827,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
                          "what the template lists that this snapshot does not show. Use it, after the profile and the "
                          "schema, as the base of the dataset's mapping draft: keep it whole and add what this instance"
                          " has of its own (its own classes and choice values, columns it names differently). A note "
-                         "needs no change; a problem does. Only for a dataset mapping_list_sources marks as having one."),
+                         "needs no change; a problem does. Only for a dataset explore_list_inventory marks as having one."),
             input_model=TemplateIn,
             output_model=Draft,
             kind="read",
@@ -979,7 +889,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
         ),
         Operation(
             name="mapping_preview_draft",
-        leads_to=('mapping_update_draft', 'ingest_run_load'),
+        leads_to=('mapping_update_draft',),
             version=1,
             group="Mapping",
             description=("Dry-runs the current version of the dataset's mapping over its newest snapshot, by code, and"
@@ -1027,93 +937,36 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
             handler=approve_mapping(workspace),
         ),
         Operation(
-            name="ingest_run_load",
-        leads_to=('ingest_get_load', 'ingest_list_rejects'),
+            name="ingest_run_loads",
+            leads_to=('ingest_list_rejects',),
             version=1,
             group="Ingest",
-            description=("Runs the dataset's approved mapping over its newest snapshot, or the snapshot named, writes "
-                         "the full result as a load (every entity, relationship and rejected row, with a summary), and"
-                         " applies the load to the graph: entities are created or updated by their source key, "
-                         "relationships linked, and entities the run no longer sees retired. Refuses while the mapping"
-                         " is not active. Run by the person from the sources listing, by a schedule or by an agent, "
-                         "never on an ask in the chat: asked to load, read mapping_list_sources and stop, since a "
-                         "load is started by the person on that listing. mapping_preview_draft is for seeing what a "
-                         "mapping would do."),
-            input_model=RunIn,
-            output_model=Run,
+            description=("Loads the selected inventory datasets into the graph. Takes a list of datasets, each by "
+                         "source and dataset name with an optional pull, the newest when empty. Each dataset with an "
+                         "active mapping has the mapping applied to the pull, the load record written, and the result "
+                         "applied to the graph: entities created or updated by their source key, relationships linked, "
+                         "entities the run no longer sees retired. A dataset without an active mapping, or whose pull "
+                         "does not exist, is skipped with the reason and the others still run. Returns one load "
+                         "summary per dataset, run or skipped."),
+            input_model=LoadIn,
+            output_model=Loads,
             kind="write",
             risk_tier="direct",
             audit_event="ingest_run",
-            display_hint="run",
-            errors=(NamedError("no_such_draft", "The dataset has no mapping."),
-                    NamedError("no_active_mapping", "The mapping has not been approved; preview and approve first."),
-                    NamedError("no_such_dataset", "The dataset no longer exists in the lake."),
-                    NamedError("no_such_snapshot", "The dataset has no snapshot of that name."),
-                    NamedError("apply_failed", "The load was written but the graph refused it; tell the user, a repeat run is safe.")),
-            handler=run_ingest(sources, workspace, graph, lake),
-        ),
-        Operation(
-            name="ingest_run_batch",
-            version=1,
-            group="Ingest",
-            description=("Runs several datasets in one go, each as ingest_run_load would: every dataset that has an "
-                         "active mapping at its newest snapshot when none are named, or exactly the datasets and "
-                         "snapshots named. A dataset that cannot run (no active mapping, no such snapshot, the graph "
-                         "refused its load) is skipped with the reason and the rest still run. For a schedule or an "
-                         "agent, never on an ask in the chat: asked to load everything, read mapping_list_sources and "
-                         "stop, since the person ticks every dataset there. " + PROPOSAL),
-            input_model=BatchIn,
-            output_model=Batch,
-            kind="write",
-            risk_tier="confirm",
-            preview=preview_batch(workspace),
-            audit_event="ingest_batch_run",
-            display_hint="batch",
-            handler=run_batch(sources, workspace, graph, lake),
-        ),
-        Operation(
-            name="ingest_get_batch",
-            version=1,
-            group="Ingest",
-            description=("The outcome of a batch run: each dataset's run summary and the datasets skipped with their "
-                         "reasons. The newest batch unless a batch id is given."),
-            input_model=GetBatchIn,
-            output_model=Batch,
-            kind="read",
-            risk_tier="direct",
-            audit_event="batch_status_read",
-            display_hint="batch",
-            errors=(NamedError("no_such_batch", "No batch with that id, or none has run."),),
-            handler=get_batch(workspace),
-        ),
-        Operation(
-            name="ingest_get_load",
-        leads_to=('ingest_list_rejects',),
-            version=1,
-            group="Ingest",
-            description=("The outcome of an ingest run: what it loaded, by entity type and relationship type, and what"
-                         " it rejected and why, with the counts by reason. The newest run of the dataset unless a run "
-                         "id is given."),
-            input_model=GetRunIn,
-            output_model=Run,
-            kind="read",
-            risk_tier="direct",
-            audit_event="run_status_read",
-            display_hint="run",
-            errors=(NamedError("no_such_run", "The dataset has no run with that id, or no runs at all."),),
-            handler=get_run_status(workspace),
+            display_hint="loads",
+            exposure="panel",       # the person's Load selected, a schedule or a script; never a model (ruling of 2026-12-16)
+            errors=(NamedError("no_active_mapping", "A dataset's mapping is not active: skipped with the reason; approve it first."),
+                    NamedError("no_such_draft", "A dataset has no mapping: skipped with the reason."),
+                    NamedError("no_such_dataset", "A dataset is not in the lake file, or nothing has landed: skipped with the reason."),
+                    NamedError("no_such_snapshot", "A dataset has no pull of that name: skipped with the reason."),
+                    NamedError("apply_failed", "A load was written but the graph refused it: skipped with the reason; a repeat run is safe.")),
+            handler=run_loads(sources, workspace, graph, lake),
         ),
         Operation(
             name="ingest_list_rejects",
             version=1,
             group="Ingest",
-            description=("The rows an ingest run rejected, each with its table, its source key, the reason and the "
-                         "row's values of the columns the reason names. Use to see whether the mapping or the source "
-                         "needs a change: an unrouted class, a value that is not a number or a required field the "
-                         "mapping left empty point at the mapping; a row the source itself left incomplete or a "
-                         "relationship to something the source never gave points at the source. The run status gives "
-                         "the counts by reason; one reason narrows this to those rows. The newest run unless a run id "
-                         "is given."),
+            description=LIST_REJECTS_DESCRIPTION,
             input_model=ListRejectsIn,
             output_model=RejectsOut,
             kind="read",

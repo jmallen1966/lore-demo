@@ -399,7 +399,7 @@ What it does not do: it does not return a ticket's full details or a replay's co
 
 In your reply, give the total and the first few tickets. If the user asked about replays, also say how many have one.
 
-If the user asks about sources or data and it is unclear whether they mean inventory or incidents data, ask which before calling any tool. Incidents data is this tool; inventory data is mapping_list_sources."""
+If the user asks about sources or data and it is unclear whether they mean inventory or incidents data, ask which before calling any tool. Incidents data is this tool; inventory data is explore_list_inventory."""
 
 
 def operations(sources: ObjectStore, lake: Lake, workspace: ObjectStore | None = None) -> list[Operation]:

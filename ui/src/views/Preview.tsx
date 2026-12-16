@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { loadRequested, loadDone } from "./Sources";
 
 type EntityCount = { target: string; count: number; sample: Record<string, unknown>[] };
 type RelationshipSample = { from_key: string; to_key: string; from_name: string | null; to_name: string | null;
@@ -35,20 +36,30 @@ export function Approve({ data, act, firstFor = [] }: { data: { source: string; 
   const [problem, setProblem] = useState<string | null>(null);
   if (data.status === "active") return <span className="ok">active mapping for this dataset</span>;
   if (data.status !== "tested") return null;
+  const requested = loadRequested(data.source, data.dataset);   // the person ticked this dataset to load: approval loads it
   const approve = async () => {
     setBusy(true);
     setProblem(null);
     const choice = firstFor.length ? `, trusting ${data.source} first for ${firstFor.join(", ")}` : "";
     try {
-      await act("mapping_approve_draft", { source: data.source, dataset: data.dataset, first_for: firstFor },
-                `I approved the ${data.source}/${data.dataset} mapping in the panel${choice}.`);
+      if (requested === null) {
+        await act("mapping_approve_draft", { source: data.source, dataset: data.dataset, first_for: firstFor },
+                  `I approved the ${data.source}/${data.dataset} mapping in the panel${choice}.`);
+      } else {
+        await act("mapping_approve_draft", { source: data.source, dataset: data.dataset, first_for: firstFor });
+        await act("ingest_run_loads", { datasets: [{ source: data.source, dataset: data.dataset, snapshot: requested }] },
+                  `I approved the ${data.source}/${data.dataset} mapping in the panel${choice} and loaded it.`);
+        loadDone(data.source, data.dataset);
+      }
     }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(false); }
   };
   return (
     <span className="action">
-      <button type="button" onClick={approve} disabled={busy}>{busy ? "Approving…" : "Approve this mapping"}</button>
+      <button type="button" onClick={approve} disabled={busy}>
+        {busy ? (requested === null ? "Approving…" : "Approving and loading…") : requested === null ? "Approve this mapping" : "Approve and load"}
+      </button>
       {problem && <span className="error"> {problem}</span>}
     </span>
   );

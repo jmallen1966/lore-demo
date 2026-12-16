@@ -149,7 +149,7 @@ class RelationshipMap(BaseModel):
 
 class Mapping(BaseModel):
     model_config = FLAT
-    source: str = Field(description="The source the mapping is for, as listed by mapping_list_sources.")
+    source: str = Field(description="The source the mapping is for, as listed by explore_list_inventory.")
     dataset: str = Field(description="The dataset within the source.")
     schema_version: int = Field(description="The standard schema's version, as explore_get_schema reports it; the "
                                             "draft is checked against it.")

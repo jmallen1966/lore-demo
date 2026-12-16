@@ -10,7 +10,7 @@ from app.core.ports.graph import Scope
 from app.core.services.onboarding import Draft, _with_status
 from app.core.dispatcher.pending import PendingActions
 from app.shared.context import RequestContext
-from app.shared.errors import OperationError
+from app.shared.errors import NotAuthorized, OperationError
 from app.wiring import build_registry
 
 
@@ -42,7 +42,7 @@ def test_list_sources_shows_the_lake_files_inventory_datasets_and_names_the_inci
                 "slack/channels/C1.json", "servicenow/incidents/INC0010001.json",
                 "stray.txt", "itsi/notes.md", "unlisted/thing/t-1/a.json"]:
         lake.seed(key, b"12345")
-    out = stack(lake, InMemoryObjectStore()).run(admin(), "mapping_list_sources", {})
+    out = stack(lake, InMemoryObjectStore()).run(admin(), "explore_list_inventory", {})
     # every inventory entry of the file, listed or not yet landed; incidents datasets, strays and unlisted folders never
     assert [(s["name"], [d["name"] for d in s["datasets"]]) for s in out["sources"]] == [
         ("hrsystem", ["people"]), ("itsi", ["services"]), ("pagerduty", ["oncall"]), ("servicenow", ["cmdb"]), ("workday", ["workers"])]
@@ -50,6 +50,8 @@ def test_list_sources_shows_the_lake_files_inventory_datasets_and_names_the_inci
                              {"source": "pagerduty", "dataset": "incidents"}, {"source": "servicenow", "dataset": "incidents"},
                              {"source": "slack", "dataset": "channels"}]
     by = {s["name"]: s["datasets"][0] for s in out["sources"]}
+    assert by["servicenow"].pop("template_targets")[:3] == ["Service/business", "Service/offering", "Service/technical"]   # what the template produces
+    assert by["hrsystem"].pop("template_targets") == []
     assert by["servicenow"] == {"name": "cmdb", "template": True, "mapping": "none", "mapping_version": "", "problems": 0,
                                 "loads": 0, "last_load": None,
                                 "pulls": [{"name": "cmdb-20261203T174531Z", "load": None}, {"name": "cmdb-20261101T000000Z", "load": None}]}
@@ -80,20 +82,21 @@ def test_list_sources_says_what_lore_has_done_with_each_dataset():
         lake.seed(o.key.replace(newest, older), lake.get(o.key) or b"")
     d = stack(lake, InMemoryObjectStore(), InMemoryGraphStore())
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
-    row = lambda: next(s for s in d.run(admin(), "mapping_list_sources", {})["sources"] if s["name"] == "servicenow")["datasets"][0]   # noqa: E731
+    row = lambda: next(s for s in d.run(admin(), "explore_list_inventory", {})["sources"] if s["name"] == "servicenow")["datasets"][0]   # noqa: E731
     draft = d.run(admin(), "mapping_create_draft", cmdb_mapping())
     assert (row()["mapping"], row()["mapping_version"], row()["problems"], row()["loads"]) == ("draft", draft["version"], 0, 0)
     d.run(admin(), "mapping_preview_draft", CMDB)
     assert row()["mapping"] == "tested"
     d.run(person, "mapping_approve_draft", CMDB)
     assert row()["mapping"] == "active" and row()["last_load"] is None
-    run = d.run(admin(), "ingest_run_load", CMDB)
-    d.run(admin(), "ingest_run_load", CMDB)
+    run = d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})["runs"][0]
+    d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})
     r = row()
     assert r["loads"] == 2 and r["last_load"]["run_id"] > run["run_id"] and r["last_load"]["status"] == "applied"
+    assert r["last_load"]["by_target"]["Service/technical"] == 10 and r["pulls"][0]["load"] == r["last_load"]   # the whole run record, per pull
     assert r["last_load"]["snapshot"] == r["pulls"][0]["name"] == newest and r["pulls"][1] == {"name": older, "load": None}
     assert r["pulls"][0]["load"]["run_id"] == r["last_load"]["run_id"]
-    d.run(admin(), "ingest_run_load", {**CMDB, "snapshot": older})
+    d.run(admin(), "ingest_run_loads", {"datasets": [{**CMDB, "snapshot": older}]})
     r = row()
     assert r["loads"] == 3 and r["last_load"]["snapshot"] == older and r["pulls"][1]["load"]["snapshot"] == older   # an older pull loaded again
     assert (r["last_load"]["entities"], r["last_load"]["relationships"], r["last_load"]["rejected"]) == (24, 33, 0)
@@ -103,16 +106,11 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
     explore = ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity",
                "explore_count_entities", "explore_get_graph", "explore_get_guide", "explore_get_about"]
     for token, expected in [("dev-admin", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity",
-                                                     "mapping_list_sources", "mapping_get_source_profile",
-                                                     "mapping_list_templates",
+                                                     "explore_list_inventory", "mapping_get_source_profile",
                                                      "mapping_get_source_template",
                                                      "mapping_create_draft",
                                                      "mapping_update_draft",
                                                      "mapping_preview_draft",
-                                                     "ingest_run_load",
-                                                     "ingest_run_batch",
-                                                     "ingest_get_batch",
-                                                     "ingest_get_load",
                                                      "ingest_list_rejects",
                                                      "mapping_get_draft",
                                                      "review_list_candidates",
@@ -148,7 +146,7 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
 def test_the_tool_runs_over_mcp_as_admin(mcp_url):
     runner = MCPTools(http_connect(mcp_url, token="dev-admin"))
     try:
-        r = runner.run(ToolCall("c1", "mapping_list_sources", {}))
+        r = runner.run(ToolCall("c1", "explore_list_inventory", {}))
         assert not r.is_error and '"sources"' in r.content
     finally:
         runner.close()
@@ -242,15 +240,6 @@ def test_a_mapping_draft_is_checked_saved_and_read_back():
     keys = [i.key for i in work.list("drafts/")]
     assert keys == [f"drafts/servicenow/cmdb/{draft['version']}.json"]
     assert d.run(admin(), "mapping_get_draft", CMDB) == draft
-
-
-def test_the_shipped_templates_are_listed_with_what_each_produces():
-    d = stack(nested_lake(), InMemoryObjectStore())
-    out = d.run(admin(), "mapping_list_templates", {})
-    assert [(t["source"], t["dataset"], t["relationships"]) for t in out["templates"]] == [("itsi", "services", 2), ("servicenow", "cmdb", 9)]
-    itsi, cmdb = out["templates"]
-    assert itsi["targets"] == ["Service/technical", "Signal/kpi"] and itsi["description"].startswith("The Splunk ITSI services source template")
-    assert cmdb["targets"][:3] == ["Service/business", "Service/offering", "Service/technical"] and "Agreement/sla" in cmdb["targets"]
 
 
 def test_the_source_template_is_read_checked_against_the_snapshot_and_shown_as_a_mapping():
@@ -426,15 +415,15 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     d = stack(nested_lake(), work, graph)
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
     draft = d.run(admin(), "mapping_create_draft", cmdb_mapping())
+    row = lambda: next(s for s in d.run(admin(), "explore_list_inventory", {})["sources"] if s["name"] == "servicenow")["datasets"][0]   # noqa: E731
+    out = d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})          # Load selected before approval: skipped, not run
+    assert out["runs"] == [] and out["skipped"][0]["reason"] == "no_active_mapping" and "draft" in out["skipped"][0]["detail"]
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "ingest_run_load", CMDB)
-    assert e.value.code == "no_active_mapping" and "draft" in str(e.value)
-    with pytest.raises(OperationError) as e:
-        d.run(admin(), "ingest_get_load", CMDB)
+        d.run(admin(), "ingest_list_rejects", CMDB)
     assert e.value.code == "no_such_run"
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    run = d.run(admin(), "ingest_run_load", CMDB)
+    run = d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})["runs"][0]
     assert (run["status"], run["snapshot"], run["mapping_version"], run["started_by"]) == (
         "applied", "cmdb-20261208T000000Z", draft["version"], admin().user_id)
     assert (run["created"], run["updated"], run["linked"], run["unresolved_ends"], run["retired"]) == (24, 0, 30, 3, 0)
@@ -446,13 +435,13 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     assert len(ci07.id) == 32 and ci07.id != "ci07"                 # the core's id, never the source's
     owned = [l for l in graph.all_links(scope) if l[0] == "OWNED_BY"]
     assert len(owned) == 14 and owned[0][3]["role"] == "support"    # ci19's link had no entity at its from end
-    again = d.run(admin(), "ingest_run_load", CMDB)           # a second run finds everything by source key
+    again = d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})["runs"][0]   # a second run finds everything by source key
     assert (again["created"], again["updated"], again["retired"]) == (0, 24, 0) and again["run_id"] > run["run_id"]
     assert graph.find_by_source_key(scope, "servicenow", "ci07") == ci07.id
     assert sorted(i.key for i in work.list("loads/servicenow/cmdb/")) == sorted(
         f"loads/servicenow/cmdb/{r}/{f}" for r in (run["run_id"], again["run_id"])
         for f in ("entities.jsonl", "rejects.jsonl", "relationships.jsonl", "run.json"))
-    assert d.run(admin(), "ingest_get_load", {**CMDB, "run_id": run["run_id"]})["status"] == "applied"
+    assert row()["pulls"][0]["load"]["run_id"] == again["run_id"] and row()["pulls"][0]["load"]["status"] == "applied"
     status = d.run(admin(), "explore_get_status", {})
     assert status["graph"] == "24 entities: 2 Agreement, 3 Contact, 19 Service"
     run = again
@@ -463,67 +452,50 @@ def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
     assert len(entities) == 24 and '"key":"ci00"' in entities[0] and '"target":"Service/business"' in entities[0]
     assert len((work.get(folder + "relationships.jsonl") or b"").decode().splitlines()) == 33
     assert (work.get(folder + "rejects.jsonl") or b"").decode() == ""
-    assert d.run(admin(), "ingest_get_load", CMDB) == run
-    assert d.run(admin(), "ingest_list_rejects", CMDB)["total"] == 0
+    assert row()["last_load"] == run                                 # the listing carries the run record itself
+    rejects = d.run(admin(), "ingest_list_rejects", CMDB)
+    assert rejects["total"] == 0 and rejects["reasons"] == []
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "ingest_get_load", {**CMDB, "run_id": "nope"})
+        d.run(admin(), "ingest_list_rejects", {**CMDB, "run_id": "nope"})
     assert e.value.code == "no_such_run"
 
 
-def test_a_batch_runs_every_active_mapping_or_the_datasets_named_and_skips_what_cannot_run():
-    import pytest
-
+def test_load_selected_runs_each_ticked_dataset_and_skips_what_cannot_run():
     from app.adapters.fakes.graph import InMemoryGraphStore
-    from app.shared.errors import OperationError
     lake = nested_lake()
     lake.seed("servicenow/cmdb/cmdb-20261201T000000Z/cmdb.json", lake.get("servicenow/cmdb/cmdb-20261208T000000Z/cmdb.json"))
     lake.seed("jira/projects/projects.json", b"[]")
     work, graph = InMemoryObjectStore(), InMemoryGraphStore()
     d = stack(lake, work, graph)
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
-    with pytest.raises(OperationError) as e:
-        d.run(admin(), "ingest_get_batch", {})
-    assert e.value.code == "no_such_batch"
-    would = d.run(admin(), "ingest_run_batch", {})                    # proposed first: what it would load
-    assert would["title"] == "Load every dataset with an active mapping" and would["preview"]["datasets"] == []
-    empty = commit(d, admin(), "ingest_run_batch", {})                # nothing active yet: nothing runs, nothing skipped
-    assert (empty["chosen"], empty["runs"], empty["skipped"]) == ("all active", [], [])
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     picks = {"datasets": [CMDB, {"source": "jira", "dataset": "projects"}]}
-    would = d.run(admin(), "ingest_run_batch", picks)
-    assert would["title"] == "Load 2 datasets"
-    assert [(k["dataset"], k["mapping"]) for k in would["preview"]["datasets"]] == [("cmdb", "draft"), ("projects", "no_such_draft")]
-    named = commit(d, admin(), "ingest_run_batch", picks)
-    assert named["chosen"] == "named" and named["runs"] == []
+    named = d.run(person, "ingest_run_loads", picks)
+    assert named["runs"] == []
     assert [(k["dataset"], k["reason"]) for k in named["skipped"]] == [("cmdb", "no_active_mapping"),
                                                                        ("projects", "no_such_draft")]
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    batch = commit(d, admin(), "ingest_run_batch", {})
-    assert batch["chosen"] == "all active" and batch["skipped"] == [] and len(batch["runs"]) == 1
-    run = batch["runs"][0]
+    out = d.run(person, "ingest_run_loads", {"datasets": [CMDB]})
+    assert out["skipped"] == [] and len(out["runs"]) == 1
+    run = out["runs"][0]
     assert (run["source"], run["dataset"], run["snapshot"], run["status"]) == ("servicenow", "cmdb",
                                                                                "cmdb-20261208T000000Z", "applied")
     assert graph.count(Scope(admin().client_id, admin().scope)) == {"Agreement": 2, "Contact": 3, "Service": 19}
-    older = commit(d, admin(), "ingest_run_batch", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
-                                                                  {**CMDB, "snapshot": "nope"}]})
-    assert [r["snapshot"] for r in older["runs"]] == ["cmdb-20261201T000000Z"]      # the snapshot chosen, not the newest
+    older = d.run(person, "ingest_run_loads", {"datasets": [{**CMDB, "snapshot": "cmdb-20261201T000000Z"},
+                                                            {**CMDB, "snapshot": "nope"}]})
+    assert [r["snapshot"] for r in older["runs"]] == ["cmdb-20261201T000000Z"]      # the pull ticked, not the newest
     assert [(k["snapshot"], k["reason"]) for k in older["skipped"]] == [("nope", "no_such_snapshot")]
-    assert older["runs"][0]["updated"] == 24 and older["batch_id"] > batch["batch_id"]
-    assert d.run(admin(), "ingest_get_batch", {}) == older
-    assert d.run(admin(), "ingest_get_batch", {"batch_id": batch["batch_id"]}) == batch
-    assert sorted(i.key for i in work.list("batches/")) == [f"batches/{b}.json" for b in
-                                                            sorted((empty["batch_id"], named["batch_id"],
-                                                                    batch["batch_id"], older["batch_id"]))]
-    one = d.run(admin(), "ingest_run_load", {**CMDB, "snapshot": "cmdb-20261201T000000Z"})
-    assert one["snapshot"] == "cmdb-20261201T000000Z"
+    assert older["runs"][0]["updated"] == 24 and older["runs"][0]["run_id"] > run["run_id"]
+    assert work.list("batches/") == []                                               # no batch record: the runs are the record
+    model = RequestContext(user_id="a", roles=("administrator",), client_id="c", channel="mcp", calling_agent="assistant")
+    with pytest.raises(NotAuthorized):
+        d.run(model, "ingest_run_loads", {"datasets": [CMDB]})                       # never a model's call: panel only
 
 
 def test_a_run_whose_apply_fails_keeps_its_load_and_says_so():
-    import pytest
 
     from app.adapters.fakes.graph import InMemoryGraphStore
-    from app.shared.errors import OperationError
 
     class Refusing(InMemoryGraphStore):
         def upsert_entity(self, *a, **k):
@@ -535,10 +507,10 @@ def test_a_run_whose_apply_fails_keeps_its_load_and_says_so():
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    with pytest.raises(OperationError) as e:
-        d.run(admin(), "ingest_run_load", CMDB)
-    assert e.value.code == "apply_failed" and "RuntimeError" in str(e.value) and "down" not in str(e.value)
-    run = d.run(admin(), "ingest_get_load", CMDB)
+    out = d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})
+    skipped = out["skipped"][0]
+    assert skipped["reason"] == "apply_failed" and "RuntimeError" in skipped["detail"] and "down" not in skipped["detail"]
+    run = next(s for s in d.run(admin(), "explore_list_inventory", {})["sources"] if s["name"] == "servicenow")["datasets"][0]["last_load"]
     assert (run["status"], run["error"], run["entities"]) == ("loaded", "RuntimeError", 24)
 
 
@@ -606,11 +578,14 @@ def test_the_rows_a_run_rejected_are_listed_by_reason_with_the_values_the_reason
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(admin(), "mapping_approve_draft", CMDB)
-    run = d.run(admin(), "ingest_run_load", CMDB)
+    run = d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})["runs"][0]
     assert run["rejected"] == 2 and {r["reason"] for r in run["rejects"]} == {
         "Service/offering: name required and empty", "Agreement/sla: sla_percent = high is not a number"}
     rejects = d.run(admin(), "ingest_list_rejects", CMDB)                    # the rows behind the counts
     assert (rejects["run_id"], rejects["total"], len(rejects["rows"])) == (run["run_id"], 2, 2)
+    assert {r["cause"] for r in rejects["rows"]} == {"either"}              # the loader tagged each: the values decide
+    assert sorted((c["reason"], c["cause"], c["count"]) for c in rejects["reasons"]) == [
+        ("Agreement/sla: sla_percent = high is not a number", "either", 1), ("Service/offering: name required and empty", "either", 1)]
     assert {(r["table"], r["key"], tuple(r["values"].items())) for r in rejects["rows"]} == {
         ("cmdb", "ci01", (("name", ""),)), ("cmdb.commitments", "c11", (("sla_percent", "high"),))}
     some = d.run(admin(), "ingest_list_rejects", {**CMDB, "reason": "Service/offering: name required and empty", "limit": 1})

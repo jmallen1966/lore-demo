@@ -141,7 +141,7 @@ def test_a_delete_proposes_with_what_it_would_remove_and_commits_as_the_person_a
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    run = d.run(model, "ingest_run_load", CMDB)                             # a load runs when called: direct tier
+    run = d.run(person, "ingest_run_loads", {"datasets": [CMDB]})["runs"][0]   # the person's Load selected: direct tier, panel only
     loaded = sum(graph.count(SCOPE).values())
     assert run["status"] == "applied" and loaded > 0 and work.list("pending/") == []
     # the admin deletes preview what they would remove, and remove nothing until committed

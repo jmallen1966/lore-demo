@@ -27,7 +27,7 @@ def loaded():
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person(), "mapping_approve_draft", CMDB)
-    d.run(admin(), "ingest_run_load", CMDB)
+    d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})
     return d, work, graph
 
 
@@ -52,7 +52,7 @@ def test_a_retirement_is_proposed_with_what_it_takes_out_then_stands_through_a_l
     assert card["status"] == "retired" and card["status_by"] == "human"
     assert d.run(model(), "explore_search_entities", {"query": "thing-02"})["total"] == 0
     assert hit["id"] not in [r["other_id"] for r in d.run(model(), "explore_get_entity", {"entity_id": other["id"]})["relationships"]]
-    d.run(admin(), "ingest_run_load", CMDB)                                           # the source still reports it
+    d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})                                           # the source still reports it
     assert graph.get_entity(SCOPE, hit["id"]).fields["status"] == "retired"
     with pytest.raises(OperationError) as e:
         d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "status": "retired"})
@@ -76,7 +76,7 @@ def test_a_field_set_this_way_is_the_persons_and_the_preview_shows_the_value_it_
     assert done["fields"] == {"tier": "0"} and done["status"] == "active"
     card = d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})
     assert card["fields"]["tier"] == "0" and card["field_sources"]["tier"] == "human"
-    d.run(admin(), "ingest_run_load", CMDB)
+    d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})
     assert d.run(model(), "explore_get_entity", {"entity_id": hit["id"]})["fields"]["tier"] == "0"
     # several fields in one proposal, each shown old and new, one commit
     out = d.run(model(), "maintain_update_entity", {"entity_id": hit["id"], "fields": {"description": "Scores card payments for fraud.", "tier": "1", "repo": "git://cards/fraud"}})
@@ -204,7 +204,7 @@ def test_a_creation_is_proposed_with_the_entities_whose_names_look_the_same_then
     card = d.run(model(), "explore_get_entity", {"entity_id": done["entity_id"]})
     assert card["kind"] == "technical" and card["fields"]["tier"] == "2" and card["field_sources"] == {"name": "human", "kind": "human", "tier": "human"}
     assert card["source_keys"] == [f"human:{done['entity_id']}"]
-    d.run(admin(), "ingest_run_load", CMDB)
+    d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})
     assert d.run(model(), "explore_get_entity", {"entity_id": done["entity_id"]})["status"] == "active"
     assert d.run(model(), "explore_search_entities", {"query": "billing"})["total"] == 1
     assert d.run(model(), "admin_list_decisions", {})["corrected"] == 1          # a hand-made entity is a decision too

@@ -129,7 +129,7 @@ def test_leads_to_names_other_registered_tools_and_the_built_registry_links_reso
     ctx = RequestContext(user_id="u", roles=("administrator",), client_id="c", scope="everything", channel="test", calling_agent="t", trace_id="t")
     out = guide.handler(ctx, guide.input_model(process="reset"))
     assert out.leads_to == [s.tool for s in GUIDES["reset"].steps if s.tool] and guide.handler(ctx, guide.input_model()).leads_to == []
-    assert built.get("explore_count_entities").leads_to == ("mapping_list_sources",)   # a count of the graph leads to what the lake holds
+    assert built.get("explore_count_entities").leads_to == ("explore_list_inventory",)   # a count of the graph leads to what the lake holds
     linked = [op for op in built.all() if op.leads_to]
     assert len(linked) >= 10 and all(built.get(n).exposure == "model" for op in linked for n in op.leads_to)
 
@@ -146,5 +146,6 @@ def test_a_tool_named_inside_a_description_is_a_registered_tool():
     ops = list(built.operations.values()) if hasattr(built, "operations") else list(built.all())
     names = {op.name for op in ops}
     for op in ops:
+        codes = {e.name for e in op.errors}          # a declared error named in the text (no_such_run) is not a tool
         for token in re.findall(r"\b[a-z]+_[a-z]+_[a-z_]+\b", op.description):
-            assert token in names, (op.name, token)
+            assert token in names or token in codes, (op.name, token)

@@ -99,12 +99,11 @@ LOAD = Guide(
         Section(title="Ways to do it", columns=["Way", "Who", "How"], rows=[
             ["In the panel", "An administrator on the inventory list.",
              "Ticks the datasets and presses Load selected, or opens a row and ticks one pull. A dataset with no "
-             "approved mapping is mapped with the assistant first; approval is a button on the preview."],
-            ["From your own agent", "A client's agent connected to Lore over MCP.",
-             "Calls the same operations the assistant does. Approval still needs a person."],
-            ["Over the API", "A script or scheduler with a token.",
-             "Starts a load for a dataset that already has an approved mapping."],
-        ], after="A load covers one of three scopes, whichever way it is started."),
+             "approved mapping is mapped with the assistant first; approving it on the preview also runs the load."],
+            ["Over the API", "A script or scheduler with an administrator's token.",
+             "Runs the same load operation over datasets that already have an approved mapping."],
+        ], after="A load covers one of three scopes, whichever way it is started. The assistant and a client's own "
+                 "agent do not load: asked to, the assistant opens the inventory list."),
         Section(title="Scope", columns=["Scope", "What loads"], rows=[
             ["Latest", "The newest snapshot of one dataset."],
             ["Named", "A specific snapshot of one dataset."],
@@ -118,10 +117,9 @@ LOAD = Guide(
              "Applies each answer and checks the mapping again. Presents what is still open."],
             ["Ask for a preview.",
              "Presents what the load will produce: counts by type, samples, rejected rows with reasons."],
-            ["Approve the mapping on the preview.", "Records the approval."],
-            ["On the inventory list, tick the dataset again and press Load selected.",
-             "Nothing: the panel runs the load as you and shows the summary, entities and relationships by type, "
-             "rejects by reason."],
+            ["Approve the mapping on the preview: the button reads Approve and load.",
+             "Nothing: the panel records the approval and runs the load as you, then shows the inventory list with "
+             "the load on the pull's row."],
         ], after="Approval is yours, and so is the load. The assistant does not approve and does not load."),
         Section(title="Later loads", columns=YOU, numbered=True, rows=[
             ["On the inventory list, tick the datasets and press Load selected: each at its newest pull. Open a row "
@@ -141,7 +139,7 @@ LOAD = Guide(
         ]),
     ],
     steps=[
-        Step(order=1, tool="mapping_list_sources", by="administrator",
+        Step(order=1, tool="explore_list_inventory", by="administrator",
              does="Open the inventory listing, where the user ticks what to load.",
              when="The ask names a dataset or says inventory data. Asked to load data with no word on which kind, ask "
                   "whether inventory data or incidents data is meant first; incidents data loads are not available yet.",
@@ -461,7 +459,7 @@ RESET = Guide(
             ["Ask for the reset you want, for example “Clear the graph.” or “Delete the loads of ITSI.”",
              "Proposes each delete. Says what it would remove."],
             ["Do each from the pending list, or cancel it.", "Applies it."],
-            ["On the sources list, tick every dataset and press Load selected.",
+            ["On the inventory list, tick every dataset and press Load selected.",
              "Nothing: the panel loads each as you. The graph is rebuilt from the approved mappings."],
         ]),
         Section(title="Notes", items=[
@@ -487,9 +485,6 @@ RESET = Guide(
              does="Propose deleting the mapping work of the scope; afterwards the dataset is onboarded from the start.",
              when="The user asked for the mapping work to go as well.",
              stop="A pending action, as in step 2."),
-        Step(order=5, tool="ingest_run_batch", by="administrator",
-             does="Load every dataset that still has an active mapping, so the graph is rebuilt from the lake.",
-             when="The person has committed the deletes, the active mappings were kept, and the user asks to rebuild."),
     ])
 
 GUIDES: dict[str, Guide] = {g.process: g for g in (PANEL, LOAD, MAP, ASK, MATCH, CONFIRM, INCIDENTS, RESET)}

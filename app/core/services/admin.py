@@ -61,7 +61,6 @@ class WorkspaceOut(BaseModel):
     source: str
     dataset: str
     datasets: list[DatasetHoldings]     # every dataset in scope that the workspace holds anything for
-    batches: int                        # batch records, which span datasets
     matches: int                        # match proposals, which are about entities in the graph
     entities: dict[str, int]            # active entities in the graph by type; the graph is not scoped
 
@@ -76,7 +75,6 @@ class Deleted(BaseModel):
     approvals: int = 0
     active: int = 0
     loads: int = 0                      # runs, not files
-    batches: int = 0
     matches: int = 0
     confirmations: int = 0
     entities: int = 0
@@ -127,7 +125,7 @@ def get_workspace(workspace: ObjectStore, graph: GraphStore):
                                     active=bool(h["active"]), loads=len(h["loads"]))
                     for (s, d), h in sorted(rows.items())]
         return WorkspaceOut(source=inp.source, dataset=inp.dataset, datasets=datasets,
-                            batches=len(workspace.list("batches/")), matches=len(workspace.list("matches/")),
+                            matches=len(workspace.list("matches/")),
                             entities=graph.count(Scope(ctx.client_id, ctx.scope)))
     return run
 
@@ -156,9 +154,6 @@ def delete_loads(workspace: ObjectStore):
         keys = _keys(workspace, "loads", inp)
         out = Deleted(source=inp.source, dataset=inp.dataset, deleted=0, loads=_runs(keys))
         out.deleted += _delete_all(workspace, keys)
-        if not inp.source:
-            out.batches = _delete_all(workspace, [o.key for o in workspace.list("batches/")])
-            out.deleted += out.batches
         return out
     return run
 
@@ -201,10 +196,8 @@ def preview_loads(workspace: ObjectStore):
         _check(inp)
         keys = _keys(workspace, "loads", inp)
         by = {"loads": _runs(keys), "objects": len(keys)}
-        if not inp.source:
-            by["batches"] = len(workspace.list("batches/"))
         return DeletePreview(title=_title("loads", "every load", inp), source=inp.source, dataset=inp.dataset,
-                             would_delete=by["objects"] + by.get("batches", 0), by_area=by)
+                             would_delete=by["objects"], by_area=by)
     return run
 
 

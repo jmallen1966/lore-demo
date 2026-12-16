@@ -19,7 +19,7 @@ def loaded():
     d.run(admin(), "mapping_create_draft", cmdb_mapping())
     d.run(admin(), "mapping_preview_draft", CMDB)
     d.run(person, "mapping_approve_draft", CMDB)
-    commit(d, admin(), "ingest_run_batch", {})
+    d.run(person, "ingest_run_loads", {"datasets": [CMDB]})
     for key in ["profiles/itsi/services/s1.json", "drafts/itsi/services/v1.json", "drafts/itsi/services/v2.json",
                 "previews/itsi/services/v2.json", "approvals/itsi/services/v2.json", "active/itsi/services.json",
                 "loads/itsi/services/r1/run.json", "loads/itsi/services/r1/entities.jsonl",
@@ -39,7 +39,7 @@ def test_the_workspace_is_read_per_dataset_for_a_scope():
                                   "approvals": 0, "active": True, "loads": 0}
     cmdb = out["datasets"][2]
     assert (cmdb["profiles"], cmdb["drafts"], cmdb["approvals"], cmdb["active"], cmdb["loads"]) == (1, 1, 1, True, 1)
-    assert out["batches"] == 1 and out["matches"] == 0 and out["entities"] == {"Agreement": 2, "Contact": 3, "Service": 19}
+    assert out["matches"] == 0 and out["entities"] == {"Agreement": 2, "Contact": 3, "Service": 19}
     assert [r["dataset"] for r in d.run(admin(), "admin_get_workspace", {"source": "itsi"})["datasets"]] == ["episodes", "services"]
     assert [r["dataset"] for r in d.run(admin(), "admin_get_workspace", ITSI)["datasets"]] == ["services"]
     with pytest.raises(OperationError) as e:
@@ -51,7 +51,7 @@ def test_deleting_a_datasets_mappings_leaves_its_profiles_loads_and_neighbours()
     d, work, graph = loaded()
     out = commit(d, admin(), "admin_delete_mappings", ITSI)
     assert out == {**ITSI, "deleted": 5, "profiles": 0, "drafts": 2, "previews": 1, "approvals": 1, "active": 1,
-                   "loads": 0, "batches": 0, "matches": 0, "entities": 0, "confirmations": 0}
+                   "loads": 0, "matches": 0, "entities": 0, "confirmations": 0}
     keys = {o.key for o in work.list("")}
     assert not any(k.startswith(("drafts/itsi/services/", "previews/itsi/", "approvals/itsi/")) for k in keys)
     assert "active/itsi/services.json" not in keys and "active/itsi/episodes.json" in keys   # the one file, not the folder
@@ -77,18 +77,18 @@ def test_deleting_a_sources_mappings_covers_all_its_datasets_and_everything_cove
     assert all(r["drafts"] == 0 and not r["active"] for r in d.run(admin(), "admin_get_workspace", {})["datasets"])
 
 
-def test_deleting_loads_keeps_batches_until_everything_goes():
+def test_deleting_one_datasets_loads_leaves_the_others():
     d, work, graph = loaded()
     out = commit(d, admin(), "admin_delete_loads", CMDB)
-    assert (out["loads"], out["batches"]) == (1, 0) and out["deleted"] == 4      # run.json and three jsonl files
-    assert not any(o.key.startswith("loads/servicenow/") for o in work.list("")) and work.list("batches/")
+    assert out["loads"] == 1 and out["deleted"] == 4      # run.json and three jsonl files
+    assert not any(o.key.startswith("loads/servicenow/") for o in work.list("")) and work.list("loads/itsi/")
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "ingest_get_load", CMDB)
+        d.run(admin(), "ingest_list_rejects", CMDB)
     assert e.value.code == "no_such_run"
     assert d.run(admin(), "mapping_get_draft", CMDB)["status"] == "active"           # the mapping stays
     everything = commit(d, admin(), "admin_delete_loads", {})
-    assert (everything["loads"], everything["batches"]) == (2, 1)
-    assert work.list("loads/") == [] and work.list("batches/") == []
+    assert everything["loads"] == 2
+    assert work.list("loads/") == []
     assert graph.count(Scope("c", "all"))["Service"] == 19
 
 
@@ -102,7 +102,7 @@ def test_deleting_the_graph_empties_it_with_its_match_proposals_and_leaves_the_r
     assert graph.count(Scope("c", "all")) == {} and graph.all_links(Scope("c", "all")) == []
     assert {o.key for o in work.list("") if not o.key.startswith("pending/")} == before   # the committed action's record stays
     assert d.run(admin(), "admin_get_workspace", {})["entities"] == {}
-    assert commit(d, admin(), "ingest_run_batch", {"datasets": [CMDB]})["runs"][0]["created"] == 24   # rebuilt from the lake
+    assert d.run(admin(), "ingest_run_loads", {"datasets": [CMDB]})["runs"][0]["created"] == 24   # rebuilt from the lake
 
 
 def test_no_model_sees_the_delete_tools_without_the_administrator_role():

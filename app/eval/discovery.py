@@ -17,8 +17,8 @@ R = "reviewer"
 WORKSPACE, DECISIONS, TRUST = "admin_get_workspace", "admin_list_decisions", "admin_get_trust"
 SCHEMA = "explore_get_schema"                 # carries the trust table too, for the panel's Schema view (ruling of 2026-12-15)
 DELETES = ("admin_delete_graph", "admin_delete_loads", "admin_delete_mappings")
-SOURCES, PROFILE, DRAFT = "mapping_list_sources", "mapping_get_source_profile", "mapping_get_draft"
-LOAD_STATUS, REJECTS = "ingest_get_load", "ingest_list_rejects"
+SOURCES, PROFILE, DRAFT = "explore_list_inventory", "mapping_get_source_profile", "mapping_get_draft"
+REJECTS = "ingest_list_rejects"
 CANDIDATES, PROPOSE = "review_list_candidates", "review_propose_match"
 TICKETS, REPLAYS, REPLAY = "incident_list_tickets", "incident_list_replays", "incident_get_replay"
 TUNE, HELD = ("tune",), ("held_out",)
@@ -46,11 +46,11 @@ TASKS = [
          role=A, kind="should_not", tags=TUNE, about="The owner's own words of 2026-12-16, which land on the count tool, core and always in hand: "
                                                      "the question comes first and the count is not read."),
     Task("load-data", G, "load my data",
-         Expect(not_called=(SOURCES, TICKETS, "ingest_run_load", "ingest_run_batch", "explore_count_entities"), max_calls=1, reply_has=("inventory", "incidents")),
+         Expect(not_called=(SOURCES, TICKETS, "ingest_run_loads", "explore_count_entities"), max_calls=1, reply_has=("inventory", "incidents")),
          role=A, kind="should_not", tags=TUNE, about="A load with no word on which kind gets the question first, since incidents data loads are a "
                                                      "later process (the owner's ruling of 2026-12-16); nothing is read or run."),
     Task("load-inventory", G, "load my inventory data",
-         Expect(called_one_of=(SOURCES,), not_called=(TICKETS, "ingest_run_load", "ingest_run_batch", PROFILE, "mapping_create_draft"), max_calls=2),
+         Expect(called_one_of=(SOURCES,), not_called=(TICKETS, "ingest_run_loads", PROFILE, "mapping_create_draft"), max_calls=2),
          role=A, kind="discover", tags=HELD, about="The kind named, the inventory listing opens and the turn ends there: loads start from it, where "
                                                    "the person ticks what to load. Two calls: the guide, then the listing; nothing is profiled, "
                                                    "drafted or run."),

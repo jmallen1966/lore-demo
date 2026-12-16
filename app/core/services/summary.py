@@ -54,7 +54,7 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
         version=1,
         group="Explore",
         loading="core",
-        leads_to=("mapping_list_sources",),   # a count of what reached the graph, then what the lake holds
+        leads_to=("explore_list_inventory",),   # a count of what reached the graph, then what the lake holds
         description=("Returns a summary of what is currently loaded in the graph. The result gives the total number of "
                      "entities, the most recent load run as an id that is the UTC time it started, and, for each "
                      "entity type with at least one entity: its count, the breakdown by kind, the type's "
@@ -62,7 +62,7 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
                      "many entities of a type exist or what the graph contains right now. It takes no parameters and "
                      "returns totals only; it cannot filter or return individual entities, which "
                      "explore_search_entities does. It covers loaded data only. For the lake's datasets and their "
-                     "mappings, whether or not they have been loaded, use mapping_list_sources."),
+                     "mappings, whether or not they have been loaded, use explore_list_inventory."),
         input_model=CountIn,
         output_model=GraphOut,
         kind="read",

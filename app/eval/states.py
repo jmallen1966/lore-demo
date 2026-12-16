@@ -34,4 +34,4 @@ def prepare(dispatcher: Dispatcher, state: str, user: str = "eval-administrator"
     dispatcher.run(person, "mapping_approve_draft", {**CMDB, "first_for": []})
     if state == "active":
         return
-    dispatcher.run(agent, "ingest_run_load", CMDB)
+    dispatcher.run(person, "ingest_run_loads", {"datasets": [CMDB]})
