@@ -133,6 +133,23 @@ def test_the_estate_starts_at_the_highest_level_loaded_and_says_so():
     up("bs", "Service", {"kind": "business", "name": "Card Acceptance"}, "servicenow")
     out = d.run(viewer(), "explore_get_graph", {})
     assert out["starts_at"] == "business services" and [n["name"] for n in out["nodes"]] == ["Card Acceptance"]
+    # a focus draws its signals as a row beneath it, past the width the rest one group that opens in place; a signal in
+    # focus shows what carries it above; the estate and every other node carry the count only
+    up("sig2", "Signal", {"kind": "kpi", "name": "Latency"})
+    graph.link(scope, "HAS", "ts", "sig2", {}, "r1")
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts"})
+    assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [("ts", "focus", 0), ("db", "down", -1), ("host", "down", -2),
+                                                                        ("sig", "signal", -1), ("sig2", "signal", -1)]
+    assert ("HAS", "ts", "sig", "has") in [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]]
+    assert next(n for n in out["nodes"] if n["id"] == "ts")["signals"] == 2
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "width": 1})
+    assert [(n["id"], n["role"], n["members"]) for n in out["nodes"] if n["level"] == -1 and n["type"] == "Signal"] == [
+        ("sig", "signal", 0), ("signals:ts", "group", 1)]
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "width": 1, "open": ["signals:ts"]})
+    assert [n["id"] for n in out["nodes"] if n["type"] == "Signal"] == ["sig", "sig2"]
+    out = d.run(viewer(), "explore_get_graph", {"entity_id": "sig"})
+    assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [("sig", "focus", 0), ("ts", "up", 1)]
+    assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [("HAS", "ts", "sig", "has")]
 
 
 def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_and_dependencies_down():
@@ -206,9 +223,10 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_a
     # a service: its offering above with the chain, its dependencies below down to the host
     out = d.run(viewer(), "explore_get_graph", {"entity_id": "ts"})
     assert [(n["id"], n["role"], n["level"]) for n in out["nodes"]] == [
-        ("ts", "focus", 0), ("off", "up", 1), ("bs", "up", 2), ("lob", "up", 3), ("ts2", "down", -1), ("db", "down", -1), ("host", "down", -2)]
-    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "down": 1})["nodes"]] == ["ts", "off", "bs", "lob", "ts2", "db"]
-    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "up": 0})["nodes"]] == ["ts", "ts2", "db", "host"]
+        ("ts", "focus", 0), ("off", "up", 1), ("bs", "up", 2), ("lob", "up", 3), ("ts2", "down", -1), ("db", "down", -1), ("host", "down", -2),
+        ("sig", "signal", -1)]                                                   # its own signal, a row beneath
+    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "down": 1})["nodes"]] == ["ts", "off", "bs", "lob", "ts2", "db", "sig"]
+    assert [n["id"] for n in d.run(viewer(), "explore_get_graph", {"entity_id": "ts", "up": 0})["nodes"]] == ["ts", "ts2", "db", "host", "sig"]
     # a person's confirmation shows on the node, current until something moves
     reviewer = RequestContext(user_id="lena", roles=("reviewer",), client_id="c", channel="t")
     d.run(reviewer, "review_approve_entity", {"entity_id": "ts"})

@@ -2,7 +2,8 @@
 // by level up to the business, and its dependencies below. Click a node to move the focus to it, keeping the depths;
 // click a group to open it in place; double click, or the Open card button for the focus, opens the card. The picture
 // reads top to bottom by kind: lines of
-// business, business services, offerings, technical services, platforms, infrastructure; inside a kind, by level.
+// business, business services, offerings, technical services, platforms, infrastructure, then the focus's signals;
+// inside a kind, by level.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, Background, Controls, Handle, Position, useNodesState, useEdgesState, MarkerType,
   type Node as FlowNode, type Edge as FlowEdge, type NodeProps } from "@xyflow/react";
@@ -85,10 +86,10 @@ function layout(data: GraphViewData, revealed: string[]): [FlowNode<Data>[], Flo
     });
   });
   const edges = data.edges.map((e) => {
-    const frame = e.role === "frame";
+    const arrow = e.role === "depends";                       // a frame step and a signal's line carry no arrow
     const [source, target] = parentChild(e);
-    return { id: `${e.type}:${e.from_id}:${e.to_id}`, source, target, className: `rel ${frame ? "frame" : "depends"}`,
-      markerEnd: frame ? undefined : { type: MarkerType.ArrowClosed, width: 12, height: 12 } };
+    return { id: `${e.type}:${e.from_id}:${e.to_id}`, source, target, className: `rel ${e.role}`,
+      markerEnd: arrow ? { type: MarkerType.ArrowClosed, width: 12, height: 12 } : undefined };
   });
   return [placed, edges];
 }

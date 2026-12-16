@@ -10,7 +10,9 @@ the arrow, and the whole it is part of, BELONGS_TO along the arrow, walked level
 Below it is what it needs: its dependencies, DEPENDS_ON along the arrow, and its parts, BELONGS_TO against it, walked
 down to the hosts. So a business service shows its offerings, the services that deliver them, their platforms and
 hosts, and a host shows everything that would go with it. Every dependency among the drawn nodes is drawn,
-so a shared platform shows the other services that ride on it. Each level is bounded per kind: past the width, the
+so a shared platform shows the other services that ride on it. The focus's own signals are a row beneath it, and a
+signal in focus shows what carries it above; signals are drawn for the focus alone, since a service can have dozens,
+and every other node carries its count. Each level is bounded per kind: past the width, the
 rest of a kind at that level is one group node with a count and the top names, and the walk goes on through the
 grouped members, so the offerings and business services at the top are always the true roll-up; the width is high, so a group is the
 exception for a very wide level, and the canvas fits the whole picture to the screen. Each node carries its counts of dependents and dependencies, its owner, how many signals it has and whether a person has
@@ -59,7 +61,7 @@ class Node(BaseModel):
     name: str
     tier: str = ""
     role: str                       # focus, up (impact or the chain above), down (a dependency), base (the estate),
-                                    # group (the rest of a kind at one level)
+                                    # signal (one of the focus's), group (the rest of a kind at one level)
     level: int = 0                  # rows from the focus: positive above it, negative below; the estate counts down
     dependents: int = 0             # how many depend on it in the graph, drawn or not
     dependencies: int = 0           # how many it depends on
@@ -77,7 +79,8 @@ class Edge(BaseModel):
     from_id: str
     to_id: str
     role: str                       # frame: a containment step, drawn parent above child (BELONGS_TO: the parent is the
-                                    # to end; DEPENDS_ON: the from end); depends: a dependency, along the arrow
+                                    # to end; DEPENDS_ON: the from end); depends: a dependency, along the arrow; has:
+                                    # the focus to one of its signals, or what carries a signal in focus to it
 
 
 class GraphViewOut(BaseModel):
@@ -299,6 +302,34 @@ def _focus(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View, e:
     w.walk(e, "in", inp.up)
     w.walk(e, "out", inp.down)
     w.finish()
+    _signals(graph, scope, v, e, inp)
+
+
+SIGNALS = "HAS"
+
+
+def _signals(graph: GraphStore, scope: Scope, v: _View, e: EntityRecord, inp: GraphIn) -> None:
+    """The focus's signals, one row beneath it, by name, bounded by the width with the rest one group; and for a
+    signal in focus, what carries it, one row above. Drawn for the focus alone: every other node carries its count."""
+    ls = [l for l in graph.links(scope, [e.id], types=(SIGNALS,)).get(e.id, []) if _active(l)]
+    mine = sorted((l.other for l in ls if l.direction == "out"), key=_name)
+    for s in sorted((l.other for l in ls if l.direction == "in"), key=_rank):
+        if v.room() > 0:
+            v.add(s, "up", 1)
+            v.edge(SIGNALS, s.id, e.id, "has")
+    gid = f"signals:{e.id}"
+    drawn, rest = (mine, []) if len(mine) <= inp.width or gid in inp.open else (mine[: inp.width], mine[inp.width:])
+    if len(drawn) + (1 if rest else 0) > v.room():
+        return                                                      # the row would crowd it: the count tells
+    for s in drawn:
+        v.add(s, "signal", -1)
+        v.edge(SIGNALS, e.id, s.id, "has")
+    if rest:
+        kinds = {str(s.fields.get("kind", "")) for s in rest}
+        kind = kinds.pop() if len(kinds) == 1 else ""
+        v.nodes[gid] = Node(id=gid, type="Signal", kind=kind, name=f"{len(rest)} more signals", role="group", level=-1,
+                            members=len(rest), names=[_name(s) for s in rest[:3]])
+        v.edge(SIGNALS, e.id, gid, "has")
 
 
 def get_graph(graph: GraphStore, workspace: ObjectStore):

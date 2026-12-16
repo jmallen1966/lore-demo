@@ -291,6 +291,7 @@ button.link:hover { color: var(--text); }
 .graph-area .react-flow__controls button { background: var(--panel); border-color: var(--line); color: var(--text); fill: var(--text); }
 .graph-area .react-flow__edge-path { stroke: var(--line); stroke-width: 1.5; }
 .graph-area .react-flow__edge.rel.depends .react-flow__edge-path { stroke: var(--muted); stroke-dasharray: 5 4; }
+.graph-area .react-flow__edge.rel.has .react-flow__edge-path { stroke: #0891b2; stroke-dasharray: 2 4; opacity: 0.8; }
 .graph-area .react-flow__arrowhead polyline { stroke: var(--muted); fill: var(--muted); }
 .bubble { display: flex; flex-direction: column; align-items: center; width: 150px; height: 76px; box-sizing: border-box; cursor: pointer;
   color: var(--text); font-size: 12px; position: relative; }
