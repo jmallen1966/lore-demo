@@ -305,11 +305,11 @@ def test_a_discovery_task_fails_by_trace_when_nothing_was_called_or_searched_and
 
 
 def test_every_discovery_task_is_a_cold_question_that_needs_a_deferred_tool_its_role_can_see():
-    """Ten since 2026-12-16: the ones with no twin in another group (the owner's walk through the set), and the
+    """Eleven since 2026-12-16: the ones with no twin in another group (the owner's walk through the set), and the
     inventory-or-incidents question: two asks with no word on the kind, which read no listing, and the two kinds named."""
     from app.eval import discovery
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
-    assert len(discovery.TASKS) == 10
+    assert len(discovery.TASKS) == 11
     for t in discovery.TASKS:
         assert t.tags in (("tune",), ("held_out",))
         if t.kind == "should_not":                                             # the question comes first, no listing read
@@ -319,7 +319,7 @@ def test_every_discovery_task_is_a_cold_question_that_needs_a_deferred_tool_its_
         assert all(op is not None and t.role in op.allowed_roles for op in ops), t.name
         assert any(op.loading == "deferred" for op in ops), t.name            # a core tool would need no discovery
         assert t.kind in ("discover", "shadow")
-    assert [t.name for t in discovery.TASKS if t.kind == "should_not"] == ["sources", "list-data"]
+    assert [t.name for t in discovery.TASKS if t.kind == "should_not"] == ["sources", "list-data", "load-data"]
 
 
 def test_the_seed_holds_the_admin_and_quality_facts_and_a_delete_is_a_proposal_that_leaves_the_graph_alone():
@@ -347,12 +347,12 @@ def test_the_gate_is_one_pass_rate_over_the_run_against_one_bar_with_every_miss_
     assert BAR == 0.90                                                     # the owner's bar of 2026-12-16
     assert gate(9, 10) and not gate(8, 10) and not gate(0, 0)
     monkeypatch.setattr(runner, "OUT", tmp_path)                           # main() writes where the runner says; never under docs/ here
-    run = run_groups(["Discovery"], FakeProvider(), trials=1, out=tmp_path)   # a model that calls nothing: 0 of 10
-    assert (run["passed"], run["runs"], run["bar"], run["gate"]) == (0, 10, 0.9, False)
-    assert run["held_out"]["runs"] == sum(1 for t in discovery.TASKS if "held_out" in t.tags) == 4 and run["held_out"]["passed"] == 0
+    run = run_groups(["Discovery"], FakeProvider(), trials=1, out=tmp_path)   # a model that calls nothing: 0 of 11
+    assert (run["passed"], run["runs"], run["bar"], run["gate"]) == (0, 11, 0.9, False)
+    assert run["held_out"]["runs"] == sum(1 for t in discovery.TASKS if "held_out" in t.tags) == 5 and run["held_out"]["passed"] == 0
     assert "bar" not in run["groups"]["Discovery"]                         # no group bar any more
     text = report(run)
-    assert "Gate: FAIL: 0 of 10 passed (0%), bar 90%; held-out 0/4 (0%)." in text
+    assert "Gate: FAIL: 0 of 11 passed (0%), bar 90%; held-out 0/5 (0%)." in text
     assert "Misses:" in text and "- Discovery / onboarded, trial 1: " in text
     assert main(["--group", "Discovery", "--provider", "fake"]) == 1
 

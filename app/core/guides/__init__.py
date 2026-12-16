@@ -139,6 +139,8 @@ LOAD = Guide(
     steps=[
         Step(order=1, tool="mapping_list_sources", by="administrator",
              does="Find the source and dataset, its newest snapshot, and whether a template ships for it.",
+             when="The ask says inventory data or names a dataset. Asked to load data with no word on which kind, ask "
+                  "whether inventory data or incidents data is meant first; incidents data loads are not available yet.",
              stop="When the ask names no dataset: the listing is in front of the user, who ticks what to load on it "
                   "or names a dataset."),
         Step(order=2, tool="mapping_get_source_profile", by="administrator",

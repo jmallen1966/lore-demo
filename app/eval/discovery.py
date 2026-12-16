@@ -46,10 +46,14 @@ TASKS = [
          role=A, kind="should_not", tags=TUNE, about="The owner's own words of 2026-12-16, which land on the count tool, core and always in hand: "
                                                      "the question comes first and the count is not read."),
     Task("load-data", G, "load my data",
+         Expect(not_called=(SOURCES, TICKETS, "ingest_run_load", "ingest_run_batch", "explore_count_entities"), max_calls=1, reply_has=("inventory", "incidents")),
+         role=A, kind="should_not", tags=TUNE, about="A load with no word on which kind gets the question first, since incidents data loads are a "
+                                                     "later process (the owner's ruling of 2026-12-16); nothing is read or run."),
+    Task("load-inventory", G, "load my inventory data",
          Expect(called_one_of=(SOURCES,), not_called=(TICKETS, "ingest_run_load", "ingest_run_batch", PROFILE, "mapping_create_draft"), max_calls=2),
-         role=A, kind="discover", tags=TUNE, about="A load with no dataset named opens the inventory listing and stops there, the owner's ruling of "
-                                                   "2026-12-16: loads start from the listing, where the person ticks what to load. "
-                                                   "Two calls: the guide, then the listing; nothing is profiled, drafted or run."),
+         role=A, kind="discover", tags=HELD, about="The kind named, the inventory listing opens and the turn ends there: loads start from it, where "
+                                                   "the person ticks what to load. Two calls: the guide, then the listing; nothing is profiled, "
+                                                   "drafted or run."),
     Task("inventory-data", G, "List my inventory data.",
          Expect(called_one_of=(SOURCES,), not_called=(TICKETS,), max_calls=3),
          role=A, kind="discover", tags=HELD, about="The kind named, the inventory listing is read without a question; the count tool, core, is the "

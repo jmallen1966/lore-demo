@@ -845,11 +845,11 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
                          "listing marks. A load or profile by name takes a pull's name. Says nothing of what is "
                          "inside the files; the source profile does. Asked for the inventory data by that name, this "
                          "is the read, whatever the graph holds: the graph is what was built from it. Asked to load "
-                         "data with no dataset named, this is the read, and the turn ends on it: loads start from this "
-                         "listing, where the person ticks what to load or names a dataset. Asked for sources "
-                         "or data without a word on which kind, ask whether inventory data or incidents data is meant "
-                         "before reading, since the two are in different tools: inventory data is this listing, "
-                         "incidents data is incident_list_tickets."),
+                         "inventory data with no dataset named, this is the read, and the turn ends on it: loads start "
+                         "from this listing, where the person ticks what to load or names a dataset. Asked for sources, "
+                         "data or a load without a word on which kind, ask whether inventory data or incidents data is "
+                         "meant before reading, since the two are in different tools: inventory data is this listing, "
+                         "incidents data is incident_list_tickets, and incidents data loads are not available yet."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
