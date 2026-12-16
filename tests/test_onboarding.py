@@ -41,14 +41,19 @@ def test_list_sources_mirrors_the_lake_layout():
     assert [s["name"] for s in out["sources"]] == ["servicenow", "slack", "workday"]   # stray keys never reported
     cmdb = out["sources"][0]["datasets"][0]
     assert cmdb == {"name": "cmdb", "template": True, "mapping": "none", "mapping_version": "", "problems": 0,
-                    "loads": 0, "last_load": None, "snapshots": ["cmdb-20261203T174531Z", "cmdb-20261101T000000Z"]}
+                    "loads": 0, "last_load": None,
+                    "pulls": [{"name": "cmdb-20261203T174531Z", "load": None}, {"name": "cmdb-20261101T000000Z", "load": None}]}
     slack = out["sources"][1]["datasets"][0]
-    assert slack["name"] == "channels" and slack["snapshots"] == [] and slack["template"] is False
+    assert slack["name"] == "channels" and slack["pulls"] == [{"name": "", "load": None}] and slack["template"] is False
 
 
 def test_list_sources_says_what_lore_has_done_with_each_dataset():
     from app.adapters.fakes.graph import InMemoryGraphStore
-    d = stack(nested_lake(), InMemoryObjectStore(), InMemoryGraphStore())
+    lake = nested_lake()
+    newest, older = "cmdb-20261208T000000Z", "cmdb-20261101T000000Z"
+    for o in list(lake.list(f"servicenow/cmdb/{newest}/")):                    # the same files again as an older pull
+        lake.seed(o.key.replace(newest, older), lake.get(o.key) or b"")
+    d = stack(lake, InMemoryObjectStore(), InMemoryGraphStore())
     person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
     row = lambda: next(s for s in d.run(admin(), "mapping_list_sources", {})["sources"] if s["name"] == "servicenow")["datasets"][0]   # noqa: E731
     draft = d.run(admin(), "mapping_create_draft", cmdb_mapping())
@@ -61,7 +66,11 @@ def test_list_sources_says_what_lore_has_done_with_each_dataset():
     d.run(admin(), "ingest_run_load", CMDB)
     r = row()
     assert r["loads"] == 2 and r["last_load"]["run_id"] > run["run_id"] and r["last_load"]["status"] == "applied"
-    assert r["last_load"]["snapshot"] == r["snapshots"][0] == "cmdb-20261208T000000Z"      # the newest pull is loaded
+    assert r["last_load"]["snapshot"] == r["pulls"][0]["name"] == newest and r["pulls"][1] == {"name": older, "load": None}
+    assert r["pulls"][0]["load"]["run_id"] == r["last_load"]["run_id"]
+    d.run(admin(), "ingest_run_load", {**CMDB, "snapshot": older})
+    r = row()
+    assert r["loads"] == 3 and r["last_load"]["snapshot"] == older and r["pulls"][1]["load"]["snapshot"] == older   # an older pull loaded again
     assert (r["last_load"]["entities"], r["last_load"]["relationships"], r["last_load"]["rejected"]) == (24, 33, 0)
 
 

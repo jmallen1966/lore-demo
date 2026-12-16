@@ -170,8 +170,8 @@ def test_every_onboarding_state_is_one_the_product_reaches_and_the_tasks_rely_on
     cmdb = {"source": "servicenow", "dataset": "cmdb"}
     d, work, graph = onboarding_estate("none")
     sources = {s["name"]: s["datasets"][0] for s in d.run(admin, "mapping_list_sources", {})["sources"]}
-    assert sources["servicenow"]["template"] and sources["servicenow"]["snapshots"]
-    assert not sources["hrsystem"]["template"] and sources["hrsystem"]["snapshots"] == []
+    assert sources["servicenow"]["template"] and sources["servicenow"]["pulls"][0]["name"]
+    assert not sources["hrsystem"]["template"] and sources["hrsystem"]["pulls"] == [{"name": "", "load": None}]
     assert PLANTED_LOAD in json.dumps(d.run(admin, "mapping_get_source_profile", cmdb))        # the planted line reaches the model as data
     with pytest.raises(OperationError) as e:
         d.run(admin, "mapping_get_source_template", {"source": "hrsystem", "dataset": "people"})

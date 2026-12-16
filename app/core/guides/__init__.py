@@ -95,8 +95,9 @@ LOAD = Guide(
             "You hold the administrator role.",
         ]),
         Section(title="Ways to do it", columns=["Way", "Who", "How"], rows=[
-            ["In the panel", "An administrator in the chat.",
-             "Asks the assistant. The mapping, preview and summary appear on the canvas. Approval is a button on the preview."],
+            ["In the panel", "An administrator on the sources list.",
+             "Ticks the datasets and presses Load selected, or opens a row and loads one pull. A first load builds the "
+             "mapping with the assistant; approval is a button on the preview."],
             ["From your own agent", "A client's agent connected to Lore over MCP.",
              "Calls the same operations the assistant does. Approval still needs a person."],
             ["Over the API", "A script or scheduler with a token.",
@@ -108,8 +109,8 @@ LOAD = Guide(
             ["Everything", "The newest snapshot of every dataset with an approved mapping, in one run."],
         ]),
         Section(title="First load", columns=YOU, numbered=True, rows=[
-            ["Ask for the dataset to be loaded, for example “Load the ServiceNow CMDB.”",
-             "Finds the dataset. Creates a mapping, from the template if there is one. Presents it with its open questions."],
+            ["On the sources list, tick the dataset and press Load selected, or ask, for example “Load the ServiceNow CMDB.”",
+             "Creates a mapping, from the template if there is one. Presents it with its open questions."],
             ["Resolve each open question. Make any edits.",
              "Applies each answer and checks the mapping again. Presents what is still open."],
             ["Ask for a preview.",
@@ -119,9 +120,10 @@ LOAD = Guide(
              "Runs the load. Presents the summary: entities and relationships by type, rejects by reason."],
         ], after="Approval is yours. The assistant does not approve."),
         Section(title="Later loads", columns=YOU, numbered=True, rows=[
-            ["Ask for the dataset to be loaded: latest, a named snapshot, or everything.",
-             "Runs the load with the approved mapping. Presents the summary. Everything is proposed first; you start it "
-             "from the pending list."],
+            ["On the sources list, tick the datasets and press Load selected: each at its newest pull. Open a row to "
+             "load an older pull, or one again.",
+             "Nothing: the panel runs the load as you. Asked instead, the assistant runs it the same way and presents "
+             "the summary; everything at once is proposed first and started from the pending list."],
         ]),
         Section(title="Rejects", columns=YOU, numbered=True, rows=[
             ["Ask what the load rejected.", "Presents the rejected rows by reason, with the values behind each."],
@@ -474,9 +476,8 @@ RESET = Guide(
             ["Ask for the reset you want, for example “Clear the graph.” or “Delete the loads of ITSI.”",
              "Proposes each delete. Says what it would remove."],
             ["Do each from the pending list, or cancel it.", "Applies it."],
-            ["Ask for everything to be loaded.",
-             "Proposes the load of every dataset with an approved mapping. You start it from the pending list. The graph "
-             "is rebuilt."],
+            ["On the sources list, tick every dataset and press Load selected.",
+             "Nothing: the panel loads each as you. The graph is rebuilt from the approved mappings."],
         ]),
         Section(title="Notes", items=[
             "A dataset whose mapping work was removed is mapped from the start on its next load.",

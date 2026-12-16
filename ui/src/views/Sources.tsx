@@ -3,13 +3,15 @@
 // a judgement, so Map / Remap asks the assistant, which drafts, asks its open questions and stops at the preview for
 // approval. Loading is the person's own click: tick the rows, Load selected. A row with an approved mapping loads at
 // once, one run through the API as themselves, the listing fetched again when it ends; a row without one goes to the
-// assistant in the person's words, since a first load builds the mapping.
-import { useState } from "react";
+// assistant in the person's words, since a first load builds the mapping. A row opens to its last ten pulls, each
+// with the load that took it and a Load of its own, so an older pull can be loaded, or any pull loaded again.
+import { Fragment, useState } from "react";
 import { ViewRef } from "../api";
 
 type LastLoad = { run_id: string; snapshot: string; status: string; entities: number; relationships: number; rejected: number; error: string };
+type Pull = { name: string; load: LastLoad | null };
 type Dataset = { name: string; template: boolean; mapping: string; mapping_version: string; problems: number;
-  loads: number; last_load: LastLoad | null; snapshots: string[] };
+  loads: number; last_load: LastLoad | null; pulls: Pull[] };
 type Source = { name: string; datasets: Dataset[] };
 export type SourcesData = { sources: Source[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
@@ -28,19 +30,44 @@ function Mapping({ d }: { d: Dataset }) {
   return <>{state} <span className="muted">v{when(d.mapping_version)}</span>{d.problems > 0 && <> · {d.problems} open</>}</>;
 }
 
+function outcome(l: LastLoad): string {
+  return l.error ? `failed: ${l.error}` : `${l.entities} entities, ${l.relationships} relationships${l.rejected ? `, ${l.rejected} rejects` : ""}`;
+}
+
 /** The newest load's outcome, then where the lake stands against it: a newer pull waits, or the load is of the newest. */
 function Load({ d }: { d: Dataset }) {
   const l = d.last_load;
-  const newest = d.snapshots[0];
+  const newest = d.pulls[0]?.name;
   const fresh = newest && l && l.snapshot === newest;
   const newer = newest && (!l || l.snapshot !== newest);
   if (!l) return <span className="muted">{newer ? "not loaded · a pull waits" : "–"}</span>;
-  const outcome = l.error ? `failed: ${l.error}` : `${l.entities} entities, ${l.relationships} relationships${l.rejected ? `, ${l.rejected} rejects` : ""}`;
   return (
-    <>{when(l.run_id)} <span className="muted">· {outcome}</span>
+    <>{when(l.run_id)} <span className="muted">· {outcome(l)}</span>
       {newer && <span className="accent"> · newer pull waits</span>}
       {fresh && <span className="muted"> · up to date</span>}
     </>
+  );
+}
+
+/** The row opened: its pulls, newest first, each with the load that took it and a Load of its own. */
+function Pulls({ r, busy, load }: { r: Row; busy: boolean; load: (r: Row, pull: Pull) => void }) {
+  return (
+    <tr className="pulls">
+      <td></td>
+      <td colSpan={7}>
+        <table className="grid narrow">
+          <tbody>
+            {r.d.pulls.map((p) => (
+              <tr key={p.name}>
+                <td>{p.name || <span className="muted">the dataset's files</span>}</td>
+                <td className="muted">{p.load ? <>loaded {when(p.load.run_id)} · {outcome(p.load)}</> : "not loaded"}</td>
+                <td className="act"><span className="action"><button type="button" className="small quiet" disabled={busy} onClick={() => load(r, p)}>{p.load ? "Load again" : "Load"}</button></span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </td>
+    </tr>
   );
 }
 
@@ -51,6 +78,7 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const approved = (r: Row) => r.d.mapping === "active";
   const toggle = (r: Row) => setTicked((t) => { const n = new Set(t); if (n.has(key(r))) n.delete(key(r)); else n.add(key(r)); return n; });
   const chosen = rows.filter((r) => ticked.has(key(r)));
@@ -80,6 +108,16 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
     { kind: "run", operation: "ingest_get_load", arguments: { source: r.source, dataset: r.d.name, run_id: r.d.last_load.run_id } },
     `I opened the last load of ${r.source} ${r.d.name} on the canvas.`);
   const map = (r: Row) => say?.(r.d.mapping === "none" ? `Map the ${r.source} ${r.d.name}.` : `Update the mapping of the ${r.source} ${r.d.name}.`);
+  const flip = (r: Row) => setOpen((o) => { const n = new Set(o); if (n.has(key(r))) n.delete(key(r)); else n.add(key(r)); return n; });
+  /** One pull, loaded as the person when the mapping is approved; asked of the assistant otherwise. */
+  const loadPull = async (r: Row, p: Pull) => {
+    const which = p.name ? `the ${p.name} pull of ` : "";
+    if (!approved(r) || !act) { say?.(`Load ${which}the ${name(r)}.`); return; }
+    setProblem(null); setBusy(key(r));
+    try { await act("ingest_run_load", { source: r.source, dataset: r.d.name, snapshot: p.name }, `I loaded ${which}${name(r)} in the panel.`); }
+    catch (e) { setProblem(String((e as Error).message ?? e)); }
+    finally { setBusy(null); }
+  };
 
   return (
     <div className="sources">
@@ -94,11 +132,12 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
       )}
       <table className="grid">
         <thead>
-          <tr><th></th><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th></th><th>Loads</th><th>Last load</th></tr>
+          <tr><th></th><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th></th><th>Loads</th><th>Last load</th><th>Pulls</th></tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={key(r)}>
+            <Fragment key={key(r)}>
+            <tr>
               <td className="act">
                 <input type="checkbox" checked={ticked.has(key(r))} disabled={busy !== null} onChange={() => toggle(r)}
                        title={approved(r) ? "Load at the newest pull" : "First load: the mapping is built with the assistant, then loaded"} />
@@ -112,7 +151,10 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
               </td>
               <td>{r.d.loads || <span className="muted">0</span>}</td>
               <td className={onView && r.d.last_load ? "pick" : undefined} onClick={() => lastLoad(r)}><Load d={r.d} /></td>
+              <td className="act"><button type="button" className="link" onClick={() => flip(r)}>{open.has(key(r)) ? "hide" : `${r.d.pulls.length} ▸`}</button></td>
             </tr>
+            {open.has(key(r)) && <Pulls r={r} busy={busy !== null} load={loadPull} />}
+            </Fragment>
           ))}
         </tbody>
       </table>

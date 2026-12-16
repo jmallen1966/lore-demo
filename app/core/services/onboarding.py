@@ -70,6 +70,11 @@ class LastLoad(BaseModel):
     error: str = ""
 
 
+class Pull(BaseModel):
+    name: str                       # the snapshot's name; "" for a flat dataset's own files
+    load: LastLoad | None = None    # the newest run that loaded this pull, or none
+
+
 class Dataset(BaseModel):
     name: str
     template: bool = False          # a source template ships for this dataset, the base of its mapping
@@ -78,8 +83,29 @@ class Dataset(BaseModel):
     problems: int = 0               # what the checker found on the current version; 0 means consistent
     loads: int = 0                  # runs so far
     last_load: LastLoad | None = None
-    snapshots: list[str] = []       # snapshot names, newest first, for a load or profile by name, and to see whether a
-                                    # pull is newer than the last load; empty when flat
+    pulls: list[Pull] = []          # the last ten pulls, newest first, each with the run that loaded it; one unnamed
+                                    # pull for a flat dataset. A load or profile by name takes the pull's name.
+
+
+PULLS = 10
+
+
+def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: list[str], shipped: bool) -> Dataset:
+    """What Lore has done with one dataset: its mapping's state, its loads and the newest load's outcome, and which of
+    its pulls each load took."""
+    versions = _versions(workspace, source, dataset)
+    row = Dataset(name=dataset, template=shipped)
+    if versions:
+        draft = _with_status(workspace, Draft.model_validate_json(workspace.get(versions[-1]) or b""))
+        row.mapping, row.mapping_version, row.problems = draft.status, draft.version, len(draft.problems)
+    by_pull: dict[str, LastLoad] = {}
+    for run_id in _run_ids(workspace, source, dataset):          # oldest first, so the newest run of a pull stands
+        r = Run.model_validate_json(workspace.get(_run_key(source, dataset, run_id, "run.json")) or b"")
+        by_pull[r.snapshot] = row.last_load = LastLoad(run_id=r.run_id, snapshot=r.snapshot, status=r.status, entities=r.entities,
+                                                       relationships=r.relationships, rejected=r.rejected, error=r.error)
+        row.loads += 1
+    row.pulls = [Pull(name=n, load=by_pull.get(n)) for n in (snapshots or [""])[:PULLS]]
+    return row
 
 
 class Source(BaseModel):
@@ -89,22 +115,6 @@ class Source(BaseModel):
 
 class ListSourcesOut(BaseModel):
     sources: list[Source]
-
-
-def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: list[str], shipped: bool) -> Dataset:
-    """What Lore has done with one dataset: its mapping's state, its loads and the newest load's outcome."""
-    versions = _versions(workspace, source, dataset)
-    row = Dataset(name=dataset, template=shipped, snapshots=snapshots)
-    if versions:
-        draft = _with_status(workspace, Draft.model_validate_json(workspace.get(versions[-1]) or b""))
-        row.mapping, row.mapping_version, row.problems = draft.status, draft.version, len(draft.problems)
-    runs = _run_ids(workspace, source, dataset)
-    if runs:
-        last = Run.model_validate_json(workspace.get(_run_key(source, dataset, runs[-1], "run.json")) or b"")
-        row.loads = len(runs)
-        row.last_load = LastLoad(run_id=last.run_id, snapshot=last.snapshot, status=last.status, entities=last.entities,
-                                 relationships=last.relationships, rejected=last.rejected, error=last.error)
-    return row
 
 
 def list_sources(store: ObjectStore, workspace: ObjectStore):
@@ -788,11 +798,12 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             group="Mapping",
             description=("Lists the datasets the lake holds, by source, with what Lore has done with each: whether a "
                          "template ships for it, its mapping's status (none, draft, tested, active) with the version "
-                         "and how many problems the checker found, how many loads have run, and the newest load's "
-                         "outcome. The first step of onboarding, and the one read that answers which datasets exist, "
-                         "which are mapped or loaded and which have a template: read a template only for a dataset "
-                         "this listing marks. Snapshot names are listed for a load or profile by name. Says nothing of "
-                         "what is inside the files; the source profile does."),
+                         "and how many problems the checker found, how many loads have run, the newest load's "
+                         "outcome, and its last ten pulls, newest first, each with the load that took it. The first "
+                         "step of onboarding, and the one read that answers which datasets exist, which are mapped or "
+                         "loaded, which have a template and whether a pull is newer than the last load: read a "
+                         "template only for a dataset this listing marks. A load or profile by name takes a pull's "
+                         "name. Says nothing of what is inside the files; the source profile does."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
