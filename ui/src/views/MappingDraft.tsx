@@ -13,9 +13,8 @@ export type DraftData = { source: string; dataset: string; status: string; versi
   created_by: string; checked_against: string; problems: string[]; notes: string[]; gaps: Gap[]; open_questions: string[];
   template: boolean; additions: Record<string, unknown>[]; mapping: Mapping };
 
-import { useState } from "react";
 import { OnView } from "../Canvas";
-import { Approve, OpenQuestions, TrustRows, usePreview } from "./Preview";
+import { OpenQuestions, usePreview } from "./Preview";
 
 const gap = (g: Gap) => g.gap === "route_value" ? `${g.table}: ${g.column} = ${g.value} (${g.rows} rows) has no target`
   : g.gap === "lookup_value" ? `${g.table}: ${g.field}'s lookup does not cover ${g.column} = ${g.value} (${g.rows} rows)`
@@ -35,12 +34,11 @@ function how(f: FieldMap) {
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
-/** The mapping: the rules a person reads, talks over in the chat and approves. The dry run over the pull is read
- *  beside it as evidence, with the trust choice the approval carries; the load is a later step of its own. */
-export function MappingDraft({ data, act, load, onView }: { data: DraftData; act?: Act; load?: Load; onView?: OnView }) {
+/** The mapping: the rules a person reads and talks over in the chat. The dry run over the pull is read beside it as
+ *  a line of counts, and the preview, where the mapping is approved and loaded, is a click away. */
+export function MappingDraft({ data, load, onView }: { data: DraftData; act?: Act; load?: Load; onView?: OnView }) {
   const added = data.additions?.length ?? 0;
   const m = data.mapping;
-  const [firstFor, setFirstFor] = useState<string[]>([]);
   const preview = usePreview(load, data.source, data.dataset, data.problems.length === 0 && data.status !== "draft");
   const openPreview = () => onView?.({ kind: "preview", operation: "mapping_preview_draft", arguments: { source: data.source, dataset: data.dataset } },
                                      `I opened the preview of the ${data.source} ${data.dataset} mapping on the canvas.`);
@@ -52,16 +50,16 @@ export function MappingDraft({ data, act, load, onView }: { data: DraftData; act
           {" "}schema v{m.schema_version}{data.template && " · from the shipped template"}
           {added > 0 && ` · ${added} rule${added === 1 ? "" : "s"} added by the mapping model`}
         </span>
-        {act && data.version && <Approve data={data} act={act} firstFor={firstFor} />}
+        {data.status === "active" && <span className="ok">active mapping for this dataset</span>}
       </p>
       {preview && (
         <p className="muted small">
           Dry run over {preview.snapshot || "the flat files"}: <b>{preview.entities}</b> entities, <b>{preview.relationships}</b> relationships,{" "}
           <b className={preview.rejected ? "warn" : ""}>{preview.rejected}</b> rejected
-          {onView && <> · <button type="button" className="link" onClick={openPreview}>open the preview</button></>}
+          {onView && <> · <button type="button" className="link" onClick={openPreview}>
+            {data.status === "tested" ? "open the preview to approve and load" : "open the preview"}</button></>}
         </p>
       )}
-      {preview && <TrustRows data={{ source: data.source, trust: preview.trust }} firstFor={firstFor} setFirstFor={setFirstFor} choosable={data.status === "tested"} />}
       <OpenQuestions questions={data.open_questions ?? []} />
       {data.problems.length > 0 ? (
         <div className="problems">

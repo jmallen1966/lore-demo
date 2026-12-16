@@ -46,7 +46,7 @@ function Steps({ steps }: { steps: Step[] }) {
  *  been talked to (`last`), lets the person switch either way with `onSwitch`; the page decides what the canvas
  *  does on a switch. The mapping model's turns are labelled, so two conversations read apart. */
 export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
-  say?: MutableRefObject<((text: string, from?: "assistant") => void) | null>; mapping?: MappingOnCanvas | null;
+  say?: MutableRefObject<((text: string, from?: "assistant", to?: MappingOnCanvas | null) => void) | null>; mapping?: MappingOnCanvas | null;
   last?: MappingOnCanvas | null; onSwitch?: (to: Voice) => void; folded?: boolean; onFold?: () => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
@@ -55,15 +55,15 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
   const [stage, setStage] = useState("");          // the mapping model's turn, by stage
   const conversationId = useRef(crypto.randomUUID());
   const end = useRef<HTMLDivElement>(null);
-  const waiting = useRef<string[]>([]);          // messages that arrived while a turn was running
+  const waiting = useRef<{ text: string; to?: MappingOnCanvas | null }[]>([]);   // messages that arrived while a turn was running
   const running = useRef(false);
   const current = useRef<MappingOnCanvas | null>(null);
   current.current = mapping ?? null;
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy, steps, stage]);   // keep the newest turn in view
   useEffect(() => {
-    if (say) say.current = (text, from) => {
+    if (say) say.current = (text, from, to) => {
       if (from === "assistant") setTurns((t) => [...t, { role: "assistant", text, who: "mapping" }]);
-      else void submit(text);
+      else void submit(text, to);
     };
   });
 
@@ -75,12 +75,13 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
     void submit(text);
   }
 
-  async function submit(text: string) {
-    if (running.current) { waiting.current.push(text); return; }
+  /** `to` names who answers when the page knows better than the header: null is the assistant. */
+  async function submit(text: string, to?: MappingOnCanvas | null) {
+    if (running.current) { waiting.current.push({ text, to }); return; }
     running.current = true;
     setTurns((t) => [...t, { role: "user", text }]);
     setBusy(true);
-    const to = current.current;
+    if (to === undefined) to = current.current;
     if (to) {
       // the mapping model answers, with the mapping's whole state; a changed mapping shows on the canvas again
       try {
@@ -97,7 +98,7 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
         setStage("");
         running.current = false;
         const next = waiting.current.shift();
-        if (next) void submit(next);
+        if (next) void submit(next.text, next.to);
       }
       return;
     }
@@ -120,7 +121,7 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
       setSteps([]);
       running.current = false;
       const next = waiting.current.shift();
-      if (next) void submit(next);
+      if (next) void submit(next.text, next.to);
     }
   }
 

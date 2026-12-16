@@ -3,9 +3,9 @@
 // the last load. Loading is the person's own click and happens nowhere else: tick the rows, Load selected, one call
 // with every ticked dataset and its pull. A row with an approved mapping loads; a row without one is mapped first by
 // Lore's mapping job (the template copied and checked by code, the mapping model called for what code cannot decide,
-// the dry run made) and opens on its mapping page for the person to read, talk over and approve; the load is a tick
-// of its own once the mapping is active. A row opens to its last ten pulls, each with the load that took it, the
-// load's whole record a click away.
+// the dry run made) and opens on its mapping page for the person to read and talk over; on its preview they approve
+// it, and the approval loads the pull the preview was run over. A row opens to its last ten pulls, each with the load
+// that took it, the load's whole record a click away.
 import { Fragment, useState } from "react";
 import { MappingJob } from "../api";
 import { OnView } from "../Canvas";
@@ -165,7 +165,7 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
             {busy ? (job ? "Mapping…" : "Loading…") : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
           </button>
           {job ? <span className="hint small">mapping the {job.name}{job.of > 1 && ` (${job.n} of ${job.of})`}: {STAGE[job.stage] ?? job.stage}… a minute or two</span>
-               : <span className="hint small">tick a dataset for its newest pull, or open it and tick a pull; a dataset with no approved mapping is mapped first, by Lore, for you to approve on its page, and loads on its next tick</span>}
+               : <span className="hint small">tick a dataset for its newest pull, or open it and tick a pull; a dataset with no approved mapping is mapped first, by Lore, for you to approve on its preview, which loads it</span>}
           {problem && <span className="error"> {problem}</span>}
         </div>
       )}
@@ -179,7 +179,7 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
             <tr>
               <td className="act">
                 <input type="checkbox" checked={ticked.has(ckey(r, newest(r)))} disabled={busy} onChange={() => toggle(r, newest(r))}
-                       title={approved(r) ? "Load at the newest pull" : "No approved mapping yet: Lore maps it first, for you to approve on its page; the next tick loads it"} />
+                       title={approved(r) ? "Load at the newest pull" : "No approved mapping yet: Lore maps it first; approving it on its preview loads it"} />
               </td>
               <td>{r.source}</td>
               <td>{r.d.name}</td>

@@ -45,7 +45,7 @@ export function App() {
   });
   const back = history.at > 0 ? () => setHistory((h) => ({ ...h, at: h.at - 1 })) : undefined;
   const forward = history.at >= 0 && history.at < history.views.length - 1 ? () => setHistory((h) => ({ ...h, at: h.at + 1 })) : undefined;
-  const say = useRef<((text: string, from?: "assistant") => void) | null>(null);
+  const say = useRef<((text: string, from?: "assistant", to?: MappingOnCanvas | null) => void) | null>(null);
   // who the chat talks to: the canvas sets it, a mapping or its preview opening switches to the mapping model and
   // the canvas moving on switches back, and the person overrides it from the chat's header either way. The last
   // mapping talked to is kept so that switching back to it brings its page up again.
@@ -110,7 +110,13 @@ export function App() {
       <div className={`handle${folded ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
       <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas; nothing is showing now."); }}
-        onView={(v, said, from) => { setView(v); if (said) say.current?.(said, from); }} onBack={back} onForward={forward} />
+        onView={(v, said, from, done) => {
+          // words said on moving to a view that is not a mapping's go to the assistant, whom the move hands the chat to;
+          // on a mapping's view they go to whoever has the chat. A mapping approved and loaded ends its conversation.
+          setView(v);
+          if (done) setLast(null);
+          if (said) say.current?.(said, from, v.kind === "mapping" || v.kind === "preview" ? undefined : null);
+        }} onBack={back} onForward={forward} />
     </div>
   );
 }

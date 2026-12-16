@@ -57,57 +57,42 @@ function Samples({ rows }: { rows: Record<string, unknown>[] }) {
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
-/** Approving is the person's own act, in their session, after looking at this preview. The assistant has no such tool.
- *  The approval carries the trust choice made on the preview: the types this source is to be trusted first for. */
-export function Approve({ data, act, firstFor = [] }: { data: { source: string; dataset: string; status: string }; act: Act;
-  firstFor?: string[] }) {
-  const [busy, setBusy] = useState(false);
+/** Approving is the person's own act, in their session, after looking at this preview, and the load follows it: the
+ *  pull the preview was run over is loaded as them, in the same click. The assistant has no such tool. The approval
+ *  carries the trust choice made on the preview: the types this source is to be trusted first for. Done, the canvas
+ *  moves to the graph's counts and the conversation about the mapping is over. */
+function Approve({ data, act, onView, firstFor }: { data: { source: string; dataset: string; status: string; snapshot: string }; act: Act;
+  onView?: OnView; firstFor: string[] }) {
+  const [busy, setBusy] = useState<"" | "approving" | "loading">("");
   const [problem, setProblem] = useState<string | null>(null);
-  if (data.status === "active") return <span className="ok">active mapping for this dataset</span>;
   if (data.status !== "tested") return null;
   const approve = async () => {
-    setBusy(true);
     setProblem(null);
     const choice = firstFor.length ? `, trusting ${data.source} first for ${firstFor.join(", ")}` : "";
     try {
-      await act("mapping_approve_draft", { source: data.source, dataset: data.dataset, first_for: firstFor },
-                `I approved the ${data.source}/${data.dataset} mapping in the panel${choice}.`);
+      setBusy("approving");
+      await act("mapping_approve_draft", { source: data.source, dataset: data.dataset, first_for: firstFor });
+      setBusy("loading");
+      await act("ingest_run_loads", { datasets: [{ source: data.source, dataset: data.dataset, snapshot: data.snapshot }] });
+      onView?.({ kind: "counts", operation: "explore_count_entities", arguments: {} },
+               `I approved the ${data.source}/${data.dataset} mapping in the panel${choice} and loaded ${data.snapshot ? `pull ${data.snapshot}` : "it"}.`,
+               undefined, true);
     }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
-    finally { setBusy(false); }
+    finally { setBusy(""); }
   };
   return (
     <span className="action">
-      <button type="button" onClick={approve} disabled={busy}>{busy ? "Approving…" : "Approve this mapping"}</button>
+      <button type="button" onClick={approve} disabled={busy !== ""}>
+        {busy === "approving" ? "Approving…" : busy === "loading" ? "Loading…" : "Approve and load"}
+      </button>
       {problem && <span className="error"> {problem}</span>}
     </span>
   );
 }
 
-/** The load of an approved mapping's pull, the person's own click: a step of its own after the approval. */
-function LoadNow({ data, act }: { data: { source: string; dataset: string; snapshot: string }; act: Act }) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const load = async () => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await act("ingest_run_loads", { datasets: [{ source: data.source, dataset: data.dataset, snapshot: data.snapshot }] },
-                `I loaded the ${data.source} ${data.dataset}${data.snapshot ? ` pull ${data.snapshot}` : ""} in the panel.`);
-    }
-    catch (e) { setProblem(String((e as Error).message ?? e)); }
-    finally { setBusy(false); }
-  };
-  return (
-    <span className="action">
-      <button type="button" onClick={load} disabled={busy}>{busy ? "Loading…" : "Load this pull"}</button>
-      {problem && <span className="error"> {problem}</span>}
-    </span>
-  );
-}
-
-/** The preview's summary, as the mapping page shows it beside the approval: the dry run is the evidence. */
-export type PreviewSummary = { snapshot: string; entities: number; relationships: number; rejected: number; trust: { type: string; sources: string[] }[] };
+/** The preview's summary, as the mapping page shows it: the dry run is the evidence, a click away. */
+export type PreviewSummary = { snapshot: string; entities: number; relationships: number; rejected: number };
 
 /** The dry run of a mapping with no problems, read by the mapping page as the signed-in user. */
 export function usePreview(load: Load | undefined, source: string, dataset: string, wanted: boolean): PreviewSummary | null {
@@ -124,7 +109,7 @@ export function usePreview(load: Load | undefined, source: string, dataset: stri
 /** One row per type the mapping produces: where the source sits once approved. A type another source already gives
  *  offers the choice, as the two resulting orders, where the choice can still be made; the first source for a type
  *  is just a line. */
-export function TrustRows({ data, firstFor, setFirstFor, choosable }: { data: { source: string; trust: { type: string; sources: string[] }[] };
+function TrustRows({ data, firstFor, setFirstFor, choosable }: { data: { source: string; trust: { type: string; sources: string[] }[] };
   firstFor: string[]; setFirstFor: (t: string[]) => void; choosable: boolean }) {
   const rows = data.trust ?? [];
   if (!rows.length) return null;
@@ -163,10 +148,11 @@ export function TrustRows({ data, firstFor, setFirstFor, choosable }: { data: { 
   );
 }
 
-/** The dry run of the mapping over the pull: what a load would produce. Evidence for the approval, which is given on
- *  the mapping page; once the mapping is active, the place to load the pull. */
+/** The dry run of the mapping over the pull: what a load would produce, the evidence on which the mapping is
+ *  approved, here, with the trust choice; the approval loads the pull. The mapping's rules are a click away. */
 export function Preview({ data, act, onView }: { data: PreviewData; act: Act; onView?: OnView }) {
   const rows = Object.entries(data.rows_in).map(([t, n]) => `${t} ${n}`).join(", ");
+  const [firstFor, setFirstFor] = useState<string[]>([]);
   const mapping = () => onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source: data.source, dataset: data.dataset } },
                                  `I opened the mapping of ${data.source} ${data.dataset} on the canvas.`);
   return (
@@ -174,18 +160,18 @@ export function Preview({ data, act, onView }: { data: PreviewData; act: Act; on
       <OpenQuestions questions={data.open_questions ?? []} />
       <p className="hint">
         {data.source} / {data.dataset} · version {data.version} · {data.status} · snapshot {data.snapshot || "flat"} · rows in: {rows}
+        {onView && <> · <button type="button" className="link" onClick={mapping}>open the mapping</button></>}
       </p>
       <p className="summary-line">
         <span>
           <b>{data.entities}</b> entities · <b>{data.relationships}</b> relationships ·{" "}
           <b className={data.rejected ? "warn" : ""}>{data.rejected}</b> rejected
         </span>
-        {data.status === "active" ? <LoadNow data={data} act={act} />
-          : data.status === "tested" ? <span className="muted small">a dry run · approve the mapping {onView ? <button type="button" className="link" onClick={mapping}>on its page</button> : "on its page"}</span>
-          : null}
+        {data.status === "active" ? <span className="ok">active mapping · loads from the inventory list</span>
+          : <Approve data={data} act={act} onView={onView} firstFor={firstFor} />}
       </p>
       <LeftOut left={data.left_out} />
-      <TrustRows data={data} firstFor={[]} setFirstFor={() => undefined} choosable={false} />
+      <TrustRows data={data} firstFor={firstFor} setFirstFor={setFirstFor} choosable={data.status === "tested"} />
       {data.by_target.map((t) => (
         <details key={t.target}>
           <summary><b>{t.target}</b> · {t.count}</summary>

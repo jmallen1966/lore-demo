@@ -29,7 +29,9 @@ import { Generic } from "./views/Generic";
 
 /** A view to open, and what to say in the chat about it: the person's words, or from "assistant" the mapping
  *  model's own words when its job ended. Empty says nothing. */
-export type OnView = (view: ViewRef, said: string, from?: "assistant") => void;
+/** A view a page opens, with what the person did as their own words; `from` "assistant" puts the words in the chat as
+ *  the mapping model's instead; `done` says the conversation about a mapping is over, the mapping approved and loaded. */
+export type OnView = (view: ViewRef, said: string, from?: "assistant", done?: boolean) => void;
 
 type State = { status: "empty" } | { status: "loading" } | { status: "error"; message: string }
   | { status: "ready"; view: ViewRef; data: unknown };   // the data is kept with the view it answers
@@ -125,7 +127,7 @@ function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: L
     case "sources": return <Sources data={data as SourcesData} onView={onView} act={act} map={map} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
-    case "mapping": return <MappingDraft data={data as DraftData} act={act} load={load} onView={onView} />;
+    case "mapping": return <MappingDraft data={data as DraftData} load={load} onView={onView} />;
     case "preview": return <Preview data={data as PreviewData} act={act} onView={onView} />;
     case "rejects": return <Rejects data={data as RejectsData} load={load} />;
     case "status": return <Status data={data as StatusData} />;
