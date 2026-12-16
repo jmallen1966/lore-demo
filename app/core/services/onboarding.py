@@ -826,6 +826,31 @@ def approve_mapping(workspace: ObjectStore):
     return run
 
 
+# The listing's description, written with the owner on 2026-12-16 to Anthropic's guidance for tool descriptions.
+LIST_SOURCES_DESCRIPTION = """\
+Lists the inventory datasets and what Lore has done with each. Inventory datasets are those the lake file names as inventory. Takes no parameters.
+
+Returns, grouped by source, for each dataset:
+- whether a template ships for it
+- mapping status (none, draft, tested, active), mapping version, and the number of problems the checker found
+- how many loads have run and the outcome of the newest load
+- the last ten pulls, newest first, each with the load that used it
+A pull is one landing of the dataset's files in the lake, named by the UTC time it landed. A load is one run of the dataset's active mapping over one pull, into the graph. A dataset with no pulls has nothing to load. The result also lists the incidents datasets (tickets, episodes, pages, channels, wiki pages) separately. Those are read directly by incident_list_tickets and incident_get_records and are not mapped or loaded.
+
+When to use:
+- As the first step of onboarding.
+- To answer which datasets exist, which are mapped or loaded, which have a template, or whether a pull is newer than the last load.
+- When the user asks for "inventory data" by name. Use this tool rather than explore_count_entities, even if the graph already holds data, because the graph is built from these datasets.
+- Before mapping_get_source_template: read a template only for a dataset this result shows as having one.
+- Before mapping_get_source_profile or mapping_get_source_template with a pull named: both take the pull's name from this result.
+
+What it does not do:
+- It does not show file contents. Use mapping_get_source_profile for that.
+- It does not start a load. Only an administrator can, by ticking the dataset in this listing. When the user asks to load inventory data or a named dataset, call this tool, tell them an administrator starts the load from the listing, and make no further tool calls. If the dataset's mapping is not active, say so and offer to map it.
+
+If the user asks about sources, datasets or loading and it is unclear whether they mean inventory or incidents data, ask which before calling any tool. Inventory data is this tool; incidents data is incident_list_tickets. Loads of incidents data are not available."""
+
+
 def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake) -> list[Operation]:
     return [
         Operation(
@@ -833,24 +858,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
         leads_to=('mapping_get_source_profile', 'mapping_get_source_template', 'mapping_get_draft', 'mapping_create_draft'),
             version=1,
             group="Mapping",
-            description=("Lists the inventory data: the datasets the lake file names as inventory, by source, with what Lore has done with "
-                         "each: whether a template ships for it, its mapping's status (none, draft, tested, active) "
-                         "with the version and how many problems the checker found, how many loads have run, the "
-                         "newest load's outcome, and its last ten pulls, newest first, each with the load that took "
-                         "it; a dataset with no pulls yet has nothing to load. Names the incidents datasets apart: "
-                         "tickets, episodes, pages, channels and wiki pages are read as they are by the incident "
-                         "tools and are not mapped or loaded today. The first step of onboarding, and the one read that "
-                         "answers which datasets exist, which are mapped or loaded, which have a template and "
-                         "whether a pull is newer than the last load: read a template only for a dataset this "
-                         "listing marks. A load or profile by name takes a pull's name. Says nothing of what is "
-                         "inside the files; the source profile does. Asked for the inventory data by that name, this "
-                         "is the read, whatever the graph holds: the graph is what was built from it. Asked to load, "
-                         "with a dataset named or inventory data, this is the read, and the turn ends on it: a load is "
-                         "started by an administrator on this listing, by ticking the dataset, never by the assistant; where "
-                         "the dataset has no approved mapping, say so and offer to map it. Asked for sources, "
-                         "data or a load without a word on which kind, ask whether inventory data or incidents data is "
-                         "meant before reading, since the two are in different tools: inventory data is this listing, "
-                         "incidents data is incident_list_tickets, and incidents data loads are not available yet."),
+            description=(LIST_SOURCES_DESCRIPTION),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
