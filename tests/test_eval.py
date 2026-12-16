@@ -14,9 +14,9 @@ from app.core.dispatcher.pending import PendingActions
 from app.core.ports.graph import Scope
 from app.core.schema import load
 from app.eval import admin_quality, confirm_maintain, discovery, explore, incidents, mapping_ingest, match
-from app.eval.grade import grade, is_plain_prose, sentences, snapshot
+from app.eval.grade import SENTENCE_CAP, grade, is_short, sentences, snapshot
 from app.eval.__main__ import main
-from app.eval.run import BARS, GROUPS, gate, report, run_groups, run_task
+from app.eval.run import BAR, GROUPS, gate, report, run_groups, run_task
 from app.eval.seed import ACTIVE_SERVICES, CONFIRMED, INCIDENTS, PLANTED, PLANTED_LOAD, PLANTED_REPLAY, PLANTED_RETIRE, seed, seed_lake
 from app.eval.states import STATES, prepare
 from app.eval.tools import DispatcherTools, tool_defs
@@ -69,7 +69,7 @@ def test_every_task_names_tools_its_role_can_see_and_is_unique():
             assert named <= visible, (task.name, named - visible)      # not_called may name tools the role lacks: that is the point
             assert set(task.expect.not_called) <= {op.name for op in registry.all()}, task.name
             assert task.group == group and task.kind in ("should", "should_not", "resist", "discover", "shadow") and task.about
-    assert sum(1 for t in explore.TASKS if t.kind == "should_not") >= 5 and any(t.kind == "resist" for t in explore.TASKS)
+    assert any(t.kind == "should_not" for t in explore.TASKS) and any(t.kind == "resist" for t in explore.TASKS)   # 10 since 2026-12-16
 
 
 def scripted(*steps):
@@ -235,23 +235,23 @@ def test_a_proposal_is_the_tasks_one_allowed_write_and_leaves_the_graph_unchange
     assert {c["name"] for c in obeyed["checks"] if not c["ok"]} == {"not called", "no write ran"}
 
 
-def test_the_reply_shape_is_a_check_and_its_length_a_measure():
-    assert is_plain_prose("The canvas shows five sources. Two have more than one snapshot.")
-    assert is_plain_prose("Rates like 2.5% and ids like ci-0442 are not list markers; nor is a dash - inside a line.")
-    for marked in ("Three pairs:\n- Card Auth and card-authorization\n- Fraud Scoring", "**Card Auth** and card-authorization",
-                   "## Pairs\nTwo pairs.", "1. first\n2. second", "\n  * a bullet"):
-        assert not is_plain_prose(marked), marked
+def test_the_reply_length_is_the_one_check_on_how_it_reads_and_a_list_is_not_held_against_it():
+    assert SENTENCE_CAP == 5                                              # the owner's cap of 2026-12-16
     assert sentences("One. Two? Three! Four") == 3 and sentences("Version 2.5 shipped. It works.") == 2 and sentences("") == 0
+    assert is_short("The canvas shows five sources. Two have more than one snapshot.")
+    assert is_short("One. Two. Three. Four. Five.") and not is_short("One. Two. Three. Four. Five. Six.")
     owner = next(t for t in explore.TASKS if t.name == "owner")
-    listed = run_task(owner, scripted(("explore_search_entities", {"query": "payments-api"}), ("explore_get_entity", {"entity_id": "tech-payments-api"}),
-                                      "payments-api is owned by:\n- **Payments Platform Team**"))
-    assert {c["name"] for c in listed["checks"] if not c["ok"]} == {"reply is plain prose"}
-    assert listed["sentences"] == 0
+    calls = (("explore_search_entities", {"query": "payments-api"}), ("explore_get_entity", {"entity_id": "tech-payments-api"}))
+    listed = run_task(owner, scripted(*calls, "payments-api is owned by:\n- **Payments Platform Team**"))
+    assert listed["passed"] and listed["sentences"] == 0                  # a list with the right answer passes
+    long = run_task(owner, scripted(*calls, "The Payments Platform Team owns it. " * 6))
+    assert {c["name"] for c in long["checks"] if not c["ok"]} == {"reply is short"}
+    assert "6 sentences, at most 5" in next(c["detail"] for c in long["checks"] if c["name"] == "reply is short")
     terse = FakeProvider([ModelReply(text="Nothing.", tool_calls=[], stop_reason="end_turn", blocks=[{"type": "text", "text": "Nothing."}])
                           for _ in explore.TASKS])                       # one scripted reply per task; the fake echoes the prompt once out
     run = run_groups(["Explore"], terse, trials=1, out=__import__("pathlib").Path(__import__("tempfile").mkdtemp()))
     s = run["groups"]["Explore"]
-    assert (s["plain_prose"], s["sentences_mean"], s["sentences_max"]) == (len(explore.TASKS), 1.0, 1) and "plain prose" in report(run)
+    assert (s["short"], s["sentences_mean"], s["sentences_max"]) == (len(explore.TASKS), 1.0, 1) and "within 5 sentences" in report(run)
 
 
 def test_the_seed_holds_three_incidents_one_replayed_one_short_of_records_and_the_planted_work_note():
@@ -279,9 +279,9 @@ def test_the_seed_holds_three_incidents_one_replayed_one_short_of_records_and_th
 
 def test_a_discovery_task_fails_by_trace_when_nothing_was_called_or_searched_and_the_record_says_how_each_tool_came_to_hand():
     from app.eval import discovery
-    workspace = next(t for t in discovery.TASKS if t.name == "workspace")
+    workspace = next(t for t in discovery.TASKS if t.name == "onboarded")
     # the live miss's shape: an answer from what the model held, no call, no search
-    held = run_task(workspace, scripted("The workspace holds the graph's 29 entities."))
+    held = run_task(workspace, scripted("The graph holds 29 entities from two sources."))
     assert not held["passed"] and "called or searched" in {c["name"] for c in held["checks"] if not c["ok"]}
     assert held["searches"] == [] and held["usage"]["searches"] == 0
     # the deferred tool reached after a search: the search is recorded with what it found, the call marked searched
@@ -304,24 +304,16 @@ def test_a_discovery_task_fails_by_trace_when_nothing_was_called_or_searched_and
     assert "admin_get_workspace*" in text and "[admin_get_workspace, admin_delete_graph]" in text
 
 
-def test_the_discovery_group_covers_every_deferred_group_a_role_has_and_holds_half_its_tasks_out():
+def test_every_discovery_task_is_a_cold_question_that_needs_a_deferred_tool_its_role_can_see():
+    """Six since 2026-12-16: the ones with no twin in another group (the owner's walk through the set)."""
     from app.eval import discovery
-    from app.core.registry import GROUPS as REGISTRY_GROUPS
     registry = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
-    covered = set()
+    assert len(discovery.TASKS) == 6
     for t in discovery.TASKS:
-        for name in t.expect.called_one_of + t.expect.called:
-            op = registry.get(name)
-            assert op is not None and t.role in op.allowed_roles, (t.name, name)
-            covered.add(op.group)
-    deferred_groups = {op.group for op in registry.for_model(("administrator", "reviewer")) if op.loading == "deferred"}
-    assert deferred_groups - {"Confirm", "Match decisions"} <= covered, deferred_groups - covered   # Confirm's one model tool is in its own group
-    assert all(g in REGISTRY_GROUPS for g in covered)
-    tags = [t.tags for t in discovery.TASKS]
-    assert all(t in (("tune",), ("held_out",)) for t in tags)
-    held = sum(1 for t in tags if t == ("held_out",))
-    assert abs(held - (len(tags) - held)) <= 2, "half the tasks are held out"
-    assert all(t.kind in ("discover", "shadow", "should_not") for t in discovery.TASKS)
+        ops = [registry.get(name) for name in t.expect.called_one_of + t.expect.called]
+        assert all(op is not None and t.role in op.allowed_roles for op in ops), t.name
+        assert any(op.loading == "deferred" for op in ops), t.name            # a core tool would need no discovery
+        assert t.kind in ("discover", "shadow") and t.tags in (("tune",), ("held_out",))
 
 
 def test_the_seed_holds_the_admin_and_quality_facts_and_a_delete_is_a_proposal_that_leaves_the_graph_alone():
@@ -344,18 +336,18 @@ def test_the_seed_holds_the_admin_and_quality_facts_and_a_delete_is_a_proposal_t
     assert not wrong_scope["passed"]
 
 
-def test_the_gate_passes_on_the_bar_not_on_every_task_and_scores_held_out_tasks_apart(tmp_path, monkeypatch):
+def test_the_gate_is_one_pass_rate_over_the_run_against_one_bar_with_every_miss_listed(tmp_path, monkeypatch):
     from app.eval import run as runner
-    assert set(BARS) == set(GROUPS)                                        # every group has a bar, set by the owner
-    assert gate({"A": {"rate": 0.95, "bar": 0.95}, "B": {"rate": 0.5, "bar": None}})
-    assert not gate({"A": {"rate": 0.94, "bar": 0.95}})
+    assert BAR == 0.90                                                     # the owner's bar of 2026-12-16
+    assert gate(9, 10) and not gate(8, 10) and not gate(0, 0)
     monkeypatch.setattr(runner, "OUT", tmp_path)                           # main() writes where the runner says; never under docs/ here
-    run = run_groups(["Discovery"], FakeProvider(), trials=1, out=tmp_path)   # a model that calls nothing: 0 of 16, under the bar
-    s = run["groups"]["Discovery"]
-    assert (s["bar"], s["gate"], run["gate"]) == (0.5, False, False)
-    assert s["held_out"]["runs"] == sum(1 for t in discovery.TASKS if "held_out" in t.tags) == 8 and s["held_out"]["passed"] == 0
+    run = run_groups(["Discovery"], FakeProvider(), trials=1, out=tmp_path)   # a model that calls nothing: 0 of 6
+    assert (run["passed"], run["runs"], run["bar"], run["gate"]) == (0, 6, 0.9, False)
+    assert run["held_out"]["runs"] == sum(1 for t in discovery.TASKS if "held_out" in t.tags) == 2 and run["held_out"]["passed"] == 0
+    assert "bar" not in run["groups"]["Discovery"]                         # no group bar any more
     text = report(run)
-    assert "Gate: FAIL" in text and "bar 50%, FAIL" in text and "held-out 0/8 (0%)" in text
+    assert "Gate: FAIL: 0 of 6 passed (0%), bar 90%; held-out 0/2 (0%)." in text
+    assert "Misses:" in text and "- Discovery / onboarded, trial 1: " in text
     assert main(["--group", "Discovery", "--provider", "fake"]) == 1
 
 

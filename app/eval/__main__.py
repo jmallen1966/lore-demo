@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     run = runner.run_groups(a.group or sorted(runner.GROUPS), provider, trials=a.trials)
     print(runner.report(run))
     print(f"written to {run['folder']}")
-    return 0 if run["gate"] else 1          # the gate: every group at or above its bar (run.BARS), not every task passing
+    return 0 if run["gate"] else 1          # the gate: the run's pass rate at or above the one bar (run.BAR), not every task passing
 
 
 if __name__ == "__main__":

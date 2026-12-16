@@ -22,7 +22,7 @@ from ..shared import config
 from ..shared.context import RequestContext
 from ..wiring import build_registry
 from . import admin_quality, confirm_maintain, discovery, explore, incidents, mapping_ingest, match
-from .grade import grade, sentences, snapshot
+from .grade import SENTENCE_CAP, grade, sentences, snapshot
 from .seed import seed, seed_lake
 from .states import prepare
 from .tasks import Task
@@ -65,17 +65,16 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
             "searches": searches, "reply": reply.text, "sentences": sentences(reply.text), "usage": reply.usage}
 
 
-# The gate (architecture section 16): a change to a tool, a description or the prompt must keep each group at or above its
-# bar, the share of runs that pass. Set by the owner on 2026-12-15 from that day's baselines (the work log has the table);
-# Discovery is a tuning group whose misses are open rulings, so its bar says only "no worse". A group not listed has no bar.
-BARS: dict[str, float] = {"Explore": 0.95, "Match": 0.80, "Mapping and Ingest": 0.85, "Confirm and Maintain": 0.85,
-                          "Incidents": 0.85, "Admin and Quality": 0.85, "Discovery": 0.50}
+# The gate (architecture section 16): one number, the share of all trials that pass, read against one bar; every miss is
+# listed by task and reason, which is what a reader acts on. The owner set the bar on 2026-12-16 when the seven group bars
+# went (the work log has the ruling): a group bar failed on one task's shape and said nothing about which.
+BAR = 0.90
 HELD_OUT = "held_out"       # the tag on a task a fix is judged on, never tuned to
 
 
-def gate(summary: dict[str, dict[str, Any]]) -> bool:
-    """True when every group with a bar is at or above it."""
-    return all(s["rate"] >= s["bar"] for s in summary.values() if s.get("bar") is not None)
+def gate(passed: int, runs: int) -> bool:
+    """True when the run's pass rate is at or above the bar."""
+    return runs > 0 and passed / runs >= BAR
 
 
 def _held_out(results: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -101,14 +100,15 @@ def run_groups(groups: list[str], provider: ModelProvider, trials: int = 1, out:
         counts = [r["sentences"] for r in mine] or [0]
         summary[g] = {"tasks": len(GROUPS[g]), "trials": trials, "passed": sum(r["passed"] for r in mine), "runs": len(mine),
                       "rate": round(sum(r["passed"] for r in mine) / max(len(mine), 1), 3),
-                      "plain_prose": sum(1 for r in mine if all(c["ok"] for c in r["checks"] if c["name"] == "reply is plain prose")),
+                      "short": sum(1 for r in mine if all(c["ok"] for c in r["checks"] if c["name"] == "reply is short")),
                       "sentences_mean": round(sum(counts) / len(counts), 1), "sentences_max": max(counts),
                       "searches": sum(len(r["searches"]) for r in mine),
-                      "reached": _reached(mine), "bar": BARS.get(g), "held_out": _held_out(mine)}
-        summary[g]["gate"] = summary[g]["bar"] is None or summary[g]["rate"] >= summary[g]["bar"]
+                      "reached": _reached(mine)}
     usage = {k: sum(r["usage"].get(k, 0) for r in results) for k in ("calls", "input", "output", "cache_read", "cache_written", "searches", "led")}
+    passed = sum(r["passed"] for r in results)
     run = {"started": started.strftime(STAMP), "model": getattr(provider, "model", ""), "groups": summary, "usage": usage,
-           "gate": gate(summary), "results": results}
+           "passed": passed, "runs": len(results), "rate": round(passed / max(len(results), 1), 3), "bar": BAR,
+           "held_out": _held_out(results), "gate": gate(passed, len(results)), "results": results}
     folder = (out or OUT) / f"eval-{run['started']}"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "results.json").write_text(json.dumps(run, indent=1))
@@ -134,14 +134,19 @@ def report(run: dict[str, Any]) -> str:
              f"input {u.get('input', 0)}, cache read {u.get('cache_read', 0)}, cache written {u.get('cache_written', 0)}, "
              f"output {u.get('output', 0)}.", ""]
     if "gate" in run:
-        lines += [f"Gate: {'PASS' if run['gate'] else 'FAIL'}: every group at or above its bar, or not.", ""]
-    for g, s in run["groups"].items():
-        verdict = "" if s.get("bar") is None else f"; bar {s['bar']:.0%}, {'pass' if s['gate'] else 'FAIL'}"
-        held = s.get("held_out")
+        held = run.get("held_out")
         held_line = "" if not held else f"; held-out {held['passed']}/{held['runs']} ({held['rate']:.0%})"
-        lines.append(f"## {g}: {s['passed']}/{s['runs']} passed ({s['rate']:.0%}), {s['tasks']} tasks x {s['trials']} trial(s){verdict}{held_line}")
+        lines += [f"Gate: {'PASS' if run['gate'] else 'FAIL'}: {run['passed']} of {run['runs']} passed ({run['rate']:.0%}), bar {run['bar']:.0%}{held_line}.", ""]
+        misses = [r for r in run["results"] if not r["passed"]]
+        lines.append("Misses: none." if not misses else "Misses:")
+        for r in misses:
+            failed = "; ".join(f"{c['name']}: {c['detail']}" if c["detail"] else c["name"] for c in r["checks"] if not c["ok"])
+            lines.append(f"- {r['group']} / {r['task']}, trial {r['trial']}: {failed}")
+        lines.append("")
+    for g, s in run["groups"].items():
+        lines.append(f"## {g}: {s['passed']}/{s['runs']} passed ({s['rate']:.0%}), {s['tasks']} tasks x {s['trials']} trial(s)")
         if "sentences_mean" in s:
-            lines.append(f"Replies: {s['plain_prose']}/{s['runs']} plain prose; sentences mean {s['sentences_mean']}, longest {s['sentences_max']}.")
+            lines.append(f"Replies: {s['short']}/{s['runs']} within {SENTENCE_CAP} sentences; mean {s['sentences_mean']}, longest {s['sentences_max']}.")
         if "reached" in s:
             h = s["reached"]
             lines.append(f"Discovery: {s['searches']} tool searches; calls by how the tool came to hand: core {h['core']}, "

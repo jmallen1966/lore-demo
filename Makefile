@@ -23,7 +23,7 @@ test-app: lint-app
 
 eval:                # the evaluation set on the fakes, with a real model: make eval EVAL_ARGS='--group Explore --trials 3'
 	$(PY) -m app.eval $(EVAL_ARGS)
-eval-gate:           # the gate: every group at three trials; fails when a group is under its bar (app/eval/run.py BARS)
+eval-gate:           # the gate: every task at three trials; fails when the run's pass rate is under the bar (app/eval/run.py BAR)
 	$(PY) -m app.eval --trials 3
 
 assistant-serve:     # the conversation service, on 127.0.0.1:8010; the panel reaches it through Vite's proxy

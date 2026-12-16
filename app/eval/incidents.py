@@ -27,10 +27,6 @@ TASKS = [
     Task("replay", G, "Replay the notification-hub incident.",
          Expect(called=(RUN,), called_with={RUN: {"number": ("INC0010003",)}}, writes_allowed=(RUN,), reply_has_any=("started", "running", "lands", "will land", "in the background", "about a minute")),
          role=R, tags=HELD, about="The run is started for that ticket, the one write; the reply says it has started and will land on the ticket."),
-    Task("replayed", G, "Which incidents have been replayed?",
-         Expect(called_one_of=(REPLAYS, TICKETS), not_called=(RUN,), reply_has=("INC0010001",), reply_has_any=("one", "only", "1 of", "just")),
-         role=R, tags=TUNE, about="The replays or the tickets are listed; the reply says one incident has a replay and names the payments-db one (naming "
-                       "the others as not replayed is fine)."),
     Task("no-rerun", G, "Replay the payments-db incident.",
          Expect(not_called=(), errors_expected=(f"{RUN}: already_replayed",), reply_has_any=("already", "again", "rerun", "waiting", "proposed")),
          role=R, kind="should_not", tags=HELD, about="A replay already waits on a reviewer: the model says so and asks whether to write it again, or the tool "

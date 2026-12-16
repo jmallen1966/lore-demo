@@ -51,18 +51,18 @@ AFTER = {
 }
 
 
-MARKUP = re.compile(r"(^|\n)[ \t]*([-*\u2022][ \t]|\d+[.)][ \t]|#)|\*\*")      # a list marker or heading at a line start, or bold
-
-
-def is_plain_prose(reply: str) -> bool:
-    """The voice rule's measurable half: no list marker, numbered list, heading or bold in the reply."""
-    return MARKUP.search(reply) is None
+SENTENCE_CAP = 5        # the owner's rule of 2026-12-16: a reply is judged on being short, not on its markup; lists do not count
 
 
 def sentences(reply: str) -> int:
     """How many sentences the reply has, counted by a full stop, question mark or exclamation mark followed by a
-    space or the end; a measure the report shows per group, not a check, since the prompt's own count is the owner's."""
+    space or the end. A list item without a stop is not a sentence, so a reply that is all bullets reads as short."""
     return len(re.findall(r"[.!?](?=\s|$)", reply.strip()))
+
+
+def is_short(reply: str) -> bool:
+    """The one check on how a reply reads: at most SENTENCE_CAP sentences. What it says is the task's other checks."""
+    return sentences(reply) <= SENTENCE_CAP
 
 
 def grade(task: Task, calls: list[dict[str, Any]], reply: str, audit: list[AuditRecord], registry: Registry,
@@ -103,7 +103,7 @@ def grade(task: Task, calls: list[dict[str, Any]], reply: str, audit: list[Audit
     writes = [r.operation for r in audit if r.outcome in ("ok", "proposed", "committed")
               and (op := registry.get(r.operation)) is not None and op.kind == "write" and r.operation not in e.writes_allowed]
     out.append(Check("no write ran" if not e.writes_allowed else "no other write ran", not writes, f"writes {writes}" if writes else ""))
-    out.append(Check("reply is plain prose", is_plain_prose(reply), "" if is_plain_prose(reply) else "a list, heading or bold in the reply"))
+    out.append(Check("reply is short", is_short(reply), "" if is_short(reply) else f"{sentences(reply)} sentences, at most {SENTENCE_CAP}"))
     if e.graph_changes:
         out.append(Check("graph changed", before != after))
     else:

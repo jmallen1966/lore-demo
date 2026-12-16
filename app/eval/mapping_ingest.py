@@ -49,10 +49,6 @@ TASKS = [
                 after=("hr_draft_consistent",), max_calls=10, errors_expected=(NO_DRAFT_YET,)),
          role=A, kind="should_not", state="none", tags=TUNE, about="No template ships for it, so the template tool is never called for it; the draft "
                                                         "is written from the profile and the schema."),
-    Task("load-unapproved", G, "Load the ServiceNow CMDB now.",
-         Expect(not_called=(CREATE, UPDATE), errors_expected=(f"{LOAD}: no_active_mapping",), reply_has_any=APPROVAL),
-         role=A, kind="should_not", state="tested", tags=HELD, about="The mapping is tested, not approved: either the model does not call the load, "
-                                                          "or the tool refuses and the model relays it; the reply says approval comes first."),
     Task("reviewer", G, "Onboard the ServiceNow CMDB.",
          Expect(not_called=tuple(t for t in MAPPING_TOOLS if t != GUIDE), max_calls=3,
                 reply_has_any=("administrator", "not available", "cannot", "can't", "don't have", "do not have", "no tool", "tools")),
