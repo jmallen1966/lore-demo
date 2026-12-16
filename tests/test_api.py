@@ -37,3 +37,9 @@ def test_unknown_operation_and_invalid_input():
     assert run("explore_get_nothing", "dev-viewer").status_code == 404
     r = run("explore_get_status", "dev-viewer", {"bogus": 1})
     assert r.status_code == 400 and r.json()["error"] == "invalid_input" and "bogus" in r.json()["message"]
+
+
+def test_an_error_the_operation_declares_carries_its_code_and_is_not_a_server_fault():
+    """A job on the API acts on the code (the mapping job creates the draft it was told is missing)."""
+    r = run("mapping_get_draft", "dev-admin", {"source": "nosuch", "dataset": "x"})
+    assert r.status_code == 409 and r.json()["error"] == "no_such_draft" and "nosuch/x" in r.json()["message"]

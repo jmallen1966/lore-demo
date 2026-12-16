@@ -9,6 +9,7 @@ import pytest
 
 from app.adapters.fakes.objectstore import InMemoryObjectStore
 from app.assistant import mappings as job
+from app.assistant.replays import CoreError
 from app.assistant.fake import FakeProvider
 from app.assistant.provider import ModelReply
 from app.shared.context import RequestContext
@@ -18,7 +19,7 @@ from tests.test_onboarding import CMDB, admin, cmdb_mapping, nested_lake, stack
 
 class DispatcherCore:
     """The core as the job sees it: every call runs through the dispatcher as the person, and a refusal is a
-    RuntimeError naming the code, as the API's would."""
+    CoreError carrying the code, as the API client raises it."""
 
     def __init__(self, d, ctx):
         self.d, self.ctx, self.calls = d, ctx, []
@@ -28,7 +29,7 @@ class DispatcherCore:
         try:
             return self.d.run(self.ctx, name, arguments)
         except OperationError as e:
-            raise RuntimeError(f"{name}: 400 {e.code}: {e}") from None
+            raise CoreError(name, 409, e.code, str(e)) from None
 
 
 def person():
@@ -110,9 +111,9 @@ def test_the_whole_mode_pins_the_dataset_and_schema_version_and_a_cut_off_reply_
                                 "kinds": {"person": {"description": "", "fields": {}}, "team": {"description": "", "fields": {"email": {"description": ""}}}}}},
                     "relationship_types": {"BELONGS_TO": {"description": "Membership.", "connects": [{"from": "Contact", "to": "Contact"}], "properties": {}}}}
             if name == "mapping_get_draft":
-                raise RuntimeError("mapping_get_draft: 400 no_such_draft: none")
+                raise CoreError("mapping_get_draft", 409, "no_such_draft", "none")
             if name == "mapping_create_draft" and "entities" not in arguments:
-                raise RuntimeError("mapping_create_draft: 400 no_template: none ships")
+                raise CoreError("mapping_create_draft", 409, "no_template", "none ships")
             return {"version": "v1", "problems": [], "gaps": [], "open_questions": arguments.get("open_questions", []), "template": False,
                     "status": "draft", "mapping": arguments}
     core = CoreStub()

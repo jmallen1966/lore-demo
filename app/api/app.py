@@ -9,11 +9,12 @@ from fastapi import FastAPI, Header
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from ..shared.errors import LoreError
+from ..shared.errors import LoreError, OperationError
 from ..wiring import context_for, dispatcher, registry
 
 STATUS = {"invalid_context": 401, "not_authorized": 403, "unknown_operation": 404, "invalid_input": 400,
           "tier_not_supported": 409}
+DECLARED = 409      # an error the operation declares: the request was well formed, the state refuses it
 
 app = FastAPI(title="Lore API")
 
@@ -42,4 +43,5 @@ def run_operation(name: str, body: RunOperation, authorization: str | None = Hea
     try:
         return dispatcher.run(ctx, name, body.arguments)
     except LoreError as e:
-        return JSONResponse(status_code=STATUS.get(e.code, 500), content={"error": e.code, "message": str(e)})
+        status = DECLARED if isinstance(e, OperationError) else STATUS.get(e.code, 500)
+        return JSONResponse(status_code=status, content={"error": e.code, "message": str(e)})

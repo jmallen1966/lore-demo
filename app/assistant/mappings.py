@@ -24,7 +24,7 @@ from typing import Any, Callable
 import yaml
 
 from .provider import Message, ModelProvider
-from .replays import Busy, Core
+from .replays import Busy, Core, CoreError
 
 log = logging.getLogger("lore.assistant.mappings")
 
@@ -237,15 +237,15 @@ def write_mapping(core: Core, provider: ModelProvider, source: str, dataset: str
     draft: dict[str, Any] | None
     try:
         draft = core.run("mapping_get_draft", {"source": source, "dataset": dataset})
-    except RuntimeError as e:
-        if "no_such_draft" not in str(e):
+    except CoreError as e:
+        if e.code != "no_such_draft":
             raise
         draft = None
     if draft is None:
         try:
             draft = core.run("mapping_create_draft", {"source": source, "dataset": dataset, "snapshot": snapshot})   # the template, copied by code
-        except RuntimeError as e:
-            if "no_template" not in str(e):
+        except CoreError as e:
+            if e.code != "no_template":
                 raise
             stage("writing")
             draft = save(_whole(ask("whole", {}), source, dataset, schema), first=True)

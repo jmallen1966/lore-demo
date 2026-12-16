@@ -258,3 +258,13 @@ def test_the_starter_runs_the_job_for_the_incidents_the_core_named():
     assert jobs.started == [("dev-reviewer", ["INC0010001", "INC0010003"])]
     again = starter.run(ToolCall("c3", "incident_run_replay", {"all": True}))
     assert again.is_error and "still running" in again.content         # the model hears that nothing was started
+
+
+def test_the_api_client_carries_the_code_the_core_named():
+    """A job matches on the code (no_such_draft, no_template), never on the message's words."""
+    from app.assistant.replays import CoreError, core_error
+    e = core_error("mapping_get_draft", 409, '{"error": "no_such_draft", "message": "No mapping draft for a/b; create one."}')
+    assert isinstance(e, CoreError) and (e.code, e.status, e.name) == ("no_such_draft", 409, "mapping_get_draft")
+    assert str(e) == "mapping_get_draft: 409 no_such_draft: No mapping draft for a/b; create one."
+    plain = core_error("x", 502, "Bad Gateway")
+    assert plain.code == "" and str(plain) == "x: 502 Bad Gateway"

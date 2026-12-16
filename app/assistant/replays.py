@@ -37,6 +37,26 @@ class Core(Protocol):
     def run(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]: ...
 
 
+class CoreError(RuntimeError):
+    """An operation refused through the API: the code the core named (a declared error of the operation, or the
+    dispatcher's own), so a job can act on it, and the message for a person."""
+
+    def __init__(self, name: str, status: int, code: str, message: str):
+        super().__init__(f"{name}: {status} {code}: {message}" if code else f"{name}: {status} {message}")
+        self.name, self.status, self.code, self.message = name, status, code, message
+
+
+def core_error(name: str, status: int, body: str) -> CoreError:
+    """The API's error body is {"error": code, "message": text}; anything else is a message with no code."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    return CoreError(name, status, str(data.get("error", "")), str(data.get("message", body)))
+
+
 class ApiCore:
     def __init__(self, url: str, token: str, timeout: float = 120):
         self.url = url.rstrip("/")
@@ -50,12 +70,7 @@ class ApiCore:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", errors="replace")
-            try:
-                message = json.loads(body).get("message", body)
-            except ValueError:
-                message = body
-            raise RuntimeError(f"{name}: {e.code} {message}") from None
+            raise core_error(name, e.code, e.read().decode("utf-8", errors="replace")) from None
 
 
 def prompt_text() -> str:
