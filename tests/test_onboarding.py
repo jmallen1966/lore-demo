@@ -40,14 +40,28 @@ def test_list_sources_mirrors_the_lake_layout():
     out = stack(lake, InMemoryObjectStore()).run(admin(), "mapping_list_sources", {})
     assert [s["name"] for s in out["sources"]] == ["servicenow", "slack", "workday"]   # stray keys never reported
     cmdb = out["sources"][0]["datasets"][0]
-    assert cmdb["name"] == "cmdb" and cmdb["layout"] == "snapshots" and cmdb["template"] is True
-    assert [s["name"] for s in cmdb["snapshots"]] == ["cmdb-20261203T174531Z", "cmdb-20261101T000000Z"]
-    assert cmdb["snapshots"][0] == {"name": "cmdb-20261203T174531Z", "files": 2, "bytes": 10,
-                                    "taken": cmdb["snapshots"][0]["taken"]}
-    assert cmdb["latest_files"] == ["business_unit.json", "cmdb_ci_appl.json"]
+    assert cmdb == {"name": "cmdb", "template": True, "mapping": "none", "mapping_version": "", "problems": 0,
+                    "loads": 0, "last_load": None, "snapshots": ["cmdb-20261203T174531Z", "cmdb-20261101T000000Z"]}
     slack = out["sources"][1]["datasets"][0]
-    assert slack == {"name": "channels", "layout": "flat", "snapshots": [], "latest_files": ["C1.json", "C2.json"],
-                     "template": False}
+    assert slack["name"] == "channels" and slack["snapshots"] == [] and slack["template"] is False
+
+
+def test_list_sources_says_what_lore_has_done_with_each_dataset():
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    d = stack(nested_lake(), InMemoryObjectStore(), InMemoryGraphStore())
+    person = RequestContext(user_id="dev-admin", roles=("administrator",), client_id="c", channel="web")
+    row = lambda: next(s for s in d.run(admin(), "mapping_list_sources", {})["sources"] if s["name"] == "servicenow")["datasets"][0]   # noqa: E731
+    draft = d.run(admin(), "mapping_create_draft", cmdb_mapping())
+    assert (row()["mapping"], row()["mapping_version"], row()["problems"], row()["loads"]) == ("draft", draft["version"], 0, 0)
+    d.run(admin(), "mapping_preview_draft", CMDB)
+    assert row()["mapping"] == "tested"
+    d.run(person, "mapping_approve_draft", CMDB)
+    assert row()["mapping"] == "active" and row()["last_load"] is None
+    run = d.run(admin(), "ingest_run_load", CMDB)
+    d.run(admin(), "ingest_run_load", CMDB)
+    r = row()
+    assert r["loads"] == 2 and r["last_load"]["run_id"] > run["run_id"] and r["last_load"]["status"] == "applied"
+    assert (r["last_load"]["entities"], r["last_load"]["relationships"], r["last_load"]["rejected"]) == (24, 33, 0)
 
 
 def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(mcp_url):

@@ -60,19 +60,24 @@ class ListSourcesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Snapshot(BaseModel):
-    name: str
-    files: int
-    bytes: int
-    taken: str          # when the newest file in it was written
+class LastLoad(BaseModel):
+    run_id: str                     # the UTC time the run started
+    status: str                     # applied, or loaded with an error when the apply did not complete
+    entities: int
+    relationships: int
+    rejected: int
+    error: str = ""
 
 
 class Dataset(BaseModel):
     name: str
-    layout: str                     # "snapshots": files under dated snapshot folders; "flat": files directly
-    snapshots: list[Snapshot]       # newest first; empty when flat
-    latest_files: list[str]         # file names in the newest snapshot, or the dataset's files when flat
     template: bool = False          # a source template ships for this dataset, the base of its mapping
+    mapping: str = "none"           # none, or the current version's status: draft, tested, active, superseded
+    mapping_version: str = ""       # the current version, the UTC time it was saved
+    problems: int = 0               # what the checker found on the current version; 0 means consistent
+    loads: int = 0                  # runs so far
+    last_load: LastLoad | None = None
+    snapshots: list[str] = []       # snapshot names, newest first, for a load or profile by name; empty when flat
 
 
 class Source(BaseModel):
@@ -84,37 +89,38 @@ class ListSourcesOut(BaseModel):
     sources: list[Source]
 
 
-def list_sources(store: ObjectStore):
+def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: list[str], shipped: bool) -> Dataset:
+    """What Lore has done with one dataset: its mapping's state, its loads and the newest load's outcome."""
+    versions = _versions(workspace, source, dataset)
+    row = Dataset(name=dataset, template=shipped, snapshots=snapshots)
+    if versions:
+        draft = _with_status(workspace, Draft.model_validate_json(workspace.get(versions[-1]) or b""))
+        row.mapping, row.mapping_version, row.problems = draft.status, draft.version, len(draft.problems)
+    runs = _run_ids(workspace, source, dataset)
+    if runs:
+        last = Run.model_validate_json(workspace.get(_run_key(source, dataset, runs[-1], "run.json")) or b"")
+        row.loads = len(runs)
+        row.last_load = LastLoad(run_id=last.run_id, status=last.status, entities=last.entities,
+                                 relationships=last.relationships, rejected=last.rejected, error=last.error)
+    return row
+
+
+def list_sources(store: ObjectStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: ListSourcesIn) -> ListSourcesOut:
-        tree: dict[str, dict[str, dict[str, list]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+        tree: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
         templates = set(available())
         for obj in store.list(""):
             parts = obj.key.split("/")
             if len(parts) == 4 and all(parts):
-                source, dataset, snapshot, file = parts
+                tree[parts[0]][parts[1]].add(parts[2])
             elif len(parts) == 3 and all(parts):
-                source, dataset, file = parts
-                snapshot = ""          # a flat dataset: files directly under it
-            else:
-                continue               # anything else is ignored, never reported
-            tree[source][dataset][snapshot].append((file, obj.size, obj.modified))
+                tree[parts[0]][parts[1]].add("")       # a flat dataset: files directly under it
+            # anything else is ignored, never reported
         sources = []
         for source in sorted(tree):
-            datasets = []
-            for dataset in sorted(tree[source]):
-                by_snapshot = tree[source][dataset]
-                flat = by_snapshot.pop("", [])
-                snaps = [Snapshot(name=s, files=len(f), bytes=sum(x[1] for x in f), taken=max(x[2] for x in f))
-                         for s, f in by_snapshot.items()]
-                snaps.sort(key=lambda s: s.name, reverse=True)
-                shipped = (source, dataset) in templates
-                if snaps:
-                    latest = sorted(x[0] for x in by_snapshot[snaps[0].name])
-                    datasets.append(Dataset(name=dataset, layout="snapshots", snapshots=snaps, latest_files=latest,
-                                            template=shipped))
-                else:
-                    datasets.append(Dataset(name=dataset, layout="flat", snapshots=[],
-                                            latest_files=sorted(x[0] for x in flat), template=shipped))
+            datasets = [_dataset_row(workspace, source, dataset, sorted((s for s in snaps if s), reverse=True),
+                                     (source, dataset) in templates)
+                        for dataset, snaps in sorted(tree[source].items())]
             sources.append(Source(name=source, datasets=datasets))
         return ListSourcesOut(sources=sources)
     return run
@@ -778,20 +784,20 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
         leads_to=('mapping_get_source_profile', 'mapping_get_source_template', 'mapping_get_draft', 'mapping_create_draft'),
             version=1,
             group="Mapping",
-            description=("Lists the data sources in the lake that can be onboarded: each source, its datasets, the "
-                         "snapshots taken of each dataset (newest first), the files in the newest one, and whether a "
-                         "source template ships for the dataset. A dataset with layout 'flat' was pulled without "
-                         "snapshots and lists its files directly. The first step of onboarding, and the one read that "
-                         "answers what sources or snapshots exist and which datasets have a template: read a template "
-                         "only for a dataset this listing marks. Says nothing of what is inside the files; the source "
-                         "profile does."),
+            description=("Lists the datasets the lake holds, by source, with what Lore has done with each: whether a "
+                         "template ships for it, its mapping's status (none, draft, tested, active) with the version "
+                         "and how many problems the checker found, how many loads have run, and the newest load's "
+                         "outcome. The first step of onboarding, and the one read that answers which datasets exist, "
+                         "which are mapped or loaded and which have a template: read a template only for a dataset "
+                         "this listing marks. Snapshot names are listed for a load or profile by name. Says nothing of "
+                         "what is inside the files; the source profile does."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
             risk_tier="direct",
             audit_event="sources_listed",
             display_hint="sources",
-            handler=list_sources(sources),
+            handler=list_sources(sources, workspace),
         ),
         Operation(
             name="mapping_get_source_profile",

@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from ..core.services import replays
+from ..core.services.onboarding import Run
 from ..core.services.work import Confirmation, snapshot_of
 from ..shared.context import RequestContext
 from ..core.ports.graph import GraphStore, Scope
@@ -159,7 +160,10 @@ def seed(graph: GraphStore, workspace: ObjectStore, scope: Scope) -> None:
         graph.link(scope, type, a, b, {}, RUN, SN)
     graph.link(scope, "OWNED_BY", "itsi-fraud-scoring", "team-payments", {}, RUN, ITSI)
     graph.link(scope, "OWNED_BY", "itsi-card-auth", "team-cards", {}, RUN, ITSI)
-    workspace.put(f"loads/{SN}/cmdb/{RUN}/run.json", b"{}")     # so the count tool can say when the last load ran
+    run = Run(run_id=RUN, source=SN, dataset="cmdb", snapshot=f"cmdb-{RUN}", mapping_version=RUN, started_by="eval-administrator",
+              status="applied", rows_in={"cmdb_ci_appl": len(ENTITIES)}, entities=len(ENTITIES), relationships=len(LINKS),
+              rejected=0, by_target={}, by_type={}, rejects=[], created=len(ENTITIES), linked=len(LINKS))
+    workspace.put(f"loads/{SN}/cmdb/{RUN}/run.json", run.model_dump_json().encode())   # the load's record, as a run writes it
     for p in (WAITING, REJECTED):
         workspace.put(f"matches/{p['proposal_id']}.json", json.dumps(p).encode())
     graph.mark_not_this(scope, REJECTED["a_id"], REJECTED["b_id"])

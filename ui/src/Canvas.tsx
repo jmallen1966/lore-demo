@@ -1,6 +1,6 @@
 import { Component, ReactNode, useEffect, useState } from "react";
 import { runOperation, writeReplays, ViewRef } from "./api";
-import { Sources } from "./views/Sources";
+import { Sources, SourcesData } from "./views/Sources";
 import { Profile, ProfileData } from "./views/Profile";
 import { Schema, SchemaData } from "./views/Schema";
 import { MappingDraft, DraftData } from "./views/MappingDraft";
@@ -116,7 +116,7 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
   const graph = (id: string, name: string) => onView?.(
     { kind: "graph", operation: "explore_get_graph", arguments: { entity_id: id } }, `I opened the graph around ${name} on the canvas.`);
   switch (kind) {
-    case "sources": return <Sources data={data as Parameters<typeof Sources>[0]["data"]} />;
+    case "sources": return <Sources data={data as SourcesData} onView={onView} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
     case "mapping": return <MappingDraft data={data as DraftData} act={act} />;
