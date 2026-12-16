@@ -211,7 +211,8 @@ MAP = Guide(
         Section(title="Notes", items=[
             "The assistant does not write mappings. Asked to map or onboard a dataset, it opens the inventory list, where "
             "the tick starts the job. While a mapping or its preview is on the canvas, the chat talks to the mapping model "
-            "instead, and to the assistant again when the canvas moves on.",
+            "instead, and to the assistant again when the canvas moves on; the tabs at the top of the chat switch it either "
+            "way by hand.",
             "A changed mapping is a draft again until approved. A load skips the dataset until then.",
             "Earlier versions are kept.",
             "A source with no template is mapped from its data and the schema by the mapping model. Expect more open "

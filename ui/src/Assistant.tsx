@@ -1,10 +1,12 @@
 import { FormEvent, MutableRefObject, useEffect, useRef, useState } from "react";
 import { sendMappingMessage, sendMessage, Step, ViewRef } from "./api";
 
-type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[] };
+type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[]; who?: Voice };
 
-/** The dataset whose mapping or preview is on the canvas: while it is, the chat talks to the mapping model. */
+/** A dataset whose mapping the chat talks to the mapping model about. */
 export type MappingOnCanvas = { source: string; dataset: string };
+/** Who answers in the chat: the assistant, or the mapping model about one mapping. */
+export type Voice = "assistant" | "mapping";
 
 /** The stages of the mapping model's turn, as a line. */
 const STAGE: Record<string, string> = { reading: "reading the mapping and its preview", thinking: "the mapping model is thinking",
@@ -37,13 +39,15 @@ function Steps({ steps }: { steps: Step[] }) {
   );
 }
 
-/** The assistant panel: one conversation. `say` lets the rest of the page put a message into it: what the person
- *  did on the canvas, as their own words, so the assistant can carry on; or, from "assistant", words the mapping
- *  model said when its job ended. While `mapping` names the dataset on the canvas, the person's words go to the
- *  mapping model with that mapping's whole state, and back to the assistant when the canvas moves on. */
-export function Assistant({ token, onViews, say, mapping, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
+/** The chat panel: one conversation with two voices. `say` lets the rest of the page put a message into it: what
+ *  the person did on the canvas, as their own words, so the assistant can carry on; or, from "assistant", words the
+ *  mapping model said when its job ended. While `mapping` is set the person's words go to the mapping model with
+ *  that mapping's whole state; otherwise to the assistant. The header shows who answers and, once a mapping has
+ *  been talked to (`last`), lets the person switch either way with `onSwitch`; the page decides what the canvas
+ *  does on a switch. The mapping model's turns are labelled, so two conversations read apart. */
+export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
   say?: MutableRefObject<((text: string, from?: "assistant") => void) | null>; mapping?: MappingOnCanvas | null;
-  folded?: boolean; onFold?: () => void }) {
+  last?: MappingOnCanvas | null; onSwitch?: (to: Voice) => void; folded?: boolean; onFold?: () => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,7 +62,7 @@ export function Assistant({ token, onViews, say, mapping, folded, onFold }: { to
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy, steps, stage]);   // keep the newest turn in view
   useEffect(() => {
     if (say) say.current = (text, from) => {
-      if (from === "assistant") setTurns((t) => [...t, { role: "assistant", text }]);
+      if (from === "assistant") setTurns((t) => [...t, { role: "assistant", text, who: "mapping" }]);
       else void submit(text);
     };
   });
@@ -81,13 +85,13 @@ export function Assistant({ token, onViews, say, mapping, folded, onFold }: { to
       // the mapping model answers, with the mapping's whole state; a changed mapping shows on the canvas again
       try {
         const reply = await sendMappingMessage(to.source, to.dataset, text, token, setStage);
-        setTurns((t) => [...t, { role: "assistant", text: reply.text }]);
+        setTurns((t) => [...t, { role: "assistant", text: reply.text, who: "mapping" }]);
         if (reply.changed) {
           onViews([reply.previewed ? { kind: "preview", operation: "mapping_preview_draft", arguments: { source: to.source, dataset: to.dataset } }
                                    : { kind: "mapping", operation: "mapping_get_draft", arguments: { source: to.source, dataset: to.dataset } }]);
         }
       } catch (err) {
-        setTurns((t) => [...t, { role: "assistant", text: String(err), error: true }]);
+        setTurns((t) => [...t, { role: "assistant", text: String(err), error: true, who: "mapping" }]);
       } finally {
         setBusy(false);
         setStage("");
@@ -123,14 +127,21 @@ export function Assistant({ token, onViews, say, mapping, folded, onFold }: { to
   return (
     <aside className={`assistant${folded ? " folded" : ""}`}>
       <header className="panel-head">
-        <span>{mapping ? `Mapping · ${mapping.source}/${mapping.dataset}` : "Assistant"}</span>
+        {last && onSwitch ? (
+          <span className="voice" role="tablist" aria-label="Who answers">
+            <button type="button" role="tab" aria-selected={!mapping} className={mapping ? "" : "on"} onClick={() => onSwitch("assistant")}>Assistant</button>
+            <button type="button" role="tab" aria-selected={!!mapping} className={mapping ? "on" : ""} onClick={() => onSwitch("mapping")}
+                    title={`Talk to the mapping model about ${last.source}/${last.dataset}`}>Mapping · {last.source}/{last.dataset}</button>
+          </span>
+        ) : <span>{mapping ? `Mapping · ${mapping.source}/${mapping.dataset}` : "Assistant"}</span>}
         {onFold && <button type="button" className="fold" onClick={onFold} title="Collapse the assistant">◂</button>}
       </header>
       <button type="button" className="strip" onClick={onFold} title="Expand the assistant">Assistant ▸</button>
       <div className="turns">
         {turns.length === 0 && <p className="hint">{mapping ? "Ask about this mapping, or ask for a change." : "Ask about the organisation."}</p>}
         {turns.map((t, i) => (
-          <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}`}>
+          <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}${t.who === "mapping" ? " mapping" : ""}`}>
+            {t.who === "mapping" && <span className="who">mapping model</span>}
             {t.text}
             {t.steps && t.steps.length > 0 && <Steps steps={t.steps} />}
           </div>

@@ -307,7 +307,9 @@ class Talk:
         return draft
 
     def _preview(self, draft: dict[str, Any], stage: Progress) -> dict[str, Any] | None:
-        if draft["problems"] or draft.get("status") == "active":
+        """The dry run of any draft the checker passes, an approved one included: the model answers about what the
+        rules produce, and once the mapping is active that is what the next load will produce."""
+        if draft["problems"]:
             return None
         stage("previewing")
         return self.core.run("mapping_preview_draft", {"source": self.source, "dataset": self.dataset})

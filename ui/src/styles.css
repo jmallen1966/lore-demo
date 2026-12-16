@@ -95,6 +95,14 @@ body.dragging { user-select: none; cursor: col-resize; }
   cursor: pointer;
 }
 .panel-head .clear:hover { color: var(--text); border-color: var(--muted); }
+/* who the chat talks to: two tabs, the one that answers lit */
+.panel-head .voice { display: inline-flex; gap: 2px; }
+.panel-head .voice button {
+  font: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--muted); background: none;
+  border: 1px solid transparent; border-radius: 6px; padding: 3px 10px; cursor: pointer;
+}
+.panel-head .voice button:hover { color: var(--text); border-color: var(--line); }
+.panel-head .voice button.on { color: var(--text); border-color: var(--line); background: var(--raised); }
 
 .turns {
   flex: 1;
@@ -114,6 +122,8 @@ body.dragging { user-select: none; cursor: col-resize; }
 }
 .turn.user { align-self: flex-end; background: var(--raised); }
 .turn.assistant { align-self: flex-start; background: var(--navy); border-left: 3px solid var(--accent); }
+.turn.mapping { border-left-color: var(--accent-deep); }
+.turn .who { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.02em; }
 .turn.error { background: var(--error-bg); color: var(--error-text); border-left-color: var(--accent-deep); }
 
 .composer {

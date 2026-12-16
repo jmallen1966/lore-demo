@@ -188,6 +188,12 @@ def test_the_talk_answers_with_the_whole_state_saves_a_change_and_keeps_its_own_
     assert out["model_calls"] == 1 and core.calls[len(before):] == ["mapping_get_source_profile", "explore_get_schema", "mapping_get_draft",
                                                                       "mapping_update_draft", "mapping_preview_draft"]
     assert d.run(admin(), "mapping_get_draft", CMDB)["checked_against"] == older and out["text"].startswith("Fake model.")
+    # approved, the mapping is still talked about with its preview: the model lost it once the mapping was active (2026-12-16)
+    d.run(admin(), "mapping_approve_draft", CMDB)
+    talk.provider = FakeProvider([reply("Each cmdb_ci_service row becomes a Service/technical.")])
+    out = talk.say("what will the load produce?")
+    task = talk.provider.calls[0][0][0].text
+    assert "status: active" in task and "\n<preview>\nrows in: " in task and out["previewed"]
 
 
 def test_the_schema_text_lists_a_types_kinds_from_the_kind_field_even_without_a_kinds_table():

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DEV_USERS, DevUser, ViewRef } from "./api";
 
 const ABOUT: ViewRef = { kind: "about", operation: "explore_get_about", arguments: {} };
-import { Assistant, MappingOnCanvas } from "./Assistant";
+import { Assistant, MappingOnCanvas, Voice } from "./Assistant";
 import { Canvas } from "./Canvas";
 import { Session, renew, signIn } from "./signin";
 
@@ -46,9 +46,23 @@ export function App() {
   const back = history.at > 0 ? () => setHistory((h) => ({ ...h, at: h.at - 1 })) : undefined;
   const forward = history.at >= 0 && history.at < history.views.length - 1 ? () => setHistory((h) => ({ ...h, at: h.at + 1 })) : undefined;
   const say = useRef<((text: string, from?: "assistant") => void) | null>(null);
-  // the dataset whose mapping or preview the canvas shows: the chat talks to the mapping model while it does
-  const mapping: MappingOnCanvas | null = view && (view.kind === "mapping" || view.kind === "preview")
+  // who the chat talks to: the canvas sets it, a mapping or its preview opening switches to the mapping model and
+  // the canvas moving on switches back, and the person overrides it from the chat's header either way. The last
+  // mapping talked to is kept so that switching back to it brings its page up again.
+  const onCanvas: MappingOnCanvas | null = view && (view.kind === "mapping" || view.kind === "preview")
     ? { source: String(view.arguments.source ?? ""), dataset: String(view.arguments.dataset ?? "") } : null;
+  const [voice, setVoice] = useState<Voice>("assistant");
+  const [last, setLast] = useState<MappingOnCanvas | null>(null);
+  useEffect(() => {
+    if (onCanvas) { setLast(onCanvas); setVoice("mapping"); } else setVoice("assistant");
+  }, [onCanvas?.source, onCanvas?.dataset]);
+  const switchTo = (to: Voice) => {
+    setVoice(to);
+    if (to === "mapping" && last && (last.source !== onCanvas?.source || last.dataset !== onCanvas?.dataset)) {
+      setView({ kind: "mapping", operation: "mapping_get_draft", arguments: { source: last.source, dataset: last.dataset } });
+    }
+  };
+  const mapping = voice === "mapping" ? last : null;
   const [split, setSplit] = useState<number>(() => remembered("lore.split", 380));
   const [folded, setFolded] = useState<boolean>(() => remembered("lore.chat_folded", false));
   useEffect(() => remember("lore.split", split), [split]);
@@ -92,7 +106,7 @@ export function App() {
         )}
       </header>
       <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say} mapping={mapping}
-        folded={folded} onFold={fold} />
+        last={last} onSwitch={switchTo} folded={folded} onFold={fold} />
       <div className={`handle${folded ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
       <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas; nothing is showing now."); }}
