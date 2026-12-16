@@ -1,7 +1,7 @@
 # Lore demo
 
 > This file and DESIGN.md describe the prototype in `engine/` and `web/`. The app being built is in `app/` and `ui/`:
-> start with CLAUDE.md, the design in `docs/architecture.md`, the work log in `docs/refactor-plan.md` and `docs/running.md`.
+> start with CLAUDE.md, the design in `docs/architecture.md` and `docs/running.md`.
 
 **Synthetic data.** Lore learns how an on-call team actually handles a kind of incident, from the
 records its past incidents left behind (the monitoring episode, the ServiceNow ticket, the paging

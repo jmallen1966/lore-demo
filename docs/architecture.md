@@ -1,6 +1,6 @@
 # Target architecture
 
-The design the app is built to. The work log, slice by slice, is docs/refactor-plan.md.
+The design the app is built to.
 
 ## 1. What we are building
 
@@ -15,7 +15,7 @@ An application that holds enterprise context: data describing an organization an
 
 ## 2. Where we are starting from
 
-The app in `app/` was built new to this design beside the prototype in `engine/`, which it reads and does not extend; how the prototype shaped it is in the work log's first note. The reference stack is Claude, FalkorDB for graph and vector, and S3-compatible object storage, each behind a port so a client can choose otherwise.
+The app in `app/` was built new to this design beside the prototype in `engine/`, which it reads and does not extend. The reference stack is Claude, FalkorDB for graph and vector, and S3-compatible object storage, each behind a port so a client can choose otherwise.
 
 ## 3. Decisions
 
@@ -624,20 +624,19 @@ tests/
   fixtures/sources/  # native-format sample files
 docs/
   architecture.md
-  refactor-plan.md
 ```
 
 ## 19. How a slice is built
 
-One slice per session, agreed with the owner before it is built: a sketch of the screen or the operation, a yes, then the code. The slice adds its operations to the registry, where the dispatcher supplies authorization, validation, tier and audit; exposes them as tools or to the panel; carries its tests; and is recorded in the plan's notes and in this document's section for its area. Where a read cannot be expressed through a port's operations, the port gains a named method with a conformance test, with the owner's yes.
+One slice per session, agreed with the owner before it is built: a sketch of the screen or the operation, a yes, then the code. The slice adds its operations to the registry, where the dispatcher supplies authorization, validation, tier and audit; exposes them as tools or to the panel; carries its tests; and is recorded in this document's section for its area and in its commit message. Where a read cannot be expressed through a port's operations, the port gains a named method with a conformance test, with the owner's yes.
 
 ## 20. Status
 
-What is built is listed under Built in docs/refactor-plan.md, and the things to watch in the stack under its "Things to watch". The open decisions are in section 22.
+What is built is what the registry lists and the tests hold; each section above says "as built" where the code differs from the design. The open decisions are in section 22.
 
 ## 21. Removed
 
-Its contents moved to the work log on 2026-12-15; the number is kept so references hold.
+Removed on 2026-12-15; the number is kept so references hold.
 
 ## 22. Open decisions
 
@@ -651,7 +650,7 @@ Its contents moved to the work log on 2026-12-15; the number is kept so referenc
 
 ## 23. Incidents and runbooks
 
-The prototype's purpose was a common, living runbook per problem, carrying the experts' tribal knowledge. This section says where that work's artefacts live in the new design; the tools arrive one slice at a time (refactor plan, notes of 2026-12-11).
+The prototype's purpose was a common, living runbook per problem, carrying the experts' tribal knowledge. This section says where that work's artefacts live in the new design; the tools arrive one slice at a time.
 
 - Records stay in the lake. An incident is the set of records the sources kept about it: the ServiceNow ticket, the ITSI episode it was raised from, the PagerDuty incident, and the Slack channel the response ran in; beside them the wiki's runbook page for the service as it stood at the time, with its version history, and the post-mortem the team wrote, when they did. The runbook is the dead page the living one is measured against: its age and its text sit next to the channel that contradicts it. They are linked by the ids the records themselves carry (the ticket's correlation id names the episode, its PagerDuty reference names the page, the page's conference bridge names the channel). The core follows those ids through the object-store port, checks each against the shape its system uses before it becomes a key, and reports a link that is absent, malformed or dangling as a missing record, not an error. Nothing is copied into the workspace; the lake's source area stays read only.
 - Replays and proposed note entries are proposals in the workspace, written by a model job from the records and decided by a person, like a match proposal. A replay is one model call over the records with the owner's prompt, run by a job in the assistant service, never by the chat turn. A replay references its sources, it never copies them: its record carries a manifest, per source the lake key, the object's version id, content hash and size, the pull time and the tool version that shaped it; the bytes stay in the source area, which is read only to the app and must be immutable or versioned (object versioning on, or dated snapshots the pull never overwrites). The pull owns copies, the replay owns references. Decided 2026-12-11.

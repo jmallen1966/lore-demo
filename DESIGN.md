@@ -1,7 +1,7 @@
 # Lore: design
 
-> This document is the prototype's (`engine/`, `web/`). The app in `app/` is designed in `docs/architecture.md`
-> and logged in `docs/refactor-plan.md`; CLAUDE.md is the way in.
+> This document is the prototype's (`engine/`, `web/`). The app in `app/` is designed in `docs/architecture.md`;
+> CLAUDE.md is the way in.
 
 This document records the current design, one agreed decision at a time. What is built says so; what is agreed and
 not yet built says so; anything not yet decided is under "Open" and is not built. The history of how a decision was

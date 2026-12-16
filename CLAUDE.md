@@ -2,7 +2,7 @@
 
 Enterprise context app: an organization graph plus a vector index, with an AI assistant as the main interface. Python core (`app/`), TypeScript UI (`ui/`). The prototype it grew out of is in `engine/` and is read, not extended.
 
-The design is `docs/architecture.md`; the work log is `docs/refactor-plan.md`. Read both before any structural change. Design to the architecture doc.
+The design is `docs/architecture.md`. Read it before any structural change. Design to the architecture doc.
 
 # Commands
 
@@ -46,13 +46,13 @@ The design is `docs/architecture.md`; the work log is `docs/refactor-plan.md`. R
 * Tool names are permanent once released; the group is a separate label; a new area is deferred. The name shape and verbs, flat schemas, list budgets, declared errors and the list of writes a model may run alone are tests (`tests/test_registry.py`, `tests/test_layers.py`): add to the list deliberately, never loosen the test.
 * A tool is done when it meets the seven-part tool contract and the evaluation gate passes.
 * The system prompt holds only what no tool owns and the code cannot decide. Routing and judging criteria go on the tool's description, moment-of-call facts go in the tool result, a sequence of tools is a guide, and nothing the dispatcher enforces is restated. See "What goes where" under the assistant in the architecture doc.
-* Every text a model reads that we write is checked against `docs/prompt-checklist.md` before it lands; the slice's note says which checks changed it.
+* Every text a model reads that we write is checked against `docs/prompt-checklist.md` before it lands; the commit message says which checks changed it.
 * Where a query cannot be expressed with existing port operations, add a named port method with a conformance test. Do not loop over single reads.
 
 # Working rules
 
-* One slice per session. Record it in `docs/refactor-plan.md`'s notes and in the architecture doc's section for the area.
-* Stay inside the slice. Record unrelated problems in the plan's notes; do not fix them.
+* One slice per session. Record it in the architecture doc's section for the area and in the commit message.
+* Stay inside the slice. Name unrelated problems in the reply; do not fix them.
 * When you say something is done, show the command you ran and its output.
 * Ask before changing a port interface, the registry format, the dispatcher, or adding a dependency.
 * Prompts are the owner's words. Install a pasted prompt as given; critique only when asked. The owner picks the models.

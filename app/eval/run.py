@@ -67,7 +67,7 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
 
 # The gate (architecture section 16): one number, the share of all trials that pass, read against one bar; every miss is
 # listed by task and reason, which is what a reader acts on. The owner set the bar on 2026-12-16 when the seven group bars
-# went (the work log has the ruling): a group bar failed on one task's shape and said nothing about which.
+# went: a group bar failed on one task's shape and said nothing about which.
 BAR = 0.90
 HELD_OUT = "held_out"       # the tag on a task a fix is judged on, never tuned to
 

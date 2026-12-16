@@ -2,7 +2,7 @@
 
 Every text a model reads that we write is checked against this list before it lands: the assistant's system prompt, a tool's description and its argument descriptions, a job's prompt (the replay), the notes the loop puts on a tool result, and the group map. The list is Anthropic's prompting guidance, reduced to ten checks (https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices). Where our practice differs, the difference is written here with its reason, so a check is never skipped silently.
 
-The check is a reading, not a test. The reviewer goes down the ten, and the slice's note in the work log says which checks changed the text. A sentence that fails a check and stays needs its reason in the note.
+The check is a reading, not a test. The reviewer goes down the ten, and the commit message says which checks changed the text. A sentence that fails a check and stays needs its reason there.
 
 Where each kind of text lives is a separate rule, "What goes where" in architecture section 14. This list is about how the text is written once it is in the right place.
 
@@ -30,4 +30,4 @@ Where each kind of text lives is a separate rule, "What goes where" in architect
 
 ## Applying it
 
-For a system prompt: all ten. For a tool description: 1, 2, 7, 8, 9, and 3 for its arguments. For a job prompt: all ten, and 6 measured. For a note on a result: 1, 2, 7. The note in the work log names the checks that changed the text.
+For a system prompt: all ten. For a tool description: 1, 2, 7, 8, 9, and 3 for its arguments. For a job prompt: all ten, and 6 measured. For a note on a result: 1, 2, 7. The commit message names the checks that changed the text.
