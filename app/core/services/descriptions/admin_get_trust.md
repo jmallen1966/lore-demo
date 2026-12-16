@@ -1,0 +1,1 @@
+Returns, per entity type, the sources in order of trust: the one whose value stands for a field when several sources give it, at every load and every approved match. A type with no order keeps the first source to give a field. Read it when the user asks which source wins or why a merged entity shows one source's name.

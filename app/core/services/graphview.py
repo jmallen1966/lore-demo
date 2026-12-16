@@ -23,6 +23,7 @@ from ...shared.errors import OperationError
 from ..ports.graph import EntityRecord, GraphStore, Link, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
+from .descriptions import description
 from .work import _confirmations, _state
 
 CONTAINS = "BELONGS_TO"
@@ -307,15 +308,7 @@ def explore_get_graph(graph: GraphStore, workspace: ObjectStore) -> Operation:
         version=1,
         group="Explore",
         loading="core",
-        description=("A picture of the graph, kept small. Without an entity: the estate, lines of business and "
-                     "business services with counts of what sits beneath. With an entity: its blast radius, what "
-                     "depends on it and what it is part of, level by level up to the line of business, and what it"
-                     " depends on and contains, down to the hosts, each node with its owner, signal count, "
-                     "dependency counts and whether a person has confirmed it. For what breaks if something fails,"
-                     " what depends on it, what it runs on, where it sits, who owns it, or to see the graph, the "
-                     "map or the estate. Answer from the node in focus and the picture, such as which business "
-                     "services sit at the top; the picture already carries each node's owner and counts, so do "
-                     "not read an entity to repeat them."),
+        description=description("explore_get_graph"),
         input_model=GraphIn,
         output_model=GraphViewOut,
         kind="read",

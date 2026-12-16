@@ -26,7 +26,8 @@ from ...shared.errors import OperationError
 from ..ports.graph import GraphStore, Scope
 from .trust import HUMAN
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation, PROPOSAL
+from ..registry import NamedError, Operation
+from .descriptions import description
 
 AREAS = ("profiles", "drafts", "previews", "approvals", "active", "loads")
 MAPPING_AREAS = ("drafts", "previews", "approvals", "active")
@@ -268,11 +269,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             version=1,
             group="Audit",
             loading="deferred",
-            description=("Returns what Lore holds for a source or dataset, or for everything when none is named: per "
-                         "dataset, how many profiles, mapping drafts, previews and approvals are saved, whether a "
-                         "mapping is active, and how many loads have run; the number of batch records; and the active "
-                         "entities in the graph by type. Use before any delete, so the user sees what would go, and "
-                         "when asked what has been onboarded or loaded."),
+            description=description("admin_get_workspace"),
             input_model=ScopeIn,
             output_model=WorkspaceOut,
             kind="read",
@@ -287,11 +284,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             version=1,
             group="Audit",
             loading="deferred",
-            description=("Returns what people have set in the graph by hand, which the sources cannot undo: the "
-                         "entities a person retired, the fields a person corrected with their values, and the "
-                         "relationships a person removed with both ends and the sources that still give them. Use when"
-                         " the user asks what has been changed by hand, what is retired or removed by a person, or why"
-                         " something does not show; worth saying: the counts."),
+            description=description("admin_list_decisions"),
             input_model=NoIn,
             output_model=DecisionsOut,
             kind="read",
@@ -305,12 +298,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             version=1,
             group="Reset",
             loading="deferred",
-            description=("Deletes the mapping work for a source or dataset, or for every source when none is named: "
-                         "drafts, previews, approvals and active pointers, and the saved profiles when asked. Loads "
-                         "and the graph stay. Afterwards the dataset has no mapping and is onboarded from the start. "
-                         "Only for the scope the user named and asked to reset, with admin_get_workspace read first so they "
-                         "see what would go. "
-                         + PROPOSAL),
+            description=description("admin_delete_mappings"),
             input_model=DeleteMappingsIn,
             output_model=Deleted,
             kind="write",
@@ -326,11 +314,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             version=1,
             group="Reset",
             loading="deferred",
-            description=("Deletes the loads of a source or dataset, or of every source when none is named, and with "
-                         "them the batch records when everything goes. Mappings and the graph stay, so a run loads the"
-                         " dataset again from its active mapping. Only for the scope the user named and asked to "
-                         "reset, with admin_get_workspace read first so they see what would go. "
-                         + PROPOSAL),
+            description=description("admin_delete_loads"),
             input_model=ScopeIn,
             output_model=Deleted,
             kind="write",
@@ -346,12 +330,7 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             version=1,
             group="Reset",
             loading="deferred",
-            description=("Empties the graph: every entity and relationship, whatever source loaded it, and with them "
-                         "the match proposals, which are about those entities. Mappings, loads and the lake's sources "
-                         "stay, so a batch run rebuilds the graph from the active mappings. Only when the user asks to"
-                         " clear the graph or reset everything, with admin_get_workspace read first so they see what would "
-                         "go. "
-                         + PROPOSAL),
+            description=description("admin_delete_graph"),
             input_model=NoArgs,
             output_model=Deleted,
             kind="write",

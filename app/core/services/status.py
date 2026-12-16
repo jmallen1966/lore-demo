@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from ...shared.context import RequestContext
 from ..ports.graph import GraphStore, Scope
 from ..registry import GROUPS, Operation, Registry
+from .descriptions import description
 
 
 class StatusIn(BaseModel):
@@ -51,9 +52,7 @@ def explore_get_status(graph: GraphStore, registry: Registry) -> Operation:
         version=1,
         group="Explore",
         loading="core",
-        description=("Whether Lore is reachable and which tools the user may use, by group, with a count of what "
-                     "the graph holds. For whether Lore is connected or what you or they can do. Not for what is "
-                     "in the graph, which explore_count_entities answers in full, and not for any particular entity."),
+        description=description("explore_get_status"),
         input_model=StatusIn,
         output_model=StatusOut,
         kind="read",

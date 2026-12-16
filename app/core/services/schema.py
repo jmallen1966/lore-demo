@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from ...shared.context import RequestContext
 from ..ports.objectstore import ObjectStore
 from ..registry import Operation
+from .descriptions import description
 from ..schema import Schema, load
 from .trust import trust_table
 
@@ -30,12 +31,7 @@ def explore_get_schema(workspace: ObjectStore) -> Operation:
         version=1,
         group="Explore",
         loading="core",
-        description=("The standard schema, read before proposing a mapping or when the user asks what Lore can "
-                     "hold or how things connect: every entity type with its description, kinds, fields (required, "
-                     "allowed values) and match identifiers; every relationship type with its ends, direction and "
-                     "link properties; and the system fields no mapping can target. Per type it also lists the "
-                     "sources' order of trust where one is set, the list alone: which source wins when they "
-                     "disagree, and what no order means, is the Settings tools' subject."),
+        description=description("explore_get_schema"),
         input_model=SchemaIn,
         output_model=SchemaOut,
         kind="read",

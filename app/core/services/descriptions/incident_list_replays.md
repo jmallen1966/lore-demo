@@ -1,0 +1,1 @@
+Returns which incidents have a replay, newest ticket first: number, status (proposed, approved or rejected), when it was written and how many steps it has, with the total. Use when the user asks which incidents have been replayed or reviewed.

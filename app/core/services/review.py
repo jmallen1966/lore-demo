@@ -31,7 +31,8 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation, OutputBudget, PROPOSAL
+from ..registry import NamedError, Operation, OutputBudget
+from .descriptions import description
 from ..schema import Schema
 from .typed import naming_types
 from .trust import order, trust_table
@@ -376,13 +377,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Match",
             loading="deferred",
-            description=("Lists pairs of entities that may be one thing loaded from two sources: of one type, equal "
-                         "under one of the schema's match rules (names compared ignoring case and punctuation), from "
-                         "different sources, not yet decided by a person and not marked as not the same. Each side "
-                         "comes with its name, sources and fields; a pair already judged carries the proposal waiting "
-                         "on the person. Use when asked what is duplicated, which entities may be one thing, or to "
-                         "match, reconcile or de-duplicate across sources; judge each pair without a proposal yourself "
-                         "and propose the judgement, where you have the tool for it."),
+            description=description("review_list_candidates"),
             input_model=naming_types(CandidatesIn, schema),
             output_model=CandidatesOut,
             kind="read",
@@ -400,19 +395,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             loading="deferred",   # core from the ruling of 2026-12-15 (nine of twelve judging turns never searched and
                                   # judged in words) until the same day's core rule: the work list and the candidates read
                                   # now lead to it by reference, so the criteria are in hand when a pair is in front
-            description=("Records your judgement on whether two entities are one thing: same, different or unsure, "
-                         "with a one-line reason. Judge from evidence, not from the look of the names: a shared id "
-                         "from a common source, or one source's key appearing in the other's record, is strong; "
-                         "matching owners, environments and links support it; a similar name alone is weak, and an "
-                         "identical name with no shared id, owner or link is unsure, not same; the same name on two "
-                         "types that model different things, a host and the service on it, a team and its product, is "
-                         "different, not same; when the fields conflict, say unsure and name the conflict."
-                         " "
-                         + PROPOSAL
-                         + " Nothing is merged until a person approves it. Only a pair one of the schema's match rules "
-                         "puts together can be proposed; two entities no rule pairs are simply not one thing, and the "
-                         "answer is no with nothing recorded. Refused when the pair is already proposed or a person has "
-                         "said they are not the same."),
+            description=description("review_propose_match"),
             input_model=ProposeIn,
             output_model=Proposal,
             kind="write",
@@ -431,9 +414,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Match",
             loading="deferred",
-            description=("The match proposals: those still proposed unless a status is named, or those touching one "
-                         "entity. Each says who judged it, how and why, and who decided it. Use when asked for the "
-                         "pending or proposed matches, what is waiting for review, or what was decided about an entity."),
+            description=description("review_get_matches"),
             input_model=GetMatchesIn,
             output_model=MatchesOut,
             kind="read",

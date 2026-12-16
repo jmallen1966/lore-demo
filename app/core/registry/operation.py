@@ -13,10 +13,6 @@ from .roles import GROUPS, PREFIXES, READ_VERBS, WRITE_VERBS, roles_for
 Handler = Callable[[RequestContext, Any], BaseModel]
 
 # the one sentence every proposal tool's description carries: what the model gets back and whose the decision is
-PROPOSAL = ("The tool answers with what the change would do, not with the change: it is a proposal, and a person "
-            "decides it.")
-
-
 @dataclass(frozen=True)
 class NamedError:
     name: str

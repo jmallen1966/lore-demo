@@ -1,0 +1,1 @@
+Withdraws an entity's confirmation when the user says to unconfirm it or take their confirmation back, so the entity is unconfirmed again and, if it is a critical service, returns to review_list_work. Says who had confirmed it and when. The tool answers with what the change would do, not with the change: it is a proposal, and a person decides it.

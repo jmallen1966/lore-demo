@@ -14,6 +14,7 @@ from ...shared.errors import OperationError
 from ..ports.graph import GraphStore, Scope, all_entities
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
+from .descriptions import description
 from ..schema import Schema
 from .typed import naming_types
 from .explore import Entity, SearchOut
@@ -111,11 +112,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Data quality",
             loading="core",
-            description=("Returns, per entity type and kind, how many active entities there are, how many of them have"
-                         " no relationship at all, and for each of the kind's fields how many carry a value and the "
-                         "share, with required fields marked; one type when named. Use when the user asks what is "
-                         "missing, how complete the graph is, or which fields the sources do not give; worth saying: "
-                         "the weakest fields."),
+            description=description("quality_get_coverage"),
             input_model=naming_types(TypeIn, schema),
             output_model=CoverageOut,
             kind="read",
@@ -130,10 +127,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Data quality",
             loading="core",
-            description=("Returns the entities a source has stopped reporting: retired by a load, not by a person, "
-                         "oldest first, each with how many active entities still point at it; one type when named. Use"
-                         " when the user asks what is stale, what has gone from the sources, or what still depends on "
-                         "something that is gone; worth saying: the count and what still depends on something gone."),
+            description=description("quality_list_stale"),
             input_model=naming_types(PageIn, schema),
             output_budget=OutputBudget(limit=200),
             output_model=SearchOut,

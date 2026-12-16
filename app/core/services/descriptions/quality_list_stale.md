@@ -1,0 +1,1 @@
+Returns the entities a source has stopped reporting: retired by a load, not by a person, oldest first, each with how many active entities still point at it; one type when named. Use when the user asks what is stale, what has gone from the sources, or what still depends on something that is gone; worth saying: the count and what still depends on something gone.

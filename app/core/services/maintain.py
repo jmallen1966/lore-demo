@@ -25,7 +25,8 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
-from ..registry import NamedError, Operation, PROPOSAL
+from ..registry import NamedError, Operation
+from .descriptions import description
 from ..schema import Schema
 from .typed import naming_types
 from .trust import HUMAN, order, trust_table
@@ -287,14 +288,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Maintain",
             loading="deferred",   # reached by reference from the entity reads (core rule, 2026-12-15)
-            description=("Proposes one change to one entity: retire it (status retired) when the user says it no "
-                         "longer exists or is not valid, bring it back (status active), or set one field, or several "
-                         "in the fields map, to the values the user gives, a description the user asked you to write "
-                         "included. Search for the entity first to get its id. "
-                         + PROPOSAL
-                         + " A retirement takes the entity out of every picture with its relationships and stands "
-                         "through later loads; a field set this way is recorded as the person's and stands through "
-                         "later loads too."),
+            description=description("maintain_update_entity"),
             input_model=UpdateIn,
             output_model=Updated,
             kind="write",
@@ -312,12 +306,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Maintain",
             loading="deferred",   # reached by reference from the entity reads (core rule, 2026-12-15)
-            description=("Proposes the removal of one relationship, when the user says a dependency, an ownership or "
-                         "another link is wrong. Read the entity first: its relationships give the type, the direction"
-                         " and the far end's id. "
-                         + PROPOSAL
-                         + " The relationship then drops out of every picture and stays out through later loads; what "
-                         "the sources said is kept."),
+            description=description("maintain_delete_relationship"),
             input_model=naming_types(DeleteLinkIn, schema, relationship=True),
             output_model=Removed,
             kind="write",
@@ -334,13 +323,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Maintain",
             loading="deferred",   # reached by reference from the entity reads (core rule, 2026-12-15)
-            description=("Proposes a new entity, when the user says something exists that no source has: its type, its"
-                         " kind where the type has kinds, its name and any other fields by the schema's names. Search "
-                         "for the name first, and read the schema when unsure of the type's kinds and fields. "
-                         + PROPOSAL
-                         + " The answer also lists the entities of the type whose names look the same: say so in a line,"
-                         " since the person may mean one of those. The entity is recorded under the human source with "
-                         "Lore's own id as its key, and no load touches it."),
+            description=description("maintain_create_entity"),
             input_model=naming_types(CreateIn, schema),
             output_model=Created,
             kind="write",

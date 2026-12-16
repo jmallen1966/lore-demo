@@ -19,7 +19,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.objectstore import ObjectStore
-from ..registry import PROPOSAL, NamedError, Operation
+from ..registry import NamedError, Operation
+from .descriptions import description
 from ..schema import Schema
 from .typed import naming_types
 
@@ -143,10 +144,7 @@ def operations(workspace: ObjectStore, schema: Schema) -> list[Operation]:
             version=1,
             group="Settings",
             loading="deferred",
-            description=("Returns, per entity type, the sources in order of trust: the one whose value stands for a "
-                         "field when several sources give it, at every load and every approved match. A type with no "
-                         "order keeps the first source to give a field. Read it when the user asks which source wins "
-                         "or why a merged entity shows one source's name."),
+            description=description("admin_get_trust"),
             input_model=TrustIn,
             output_model=TrustOut,
             kind="read",
@@ -160,12 +158,7 @@ def operations(workspace: ObjectStore, schema: Schema) -> list[Operation]:
             version=1,
             group="Settings",
             loading="deferred",
-            description=("Sets, for one entity type, the sources in order of trust, most trusted first. From then on a"
-                         " field of that type, its name included, comes from the most trusted source that gave it: a "
-                         "more trusted source overwrites at its next load, a less trusted one only fills gaps, and an "
-                         "approved match keeps the trusted source's name. Entities already loaded change at their next"
-                         " load or match, so say so. Only when the user says which source to trust for a type; an "
-                         "empty list removes the order. " + PROPOSAL),
+            description=description("admin_update_trust"),
             input_model=naming_types(UpdateTrustIn, schema),
             output_model=TrustOut,
             kind="write",

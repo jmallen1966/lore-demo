@@ -8,6 +8,7 @@ from ...shared.context import RequestContext
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import Operation
+from .descriptions import description
 from ..schema import Schema
 
 
@@ -55,14 +56,7 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
         group="Explore",
         loading="core",
         leads_to=("explore_list_inventory",),   # a count of what reached the graph, then what the lake holds
-        description=("Returns a summary of what is currently loaded in the graph. The result gives the total number of "
-                     "entities, the most recent load run as an id that is the UTC time it started, and, for each "
-                     "entity type with at least one entity: its count, the breakdown by kind, the type's "
-                     "sub-classification, and the sources whose loads produced it. Use this when the user asks how "
-                     "many entities of a type exist or what the graph contains right now. It takes no parameters and "
-                     "returns totals only; it cannot filter or return individual entities, which "
-                     "explore_search_entities does. It covers loaded data only. For the lake's datasets and their "
-                     "mappings, whether or not they have been loaded, use explore_list_inventory."),
+        description=description("explore_count_entities"),
         input_model=CountIn,
         output_model=GraphOut,
         kind="read",

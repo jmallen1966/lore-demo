@@ -1,0 +1,1 @@
+Returns, per entity type and kind, how many active entities there are, how many of them have no relationship at all, and for each of the kind's fields how many carry a value and the share, with required fields marked; one type when named. Use when the user asks what is missing, how complete the graph is, or which fields the sources do not give; worth saying: the weakest fields.

@@ -1,0 +1,1 @@
+Whether Lore is reachable and which tools the user may use, by group, with a count of what the graph holds. For whether Lore is connected or what you or they can do. Not for what is in the graph, which explore_count_entities answers in full, and not for any particular entity.

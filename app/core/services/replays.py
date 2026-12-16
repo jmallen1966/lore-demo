@@ -26,6 +26,7 @@ from ...shared.errors import OperationError
 from ...shared.lake import Lake
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
+from .descriptions import description
 from . import incidents
 
 REPLAYS = "replays/"
@@ -372,13 +373,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, lake: Lake) -> list
             name="incident_get_replay",
             version=1,
             group="Incidents",
-            description=("Returns the replay of one incident, the latest written: what happened step by step as a "
-                         "numbered timeline (alerts, checks, actions, caveats, rules, calls, results), a summary, what"
-                         " the records leave still open, and every name the records use, with its status (proposed, "
-                         "approved or rejected), who it was written for and the manifest of the records it was written"
-                         " from. Use when the user asks what happened in an incident, what was tried, what held an "
-                         "action back, or what is still open; for the raw records use incident_get_records instead. "
-                         "When the incident has no replay yet, say so and answer from the records."),
+            description=description("incident_get_replay"),
             input_model=NumberIn,
             output_model=Replay,
             kind="read",
@@ -394,9 +389,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, lake: Lake) -> list
         leads_to=('incident_get_replay',),
             version=1,
             group="Incidents",
-            description=("Returns which incidents have a replay, newest ticket first: number, status (proposed, "
-                         "approved or rejected), when it was written and how many steps it has, with the total. Use "
-                         "when the user asks which incidents have been replayed or reviewed."),
+            description=description("incident_list_replays"),
             input_model=incidents.ListIn,
             output_model=ReplaysOut,
             output_budget=OutputBudget(limit=200),
@@ -410,11 +403,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, lake: Lake) -> list
             name="incident_run_replay",
             version=1,
             group="Incidents",
-            description=("Starts writing the replay of one incident (number), a new one where it exists (rerun), or of"
-                         " every incident that has none yet (all; with rerun, every incident, at most 50 a call). Use "
-                         "when the user asks to replay, write up or redo an incident, or to replay them all. The model"
-                         " runs in the background, about a minute per incident; answer with the count started and that"
-                         " each replay lands on its ticket as it finishes."),
+            description=description("incident_run_replay"),
             input_model=RunIn,
             output_model=RunOut,
             kind="write",

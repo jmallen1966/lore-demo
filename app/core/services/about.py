@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 from ...shared.context import RequestContext
 from ..registry import Operation
+from .descriptions import description
 
 HEADLINE = "A living view of your estate, from your records and your people's knowledge."
 PARAGRAPH = ("Lore joins the records your company already keeps, the system list, monitoring, paging, chat and the "
@@ -81,11 +82,7 @@ def explore_get_about() -> Operation:
         version=1,
         group="Explore",
         loading="core",
-        description=("What Lore is, in plain words: the headline and a paragraph, the kinds of source it reads and "
-                     "what each gives, what it holds, what it delivers, and who decides. Words only, no numbers. For when someone asks what Lore is, what it is for, what "
-                     "it can do, or for help getting started. Not for a question about a particular thing, a "
-                     "source's contents, a count, a load, what the workspace holds or the tools: search, the "
-                     "profile, the count, the workspace read and the status answer those."),
+        description=description("explore_get_about"),
         input_model=AboutIn,
         output_model=AboutOut,
         kind="read",

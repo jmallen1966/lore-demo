@@ -1,0 +1,1 @@
+The match proposals: those still proposed unless a status is named, or those touching one entity. Each says who judged it, how and why, and who decided it. Use when asked for the pending or proposed matches, what is waiting for review, or what was decided about an entity.

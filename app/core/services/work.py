@@ -28,7 +28,8 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, all_entities
 from ..ports.objectstore import ObjectStore
-from ..registry import PROPOSAL, NamedError, Operation, OutputBudget
+from ..registry import NamedError, Operation, OutputBudget
+from .descriptions import description
 from ..schema import Schema
 from ..dispatcher.pending import mine as pending_mine
 from .review import _all as all_proposals
@@ -399,14 +400,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="My work",
             loading="core",
-            description=("What already waits on a person, as one list: their own pending actions to commit or cancel "
-                         "(pending), match proposals judged and waiting for a decision (merge), entities to confirm, a "
-                         "critical service nobody has confirmed or one that changed since a person confirmed it "
-                         "(confirm), and rows the newest load of a dataset rejected, by reason (rejects). Each item "
-                         "names its subject and why it is there, most critical first. For when the user asks what needs "
-                         "them, what is waiting, or what to work on; worth saying: the counts and the first few items. "
-                         "Not here: pairs nobody has judged yet, which review_list_candidates finds, and the proposals' "
-                         "own details, which review_get_matches gives. Each row opens where the decision is made."),
+            description=description("review_list_work"),
             input_model=WorkIn,
             output_model=WorkOut,
             kind="read",
@@ -477,9 +471,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             version=1,
             group="Confirm",
             loading="deferred",
-            description=("Withdraws an entity's confirmation when the user says to unconfirm it or take their "
-                         "confirmation back, so the entity is unconfirmed again and, if it is a critical service, "
-                         "returns to review_list_work. Says who had confirmed it and when. " + PROPOSAL),
+            description=description("review_delete_confirmation"),
             input_model=ConfirmIn,
             output_model=Withdrawn,
             kind="write",
