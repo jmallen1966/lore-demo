@@ -138,7 +138,11 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "matches": return <Matches data={data as MatchesData} act={act} />;
     case "candidates": return <Candidates data={data as CandidatesData} act={act} />;
     case "trust": return <Trust data={data as TrustData} />;
-    case "guide": return <Guide data={data as GuideData} />;
+    case "guide": {
+      const page = (process: string, title: string) => onView?.(
+        { kind: "guide", operation: "explore_get_guide", arguments: { process } }, `I opened the manual page ${title} on the canvas.`);
+      return <Guide data={data as GuideData} open={onView ? page : undefined} />;
+    }
     case "about": return <About data={data as AboutData} />;
     case "templates": return <Templates data={data as TemplatesData} load={load} />;
     case "work": return <Work data={data as WorkData} act={act} onView={onView} />;

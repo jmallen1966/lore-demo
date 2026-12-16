@@ -127,8 +127,8 @@ def test_leads_to_names_other_registered_tools_and_the_built_registry_links_reso
     assert not guide.leads_to                          # which tools a guide leads to depends on the process: its result carries them
     from app.shared.context import RequestContext
     ctx = RequestContext(user_id="u", roles=("administrator",), client_id="c", scope="everything", channel="test", calling_agent="t", trace_id="t")
-    out = guide.handler(ctx, guide.input_model(process="reset the demo"))
-    assert out.leads_to == [s.tool for s in GUIDES["reset the demo"].steps if s.tool] and guide.handler(ctx, guide.input_model()).leads_to == []
+    out = guide.handler(ctx, guide.input_model(process="reset"))
+    assert out.leads_to == [s.tool for s in GUIDES["reset"].steps if s.tool] and guide.handler(ctx, guide.input_model()).leads_to == []
     linked = [op for op in built.all() if op.leads_to]
     assert len(linked) >= 10 and all(built.get(n).exposure == "model" for op in linked for n in op.leads_to)
 
