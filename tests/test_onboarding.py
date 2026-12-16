@@ -291,6 +291,24 @@ def test_an_update_saves_the_next_version_and_checks_it_again_keeping_the_old_on
     assert Draft.model_validate_json(work.get(keys[0])).problems == first["problems"]   # the old version is intact
 
 
+def test_a_mapping_can_be_checked_against_an_older_pull_by_name():
+    import pytest
+
+    from app.shared.errors import OperationError
+    lake = nested_lake()
+    newest, older = "cmdb-20261208T000000Z", "cmdb-20261101T000000Z"
+    for o in list(lake.list(f"servicenow/cmdb/{newest}/")):
+        lake.seed(o.key.replace(newest, older), lake.get(o.key) or b"")
+    d = stack(lake, InMemoryObjectStore())
+    assert d.run(admin(), "mapping_get_source_template", {**CMDB, "snapshot": older})["checked_against"] == older
+    assert d.run(admin(), "mapping_create_draft", {**cmdb_mapping(), "snapshot": older})["checked_against"] == older
+    assert d.run(admin(), "mapping_update_draft", cmdb_mapping())["checked_against"] == newest       # blank: the newest
+    assert d.run(admin(), "mapping_update_draft", {**cmdb_mapping(), "snapshot": older})["checked_against"] == older
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "mapping_update_draft", {**cmdb_mapping(), "snapshot": "cmdb-19990101T000000Z"})
+    assert e.value.code == "no_such_snapshot"
+
+
 def test_an_update_or_read_of_a_dataset_without_a_draft_says_so():
     import pytest
 

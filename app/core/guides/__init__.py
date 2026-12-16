@@ -206,8 +206,9 @@ MAP = Guide(
              "Records the approval. The mapping is active."],
         ]),
         Section(title="Updating a mapping", columns=YOU, numbered=True, rows=[
-            ["Ask for the change. For example “Map the support_group column to the owner.”",
-             "Applies the change as a new version. Checks it. Presents what is open."],
+            ["Ask for the change, for example “Map the support_group column to the owner.” Or, on the sources list, "
+             "open the dataset and press Remap against a pull, to check the mapping against that pull.",
+             "Applies the change as a new version. Checks it against the pull named, or the newest. Presents what is open."],
             ["Resolve anything open. Ask for a preview. Approve.", "Records the approval. The next load uses the new version."],
         ]),
         Section(title="Notes", items=[

@@ -24,10 +24,17 @@ function when(stamp: string): string {
   return stamp.length >= 13 ? `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)} ${stamp.slice(9, 11)}:${stamp.slice(11, 13)}` : stamp;
 }
 
-function Mapping({ d }: { d: Dataset }) {
-  if (d.mapping === "none") return <span className="muted">none</span>;
+/** The one mapping cell: Map where there is none, which starts the process with the assistant; otherwise the state,
+ *  which opens the mapping, or the preview when it waits for approval, since that is where approval happens. */
+function Mapping({ r, say, open }: { r: Row; say?: (text: string) => void; open?: (r: Row) => void }) {
+  const d = r.d;
+  if (d.mapping === "none") {
+    return say ? <span className="action"><button type="button" className="small quiet" onClick={() => say(`Map the ${r.source} ${d.name}.`)}>Map</button></span>
+               : <span className="muted">none</span>;
+  }
   const state = STATE[d.mapping] ?? d.mapping;
-  return <>{state} <span className="muted">v{when(d.mapping_version)}</span>{d.problems > 0 && <> · {d.problems} open</>}</>;
+  const text = <>{state} <span className="muted">{when(d.mapping_version).slice(5)}</span>{d.problems > 0 && <> · {d.problems} open</>}</>;
+  return open ? <button type="button" className="link" onClick={() => open(r)} title={d.mapping === "tested" ? "Open the preview to approve" : "Open the mapping"}>{text}</button> : text;
 }
 
 function outcome(l: LastLoad): string {
@@ -49,8 +56,9 @@ function Load({ d }: { d: Dataset }) {
   );
 }
 
-/** The row opened: its pulls, newest first, each with the load that took it and a Load of its own. */
-function Pulls({ r, busy, load }: { r: Row; busy: boolean; load: (r: Row, pull: Pull) => void }) {
+/** The row opened: its pulls, newest first, each with the load that took it and a tick of its own. */
+function Pulls({ r, picked, busy, toggle, remap }: { r: Row; picked: (p: Pull) => boolean; busy: boolean; toggle: (p: Pull) => void;
+  remap?: (p: Pull) => void }) {
   return (
     <tr className="pulls">
       <td></td>
@@ -59,9 +67,11 @@ function Pulls({ r, busy, load }: { r: Row; busy: boolean; load: (r: Row, pull: 
           <tbody>
             {r.d.pulls.map((p) => (
               <tr key={p.name}>
+                <td className="act"><input type="checkbox" checked={picked(p)} disabled={busy} onChange={() => toggle(p)}
+                                           title={p.load ? "Load this pull again" : "Load this pull"} /></td>
                 <td>{p.name || <span className="muted">the dataset's files</span>}</td>
                 <td className="muted">{p.load ? <>loaded {when(p.load.run_id)} · {outcome(p.load)}</> : "not loaded"}</td>
-                <td className="act"><span className="action"><button type="button" className="small quiet" disabled={busy} onClick={() => load(r, p)}>{p.load ? "Load again" : "Load"}</button></span></td>
+                <td className="act">{remap && p.name && <span className="action"><button type="button" className="small quiet" disabled={busy} onClick={() => remap(p)}>{r.d.mapping === "none" ? "Map against this pull" : "Remap against this pull"}</button></span>}</td>
               </tr>
             ))}
           </tbody>
@@ -71,53 +81,53 @@ function Pulls({ r, busy, load }: { r: Row; busy: boolean; load: (r: Row, pull: 
   );
 }
 
+type Choice = { r: Row; pull: string };    // one pull of one dataset; a row's tick is its newest pull
+
 export function Sources({ data, onView, act, say }: { data: SourcesData; onView?: (view: ViewRef, said: string) => void;
   act?: Act; say?: (text: string) => void }) {
   const rows: Row[] = data.sources.flatMap((s) => s.datasets.map((d) => ({ source: s.name, d })));
   const key = (r: Row) => `${r.source}/${r.d.name}`;
+  const newest = (r: Row) => r.d.pulls[0]?.name ?? "";
+  const ckey = (r: Row, pull: string) => `${key(r)}@${pull}`;
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const approved = (r: Row) => r.d.mapping === "active";
-  const toggle = (r: Row) => setTicked((t) => { const n = new Set(t); if (n.has(key(r))) n.delete(key(r)); else n.add(key(r)); return n; });
-  const chosen = rows.filter((r) => ticked.has(key(r)));
+  const toggle = (r: Row, pull: string) => setTicked((t) => { const n = new Set(t); const k = ckey(r, pull); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const chosen: Choice[] = rows.flatMap((r) => r.d.pulls.filter((p) => ticked.has(ckey(r, p.name))).map((p) => ({ r, pull: p.name })));
   const name = (r: Row) => `${r.source} ${r.d.name}`;
+  const words = (c: Choice) => (c.pull && c.pull !== newest(c.r) ? `the ${c.pull} pull of the ${name(c.r)}` : `the ${name(c.r)}`);
 
   const loadSelected = async () => {
     if (chosen.length === 0) return;
     setProblem(null);
-    const direct = act ? chosen.filter(approved) : [];
-    const first = chosen.filter((r) => !direct.includes(r));
+    const direct = act ? chosen.filter((c) => approved(c.r)) : [];
+    const first = chosen.filter((c) => !direct.includes(c));
     try {
-      for (const [i, r] of direct.entries()) {
-        setBusy(key(r));
+      for (const [i, c] of direct.entries()) {
+        setBusy(key(c.r));
         const last = i === direct.length - 1;
-        await act!("ingest_run_load", { source: r.source, dataset: r.d.name }, last ? `I loaded ${direct.map(name).join(", ")} in the panel.` : undefined);
+        await act!("ingest_run_load", { source: c.r.source, dataset: c.r.d.name, snapshot: c.pull },
+                   last ? `I loaded ${direct.map(words).join(", ")} in the panel.` : undefined);
       }
-      if (first.length && say) say(`Load the ${first.map(name).join(" and the ")}.`);
+      if (first.length && say) say(`Load ${first.map(words).join(" and ")}.`);
       setTicked(new Set());
     }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(null); }
   };
-  const mapping = (r: Row) => r.d.mapping !== "none" && onView?.(
-    { kind: "mapping", operation: "mapping_get_draft", arguments: { source: r.source, dataset: r.d.name } },
-    `I opened the mapping of ${r.source} ${r.d.name} on the canvas.`);
+  const mapping = (r: Row) => r.d.mapping === "tested"
+    ? onView?.({ kind: "preview", operation: "mapping_preview_draft", arguments: { source: r.source, dataset: r.d.name } },
+               `I opened the preview of the ${r.source} ${r.d.name} mapping on the canvas.`)
+    : onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source: r.source, dataset: r.d.name } },
+               `I opened the mapping of ${r.source} ${r.d.name} on the canvas.`);
+  const remap = (r: Row, p: Pull) => say?.(r.d.mapping === "none" ? `Map the ${name(r)} against the ${p.name} pull.`
+                                                                 : `Update the mapping of the ${name(r)} against the ${p.name} pull.`);
   const lastLoad = (r: Row) => r.d.last_load && onView?.(
     { kind: "run", operation: "ingest_get_load", arguments: { source: r.source, dataset: r.d.name, run_id: r.d.last_load.run_id } },
     `I opened the last load of ${r.source} ${r.d.name} on the canvas.`);
-  const map = (r: Row) => say?.(r.d.mapping === "none" ? `Map the ${r.source} ${r.d.name}.` : `Update the mapping of the ${r.source} ${r.d.name}.`);
   const flip = (r: Row) => setOpen((o) => { const n = new Set(o); if (n.has(key(r))) n.delete(key(r)); else n.add(key(r)); return n; });
-  /** One pull, loaded as the person when the mapping is approved; asked of the assistant otherwise. */
-  const loadPull = async (r: Row, p: Pull) => {
-    const which = p.name ? `the ${p.name} pull of ` : "";
-    if (!approved(r) || !act) { say?.(`Load ${which}the ${name(r)}.`); return; }
-    setProblem(null); setBusy(key(r));
-    try { await act("ingest_run_load", { source: r.source, dataset: r.d.name, snapshot: p.name }, `I loaded ${which}${name(r)} in the panel.`); }
-    catch (e) { setProblem(String((e as Error).message ?? e)); }
-    finally { setBusy(null); }
-  };
 
   return (
     <div className="sources">
@@ -126,34 +136,32 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
           <button type="button" className="small" onClick={loadSelected} disabled={busy !== null || chosen.length === 0}>
             {busy ? `Loading ${busy}…` : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
           </button>
-          <span className="hint small">tick the datasets to load at their newest pull; a first load builds the mapping with the assistant</span>
+          <span className="hint small">tick a dataset for its newest pull, or open it and tick a pull; a first load builds the mapping with the assistant</span>
           {problem && <span className="error"> {problem}</span>}
         </div>
       )}
       <table className="grid">
         <thead>
-          <tr><th></th><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th></th><th>Loads</th><th>Last load</th><th>Pulls</th></tr>
+          <tr><th></th><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th>Loads</th><th>Last load</th><th>Pulls</th></tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <Fragment key={key(r)}>
             <tr>
               <td className="act">
-                <input type="checkbox" checked={ticked.has(key(r))} disabled={busy !== null} onChange={() => toggle(r)}
+                <input type="checkbox" checked={ticked.has(ckey(r, newest(r)))} disabled={busy !== null} onChange={() => toggle(r, newest(r))}
                        title={approved(r) ? "Load at the newest pull" : "First load: the mapping is built with the assistant, then loaded"} />
               </td>
               <td>{r.source}</td>
               <td>{r.d.name}</td>
               <td>{r.d.template ? "ships" : <span className="muted">none</span>}</td>
-              <td className={onView && r.d.mapping !== "none" ? "pick" : undefined} onClick={() => mapping(r)}><Mapping d={r.d} /></td>
-              <td className="act">
-                {say && <span className="action"><button type="button" className="small quiet" onClick={() => map(r)}>{r.d.mapping === "none" ? "Map" : "Remap"}</button></span>}
-              </td>
+              <td><Mapping r={r} say={say} open={onView ? mapping : undefined} /></td>
               <td>{r.d.loads || <span className="muted">0</span>}</td>
               <td className={onView && r.d.last_load ? "pick" : undefined} onClick={() => lastLoad(r)}><Load d={r.d} /></td>
               <td className="act"><button type="button" className="link" onClick={() => flip(r)}>{open.has(key(r)) ? "hide" : `${r.d.pulls.length} ▸`}</button></td>
             </tr>
-            {open.has(key(r)) && <Pulls r={r} busy={busy !== null} load={loadPull} />}
+            {open.has(key(r)) && <Pulls r={r} picked={(p) => ticked.has(ckey(r, p.name))} busy={busy !== null} toggle={(p) => toggle(r, p.name)}
+                                        remap={say ? (p) => remap(r, p) : undefined} />}
             </Fragment>
           ))}
         </tbody>

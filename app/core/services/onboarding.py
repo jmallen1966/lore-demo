@@ -198,18 +198,31 @@ def get_source_profile(sources: ObjectStore, workspace: ObjectStore):
 
 class CreateDraftIn(Mapping):
     """The dataset's first mapping: its source and dataset, the schema version it targets, its entities and
-    relationships (see the mapping format). A dataset has one mapping; when it exists, update it instead."""
+    relationships (see the mapping format), and the pull to check it against. A dataset has one mapping; when it
+    exists, update it instead."""
+    snapshot: str = Field(default="", description="The pull to check the mapping against, by the name the sources "
+                                                  "listing gives it; empty means the newest. Name an older pull when "
+                                                  "the user asks to map or remap against it.")
 
 
 class UpdateDraftIn(Mapping):
     """The whole new mapping for the dataset named by source and dataset: the same fields as when it was created,
-    saved as the next version."""
+    saved as the next version, checked against the pull named or the newest."""
+    snapshot: str = Field(default="", description="The pull to check the mapping against, by the name the sources "
+                                                  "listing gives it; empty means the newest. Name an older pull when "
+                                                  "the user asks to map or remap against it.")
 
 
 class DatasetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source: str = Field(description="The source the mapping is for, as listed by mapping_list_sources.")
     dataset: str = Field(description="The dataset within the source.")
+
+
+class TemplateIn(DatasetIn):
+    snapshot: str = Field(default="", description="The pull to check the mapping against, by the name the sources "
+                                                  "listing gives it; empty means the newest. Name an older pull when "
+                                                  "the user asks to map or remap against it.")
 
 
 class Draft(BaseModel):
@@ -296,21 +309,21 @@ def _later_than(version: str) -> str:
     return (last + timedelta(seconds=1)).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _check(sources: ObjectStore, workspace: ObjectStore, mapping: Mapping) -> tuple[str, list[str], list[str]]:
-    """Check against the schema and the dataset's newest profile: the snapshot, the problems and the notes.
-    Raises no_such_dataset for an unknown dataset."""
-    profile = _profile(sources, workspace, GetProfileIn(source=mapping.source, dataset=mapping.dataset))
+def _check(sources: ObjectStore, workspace: ObjectStore, mapping: Mapping, snapshot: str = "") -> tuple[str, list[str], list[str]]:
+    """Check against the schema and the profile of the pull named, or the dataset's newest: the snapshot, the
+    problems and the notes. Raises no_such_dataset for an unknown dataset, no_such_snapshot for an unknown pull."""
+    profile = _profile(sources, workspace, GetProfileIn(source=mapping.source, dataset=mapping.dataset, snapshot=snapshot))
     report = check(mapping, load_schema(), profile)
     return profile.snapshot, report.problems, report.notes
 
 
 def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: CreateDraftIn) -> Draft:
-        mapping = Mapping.model_validate(inp.model_dump())
+        mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot"}))
         if _versions(workspace, mapping.source, mapping.dataset):
             raise OperationError("draft_exists", f"{mapping.source}/{mapping.dataset} already has a mapping draft; "
                                                  "read it with mapping_get_draft and update it.")
-        snapshot, problems, notes = _check(sources, workspace, mapping)
+        snapshot, problems, notes = _check(sources, workspace, mapping, inp.snapshot)
         draft = Draft(source=mapping.source, dataset=mapping.dataset, status="draft", version=_now(),
                       created_by=ctx.user_id, checked_against=snapshot, problems=problems, notes=notes,
                       mapping=mapping)
@@ -321,9 +334,9 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
 
 def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
     def run(ctx: RequestContext, inp: UpdateDraftIn) -> Draft:
-        mapping = Mapping.model_validate(inp.model_dump())
+        mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot"}))
         current = _current(workspace, mapping.source, mapping.dataset)
-        snapshot, problems, notes = _check(sources, workspace, mapping)
+        snapshot, problems, notes = _check(sources, workspace, mapping, inp.snapshot)
         draft = Draft(source=current.source, dataset=current.dataset, status="draft",
                       version=_later_than(current.version), created_by=ctx.user_id,
                       checked_against=snapshot, problems=problems, notes=notes, mapping=mapping)
@@ -363,12 +376,12 @@ def list_templates(ctx: RequestContext, inp: ListTemplatesIn) -> ListTemplatesOu
 
 
 def get_source_template(sources: ObjectStore, workspace: ObjectStore):
-    def run(ctx: RequestContext, inp: DatasetIn) -> Draft:
+    def run(ctx: RequestContext, inp: TemplateIn) -> Draft:
         mapping = load_template(inp.source, inp.dataset)
         if mapping is None:
             raise OperationError("no_such_template", f"No source template for {inp.source}/{inp.dataset}; write the "
                                                      "mapping from the profile and the schema.")
-        snapshot, problems, notes = _check(sources, workspace, mapping)
+        snapshot, problems, notes = _check(sources, workspace, mapping, inp.snapshot)
         return Draft(source=inp.source, dataset=inp.dataset, status="template", version="", created_by="",
                      checked_against=snapshot, problems=problems, notes=notes, mapping=mapping)
     return run
@@ -863,7 +876,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                          "schema, as the base of the dataset's mapping draft: keep it whole and add what this instance"
                          " has of its own (its own classes and choice values, columns it names differently). A note "
                          "needs no change; a problem does. Only for a dataset mapping_list_sources marks as having one."),
-            input_model=DatasetIn,
+            input_model=TemplateIn,
             output_model=Draft,
             kind="read",
             risk_tier="direct",
@@ -871,7 +884,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             display_hint="mapping",
             errors=(NamedError("no_such_template", "No template is shipped for that source and dataset; write the "
                                                    "mapping from the profile and the schema."),
-                    NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first.")),
+                    NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
+                    NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
             handler=get_source_template(sources, workspace),
         ),
         Operation(
@@ -896,7 +910,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             audit_event="mapping_draft_created",
             display_hint="mapping",
             errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
-                    NamedError("draft_exists", "The dataset already has a mapping draft; read and update it.")),
+                    NamedError("draft_exists", "The dataset already has a mapping draft; read and update it."),
+                    NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
             handler=create_mapping_draft(sources, workspace),
         ),
         Operation(
@@ -916,7 +931,8 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             audit_event="mapping_draft_updated",
             display_hint="mapping",
             errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet; create one."),
-                    NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first.")),
+                    NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
+                    NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
             handler=update_mapping_draft(sources, workspace),
         ),
         Operation(

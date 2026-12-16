@@ -394,5 +394,7 @@ button.inline { margin-left: 8px; font-size: inherit; }
 .sources td.act input:disabled { cursor: default; opacity: 0.35; }
 .sources .action button.small { padding: 3px 9px; font-size: 12px; border-radius: 6px; }
 .sources .accent { color: var(--accent); }
+.sources button.link { text-decoration: none; color: var(--text); }
+.sources button.link:hover { text-decoration: underline; }
 .sources tr.pulls > td { padding-top: 0; padding-bottom: 8px; }
 .sources tr.pulls .grid td { border-bottom: 0; padding: 2px 16px 2px 0; font-size: 13px; }
