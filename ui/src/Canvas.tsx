@@ -92,7 +92,7 @@ function title(view: ViewRef, data?: unknown): string {
   const d = (data && typeof data === "object" ? data : {}) as { name?: unknown; focus_name?: unknown; focus?: unknown };
   const name = typeof d.name === "string" ? d.name : typeof d.focus_name === "string" ? d.focus_name : "";
   if (view.kind === "graph") return name ? `graph · ${name}` : d.focus === "" ? "graph · estate" : "graph";
-  if (view.kind === "sources") return "estate data";
+  if (view.kind === "sources") return "inventory data";
   const named = Object.values(view.arguments).filter((v): v is string => typeof v === "string" && v !== "");
   const of = name || named.join("/");
   return of ? `${view.kind} · ${of}` : view.kind;

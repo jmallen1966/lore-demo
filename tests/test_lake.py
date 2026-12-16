@@ -3,26 +3,26 @@ import pytest
 
 from app.shared.lake import LakeConfigError, load_lake, parse_lake
 
-ENTRY = '[servicenow.cmdb]\nkind = "estate"\npath = "servicenow/cmdb"\npulls = true\n'
+ENTRY = '[servicenow.cmdb]\nkind = "inventory"\npath = "servicenow/cmdb"\npulls = true\n'
 
 
 def test_the_example_names_the_demo_lake_with_every_field():
     lake = load_lake("lake.toml.example")
-    assert [e.name for e in lake.estate()] == ["servicenow cmdb", "itsi services", "pagerduty oncall", "workday workers"]
-    assert [e.name for e in lake.events()] == ["servicenow incidents", "itsi episodes", "pagerduty incidents",
+    assert [e.name for e in lake.inventory()] == ["servicenow cmdb", "itsi services", "pagerduty oncall", "workday workers"]
+    assert [e.name for e in lake.incidents()] == ["servicenow incidents", "itsi episodes", "pagerduty incidents",
                                                "slack channels", "confluence pages"]
-    assert all(e.pulls for e in lake.estate()) and not any(e.pulls for e in lake.events())
+    assert all(e.pulls for e in lake.inventory()) and not any(e.pulls for e in lake.incidents())
     assert lake.find("servicenow", "cmdb").prefix == "servicenow/cmdb/" and lake.find("nobody", "x") is None
 
 
 @pytest.mark.parametrize("text, says", [
-    ('[servicenow.cmdb]\nkind = "estate"\npath = "servicenow/cmdb"\n', "[servicenow.cmdb] has no pulls"),
+    ('[servicenow.cmdb]\nkind = "inventory"\npath = "servicenow/cmdb"\n', "[servicenow.cmdb] has no pulls"),
     (ENTRY + 'index = "x"\n', "[servicenow.cmdb] has a field Lore does not read: index"),
-    (ENTRY.replace("estate", "records"), "kind must be one of estate, event"),
+    (ENTRY.replace("inventory", "records"), "kind must be one of inventory, incidents"),
     (ENTRY.replace('"servicenow/cmdb"', '"/servicenow/cmdb/"'), "path must be a folder"),
     (ENTRY.replace('"servicenow/cmdb"', '"servicenow/../workspace"'), "path must be a folder"),
     (ENTRY.replace("true", '"yes"'), "pulls must be true or false"),
-    ('[servicenow]\nkind = "estate"\n', "[servicenow] is not a source with datasets"),
+    ('[servicenow]\nkind = "inventory"\n', "[servicenow] is not a source with datasets"),
     (ENTRY + ENTRY.replace("cmdb]", "copy]"), "two entries share the path 'servicenow/cmdb'"),
     ("kind = [", "not valid TOML"),
 ])

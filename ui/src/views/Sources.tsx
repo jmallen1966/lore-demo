@@ -13,8 +13,8 @@ type Pull = { name: string; load: LastLoad | null };
 type Dataset = { name: string; template: boolean; mapping: string; mapping_version: string; problems: number;
   loads: number; last_load: LastLoad | null; pulls: Pull[] };
 type Source = { name: string; datasets: Dataset[] };
-type EventDataset = { source: string; dataset: string };
-export type SourcesData = { sources: Source[]; events: EventDataset[] };
+type IncidentsDataset = { source: string; dataset: string };
+export type SourcesData = { sources: Source[]; incidents: IncidentsDataset[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Row = { source: string; d: Dataset };
 

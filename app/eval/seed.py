@@ -126,37 +126,37 @@ INCIDENTS = ("INC0010001", "INC0010002", "INC0010003")     # payments-db, every 
 
 LAKE_TOML = """
 [servicenow.cmdb]
-kind = "estate"
+kind = "inventory"
 path = "servicenow/cmdb"
 pulls = true
 
 [hrsystem.people]
-kind = "estate"
+kind = "inventory"
 path = "hrsystem/people"
 pulls = false
 
 [servicenow.incidents]
-kind = "event"
+kind = "incidents"
 path = "servicenow/incidents"
 pulls = false
 
 [itsi.episodes]
-kind = "event"
+kind = "incidents"
 path = "itsi/episodes"
 pulls = false
 
 [pagerduty.incidents]
-kind = "event"
+kind = "incidents"
 path = "pagerduty/incidents"
 pulls = false
 
 [slack.channels]
-kind = "event"
+kind = "incidents"
 path = "slack/channels"
 pulls = false
 
 [confluence.pages]
-kind = "event"
+kind = "incidents"
 path = "confluence/pages"
 pulls = false
 """

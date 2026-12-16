@@ -138,7 +138,10 @@ LOAD = Guide(
     ],
     steps=[
         Step(order=1, tool="mapping_list_sources", by="administrator",
-             does="Find the source and dataset, its newest snapshot, and whether a template ships for it."),
+             does="Find the source and dataset, its newest snapshot, and whether a template ships for it.",
+             when="The ask names a dataset or inventory data. Asked to load data with no word on which kind, ask whether "
+                  "inventory data or incidents data is meant and stop there: incidents data is read as it is and never "
+                  "loaded."),
         Step(order=2, tool="mapping_get_source_profile", by="administrator",
              does="Learn what the dataset's files hold: tables, columns, kinds of value and the repeating values."),
         Step(order=3, tool="explore_get_schema", by="administrator",

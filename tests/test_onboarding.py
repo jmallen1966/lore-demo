@@ -32,7 +32,7 @@ def commit(d, c, name, args):
     return d.run(c, "review_approve_action", {"action_id": out["pending_action"]})["result"]
 
 
-def test_list_sources_shows_the_lake_files_estate_datasets_and_names_the_event_ones_apart():
+def test_list_sources_shows_the_lake_files_inventory_datasets_and_names_the_incidents_ones_apart():
     lake = InMemoryObjectStore(read_only=True)
     for key in ["servicenow/cmdb/cmdb-20261203T174531Z/cmdb_ci_appl.json",
                 "servicenow/cmdb/cmdb-20261203T174531Z/business_unit.json",
@@ -43,10 +43,10 @@ def test_list_sources_shows_the_lake_files_estate_datasets_and_names_the_event_o
                 "stray.txt", "itsi/notes.md", "unlisted/thing/t-1/a.json"]:
         lake.seed(key, b"12345")
     out = stack(lake, InMemoryObjectStore()).run(admin(), "mapping_list_sources", {})
-    # every estate entry of the file, listed or not yet landed; event datasets, strays and unlisted folders never
+    # every inventory entry of the file, listed or not yet landed; incidents datasets, strays and unlisted folders never
     assert [(s["name"], [d["name"] for d in s["datasets"]]) for s in out["sources"]] == [
         ("hrsystem", ["people"]), ("itsi", ["services"]), ("pagerduty", ["oncall"]), ("servicenow", ["cmdb"]), ("workday", ["workers"])]
-    assert out["events"] == [{"source": "confluence", "dataset": "pages"}, {"source": "itsi", "dataset": "episodes"},
+    assert out["incidents"] == [{"source": "confluence", "dataset": "pages"}, {"source": "itsi", "dataset": "episodes"},
                              {"source": "pagerduty", "dataset": "incidents"}, {"source": "servicenow", "dataset": "incidents"},
                              {"source": "slack", "dataset": "channels"}]
     by = {s["name"]: s["datasets"][0] for s in out["sources"]}
@@ -57,7 +57,7 @@ def test_list_sources_shows_the_lake_files_estate_datasets_and_names_the_event_o
     assert by["itsi"]["pulls"] == [] and by["pagerduty"]["pulls"] == []                                      # nothing landed yet
 
 
-def test_an_event_dataset_is_never_profiled_mapped_or_loaded():
+def test_an_incidents_dataset_is_never_profiled_mapped_or_loaded():
     lake = InMemoryObjectStore(read_only=True)
     lake.seed("servicenow/incidents/INC0010001.json", b"{}")
     d = stack(lake, InMemoryObjectStore())
@@ -69,7 +69,7 @@ def test_an_event_dataset_is_never_profiled_mapped_or_loaded():
         assert e.value.code == "no_such_dataset"
     with pytest.raises(OperationError) as e:
         d.run(admin(), "mapping_get_source_profile", {"source": "servicenow", "dataset": "incidents"})
-    assert "is an event dataset" in str(e.value)
+    assert "is an incidents dataset" in str(e.value)
 
 
 def test_list_sources_says_what_lore_has_done_with_each_dataset():

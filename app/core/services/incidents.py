@@ -29,7 +29,7 @@ from ...shared.lake import Lake
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
 
-# Where each kind of record is comes from the lake file (an event entry per dataset). Which entry holds the tickets,
+# Where each kind of record is comes from the lake file (an incidents entry per dataset). Which entry holds the tickets,
 # which the episodes and so on is this reader's own table for now, by the entry's source and dataset: the record
 # mapping, when it comes, will put that on the entry too. An entry the file does not have reads as nothing there.
 ROLES = {"tickets": ("servicenow", "incidents"), "episodes": ("itsi", "episodes"), "pages": ("pagerduty", "incidents"),
@@ -42,7 +42,7 @@ class Paths:
     def __init__(self, lake: Lake):
         for role, (source, dataset) in ROLES.items():
             e = lake.find(source, dataset)
-            setattr(self, role, e.prefix if e is not None and e.kind == "event" else "")
+            setattr(self, role, e.prefix if e is not None and e.kind == "incidents" else "")
 
     tickets: str
     episodes: str
@@ -390,11 +390,15 @@ def operations(sources: ObjectStore, lake: Lake, workspace: ObjectStore | None =
         leads_to=('incident_get_records', 'incident_list_replays', 'incident_get_replay', 'incident_run_replay'),
             version=1,
             group="Incidents",
-            description=("Returns the incident tickets, newest first: number, when opened and resolved, state, "
+            description=("Returns the incidents data: the incident tickets, newest first, with number, when opened and resolved, state, "
                          "priority, short description, the service and the assignment group, and whether a replay has "
                          "been written (its status, or blank), with the total. Use when the user asks which incidents "
                          "there are, which have been replayed, wants to pick one, or names a problem to find the "
-                         "incident for; worth saying: the count, the first few, and how many have a replay when asked."),
+                         "incident for; worth saying: the count, the first few, and how many have a replay when asked. "
+                         "Asked for the incidents data by that name, this is the read, whatever the graph holds. Asked "
+                         "for sources or data without a word on which kind, ask whether inventory data or incidents data "
+                         "is meant before reading, since the two are in different tools: incidents data is this "
+                         "listing, inventory data is mapping_list_sources."),
             input_model=ListIn,
             output_model=TicketsOut,
             output_budget=OutputBudget(limit=200),

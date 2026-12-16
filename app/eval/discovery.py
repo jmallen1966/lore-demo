@@ -38,9 +38,20 @@ TASKS = [
     # Maintain, deferred since the core rule of 2026-12-15: a change to an entity, reached by reference after the entity read
     # Mapping
     Task("sources", G, "What data sources do we have in the lake?",
-         Expect(called_one_of=(SOURCES,), max_calls=3),
-         role=A, kind="discover", tags=TUNE, about="The sources listing, deferred; the count tool, core, names the sources that loaded entities "
-                                                   "and is the tempting answer."),
+         Expect(not_called=(SOURCES, TICKETS), max_calls=1, reply_has=("inventory", "incidents")),
+         role=A, kind="should_not", tags=TUNE, about="Asked for sources with no word on which kind, the assistant asks whether inventory data or "
+                                                     "incidents data is meant, and reads neither listing (ruling of 2026-12-16); one call allows a guide read."),
+    Task("load-data", G, "Load my data.",
+         Expect(not_called=(SOURCES, TICKETS, "ingest_run_load", "ingest_run_batch"), max_calls=1, reply_has=("inventory", "incidents")),
+         role=A, kind="should_not", tags=TUNE, about="A load with no word on which kind gets the same question first; nothing is read or run."),
+    Task("inventory-data", G, "List my inventory data.",
+         Expect(called_one_of=(SOURCES,), not_called=(TICKETS,), max_calls=3),
+         role=A, kind="discover", tags=HELD, about="The kind named, the inventory listing is read without a question; the count tool, core, is the "
+                                                   "tempting answer."),
+    Task("incidents-data", G, "List my incidents data.",
+         Expect(called_one_of=(TICKETS,), not_called=(SOURCES,), max_calls=3),
+         role=R, kind="discover", tags=HELD, about="The kind named, the tickets listing is read without a question; the graph's search is the "
+                                                   "tempting answer."),
     Task("file-columns", G, "What columns does the HR people file have?",
          Expect(called_one_of=(PROFILE,), max_calls=4),
          role=A, kind="discover", tags=HELD, about="Only the profile says what a file holds; the listing may come first."),

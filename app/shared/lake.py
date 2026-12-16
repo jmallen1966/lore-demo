@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-Kind = Literal["estate", "event"]
-KINDS: tuple[Kind, ...] = ("estate", "event")
+Kind = Literal["inventory", "incidents"]
+KINDS: tuple[Kind, ...] = ("inventory", "incidents")
 FIELDS = {"kind", "path", "pulls"}
 
 
@@ -39,11 +39,11 @@ class Dataset:
 class Lake:
     entries: tuple[Dataset, ...] = ()
 
-    def estate(self) -> list[Dataset]:
-        return [e for e in self.entries if e.kind == "estate"]
+    def inventory(self) -> list[Dataset]:
+        return [e for e in self.entries if e.kind == "inventory"]
 
-    def events(self) -> list[Dataset]:
-        return [e for e in self.entries if e.kind == "event"]
+    def incidents(self) -> list[Dataset]:
+        return [e for e in self.entries if e.kind == "incidents"]
 
     def find(self, source: str, dataset: str) -> Dataset | None:
         return next((e for e in self.entries if e.source == source and e.dataset == dataset), None)

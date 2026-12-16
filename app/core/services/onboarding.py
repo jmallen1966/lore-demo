@@ -116,18 +116,18 @@ class Source(BaseModel):
     datasets: list[Dataset]
 
 
-class EventDataset(BaseModel):
+class IncidentsDataset(BaseModel):
     source: str
     dataset: str
 
 
 class ListSourcesOut(BaseModel):
-    sources: list[Source]           # the estate datasets, by source
-    events: list[EventDataset]      # the event datasets: read as they are by the incident tools, never mapped
+    sources: list[Source]                # the inventory datasets, by source
+    incidents: list[IncidentsDataset]    # the incidents datasets: read as they are by the incident tools, never mapped
 
 
 def _pull_names(store: ObjectStore, e: LakeDataset) -> list[str]:
-    """What the lake holds at an estate entry: the pull names, newest first; [""] for a flat dataset with files;
+    """What the lake holds at an inventory entry: the pull names, newest first; [""] for a flat dataset with files;
     [] when nothing has landed yet."""
     rel = [o.key[len(e.prefix):] for o in store.list(e.prefix)]
     if e.pulls:
@@ -139,12 +139,12 @@ def list_sources(store: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: ListSourcesIn) -> ListSourcesOut:
         templates = set(available())
         tree: dict[str, list[Dataset]] = defaultdict(list)
-        for e in sorted(lake.estate(), key=lambda e: (e.source, e.dataset)):
+        for e in sorted(lake.inventory(), key=lambda e: (e.source, e.dataset)):
             tree[e.source].append(_dataset_row(workspace, e.source, e.dataset, _pull_names(store, e),
                                                (e.source, e.dataset) in templates))
-        events = [EventDataset(source=e.source, dataset=e.dataset)
-                  for e in sorted(lake.events(), key=lambda e: (e.source, e.dataset))]
-        return ListSourcesOut(sources=[Source(name=n, datasets=d) for n, d in tree.items()], events=events)
+        incidents = [IncidentsDataset(source=e.source, dataset=e.dataset)
+                     for e in sorted(lake.incidents(), key=lambda e: (e.source, e.dataset))]
+        return ListSourcesOut(sources=[Source(name=n, datasets=d) for n, d in tree.items()], incidents=incidents)
     return run
 
 
@@ -158,14 +158,14 @@ class GetProfileIn(BaseModel):
 
 
 def _estate(lake: Lake, source: str, dataset: str) -> LakeDataset:
-    """The lake entry an estate operation works on. Raises no_such_dataset when the lake file does not list it, or
-    lists it as an event dataset, which is read as it is and never mapped."""
+    """The lake entry an inventory operation works on. Raises no_such_dataset when the lake file does not list it, or
+    lists it as an incidents dataset, which is read as it is and never mapped."""
     e = lake.find(source, dataset)
     if e is None:
         raise OperationError("no_such_dataset", f"No dataset {dataset} in source {source}. Use mapping_list_sources "
                                                 "to see what exists.")
-    if e.kind != "estate":
-        raise OperationError("no_such_dataset", f"{e.name} is an event dataset: read as it is by the incident tools, "
+    if e.kind != "inventory":
+        raise OperationError("no_such_dataset", f"{e.name} is an incidents dataset: read as it is by the incident tools, "
                                                 "never mapped or loaded.")
     return e
 
@@ -833,17 +833,21 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
         leads_to=('mapping_get_source_profile', 'mapping_get_source_template', 'mapping_get_draft', 'mapping_create_draft'),
             version=1,
             group="Mapping",
-            description=("Lists the estate datasets the lake file names, by source, with what Lore has done with "
+            description=("Lists the inventory data: the datasets the lake file names as inventory, by source, with what Lore has done with "
                          "each: whether a template ships for it, its mapping's status (none, draft, tested, active) "
                          "with the version and how many problems the checker found, how many loads have run, the "
                          "newest load's outcome, and its last ten pulls, newest first, each with the load that took "
-                         "it; a dataset with no pulls yet has nothing to load. Names the event datasets apart: "
+                         "it; a dataset with no pulls yet has nothing to load. Names the incidents datasets apart: "
                          "tickets, episodes, pages, channels and wiki pages are read as they are by the incident "
                          "tools and are never mapped or loaded. The first step of onboarding, and the one read that "
                          "answers which datasets exist, which are mapped or loaded, which have a template and "
                          "whether a pull is newer than the last load: read a template only for a dataset this "
                          "listing marks. A load or profile by name takes a pull's name. Says nothing of what is "
-                         "inside the files; the source profile does."),
+                         "inside the files; the source profile does. Asked for the inventory data by that name, this "
+                         "is the read, whatever the graph holds: the graph is what was built from it. Asked for "
+                         "sources, data or a load without a word on which kind, ask whether inventory data or incidents "
+                         "data is meant before reading, since the two are in different tools: inventory data is this "
+                         "listing, incidents data is incident_list_tickets."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
