@@ -147,12 +147,15 @@ def test_a_list_tools_limit_is_capped_by_its_declared_budget(ops):
 
 def test_the_errors_a_tool_declares_are_the_ones_its_module_raises(ops):
     """Declared errors are what the model is told to expect: each is raised somewhere in the handler's module, and
-    every code a service module raises is declared by one of its tools."""
+    every code a service module raises is declared by one of its tools. A service built as a package (onboarding,
+    since 2026-12-16) is one unit: its modules share the helpers that raise."""
     import inspect
     raised_in, declared_in = {}, {}
     for op in ops:
         module = Path(inspect.getsourcefile(op.handler))
-        text = module.read_text()
+        if module.parent.name != "services" and (module.parent / "__init__.py").exists():
+            module = module.parent                                     # the package is the unit
+        text = "\n".join(p.read_text() for p in sorted(module.glob("*.py"))) if module.is_dir() else module.read_text()
         raised_in[module] = set(re.findall(r'OperationError\(\s*"([a-z_]+)"', text))
         prefixes = set(re.findall(r'OperationError\(\s*"([a-z_]+)"\s*\+', text))     # a code built at run time
         declared_in.setdefault(module, set()).update(e.name for e in op.errors)

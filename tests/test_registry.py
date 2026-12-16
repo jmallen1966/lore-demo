@@ -149,3 +149,20 @@ def test_a_tool_named_inside_a_description_is_a_registered_tool():
         codes = {e.name for e in op.errors}          # a declared error named in the text (no_such_run) is not a tool
         for token in re.findall(r"\b[a-z]+_[a-z]+_[a-z_]+\b", op.description):
             assert token in names or token in codes, (op.name, token)
+
+
+def test_every_description_file_is_a_model_facing_tool_and_is_its_description():
+    """A model-facing tool's description is the owner's text in app/core/services/descriptions/<tool>.md, read into
+    the operation at import (ruling of 2026-12-16); a panel-only tool carries one line in code and has no file. So a
+    file with no tool is an orphan, a file for a panel tool is a prompt nobody reads, and the text read is the file's."""
+    from app.adapters.fakes.graph import InMemoryGraphStore
+    from app.adapters.fakes.objectstore import InMemoryObjectStore
+    from app.core.schema import load
+    from app.core.services.descriptions import available, description
+    from app.wiring import build_registry
+    built = build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load()))
+    assert available(), "no description files"
+    for tool in available():
+        op = built.get(tool)
+        assert op.exposure == "model", tool
+        assert op.description == description(tool) and op.description and not op.description.endswith("\n"), tool

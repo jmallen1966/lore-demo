@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from ..core.services import replays
-from ..core.services.onboarding import Run
+from ..core.services.onboarding.ingest import Run
 from ..core.services.work import Confirmation, snapshot_of
 from ..shared.lake import parse_lake
 from ..shared.context import RequestContext

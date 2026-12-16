@@ -69,7 +69,7 @@ def test_an_approved_match_keeps_the_trusted_sources_name_and_fields():
 
 def test_a_load_overwrites_only_from_a_more_trusted_source():
     from app.core.mapping.apply import Entity, Result
-    from app.core.services.onboarding import Run, _apply
+    from app.core.services.onboarding.ingest import Run, apply_load
     graph = InMemoryGraphStore(load())
     trust = {"Service": ["servicenow", "itsi"]}
     graph.upsert_entity(SCOPE, "p", "Service", {"kind": "technical", "name": "payments-api", "tier": "2"}, "servicenow", "1", "r1", trust["Service"])
@@ -78,7 +78,7 @@ def test_a_load_overwrites_only_from_a_more_trusted_source():
         Entity(target="Service/technical", key="1", fields={"kind": "technical", "name": "payments-api", "tier": "1"})])
     summary = Run(run_id="r3", source="servicenow", dataset="cmdb", snapshot="", mapping_version="v", started_by="a",
                   status="loaded", rows_in={}, entities=1, relationships=0, rejected=0, by_target={}, by_type={}, rejects=[])
-    _apply(graph, SCOPE, "servicenow", "r3", result, summary, trust)
+    apply_load(graph, SCOPE, "servicenow", "r3", result, summary, trust)
     e = graph.get_entity(SCOPE, "p")
     assert e.fields["name"] == "payments-api" and e.fields["tier"] == "1" and e.fields["repo"] == "git"
     assert sorted(e.fields["field_sources"]) == ["kind:servicenow", "name:servicenow", "repo:itsi", "tier:servicenow"]

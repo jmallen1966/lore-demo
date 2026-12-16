@@ -7,7 +7,7 @@ from app.assistant.mcp_tools import MCPTools, http_connect
 from app.assistant.provider import ToolCall
 from app.core.dispatcher import Dispatcher
 from app.core.ports.graph import Scope
-from app.core.services.onboarding import Draft, _with_status
+from app.core.services.onboarding.mapping import Draft, with_status
 from app.core.dispatcher.pending import PendingActions
 from app.shared.context import RequestContext
 from app.shared.errors import NotAuthorized, OperationError
@@ -410,7 +410,7 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
     edited = d.run(admin(), "mapping_update_draft", cmdb_mapping())
     assert edited["status"] == "draft"
     old = Draft.model_validate_json(work.get(f"drafts/servicenow/cmdb/{first['version']}.json"))
-    assert _with_status(work, old).status == "active"
+    assert with_status(work, old).status == "active"
     # once the next version is previewed and approved, it takes over and the first is superseded
     d.run(admin(), "mapping_preview_draft", CMDB)
     # the person may put the source first for a type on the approval, which reorders the row
@@ -419,7 +419,7 @@ def test_a_person_approves_a_tested_version_which_is_active_until_another_is_app
     assert approved["status"] == "active"
     trust = {r["type"]: r["sources"] for r in d.run(admin(), "admin_get_trust", {})["rows"]}
     assert trust["Service"] == ["servicenow", "itsi"] and trust["Contact"] == ["servicenow"]
-    assert _with_status(work, old).status == "superseded"
+    assert with_status(work, old).status == "superseded"
 
 
 def test_a_run_needs_an_active_mapping_and_writes_a_load_that_never_changes():
@@ -564,7 +564,7 @@ def test_a_load_never_joins_two_sources_records():
     from app.adapters.fakes.graph import InMemoryGraphStore
     from app.core.mapping.apply import Entity, Relationship, Result
     from app.core.schema import load
-    from app.core.services.onboarding import Run, _apply
+    from app.core.services.onboarding.ingest import Run, apply_load
     graph, scope = InMemoryGraphStore(load()), Scope("c", "all")
     graph.upsert_entity(scope, "p", "Service", {"kind": "technical", "name": "payments-api"}, "servicenow", "1", "r1")
     result = Result(rows_in={}, rejects=[], unmapped={}, entities=[
@@ -573,7 +573,7 @@ def test_a_load_never_joins_two_sources_records():
         relationships=[Relationship(type="DEPENDS_ON", from_key="x", to_key="z")])
     summary = Run(run_id="r2", source="itsi", dataset="services", snapshot="", mapping_version="v", started_by="a",
                   status="loaded", rows_in={}, entities=2, relationships=1, rejected=0, by_target={}, by_type={}, rejects=[])
-    out = _apply(graph, scope, "itsi", "r2", result, summary)
+    out = apply_load(graph, scope, "itsi", "r2", result, summary)
     assert (out.created, out.updated, out.linked) == (2, 0, 1)
     assert graph.count(scope) == {"Service": 3}                        # Payments API is its own entity until reviewed
     x = graph.find_by_source_key(scope, "itsi", "x")
