@@ -32,6 +32,7 @@ from ..schema import Schema
 FLAT = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True, serialize_by_alias=True)
 
 PARENT = "parent."       # in a nested table, parent.<column> reaches the enclosing row
+SKIP = "skip"            # a route value whose rows are dropped on purpose; a field's source when this instance has no column for it
 
 
 def join_columns(fmt: str) -> list[str]:
@@ -46,8 +47,8 @@ TARGET_HOW = ('the entity type and kind written "Type/kind", for example Service
 class Route(BaseModel):
     model_config = FLAT
     column: str = Field(description="The column whose value decides the entity type and kind of the row.")
-    values: dict[str, str] = Field(description=f"Source value -> {TARGET_HOW}. Rows with a value not listed are "
-                                               "dropped.")
+    values: dict[str, str] = Field(description=f"Source value -> {TARGET_HOW}, or skip to drop the value's rows on "
+                                               "purpose. Rows with a value not listed are rejected.")
 
 
 class Where(BaseModel):
@@ -69,7 +70,7 @@ class Where(BaseModel):
 class FieldMap(BaseModel):
     model_config = FLAT
     target: str
-    source: str | None = None       # a column of the table, or a constant value, or text joined from columns
+    source: str | None = None       # a column of the table (or skip: this instance has none for the field), or a constant value, or text joined from columns
     value: str | None = None
     join: str | None = Field(default=None, description='Text made from several columns of the row, each named '
                                                        'in braces: "{aggregate_statop} of {threshold_field} every '
@@ -118,7 +119,9 @@ class EntityMap(BaseModel):
         return self
 
     def targets(self) -> list[str]:
-        return [self.target] if self.target else list(dict.fromkeys(self.route.values.values()))  # type: ignore[union-attr]
+        if self.target:
+            return [self.target]
+        return [t for t in dict.fromkeys(self.route.values.values()) if t != SKIP]  # type: ignore[union-attr]
 
 
 class RelationshipMap(BaseModel):
@@ -173,9 +176,22 @@ def split_target(target: str) -> tuple[str, str | None]:
     return t, kind or None
 
 
+class Gap(BaseModel):
+    """One place where a mapping and a pull disagree, in a shape a mapping job can close: a route value with rows and
+    no target, a column a field names that the pull lacks, or a lookup value the field's lookup does not cover. The
+    same finding is also in the report's problems or notes as a message."""
+    gap: Literal["route_value", "missing_column", "lookup_value"]
+    table: str
+    column: str = ""        # route_value: the route column; missing_column: the column named
+    field: str = ""         # missing_column, lookup_value: the field
+    value: str = ""         # route_value, lookup_value: the value
+    rows: int = 0           # route_value, lookup_value: how many rows carry the value
+
+
 class Report(BaseModel):
     problems: list[str]     # what must change; empty means the mapping is consistent
     notes: list[str]        # worth knowing, not wrong: values the mapping lists that this snapshot does not show
+    gaps: list[Gap] = []    # the problems and notes a job can close, structured
 
 
 def validate(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> list[str]:
@@ -188,6 +204,7 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
     so a listed value absent from the data is a note; a data value the mapping drops is a problem."""
     problems: list[str] = []
     notes: list[str] = []
+    gaps: list[Gap] = []
     bad = problems.append
     note = notes.append
 
@@ -213,8 +230,8 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
 
     tables = {t.name: t for t in profile.tables} if profile else {}
 
-    def column_ok(table: str, column: str, where: str) -> None:
-        if not profile:
+    def column_ok(table: str, column: str, where: str, field: str = "") -> None:
+        if not profile or column == SKIP:
             return
         t = tables.get(table)
         if t is None:
@@ -231,6 +248,8 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
             if t.parent and column.split(".")[-1] in {c.name for c in tables[t.parent].columns}:
                 hint = f"; parent.{column.split('.')[-1]} reaches the enclosing {t.parent} row's {column.split('.')[-1]}"
             note(f"{where}: {table} has no column {column} in this snapshot{hint}")
+            if field:
+                gaps.append(Gap(gap="missing_column", table=table, column=column, field=field))
 
     def data_values(table: str, column: str) -> dict[str, int] | None:
         """The values the profile kept for a column, or None when it kept none (or there is no profile)."""
@@ -242,9 +261,10 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
         col = next((c for c in t.columns if c.name == column), None)
         return col.values if col else None
 
-    def values_ok(table: str, column: str, used: list[str], where: str, what: str, covering: bool) -> None:
+    def values_ok(table: str, column: str, used: list[str], where: str, what: str, covering: bool, field: str = "") -> None:
         """Every value a mapping uses occurs in the data; and when `covering`, every value in the data is used,
-        since an unlisted value drops the row or leaves the field blank."""
+        since an unlisted value drops the row or leaves the field blank. An unused value is a gap: a route value
+        when `field` is empty, a lookup value of that field otherwise."""
         have = data_values(table, column)
         if have is None:
             return
@@ -257,6 +277,9 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
             if unused:
                 bad(f"{where}: {what} leaves {column} = {', '.join(unused)} unmapped ({sum(have[v] for v in unused)} "
                     f"rows); list every value, or filter those rows out with where")
+                for v in unused:
+                    gaps.append(Gap(gap="lookup_value" if field else "route_value", table=table, column=column,
+                                    field=field, value=v, rows=have[v]))
 
     # which entity types a column's values name, when the column is some entity map's key on that table
     keyed: dict[tuple[str, str], set[str]] = {}
@@ -279,9 +302,9 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
         for f in e.fields:
             fwhere = f"{where}, field {f.target}"
             if f.source is not None:
-                column_ok(e.table, f.source, fwhere)
+                column_ok(e.table, f.source, fwhere, field=f.target)
                 if f.lookup and not f.only:
-                    values_ok(e.table, f.source, list(f.lookup), fwhere, "the lookup", covering=True)
+                    values_ok(e.table, f.source, list(f.lookup), fwhere, "the lookup", covering=True, field=f.target)
                 elif f.lookup and e.route and f.source == e.route.column:
                     # the field applies to one target only, so the lookup must cover the values routed there
                     routed = [v for v, tgt in e.route.values.items() if tgt == f.only]
@@ -289,6 +312,9 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
                     if missing:
                         bad(f"{fwhere}: the lookup leaves {f.source} = {', '.join(missing)} unmapped, which the "
                             f"route sends to {f.only}")
+                        rows = data_values(e.table, f.source) or {}
+                        gaps.extend(Gap(gap="lookup_value", table=e.table, column=f.source, field=f.target, value=v,
+                                        rows=rows.get(v, 0)) for v in missing)
                 elif f.lookup:
                     values_ok(e.table, f.source, list(f.lookup), fwhere, "the lookup", covering=False)
             if f.target in schema.system_fields:
@@ -319,7 +345,8 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
                         bad(f"{fwhere}: {f.target} is one of {', '.join(fd.values)}; map it through a lookup")
         for tname, kind in targets:
             t = schema.entity_types[tname]
-            mapped = {f.target for f in e.fields if not f.only or f.only == (f"{tname}/{kind}" if kind else tname)}
+            mapped = {f.target for f in e.fields if f.source != SKIP
+                      and (not f.only or f.only == (f"{tname}/{kind}" if kind else tname))}
             for name, fd in t.fields.items():
                 if fd.required and name != "kind" and name not in mapped:
                     bad(f"{where}: {tname} requires {name}, which no field maps")
@@ -364,4 +391,4 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
                         + (f"; it carries {', '.join(allowed)}" if allowed else ""))
                 elif allowed[p].values and v not in allowed[p].values:
                     bad(f"{where}: {rtype}.{p} is one of {', '.join(allowed[p].values)}, not {v}")
-    return Report(problems=problems, notes=notes)
+    return Report(problems=problems, notes=notes, gaps=list({g.model_dump_json(): g for g in gaps}.values()))   # once each

@@ -81,3 +81,13 @@ def test_a_jobs_progress_is_its_owners_and_needs_a_token():
     assert client.get("/replays/j1", headers={"X-Lore-Token": "dev-reviewer"}).json()["done"] == 1
     assert client.get("/replays/j1", headers={"X-Lore-Token": "dev-admin"}).status_code == 404   # someone else: nothing
     assert client.get("/replays/j1").status_code == 404                                           # no token: nothing
+
+
+def test_a_mapping_jobs_progress_is_its_owners_and_needs_a_token():
+    from app.assistant.service import assistants
+    state = assistants.mappings._jobs
+    state["m1"] = {"job": "m1", "owner": assistants.for_token("dev-admin")[0], "source": "servicenow", "dataset": "cmdb",
+                   "stage": "done", "running": False, "failed": "", "result": None}
+    assert client.get("/mappings/m1", headers={"X-Lore-Token": "dev-admin"}).json()["stage"] == "done"
+    assert client.get("/mappings/m1", headers={"X-Lore-Token": "dev-reviewer"}).status_code == 404   # someone else: nothing
+    assert client.get("/mappings/m1").status_code == 404                                             # no token: nothing

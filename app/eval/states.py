@@ -18,17 +18,16 @@ def prepare(dispatcher: Dispatcher, state: str, user: str = "eval-administrator"
         raise ValueError(f"no such state {state!r}; one of {STATES[1:]}")
     if state in ("", "none"):
         return
-    agent = RequestContext(user_id=user, roles=("administrator",), client_id="eval", channel="eval", calling_agent="assistant")
     person = RequestContext(user_id=user, roles=("administrator",), client_id="eval", channel="panel")
     if state == "draft_problems":
         bad = json.loads(json.dumps(cmdb_mapping()))
         bad["entities"][0]["route"]["values"]["cmdb_ci_appl"] = "Gadget/technical"      # no such type
-        dispatcher.run(agent, "mapping_create_draft", bad)
+        dispatcher.run(person, "mapping_create_draft", bad)
         return
-    dispatcher.run(agent, "mapping_create_draft", cmdb_mapping())
+    dispatcher.run(person, "mapping_create_draft", cmdb_mapping())      # the mapping tools are the job's, run as the person
     if state == "draft_ok":
         return
-    dispatcher.run(agent, "mapping_preview_draft", CMDB)
+    dispatcher.run(person, "mapping_preview_draft", CMDB)
     if state == "tested":
         return
     dispatcher.run(person, "mapping_approve_draft", {**CMDB, "first_for": []})

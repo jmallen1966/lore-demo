@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from ..ingest.profile import ISO_DATE, MAX_DEPTH, flatten, read_rows
 from ..schema import Schema
-from . import join_columns, PARENT, EntityMap, Mapping, RelationshipMap, split_target
+from . import join_columns, PARENT, EntityMap, Mapping, RelationshipMap, split_target, SKIP
 
 
 class Entity(BaseModel):
@@ -167,6 +167,8 @@ def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dic
                 rejects.append(Reject(table=m.table, key=key, reason=f"{m.route.column} = {value} is not routed",
                                       cause="mapping", values={m.route.column: value}))
                 continue
+            if target == SKIP:
+                continue                    # dropped on purpose: the mapping says these rows are not things the graph holds
         else:
             target = m.target or ""
         fields: dict[str, Any] = {}
@@ -177,6 +179,8 @@ def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dic
         for f in m.fields:
             if f.only and f.only != target:
                 continue
+            if f.source == SKIP:
+                continue                    # this instance has no column for the field
             if f.join is not None:
                 v: Any = _join(f.join, row)
             else:
@@ -263,7 +267,7 @@ def _reads(mapping: Mapping) -> dict[str, set[str]]:
         if e.where:
             use(e.table, e.where.column)
         for f in e.fields:
-            if f.source:
+            if f.source and f.source != SKIP:
                 use(e.table, f.source)
             if f.join:
                 for c in join_columns(f.join):

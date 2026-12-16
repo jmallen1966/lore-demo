@@ -41,7 +41,8 @@ def test_the_pages_stop_where_a_person_acts():
     steps = lambda p: d.run(viewer(), "explore_get_guide", {"process": p})["guide"]["steps"]   # noqa: E731
     load = steps("load a source")
     assert [s["tool"] for s in load] == ["explore_list_inventory"] and load[0]["stop"].startswith("Always")   # the load is the person's click
-    assert steps("map a dataset")[-1]["tool"] == "mapping_preview_draft" and "Approval" in steps("map a dataset")[-1]["stop"]
+    mapped = steps("map a dataset")
+    assert [s["tool"] for s in mapped] == ["explore_list_inventory"] and mapped[0]["stop"].startswith("Always")   # the job maps, a person approves
     match = steps("judge matches")
     assert match[1]["tool"] == "review_propose_match" and match[1]["stop"] and match[-1]["tool"] == ""
     confirm = steps("confirm and correct")

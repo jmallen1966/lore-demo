@@ -150,81 +150,74 @@ LOAD = Guide(
 
 MAP = Guide(
     process="map a dataset", title="Mapping a dataset",
-    when="Onboarding a source, which is its first mapping, built with the assistant and approved by a person; or a "
-         "mapping that needs a change: a reject that points at the mapping, a source that "
-         "changed shape, or something the graph should hold and does not.",
+    when="Onboarding a source, which is its first mapping, written by Lore's mapping job and approved by a person; or a "
+         "mapping that needs a change: a reject that points at the mapping, a source that changed shape, or something "
+         "the graph should hold and does not.",
     intro="A mapping is the rules that turn a dataset's records into the graph's types: which table becomes which type, "
-          "which column fills which field, which rows link what. One per dataset. It is built with the assistant on the "
-          "first load and can be updated at any time.",
+          "which column fills which field, which rows link what. One per dataset. Lore writes it when the dataset is "
+          "first ticked for a load, from the template where one ships, and a person approves it on its preview.",
     sections=[
         Section(title="Artifacts", columns=MADE, rows=[
             ["Template", "A ready-made mapping for a known source.",
              "Ships with Lore for ServiceNow CMDB, ITSI, PagerDuty and Slack."],
             ["Mapping", "The rules that turn a dataset's records into types in the graph. One per dataset, in versions. "
                         "Draft until approved, then active.",
-             "On first load the assistant creates a mapping and presents it to an expert, who resolves the open questions, "
-             "makes any edits and approves it. An expert can update a mapping at any time."],
-            ["Open question", "A check the mapping fails: a class routed to no type, a required field with no column. A "
-                              "mapping with open questions cannot be previewed.",
-             "Found by Lore each time the mapping is saved."],
-            ["Preview", "What the mapping would produce from the newest snapshot, writing nothing: counts by type, samples, "
-                        "rejected rows with reasons, and per type which source is trusted first.",
-             "Asked for once no questions are open. Approval is given on it."],
+             "Written by the mapping job: the template copied and checked against the pull, the gaps between them filled by "
+             "the mapping model, or the whole mapping written by it where no template ships. Checked by code each time it "
+             "is saved."],
+            ["Problem", "A check the mapping fails: a class routed to no type, a required field with no column, a field "
+                        "the type does not have. A mapping with problems cannot be previewed.",
+             "Found by code each time the mapping is saved; sent back to the mapping model to fix, twice at most."],
+            ["Open question", "What the mapping model could not decide from the data: which type a class becomes, whether "
+                              "a column is the right one. The mapping stands without the answer; the rows in question are "
+                              "dropped or the field left blank until it is given.",
+             "Written by the mapping model; shown on the preview and the mapping page."],
+            ["Preview", "What the mapping would produce from the newest pull, writing nothing: counts by type, samples, "
+                        "rejected rows with reasons, the open questions, and per type which source is trusted first.",
+             "Made by the job once the mapping has no problems. Approval is given on it."],
         ]),
         Section(title="Prerequisites", items=[
             "The dataset is in the lake.",
             "You hold the administrator role.",
         ]),
         Section(title="Building the first mapping", columns=YOU, numbered=True, rows=[
-            ["Ask for the dataset to be loaded.",
-             "Reads the dataset's profile, the schema and the template if there is one. Creates the mapping. Presents it "
-             "with its open questions."],
-            ["Resolve each open question: say which type a class becomes, which column to ignore, which column fills a "
-             "field. For example “Route class cmdb_ci_appl to Application.”",
-             "Applies each answer. Checks the mapping again. Presents what is still open."],
-            ["Ask for a preview.", "Presents the preview."],
+            ["On the inventory list, tick the dataset and press Load selected.",
+             "Nothing: Lore's mapping job runs. It copies the template, checks it against the pull, asks the mapping model "
+             "for what this instance adds, checks again and opens the preview. A minute or two."],
+            ["Read the preview and its open questions. To answer one, or to change anything, write the change on the "
+             "preview, for example “Route class u_cmdb_ci_kiosk to Service/infrastructure.”",
+             "Nothing: the job applies the change as a new version, checks it and opens the preview again."],
             ["On the preview, where another source already gives a type, choose whether this source is trusted first for "
-             "it. Approve.",
-             "Records the approval. The mapping is active."],
+             "it. Press Approve and load.",
+             "Nothing: the panel records the approval and runs the load as you."],
         ]),
         Section(title="Updating a mapping", columns=YOU, numbered=True, rows=[
-            ["Ask for the change, for example “Map the support_group column to the owner.” Or, on the sources list, "
-             "open the dataset and press Remap against a pull, to check the mapping against that pull.",
-             "Applies the change as a new version. Checks it against the pull named, or the newest. Presents what is open."],
-            ["Resolve anything open. Ask for a preview. Approve.", "Records the approval. The next load uses the new version."],
+            ["Open the mapping from the inventory list and write the change. Or open the dataset's pulls and press Remap "
+             "against a pull, to check the mapping against that pull.",
+             "Nothing: the job saves the change as a new version, checks it against the pull named or the newest, and "
+             "opens the preview."],
+            ["Approve on the preview.", "Nothing: the next load uses the new version."],
         ]),
         Section(title="Notes", items=[
-            "A changed mapping is a draft again until approved. A load refuses until then.",
+            "The assistant does not write mappings. Asked to map or onboard a dataset, it opens the inventory list, where "
+            "the tick starts the job.",
+            "A changed mapping is a draft again until approved. A load skips the dataset until then.",
             "Earlier versions are kept.",
-            "A source with no template is mapped from its data and the schema. Expect more open questions.",
+            "A source with no template is mapped from its data and the schema by the mapping model. Expect more open "
+            "questions.",
             "Where two sources give the same type, the trust order says whose value stands. It is set at approval and can "
             "be changed by an administrator at any time.",
         ]),
     ],
     steps=[
-        Step(order=1, tool="mapping_get_draft", by="administrator",
-             does="Learn whether the dataset has a mapping, its status, version and open problems."),
-        Step(order=2, tool="mapping_get_source_profile", by="administrator",
-             does="Learn what the dataset's files hold: tables, columns, kinds of value and the repeating values.",
-             when="The mapping is being created, or the change names a table or column."),
-        Step(order=3, tool="explore_get_schema", by="administrator",
-             does="Learn what the mapping may target: types, kinds, fields, relationships and their directions.",
-             when="The mapping is being created, or the change names a type or field."),
-        Step(order=4, tool="mapping_get_source_template", by="administrator",
-             does="Take the shipped mapping as the base, checked against this dataset's profile.",
-             when="The dataset has no mapping and the sources listing marks a template for it."),
-        Step(order=5, tool="mapping_create_draft", by="administrator",
-             does="Save the first draft: the template kept whole, with this instance's own classes, values and columns; "
-                  "with no template, the mapping written from the profile and the schema.",
-             when="The dataset has no mapping."),
-        Step(order=6, tool="mapping_update_draft", by="administrator",
-             does="Save the change the user asked for, or fix the problems the checker reports, as the next version.",
-             when="The mapping exists and the user asks for a change, or the draft has problems."),
-        Step(order=7, tool="mapping_preview_draft", by="administrator",
-             does="Show what the mapping would produce: counts, samples, rejects and the trust rows.",
-             stop="Approval is the person's act, made with the preview in front of them; the trust rows are their "
-                  "choice there. Say in a line that the preview is on the canvas for approval, and wait."),
-    ])
+        Step(order=1, tool="explore_list_inventory", by="administrator",
+             does="Open the inventory list, where the dataset's row shows its mapping's state, problems and open questions.",
+             stop="Always. A mapping is written by Lore's mapping job and approved by a person, never by the assistant: say "
+                  "that ticking the dataset on the list starts it and that approval is given on the preview, and end the "
+                  "turn."),
+    ],
+)
+
 
 ASK = Guide(
     process="ask about the estate", title="Asking about the estate",

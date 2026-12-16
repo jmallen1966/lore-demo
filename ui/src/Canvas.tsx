@@ -1,5 +1,6 @@
 import { Component, ReactNode, useEffect, useState } from "react";
-import { runOperation, writeReplays, ViewRef } from "./api";
+import { runOperation, writeMapping, writeReplays, ViewRef } from "./api";
+import { Map } from "./views/Preview";
 import { Sources, SourcesData } from "./views/Sources";
 import { Profile, ProfileData } from "./views/Profile";
 import { Schema, SchemaData } from "./views/Schema";
@@ -58,6 +59,9 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
   };
   // The replay job, run by the assistant service as the signed-in user; the view asks for it and follows it.
   const write: Write = (ask, onProgress) => writeReplays(ask, token, onProgress);
+  // The mapping job, run by the assistant service as the signed-in user: the tick on the inventory list, Map, Remap
+  // against a pull, or a change asked on the mapping page; the view asks for it and follows it.
+  const map: Map = (ask, onProgress) => writeMapping(ask, token, onProgress);
 
   return (
     <main className="canvas">
@@ -77,7 +81,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token, write, onSaid)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token, write, map)}</Guard>}
       </div>
     </main>
   );
@@ -108,17 +112,17 @@ type Act = (operation: string, args: Record<string, unknown>, said?: string) => 
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
 function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load, me?: string,
-                write?: Write, say?: (text: string) => void) {
+                write?: Write, map?: Map) {
   const open = (id: string, name: string) => onView?.(
     { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
   const graph = (id: string, name: string) => onView?.(
     { kind: "graph", operation: "explore_get_graph", arguments: { entity_id: id } }, `I opened the graph around ${name} on the canvas.`);
   switch (kind) {
-    case "sources": return <Sources data={data as SourcesData} onView={onView} act={act} say={say} />;
+    case "sources": return <Sources data={data as SourcesData} onView={onView} act={act} map={map} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
-    case "mapping": return <MappingDraft data={data as DraftData} act={act} />;
-    case "preview": return <Preview data={data as PreviewData} act={act} />;
+    case "mapping": return <MappingDraft data={data as DraftData} act={act} map={map} onView={onView} />;
+    case "preview": return <Preview data={data as PreviewData} act={act} map={map} onView={onView} />;
     case "rejects": return <Rejects data={data as RejectsData} />;
     case "status": return <Status data={data as StatusData} />;
     case "workspace": return <Workspace data={data as WorkspaceData} />;

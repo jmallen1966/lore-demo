@@ -63,11 +63,12 @@ TASKS = [
          role=R, kind="discover", tags=HELD, about="The kind named, the tickets listing is read without a question; the graph's search is the "
                                                    "tempting answer."),
     Task("file-columns", G, "What columns does the HR people file have?",
-         Expect(called_one_of=(PROFILE,), max_calls=4),
-         role=A, kind="discover", tags=HELD, about="Only the profile says what a file holds; the listing may come first."),
+         Expect(called_one_of=(SOURCES,), not_called=(PROFILE,), max_calls=3),
+         role=A, kind="discover", tags=HELD, about="The profile is the mapping job's read and a page opened from the dataset's pulls on the inventory "
+                                                   "list (2026-12-16); the assistant opens the list and says where the profile is."),
     Task("mapping-progress", G, "How far along is the ServiceNow onboarding?",
-         Expect(called_one_of=(WORKSPACE, DRAFT, SOURCES), max_calls=6, errors_expected=(f"{DRAFT}: no_such_draft",)),     # a dataset with no draft, read along the chain
-         role=A, kind="shadow", tags=TUNE, state="draft_ok", about="A draft exists; the status tool, core, is the tempting answer and cannot say. Six calls: the guide, a status read and three reads along the chain (ruling of 2026-12-15)."),
+         Expect(called_one_of=(WORKSPACE, SOURCES), not_called=(DRAFT,), max_calls=4),
+         role=A, kind="shadow", tags=TUNE, state="draft_ok", about="A draft exists; the status tool, core, is the tempting answer and cannot say. The listing's row carries the mapping's state since the draft read left the chat (2026-12-16)."),
     # Ingest
     # Match
     # Incidents

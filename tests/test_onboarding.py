@@ -52,7 +52,7 @@ def test_list_sources_shows_the_lake_files_inventory_datasets_and_names_the_inci
     by = {s["name"]: s["datasets"][0] for s in out["sources"]}
     assert by["servicenow"].pop("template_targets")[:3] == ["Service/business", "Service/offering", "Service/technical"]   # what the template produces
     assert by["hrsystem"].pop("template_targets") == []
-    assert by["servicenow"] == {"name": "cmdb", "template": True, "mapping": "none", "mapping_version": "", "problems": 0,
+    assert by["servicenow"] == {"name": "cmdb", "template": True, "mapping": "none", "mapping_version": "", "problems": 0, "open_questions": 0,
                                 "loads": 0, "last_load": None,
                                 "pulls": [{"name": "cmdb-20261203T174531Z", "load": None}, {"name": "cmdb-20261101T000000Z", "load": None}]}
     assert by["hrsystem"]["pulls"] == [{"name": "", "load": None}] and by["hrsystem"]["template"] is False   # flat: one set of files
@@ -106,13 +106,8 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
     explore = ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity",
                "explore_count_entities", "explore_get_graph", "explore_get_guide", "explore_get_about"]
     for token, expected in [("dev-admin", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity",
-                                                     "explore_list_inventory", "mapping_get_source_profile",
-                                                     "mapping_get_source_template",
-                                                     "mapping_create_draft",
-                                                     "mapping_update_draft",
-                                                     "mapping_preview_draft",
+                                                     "explore_list_inventory",
                                                      "ingest_list_rejects",
-                                                     "mapping_get_draft",
                                                      "review_list_candidates",
                                                      "review_propose_match",
                                                      "review_get_matches",
@@ -242,19 +237,41 @@ def test_a_mapping_draft_is_checked_saved_and_read_back():
     assert d.run(admin(), "mapping_get_draft", CMDB) == draft
 
 
-def test_the_source_template_is_read_checked_against_the_snapshot_and_shown_as_a_mapping():
-    import pytest
-
-    from app.shared.errors import OperationError
-    d = stack(nested_lake(), InMemoryObjectStore())
-    out = d.run(admin(), "mapping_get_source_template", CMDB)
-    assert (out["status"], out["version"], out["checked_against"]) == ("template", "", "cmdb-20261208T000000Z")
+def test_the_first_draft_with_no_mapping_given_is_the_shipped_template_copied_checked_and_its_gaps_listed():
+    work = InMemoryObjectStore()
+    d = stack(nested_lake(), work)
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "mapping_create_draft", {**CMDB, "entities": []})
+    assert e.value.code == "invalid_input"                               # a mapping given in full names its schema version
+    out = d.run(admin(), "mapping_create_draft", CMDB)                   # no entities: the template, by code
+    assert (out["status"], out["template"], out["checked_against"]) == ("draft", True, "cmdb-20261208T000000Z")
     assert out["problems"] == [] and out["mapping"]["entities"][0]["route"]["values"]["cmdb_ci_appl"] == "Service/technical"
     assert any("no row in this snapshot has sys_class_name = cmdb_ci_service_auto" in n for n in out["notes"])
     assert any("has no column attributes.owned_by.sys_id in this snapshot" in n for n in out["notes"])
+    assert out["gaps"] and all(g["gap"] == "missing_column" and g["field"] for g in out["gaps"])   # what a job can close, structured
+    assert out["open_questions"] == [] and d.run(admin(), "mapping_get_draft", CMDB) == out
     with pytest.raises(OperationError) as e:
-        d.run(admin(), "mapping_get_source_template", {"source": "slack", "dataset": "channels"})
-    assert e.value.code == "no_such_template"
+        d.run(admin(), "mapping_create_draft", {"source": "hrsystem", "dataset": "people"})
+    assert e.value.code == "no_template"                                 # the job writes the whole mapping
+
+
+def test_a_skip_drops_a_route_value_on_purpose_and_leaves_out_a_field_this_instance_lacks():
+    d = stack(nested_lake(), InMemoryObjectStore())
+    m = cmdb_mapping()
+    m["entities"][0]["route"]["values"]["cmdb_ci_appl"] = "skip"         # not things the graph holds, says the mapping
+    m["entities"][0]["fields"][1]["source"] = "skip"                     # no column for this field here
+    skipped_field = m["entities"][0]["fields"][1]["target"]
+    draft = d.run(admin(), "mapping_create_draft", {**m, "open_questions": ["cmdb: is sys_class_name = cmdb_ci_appl a service or an application?"]})
+    assert draft["problems"] == [] and draft["open_questions"] == ["cmdb: is sys_class_name = cmdb_ci_appl a service or an application?"]
+    preview = d.run(admin(), "mapping_preview_draft", CMDB)
+    assert preview["rejected"] == 0 and preview["open_questions"] == draft["open_questions"]   # dropped rows are no rejects
+    assert all(skipped_field not in s for c in preview["by_target"] for s in c["sample"])
+    plain = stack(nested_lake(), InMemoryObjectStore())
+    plain.run(admin(), "mapping_create_draft", cmdb_mapping())
+    technical = lambda p: next(c["count"] for c in p["by_target"] if c["target"] == "Service/technical")   # noqa: E731
+    assert technical(preview) < technical(plain.run(admin(), "mapping_preview_draft", CMDB))              # the skipped class's rows are gone
+    row = next(s for s in d.run(admin(), "explore_list_inventory", {})["sources"] if s["name"] == "servicenow")["datasets"][0]
+    assert (row["mapping"], row["problems"], row["open_questions"]) == ("tested", 0, 1)
 
 
 def test_a_draft_carries_the_checkers_notes():
@@ -314,7 +331,6 @@ def test_a_mapping_can_be_checked_against_an_older_pull_by_name():
     for o in list(lake.list(f"servicenow/cmdb/{newest}/")):
         lake.seed(o.key.replace(newest, older), lake.get(o.key) or b"")
     d = stack(lake, InMemoryObjectStore())
-    assert d.run(admin(), "mapping_get_source_template", {**CMDB, "snapshot": older})["checked_against"] == older
     assert d.run(admin(), "mapping_create_draft", {**cmdb_mapping(), "snapshot": older})["checked_against"] == older
     assert d.run(admin(), "mapping_update_draft", cmdb_mapping())["checked_against"] == newest       # blank: the newest
     assert d.run(admin(), "mapping_update_draft", {**cmdb_mapping(), "snapshot": older})["checked_against"] == older

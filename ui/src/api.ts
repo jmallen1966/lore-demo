@@ -79,6 +79,31 @@ export async function writeReplays(ask: ReplayAsk, token: string, onProgress?: (
   return job;
 }
 
+export type MappingResult = { version: string; template: boolean; problems: number; open_questions: number; previewed: boolean; model_calls: number };
+export type MappingJob = { job: string; source: string; dataset: string; stage: string; running: boolean; failed: string;
+  result: MappingResult | null };
+export type MappingAsk = { source: string; dataset: string; snapshot?: string; change?: string };
+
+/** Asks the assistant service to map a dataset as the signed-in user, and follows the job until it ends: the
+ * template copied and checked by code, the mapping model called for what code cannot decide, the preview made. */
+export async function writeMapping(ask: MappingAsk, token: string, onProgress?: (job: MappingJob) => void): Promise<MappingJob> {
+  const r = await fetch(`${assistant}/mappings`, { method: "POST", headers: headers(token), body: JSON.stringify(ask) });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail ?? `mapping: ${r.status} ${r.statusText}`);
+  }
+  let job = (await r.json()) as MappingJob;
+  onProgress?.(job);
+  while (job.running) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const s = await fetch(`${assistant}/mappings/${encodeURIComponent(job.job)}`, { headers: headers(token) });
+    if (!s.ok) throw new Error(`mapping: ${s.status} ${s.statusText}`);
+    job = (await s.json()) as MappingJob;
+    onProgress?.(job);
+  }
+  return job;
+}
+
 /** Runs a registered operation as the signed-in user: how the canvas resolves a view reference. */
 export async function runOperation(ref: ViewRef, token: string): Promise<unknown> {
   const r = await fetch(`${ops}/operations/${encodeURIComponent(ref.operation)}`, {

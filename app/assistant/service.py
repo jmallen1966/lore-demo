@@ -30,6 +30,7 @@ from .conversation import InMemoryConversationStore
 from .fake import FakeProvider
 from .loop import Assistant, NoTools
 from .mcp_tools import MCPTools, http_connect
+from .mappings import MappingJobs
 from .replays import ApiCore, Busy, Jobs, ReplayStarter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")   # names, sizes and timings only
@@ -50,6 +51,14 @@ def build_replay_provider():
         return FakeProvider()
     return ClaudeProvider(model=config.replay_model(), max_tokens=config.replay_max_tokens(), effort=config.replay_effort(),
                           cache=False)   # one call per incident, nothing a later call reuses
+
+
+def build_mapping_provider():
+    """The mapping job's model: its own settings, since one call writes a mapping or its additions."""
+    if config.assistant_provider() == "fake":
+        return FakeProvider()
+    return ClaudeProvider(model=config.mapping_model(), max_tokens=config.mapping_max_tokens(), effort=config.mapping_effort(),
+                          cache=False)
 
 
 SYSTEM_PROMPT = Path(__file__).with_name("prompts") / "system.md"
@@ -75,6 +84,7 @@ class Assistants:
         self._user_of: dict[str, str] = {}      # token -> the person the core named for it, while it is held
         self._lock = threading.Lock()
         self.jobs = Jobs(build_replay_provider())
+        self.mappings = MappingJobs(build_mapping_provider())
 
     def for_token(self, token: str) -> tuple[str, Assistant]:
         """The person and their assistant. Raises Unknown when the core names nobody for the token. With no MCP
@@ -136,6 +146,13 @@ class StartReplays(BaseModel):
     rerun: bool = False
 
 
+class StartMapping(BaseModel):
+    source: str
+    dataset: str
+    snapshot: str = ""      # the pull to map against; empty means the newest
+    change: str = ""        # a change a person asks for on an existing mapping, in their words
+
+
 app = FastAPI(title="Lore assistant")
 assistants = Assistants()
 
@@ -175,6 +192,28 @@ def replay_job(job_id: str, x_lore_token: str = Header(default="")) -> dict:
     return state
 
 
+
+
+@app.post("/mappings")
+def start_mapping(body: StartMapping, x_lore_token: str = Header(default="")) -> dict:
+    """The panel's way to map a dataset: the tick on the inventory list, Map, Remap against a pull, or a change asked
+    on the mapping page. The job runs here as the signed-in person through the API, so the core authorises every
+    step as theirs; one job per person at a time."""
+    token = x_lore_token.strip()
+    owner = _person(token)
+    try:
+        return assistants.mappings.start(ApiCore(config.api_url(), token), body.model_dump(), owner=owner)
+    except Busy as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+@app.get("/mappings/{job_id}")
+def mapping_job(job_id: str, x_lore_token: str = Header(default="")) -> dict:
+    """A mapping job's progress, to the person who started it."""
+    state = assistants.mappings.status(job_id, owner=_person(x_lore_token.strip()))
+    if state is None:
+        raise HTTPException(status_code=404, detail="no such job")
+    return state
 
 
 @app.get("/health")

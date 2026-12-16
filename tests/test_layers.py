@@ -30,15 +30,13 @@ CLIENTS_ALLOWED = {"assistant": {"anthropic", "mcp", "httpx2", "httpx"},   # its
 
 # tools whose input is nested on purpose, each with its reason; everything else is flat
 NESTED_ALLOWED = {
-    "mapping_create_draft": "a mapping is a document with a fixed shape; no unions in it",
+    "mapping_create_draft": "a mapping is a document with a fixed shape; no unions in it; the mapping job's write, never a model's",
     "mapping_update_draft": "the same document",
     "ingest_run_loads": "the datasets ticked on the inventory listing, each with its pull; the panel's one call, never a model's",
 }
 
 # every write a model may run at direct tier, with no person deciding it first; adding one is a deliberate act here
 DIRECT_WRITES_A_MODEL_MAY_RUN = {
-    "mapping_create_draft",         # a proposal
-    "mapping_update_draft",         # a proposal
     "review_propose_match",         # a proposal
     "incident_run_replay",          # records who asked; the job runs in the assistant service
 }

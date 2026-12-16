@@ -50,7 +50,7 @@ from ...shared.errors import OperationError
 from ...shared.lake import Dataset as LakeDataset
 from ...shared.lake import Lake
 from ..ingest.profile import Profile, profile_files
-from ..mapping import Mapping, check, split_target
+from ..mapping import EntityMap, Gap, Mapping, RelationshipMap, Report, check, split_target
 from ..mapping.templates import available, load_template
 from ..mapping.apply import Result, apply, tables_from_files
 from ..ports.graph import GraphStore, Scope
@@ -76,6 +76,7 @@ class Dataset(BaseModel):
     mapping: str = "none"           # none, or the current version's status: draft, tested, active, superseded
     mapping_version: str = ""       # the current version, the UTC time it was saved
     problems: int = 0               # what the checker found on the current version; 0 means consistent
+    open_questions: int = 0         # what the mapping job could not decide on the current version
     loads: int = 0                  # runs so far
     last_load: Run | None = None    # the newest run, the whole record
     pulls: list[Pull] = []          # the last ten pulls, newest first, each with the run that loaded it; one unnamed
@@ -89,7 +90,7 @@ def _targets(m: Mapping | None) -> list[str]:
     """The entity targets a mapping produces, in its order."""
     out: list[str] = []
     for e in (m.entities if m else []):
-        for t in ([e.target] if e.target else list(e.route.values.values())):
+        for t in e.targets():
             if t not in out:
                 out.append(t)
     return out
@@ -104,6 +105,7 @@ def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: l
     if versions:
         draft = _with_status(workspace, Draft.model_validate_json(workspace.get(versions[-1]) or b""))
         row.mapping, row.mapping_version, row.problems = draft.status, draft.version, len(draft.problems)
+        row.open_questions = len(draft.open_questions)
     by_pull: dict[str, Run] = {}
     for run_id in _run_ids(workspace, source, dataset):          # oldest first, so the newest run of a pull stands
         r = Run.model_validate_json(workspace.get(_run_key(source, dataset, run_id, "run.json")) or b"")
@@ -222,33 +224,31 @@ def get_source_profile(sources: ObjectStore, workspace: ObjectStore, lake: Lake)
     return run
 
 
-class CreateDraftIn(Mapping):
-    """The dataset's first mapping: its source and dataset, the schema version it targets, its entities and
-    relationships (see the mapping format), and the pull to check it against. A dataset has one mapping; when it
-    exists, update it instead."""
-    snapshot: str = Field(default="", description="The pull to check the mapping against, by the name the sources "
-                                                  "listing gives it; empty means the newest. Name an older pull when "
-                                                  "the user asks to map or remap against it.")
+class CreateDraftIn(BaseModel):
+    """The dataset's first mapping. With no entities given, the shipped template is copied as version one; with
+    them, the mapping given is saved. Either way it is checked against the pull named or the newest. A dataset has
+    one mapping; when it exists, update it instead."""
+    model_config = ConfigDict(extra="forbid")
+    source: str
+    dataset: str
+    snapshot: str = ""                          # the pull to check against; empty means the newest
+    schema_version: int | None = None           # with entities: the schema version the mapping targets
+    entities: list[EntityMap] | None = None     # omitted: start from the shipped template
+    relationships: list[RelationshipMap] = []
+    open_questions: list[str] = []              # what the mapping job could not decide, for a person
 
 
 class UpdateDraftIn(Mapping):
-    """The whole new mapping for the dataset named by source and dataset: the same fields as when it was created,
-    saved as the next version, checked against the pull named or the newest."""
-    snapshot: str = Field(default="", description="The pull to check the mapping against, by the name the sources "
-                                                  "listing gives it; empty means the newest. Name an older pull when "
-                                                  "the user asks to map or remap against it.")
+    """The whole new mapping for the dataset named by source and dataset, saved as the next version and checked
+    against the pull named or the newest."""
+    snapshot: str = ""
+    open_questions: list[str] = []
 
 
 class DatasetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source: str = Field(description="The source the mapping is for, as listed by explore_list_inventory.")
     dataset: str = Field(description="The dataset within the source.")
-
-
-class TemplateIn(DatasetIn):
-    snapshot: str = Field(default="", description="The pull to check the mapping against, by the name the sources "
-                                                  "listing gives it; empty means the newest. Name an older pull when "
-                                                  "the user asks to map or remap against it.")
 
 
 class Draft(BaseModel):
@@ -261,6 +261,9 @@ class Draft(BaseModel):
     checked_against: str        # the snapshot whose profile the mapping was validated against; "" when flat
     problems: list[str]         # what the checker found; empty means the mapping is consistent
     notes: list[str] = []       # worth knowing, not wrong: what the mapping lists that this snapshot does not show
+    gaps: list[Gap] = []        # the problems and notes a mapping job can close, structured
+    open_questions: list[str] = []   # what the mapping job could not decide; a person answers with a change
+    template: bool = False      # version one was the shipped template
     mapping: Mapping
 
 
@@ -335,24 +338,40 @@ def _later_than(version: str) -> str:
     return (last + timedelta(seconds=1)).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _check(sources: ObjectStore, workspace: ObjectStore, lake: Lake, mapping: Mapping, snapshot: str = "") -> tuple[str, list[str], list[str]]:
-    """Check against the schema and the profile of the pull named, or the dataset's newest: the snapshot, the
-    problems and the notes. Raises no_such_dataset for an unknown dataset, no_such_snapshot for an unknown pull."""
+def _check(sources: ObjectStore, workspace: ObjectStore, lake: Lake, mapping: Mapping, snapshot: str = "") -> tuple[str, Report]:
+    """Check against the schema and the profile of the pull named, or the dataset's newest: the snapshot and the
+    report. Raises no_such_dataset for an unknown dataset, no_such_snapshot for an unknown pull."""
     profile = _profile(sources, workspace, lake, GetProfileIn(source=mapping.source, dataset=mapping.dataset, snapshot=snapshot))
-    report = check(mapping, load_schema(), profile)
-    return profile.snapshot, report.problems, report.notes
+    return profile.snapshot, check(mapping, load_schema(), profile)
+
+
+def _draft(ctx: RequestContext, mapping: Mapping, version: str, snapshot: str, report: Report, open_questions: list[str],
+           template: bool) -> Draft:
+    return Draft(source=mapping.source, dataset=mapping.dataset, status="draft", version=version, created_by=ctx.user_id,
+                 checked_against=snapshot, problems=report.problems, notes=report.notes, gaps=report.gaps,
+                 open_questions=open_questions, template=template, mapping=mapping)
 
 
 def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: CreateDraftIn) -> Draft:
-        mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot"}))
-        if _versions(workspace, mapping.source, mapping.dataset):
-            raise OperationError("draft_exists", f"{mapping.source}/{mapping.dataset} already has a mapping draft; "
+        if _versions(workspace, inp.source, inp.dataset):
+            raise OperationError("draft_exists", f"{inp.source}/{inp.dataset} already has a mapping draft; "
                                                  "read it with mapping_get_draft and update it.")
-        snapshot, problems, notes = _check(sources, workspace, lake, mapping, inp.snapshot)
-        draft = Draft(source=mapping.source, dataset=mapping.dataset, status="draft", version=_now(),
-                      created_by=ctx.user_id, checked_against=snapshot, problems=problems, notes=notes,
-                      mapping=mapping)
+        _estate(lake, inp.source, inp.dataset)
+        if inp.entities is None:                    # version one is the shipped template, copied by code
+            mapping = load_template(inp.source, inp.dataset)
+            if mapping is None:
+                raise OperationError("no_template", f"No source template ships for {inp.source}/{inp.dataset}; "
+                                                    "the whole mapping is written from the profile and the schema.")
+            template = True
+        else:
+            if inp.schema_version is None:
+                raise OperationError("invalid_input", "A mapping given in full names its schema_version.")
+            mapping = Mapping(source=inp.source, dataset=inp.dataset, schema_version=inp.schema_version,
+                              entities=inp.entities, relationships=inp.relationships)
+            template = False
+        snapshot, report = _check(sources, workspace, lake, mapping, inp.snapshot)
+        draft = _draft(ctx, mapping, _now(), snapshot, report, inp.open_questions, template)
         _save(workspace, draft)
         return draft
     return run
@@ -360,26 +379,12 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lak
 
 def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: UpdateDraftIn) -> Draft:
-        mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot"}))
+        mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot", "open_questions"}))
         current = _current(workspace, mapping.source, mapping.dataset)
-        snapshot, problems, notes = _check(sources, workspace, lake, mapping, inp.snapshot)
-        draft = Draft(source=current.source, dataset=current.dataset, status="draft",
-                      version=_later_than(current.version), created_by=ctx.user_id,
-                      checked_against=snapshot, problems=problems, notes=notes, mapping=mapping)
+        snapshot, report = _check(sources, workspace, lake, mapping, inp.snapshot)
+        draft = _draft(ctx, mapping, _later_than(current.version), snapshot, report, inp.open_questions, current.template)
         _save(workspace, draft)
         return draft
-    return run
-
-
-def get_source_template(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
-    def run(ctx: RequestContext, inp: TemplateIn) -> Draft:
-        mapping = load_template(inp.source, inp.dataset)
-        if mapping is None:
-            raise OperationError("no_such_template", f"No source template for {inp.source}/{inp.dataset}; write the "
-                                                     "mapping from the profile and the schema.")
-        snapshot, problems, notes = _check(sources, workspace, lake, mapping, inp.snapshot)
-        return Draft(source=inp.source, dataset=inp.dataset, status="template", version="", created_by="",
-                     checked_against=snapshot, problems=problems, notes=notes, mapping=mapping)
     return run
 
 
@@ -434,6 +439,7 @@ class PreviewOut(BaseModel):
     rejects: list[RejectCount]
     unmapped: dict[str, list[str]]
     trust: list[TrustRow] = []      # per type produced, the trust row as it stands once this mapping is approved
+    open_questions: list[str] = []  # the draft's, so the person approving sees what the mapping job could not decide
 
 
 def _types_of(out: PreviewOut) -> list[str]:
@@ -483,6 +489,7 @@ def preview_mapping(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
         columns = {t.name: [c.name for c in t.columns] for t in profile.tables}
         result = apply(draft.mapping, load_schema(), tables_from_files(files), columns)
         out = _summary(draft, snapshot, result)
+        out.open_questions = draft.open_questions
         out.trust = placement(trust_table(workspace), _types_of(out), draft.source)
         workspace.put(_preview_key(draft), out.model_dump_json().encode())
         return out.model_copy(update={"status": _with_status(workspace, draft).status})
@@ -742,12 +749,10 @@ When to use:
 - As the first step of onboarding.
 - To answer which datasets exist, which are mapped or loaded, which have a template, or whether a pull is newer than the last load.
 - When the user asks for "inventory data" by name. Use this tool rather than explore_count_entities, even if the graph already holds data, because the graph is built from these datasets.
-- Before mapping_get_source_template: read a template only for a dataset this result shows as having one.
-- Before mapping_get_source_profile or mapping_get_source_template with a pull named: both take the pull's name from this result.
 
 What it does not do:
-- It does not show file contents. Use mapping_get_source_profile for that.
-- It does not start a load. Only an administrator can, by ticking the dataset in this listing. When the user asks to load inventory data or a named dataset, call this tool, tell them an administrator starts the load from the listing, and make no further tool calls. If the dataset's mapping is not active, say so and offer to map it.
+- It does not show file contents.
+- It does not start a load or a mapping. Only an administrator can, by ticking the dataset in this listing. When the user asks to load or to map inventory data or a named dataset, call this tool, tell them an administrator starts it from the listing, and make no further tool calls. If the dataset's mapping is not active, say so: the tick maps it first, the administrator approves the mapping on its preview, and the load follows.
 
 If the user asks about sources, datasets or loading and it is unclear whether they mean inventory or incidents data, ask which before calling any tool. Inventory data is this tool; incidents data is incident_list_tickets. Loads of incidents data are not available."""
 
@@ -780,8 +785,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
     return [
         Operation(
             name="explore_list_inventory",
-            leads_to=('mapping_get_source_profile', 'mapping_get_source_template', 'mapping_get_draft', 'mapping_create_draft',
-                      'ingest_list_rejects'),
+            leads_to=('ingest_list_rejects',),
             version=1,
             group="Explore",
             excluded_roles=frozenset({"viewer", "reviewer", "editor"}),   # the inventory is an administrator's read, as its tools are
@@ -796,92 +800,63 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
         ),
         Operation(
             name="mapping_get_source_profile",
-        leads_to=('mapping_get_source_template', 'mapping_create_draft'),
             version=1,
             group="Mapping",
-            description=("Profiles one snapshot of a dataset, by code. Each file is read as a table; a list of records"
-                         " inside a row becomes a nested table named <parent>.<column>, and nested objects become "
-                         "dotted columns. For every table: its row count and its columns, each with the kind of value "
-                         "(text, number, boolean, date, object, list), how many rows are filled, how many distinct "
-                         "values, and the columns empty in every row. A column with few repeating values (codes, "
-                         "classes, statuses, names that recur) lists them with their counts; use those exact values in"
-                         " a mapping's route, lookups and filters. Read it before proposing a mapping and before "
-                         "saying anything about what a source's files contain. Takes the newest snapshot unless one is"
-                         " named; a flat dataset profiles its own files."),
+            description=("Profiles one pull of a dataset, by code: each file as a table, a list of records inside a row "
+                         "as a nested table named <parent>.<column>, nested objects as dotted columns. For every table, "
+                         "its row count and its columns, each with the kind of value, how many rows are filled, how "
+                         "many distinct values, and for codes and categories every value with its count; and the "
+                         "columns empty in every row. The newest pull unless one is named; a flat dataset profiles its "
+                         "own files. The mapping job's read and a page in the panel."),
             input_model=GetProfileIn,
             output_model=Profile,
             kind="read",
             risk_tier="direct",
             audit_event="source_profiled",
             display_hint="profile",
+            exposure="panel",       # the mapping job's, run as the person; never a model's (ruling of 2026-12-16)
             errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
                     NamedError("no_such_snapshot", "The snapshot does not exist; the message lists those that do.")),
             handler=get_source_profile(sources, workspace, lake),
         ),
         Operation(
-            name="mapping_get_source_template",
-            version=1,
-            group="Mapping",
-            description=("Returns the starter mapping shipped for a source system's dataset, such as the standard "
-                         "ServiceNow CMDB, checked against the dataset's newest profile: its problems, and notes on "
-                         "what the template lists that this snapshot does not show. Use it, after the profile and the "
-                         "schema, as the base of the dataset's mapping draft: keep it whole and add what this instance"
-                         " has of its own (its own classes and choice values, columns it names differently). A note "
-                         "needs no change; a problem does. Only for a dataset explore_list_inventory marks as having one."),
-            input_model=TemplateIn,
-            output_model=Draft,
-            kind="read",
-            risk_tier="direct",
-            audit_event="source_template_read",
-            display_hint="mapping",
-            errors=(NamedError("no_such_template", "No template is shipped for that source and dataset; write the "
-                                                   "mapping from the profile and the schema."),
-                    NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
-                    NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
-            handler=get_source_template(sources, workspace, lake),
-        ),
-        Operation(
             name="mapping_create_draft",
-        leads_to=('mapping_update_draft', 'mapping_preview_draft', 'mapping_get_draft'),
             version=1,
             group="Mapping",
-            description=("Saves the dataset's first mapping draft and checks it, by code, against the standard schema "
-                         "and the dataset's newest profile. Returns the draft with a list of problems; an empty list "
-                         "means the mapping is consistent. A draft with problems is still saved: fix them and update "
-                         "it. A dataset has one mapping: read it first, and when one exists do not create or change "
-                         "it; tell the user its status and version and ask whether to update it, saying that a change "
-                         "to an active mapping means approving it again before the next run. Read the schema, the "
-                         "source profile and the source template before creating one, and start from the template when"
-                         " there is one, keeping it whole and adding what this instance has of its own. A mapping is "
-                         "proposed with this tool, never described in chat: only a saved draft is checked and can be "
-                         "previewed."),
+            description=("Saves the dataset's first mapping as version one and checks it, by code, against the standard "
+                         "schema and the profile of the pull named or the newest. With no entities given, the shipped "
+                         "template is copied; with them, the mapping given is saved. Returns the draft with its "
+                         "problems, notes, the gaps a job can close, and the open questions given. A draft with "
+                         "problems is still saved. The mapping job's write; a dataset has one mapping."),
             input_model=CreateDraftIn,
             output_model=Draft,
             kind="write",
             risk_tier="direct",
             audit_event="mapping_draft_created",
             display_hint="mapping",
-            errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
-                    NamedError("draft_exists", "The dataset already has a mapping draft; read and update it."),
-                    NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
+            exposure="panel",
+            errors=(NamedError("no_such_dataset", "The source or dataset does not exist, or is an incidents dataset."),
+                    NamedError("draft_exists", "The dataset already has a mapping draft; update it."),
+                    NamedError("no_template", "No template ships for the dataset: give the whole mapping."),
+                    NamedError("invalid_input", "A mapping given in full needs its schema_version."),
+                    NamedError("no_such_snapshot", "The dataset has no pull of that name.")),
             handler=create_mapping_draft(sources, workspace, lake),
         ),
         Operation(
             name="mapping_update_draft",
-        leads_to=('mapping_preview_draft',),
             version=1,
             group="Mapping",
-            description=("Replaces the dataset's mapping with the whole mapping given, checks it again against the "
-                         "standard schema and the dataset's newest profile, and saves it as the next version; earlier "
-                         "versions are kept. Returns the draft with its problems; an empty list means the mapping is "
-                         "consistent. Use to fix the problems a draft reports, until there are none, or to change it "
-                         "as asked. Notes from the checker need no change; problems do."),
+            description=("Saves the whole mapping given as the dataset's next version, checked against the standard "
+                         "schema and the profile of the pull named or the newest; earlier versions are kept. Returns "
+                         "the draft with its problems, notes, gaps and the open questions given. The mapping job's "
+                         "write."),
             input_model=UpdateDraftIn,
             output_model=Draft,
             kind="write",
             risk_tier="direct",
             audit_event="mapping_draft_updated",
             display_hint="mapping",
+            exposure="panel",
             errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet; create one."),
                     NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
                     NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
@@ -889,26 +864,20 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
         ),
         Operation(
             name="mapping_preview_draft",
-        leads_to=('mapping_update_draft',),
             version=1,
             group="Mapping",
-            description=("Dry-runs the current version of the dataset's mapping over its newest snapshot, by code, and"
-                         " writes nothing to the graph: how many entities of each type and kind and relationships of "
-                         "each type it produces, with a few samples; rows rejected, grouped by reason; relationship "
-                         "ends that match no entity; the columns the mapping leaves unread; and per type produced, the"
-                         " trust row as it will stand once approved, this source after those that mapped the type "
-                         "before it. The draft becomes tested. Use once a draft has no problems, and again after "
-                         "changing it; a mapping waiting for approval is shown through its preview, so the person "
-                         "approves with the counts in front of them. Questions about what the data would become are "
-                         "answered from it, never guessed. Where a type is already given by another source, the trust "
-                         "rows let the person put this source first on approval: say so in a line and do not ask about"
-                         " trust."),
+            description=("Dry-runs the current version of the dataset's mapping over its newest pull, by code, writing "
+                         "nothing to the graph: entities per target and relationships per type with samples, rows "
+                         "rejected by reason, relationship ends that match no entity, the columns left unread, the "
+                         "draft's open questions, and per type produced the trust row as it will stand once approved. "
+                         "The version becomes tested. The mapping job's last step and the page a person approves on."),
             input_model=DatasetIn,
             output_model=PreviewOut,
             kind="read",
             risk_tier="direct",
             audit_event="mapping_previewed",
             display_hint="preview",
+            exposure="panel",
             errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet."),
                     NamedError("draft_has_problems", "The draft still has problems; update it until it has none."),
                     NamedError("no_such_dataset", "The draft's dataset no longer exists in the lake.")),
@@ -981,16 +950,16 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
             name="mapping_get_draft",
             version=1,
             group="Mapping",
-            description=("Returns the current version of the dataset's mapping draft: its status, the problems found "
-                         "when it was last checked, the mapping itself, and its preview and approval. Read it before "
-                         "creating a draft, to learn whether the dataset already has one, and when the user asks about"
-                         " the mapping itself; a mapping waiting for approval is better shown through its preview."),
+            description=("Returns the current version of the dataset's mapping: its status, the problems, notes and "
+                         "gaps found when it was last checked, its open questions, and the mapping itself. The "
+                         "mapping job's read and the mapping page in the panel."),
             input_model=DatasetIn,
             output_model=Draft,
             kind="read",
             risk_tier="direct",
             audit_event="mapping_draft_read",
             display_hint="mapping",
+            exposure="panel",
             errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet."),),
             handler=get_mapping_draft(workspace),
         ),

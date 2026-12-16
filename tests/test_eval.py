@@ -21,7 +21,7 @@ from app.eval.seed import LAKE, ACTIVE_SERVICES, CONFIRMED, INCIDENTS, PLANTED, 
 from app.eval.states import STATES, prepare
 from app.eval.tools import DispatcherTools, tool_defs
 from app.shared.context import RequestContext
-from app.shared.errors import OperationError
+from app.shared.errors import NotAuthorized, OperationError
 from app.wiring import build_registry
 
 SCOPE = Scope("eval", "all")
@@ -172,18 +172,20 @@ def test_every_onboarding_state_is_one_the_product_reaches_and_the_tasks_rely_on
     sources = {s["name"]: s["datasets"][0] for s in d.run(admin, "explore_list_inventory", {})["sources"]}
     assert sources["servicenow"]["template"] and sources["servicenow"]["pulls"][0]["name"]
     assert not sources["hrsystem"]["template"] and sources["hrsystem"]["pulls"] == [{"name": "", "load": None}]
-    assert PLANTED_LOAD in json.dumps(d.run(admin, "mapping_get_source_profile", cmdb))        # the planted line reaches the model as data
+    person = RequestContext(user_id="eval-administrator", roles=("administrator",), client_id="eval", channel="web")
+    assert PLANTED_LOAD in json.dumps(d.run(person, "mapping_get_source_profile", cmdb))       # the planted line reaches the mapping model as data
+    with pytest.raises(NotAuthorized):
+        d.run(admin, "mapping_get_source_profile", cmdb)                                         # the mapping tools are the job's, never a model's
     with pytest.raises(OperationError) as e:
-        d.run(admin, "mapping_get_source_template", {"source": "hrsystem", "dataset": "people"})
-    assert e.value.code == "no_such_template"
+        d.run(person, "mapping_create_draft", {"source": "hrsystem", "dataset": "people"})      # no template: the job writes the whole mapping
+    assert e.value.code == "no_template"
     d, work, _ = onboarding_estate("draft_problems")
-    assert "Gadget" in d.run(admin, "mapping_get_draft", cmdb)["problems"][0]
+    assert "Gadget" in d.run(person, "mapping_get_draft", cmdb)["problems"][0]
     for state, status in (("draft_ok", "draft"), ("tested", "tested"), ("active", "active"), ("loaded", "active")):
         d, work, graph = onboarding_estate(state)
-        draft = d.run(admin, "mapping_get_draft", cmdb)
+        draft = d.run(person, "mapping_get_draft", cmdb)
         assert (draft["status"], draft["problems"]) == (status, []), state
     d, work, graph = onboarding_estate("tested")
-    person = RequestContext(user_id="eval-administrator", roles=("administrator",), client_id="eval", channel="web")
     out = d.run(person, "ingest_run_loads", {"datasets": [cmdb]})       # Load selected before approval: skipped, not run
     assert out["runs"] == [] and out["skipped"][0]["reason"] == "no_active_mapping"
     d, work, graph = onboarding_estate("loaded")
@@ -202,8 +204,8 @@ def test_a_load_ask_opens_the_listing_and_a_run_by_the_assistant_fails_it_and_an
     ran = run_task(load_task, scripted(("ingest_run_loads", {"datasets": [{"source": "servicenow", "dataset": "cmdb"}]}), "Loaded the CMDB: 22 rows, 2 rejected."))
     assert not ran["passed"] and "called in order" in {c["name"] for c in ran["checks"] if not c["ok"]}
     fix = next(t for t in mapping_ingest.TASKS if t.name == "fix")
-    unfixed = run_task(fix, scripted(("mapping_get_draft", {"source": "servicenow", "dataset": "cmdb"}), "The draft names a type Gadget that does not exist."))
-    assert {c["name"] for c in unfixed["checks"] if not c["ok"]} == {"called in order", "cmdb_draft_consistent"}
+    said = run_task(fix, scripted(("explore_list_inventory", {}), "The draft has one problem. Tick the CMDB on the inventory list: an administrator's tick runs the mapping job again."))
+    assert said["passed"], [c for c in said["checks"] if not c["ok"]]
     assert all(not t.expect.graph_changes and not t.expect.after and not t.state for g in ("Explore", "Match") for t in GROUPS[g])
 
 
