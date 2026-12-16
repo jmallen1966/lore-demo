@@ -62,6 +62,7 @@ class ListSourcesIn(BaseModel):
 
 class LastLoad(BaseModel):
     run_id: str                     # the UTC time the run started
+    snapshot: str                   # the snapshot it loaded; "" for a flat dataset
     status: str                     # applied, or loaded with an error when the apply did not complete
     entities: int
     relationships: int
@@ -77,7 +78,8 @@ class Dataset(BaseModel):
     problems: int = 0               # what the checker found on the current version; 0 means consistent
     loads: int = 0                  # runs so far
     last_load: LastLoad | None = None
-    snapshots: list[str] = []       # snapshot names, newest first, for a load or profile by name; empty when flat
+    snapshots: list[str] = []       # snapshot names, newest first, for a load or profile by name, and to see whether a
+                                    # pull is newer than the last load; empty when flat
 
 
 class Source(BaseModel):
@@ -100,7 +102,7 @@ def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: l
     if runs:
         last = Run.model_validate_json(workspace.get(_run_key(source, dataset, runs[-1], "run.json")) or b"")
         row.loads = len(runs)
-        row.last_load = LastLoad(run_id=last.run_id, status=last.status, entities=last.entities,
+        row.last_load = LastLoad(run_id=last.run_id, snapshot=last.snapshot, status=last.status, entities=last.entities,
                                  relationships=last.relationships, rejected=last.rejected, error=last.error)
     return row
 

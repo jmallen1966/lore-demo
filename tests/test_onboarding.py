@@ -61,6 +61,7 @@ def test_list_sources_says_what_lore_has_done_with_each_dataset():
     d.run(admin(), "ingest_run_load", CMDB)
     r = row()
     assert r["loads"] == 2 and r["last_load"]["run_id"] > run["run_id"] and r["last_load"]["status"] == "applied"
+    assert r["last_load"]["snapshot"] == r["snapshots"][0] == "cmdb-20261208T000000Z"      # the newest pull is loaded
     assert (r["last_load"]["entities"], r["last_load"]["relationships"], r["last_load"]["rejected"]) == (24, 33, 0)
 
 

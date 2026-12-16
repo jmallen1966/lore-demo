@@ -116,7 +116,7 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
   const graph = (id: string, name: string) => onView?.(
     { kind: "graph", operation: "explore_get_graph", arguments: { entity_id: id } }, `I opened the graph around ${name} on the canvas.`);
   switch (kind) {
-    case "sources": return <Sources data={data as SourcesData} onView={onView} say={say} />;
+    case "sources": return <Sources data={data as SourcesData} onView={onView} act={act} say={say} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
     case "mapping": return <MappingDraft data={data as DraftData} act={act} />;

@@ -1,12 +1,18 @@
 // The datasets the lake holds, by source, with what Lore has done with each: the template, the mapping's state, the
-// loads and the newest load's outcome. The lake's own layout (snapshots, files) is not shown; it is not Lore's.
+// loads and the newest load's outcome, and whether a pull is newer than the last load. Two acts live here. Mapping is
+// a judgement, so Map / Remap asks the assistant, which drafts, asks its open questions and stops at the preview for
+// approval. Loading an approved mapping is mechanical, so it is the person's own click: tick the rows, Load selected,
+// one run each through the API as themselves, the listing fetched again when they end.
+import { useState } from "react";
 import { ViewRef } from "../api";
 
-type LastLoad = { run_id: string; status: string; entities: number; relationships: number; rejected: number; error: string };
+type LastLoad = { run_id: string; snapshot: string; status: string; entities: number; relationships: number; rejected: number; error: string };
 type Dataset = { name: string; template: boolean; mapping: string; mapping_version: string; problems: number;
   loads: number; last_load: LastLoad | null; snapshots: string[] };
 type Source = { name: string; datasets: Dataset[] };
 export type SourcesData = { sources: Source[] };
+type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+type Row = { source: string; d: Dataset };
 
 const STATE: Record<string, string> = { draft: "draft", tested: "awaiting approval", active: "active", superseded: "superseded" };
 
@@ -18,54 +24,94 @@ function when(stamp: string): string {
 function Mapping({ d }: { d: Dataset }) {
   if (d.mapping === "none") return <span className="muted">none</span>;
   const state = STATE[d.mapping] ?? d.mapping;
-  const v = `v${when(d.mapping_version)}`;
-  return <>{state} <span className="muted">{v}</span>{d.problems > 0 && <> · {d.problems} open</>}</>;
+  return <>{state} <span className="muted">v{when(d.mapping_version)}</span>{d.problems > 0 && <> · {d.problems} open</>}</>;
 }
 
-function Load({ l }: { l: LastLoad | null }) {
-  if (!l) return <span className="muted">–</span>;
+/** The newest load's outcome, then where the lake stands against it: a newer pull waits, or the load is of the newest. */
+function Load({ d }: { d: Dataset }) {
+  const l = d.last_load;
+  const newest = d.snapshots[0];
+  const fresh = newest && l && l.snapshot === newest;
+  const newer = newest && (!l || l.snapshot !== newest);
+  if (!l) return <span className="muted">{newer ? "not loaded · a pull waits" : "–"}</span>;
   const outcome = l.error ? `failed: ${l.error}` : `${l.entities} entities, ${l.relationships} relationships${l.rejected ? `, ${l.rejected} rejects` : ""}`;
-  return <>{when(l.run_id)} <span className="muted">· {outcome}</span></>;
-}
-
-/** Load asks the assistant, in the person's words, whatever the mapping's state: the process builds the mapping on a
- *  first load, with its open questions and the preview to approve, and runs the approved one after that. */
-function LoadButton({ source, d, say }: { source: string; d: Dataset; say?: (text: string) => void }) {
-  if (!say) return null;
   return (
-    <span className="action">
-      <button type="button" onClick={() => say(`Load the ${source} ${d.name}.`)}>Load</button>
-    </span>
+    <>{when(l.run_id)} <span className="muted">· {outcome}</span>
+      {newer && <span className="accent"> · newer pull waits</span>}
+      {fresh && <span className="muted"> · up to date</span>}
+    </>
   );
 }
 
-export function Sources({ data, onView, say }: { data: SourcesData; onView?: (view: ViewRef, said: string) => void;
-  say?: (text: string) => void }) {
-  const rows = data.sources.flatMap((s) => s.datasets.map((d) => ({ source: s.name, d })));
-  const mapping = (source: string, d: Dataset) => d.mapping !== "none" && onView?.(
-    { kind: "mapping", operation: "mapping_get_draft", arguments: { source, dataset: d.name } },
-    `I opened the mapping of ${source} ${d.name} on the canvas.`);
-  const load = (source: string, d: Dataset) => d.last_load && onView?.(
-    { kind: "run", operation: "ingest_get_load", arguments: { source, dataset: d.name, run_id: d.last_load.run_id } },
-    `I opened the last load of ${source} ${d.name} on the canvas.`);
+export function Sources({ data, onView, act, say }: { data: SourcesData; onView?: (view: ViewRef, said: string) => void;
+  act?: Act; say?: (text: string) => void }) {
+  const rows: Row[] = data.sources.flatMap((s) => s.datasets.map((d) => ({ source: s.name, d })));
+  const key = (r: Row) => `${r.source}/${r.d.name}`;
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const loadable = (r: Row) => r.d.mapping === "active";
+  const toggle = (r: Row) => setTicked((t) => { const n = new Set(t); if (n.has(key(r))) n.delete(key(r)); else n.add(key(r)); return n; });
+  const chosen = rows.filter((r) => ticked.has(key(r)) && loadable(r));
+
+  const loadSelected = async () => {
+    if (!act || chosen.length === 0) return;
+    setProblem(null);
+    const names = chosen.map((r) => `${r.source} ${r.d.name}`);
+    try {
+      for (const [i, r] of chosen.entries()) {
+        setBusy(key(r));
+        const last = i === chosen.length - 1;
+        await act("ingest_run_load", { source: r.source, dataset: r.d.name }, last ? `I loaded ${names.join(", ")} in the panel.` : undefined);
+      }
+      setTicked(new Set());
+    }
+    catch (e) { setProblem(String((e as Error).message ?? e)); }
+    finally { setBusy(null); }
+  };
+  const mapping = (r: Row) => r.d.mapping !== "none" && onView?.(
+    { kind: "mapping", operation: "mapping_get_draft", arguments: { source: r.source, dataset: r.d.name } },
+    `I opened the mapping of ${r.source} ${r.d.name} on the canvas.`);
+  const lastLoad = (r: Row) => r.d.last_load && onView?.(
+    { kind: "run", operation: "ingest_get_load", arguments: { source: r.source, dataset: r.d.name, run_id: r.d.last_load.run_id } },
+    `I opened the last load of ${r.source} ${r.d.name} on the canvas.`);
+  const map = (r: Row) => say?.(r.d.mapping === "none" ? `Map the ${r.source} ${r.d.name}.` : `Update the mapping of the ${r.source} ${r.d.name}.`);
+
   return (
-    <table className="grid sources">
-      <thead>
-        <tr><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th>Loads</th><th>Last load</th><th></th></tr>
-      </thead>
-      <tbody>
-        {rows.map(({ source, d }) => (
-          <tr key={`${source}/${d.name}`}>
-            <td>{source}</td>
-            <td>{d.name}</td>
-            <td>{d.template ? "ships" : <span className="muted">none</span>}</td>
-            <td className={onView && d.mapping !== "none" ? "pick" : undefined} onClick={() => mapping(source, d)}><Mapping d={d} /></td>
-            <td>{d.loads || <span className="muted">0</span>}</td>
-            <td className={onView && d.last_load ? "pick" : undefined} onClick={() => load(source, d)}><Load l={d.last_load} /></td>
-            <td><LoadButton source={source} d={d} say={say} /></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="sources">
+      {act && (
+        <div className="sources-bar action">
+          <button type="button" className="small" onClick={loadSelected} disabled={busy !== null || chosen.length === 0}>
+            {busy ? `Loading ${busy}…` : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
+          </button>
+          <span className="hint small">tick the datasets to load at their newest pull; a tick needs an approved mapping</span>
+          {problem && <span className="error"> {problem}</span>}
+        </div>
+      )}
+      <table className="grid">
+        <thead>
+          <tr><th></th><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th></th><th>Loads</th><th>Last load</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={key(r)}>
+              <td className="act">
+                <input type="checkbox" checked={ticked.has(key(r))} disabled={!loadable(r) || busy !== null} onChange={() => toggle(r)}
+                       title={loadable(r) ? "Load at the newest pull" : "Needs an approved mapping first"} />
+              </td>
+              <td>{r.source}</td>
+              <td>{r.d.name}</td>
+              <td>{r.d.template ? "ships" : <span className="muted">none</span>}</td>
+              <td className={onView && r.d.mapping !== "none" ? "pick" : undefined} onClick={() => mapping(r)}><Mapping d={r.d} /></td>
+              <td className="act">
+                {say && <span className="action"><button type="button" className="small quiet" onClick={() => map(r)}>{r.d.mapping === "none" ? "Map" : "Remap"}</button></span>}
+              </td>
+              <td>{r.d.loads || <span className="muted">0</span>}</td>
+              <td className={onView && r.d.last_load ? "pick" : undefined} onClick={() => lastLoad(r)}><Load d={r.d} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

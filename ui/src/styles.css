@@ -384,6 +384,13 @@ button.inline { margin-left: 8px; font-size: inherit; }
 .guide tr.pick { cursor: pointer; }
 .guide tr.pick:hover td { background: var(--panel); }
 
-/* sources: a cell that opens the mapping or the last load */
+/* sources: the bar with Load selected above the table; cells that open the mapping or the last load; the tick and the
+   Map / Remap button kept narrow. */
+.sources-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .sources td.pick { cursor: pointer; }
 .sources td.pick:hover { text-decoration: underline; }
+.sources td.act { width: 1%; white-space: nowrap; }
+.sources td.act input { cursor: pointer; }
+.sources td.act input:disabled { cursor: default; opacity: 0.35; }
+.sources .action button.small { padding: 3px 9px; font-size: 12px; border-radius: 6px; }
+.sources .accent { color: var(--accent); }
