@@ -80,7 +80,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token, write)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token, write, onSaid)}</Guard>}
       </div>
     </main>
   );
@@ -110,13 +110,13 @@ type Act = (operation: string, args: Record<string, unknown>, said?: string) => 
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
 function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, said: string) => void, load?: Load, me?: string,
-                write?: Write) {
+                write?: Write, say?: (text: string) => void) {
   const open = (id: string, name: string) => onView?.(
     { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
   const graph = (id: string, name: string) => onView?.(
     { kind: "graph", operation: "explore_get_graph", arguments: { entity_id: id } }, `I opened the graph around ${name} on the canvas.`);
   switch (kind) {
-    case "sources": return <Sources data={data as SourcesData} onView={onView} act={act} />;
+    case "sources": return <Sources data={data as SourcesData} onView={onView} say={say} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
     case "mapping": return <MappingDraft data={data as DraftData} act={act} />;
