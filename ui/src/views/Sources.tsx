@@ -1,8 +1,9 @@
 // The datasets the lake holds, by source, with what Lore has done with each: the template, the mapping's state, the
 // loads and the newest load's outcome, and whether a pull is newer than the last load. Two acts live here. Mapping is
 // a judgement, so Map / Remap asks the assistant, which drafts, asks its open questions and stops at the preview for
-// approval. Loading an approved mapping is mechanical, so it is the person's own click: tick the rows, Load selected,
-// one run each through the API as themselves, the listing fetched again when they end.
+// approval. Loading is the person's own click: tick the rows, Load selected. A row with an approved mapping loads at
+// once, one run through the API as themselves, the listing fetched again when it ends; a row without one goes to the
+// assistant in the person's words, since a first load builds the mapping.
 import { useState } from "react";
 import { ViewRef } from "../api";
 
@@ -50,20 +51,23 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const loadable = (r: Row) => r.d.mapping === "active";
+  const approved = (r: Row) => r.d.mapping === "active";
   const toggle = (r: Row) => setTicked((t) => { const n = new Set(t); if (n.has(key(r))) n.delete(key(r)); else n.add(key(r)); return n; });
-  const chosen = rows.filter((r) => ticked.has(key(r)) && loadable(r));
+  const chosen = rows.filter((r) => ticked.has(key(r)));
+  const name = (r: Row) => `${r.source} ${r.d.name}`;
 
   const loadSelected = async () => {
-    if (!act || chosen.length === 0) return;
+    if (chosen.length === 0) return;
     setProblem(null);
-    const names = chosen.map((r) => `${r.source} ${r.d.name}`);
+    const direct = act ? chosen.filter(approved) : [];
+    const first = chosen.filter((r) => !direct.includes(r));
     try {
-      for (const [i, r] of chosen.entries()) {
+      for (const [i, r] of direct.entries()) {
         setBusy(key(r));
-        const last = i === chosen.length - 1;
-        await act("ingest_run_load", { source: r.source, dataset: r.d.name }, last ? `I loaded ${names.join(", ")} in the panel.` : undefined);
+        const last = i === direct.length - 1;
+        await act!("ingest_run_load", { source: r.source, dataset: r.d.name }, last ? `I loaded ${direct.map(name).join(", ")} in the panel.` : undefined);
       }
+      if (first.length && say) say(`Load the ${first.map(name).join(" and the ")}.`);
       setTicked(new Set());
     }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
@@ -79,12 +83,12 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
 
   return (
     <div className="sources">
-      {act && (
+      {(act || say) && (
         <div className="sources-bar action">
           <button type="button" className="small" onClick={loadSelected} disabled={busy !== null || chosen.length === 0}>
             {busy ? `Loading ${busy}…` : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
           </button>
-          <span className="hint small">tick the datasets to load at their newest pull; a tick needs an approved mapping</span>
+          <span className="hint small">tick the datasets to load at their newest pull; a first load builds the mapping with the assistant</span>
           {problem && <span className="error"> {problem}</span>}
         </div>
       )}
@@ -96,8 +100,8 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
           {rows.map((r) => (
             <tr key={key(r)}>
               <td className="act">
-                <input type="checkbox" checked={ticked.has(key(r))} disabled={!loadable(r) || busy !== null} onChange={() => toggle(r)}
-                       title={loadable(r) ? "Load at the newest pull" : "Needs an approved mapping first"} />
+                <input type="checkbox" checked={ticked.has(key(r))} disabled={busy !== null} onChange={() => toggle(r)}
+                       title={approved(r) ? "Load at the newest pull" : "First load: the mapping is built with the assistant, then loaded"} />
               </td>
               <td>{r.source}</td>
               <td>{r.d.name}</td>
