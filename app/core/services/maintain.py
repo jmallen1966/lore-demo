@@ -17,12 +17,12 @@ before they commit."""
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
+from ...shared.stamps import now
 from ..ports.graph import EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
@@ -275,7 +275,7 @@ def create_entity(graph: GraphStore, workspace: ObjectStore, schema: Schema):
         scope = Scope(ctx.client_id, ctx.scope)
         fields = _shape(schema, inp)
         id = uuid.uuid4().hex
-        graph.upsert_entity(scope, id, inp.type, fields, HUMAN, id, datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
+        graph.upsert_entity(scope, id, inp.type, fields, HUMAN, id, now(),
                             order(trust_table(workspace), inp.type))
         return Created(entity_id=id, type=inp.type, kind=inp.kind, name=inp.name, fields=dict(inp.fields), source=HUMAN)
     return run

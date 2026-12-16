@@ -17,32 +17,21 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ...shared.lake import Lake
+from ...shared.stamps import later_than, now
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
 from .descriptions import description
 from . import incidents
 
 REPLAYS = "replays/"
-STAMP = "%Y%m%dT%H%M%SZ"
 SECTIONS = ("## Timeline", "## Still open", "## Referenced")
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).strftime(STAMP)
-
-
-def _later_than(stamp: str) -> str:
-    now = _now()
-    if now > stamp:
-        return now
-    return (datetime.strptime(stamp, STAMP) + timedelta(seconds=1)).strftime(STAMP)
 
 
 class NumberIn(BaseModel):
@@ -258,8 +247,8 @@ def create_replay(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
                                                "Still open and Referenced.") from e
         if not parts["timeline"]:
             raise OperationError("bad_replay", "The text is not a replay: the Timeline table has no rows.")
-        r = Replay(replay_id=_later_than(max(_stamps(workspace, inp.number), default="")), number=inp.number,
-                   status="proposed", created=_now(), created_by=ctx.user_id, model=inp.model,
+        r = Replay(replay_id=later_than(max(_stamps(workspace, inp.number), default="")), number=inp.number,
+                   status="proposed", created=now(), created_by=ctx.user_id, model=inp.model,
                    prompt_sha256=inp.prompt_sha256, manifest=inp.manifest, **parts)
         return _save(workspace, r, inp.text)
     return run
@@ -311,10 +300,10 @@ def run_replay(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
             if len(numbers) > RUN_CAP:
                 skipped += len(numbers) - RUN_CAP
                 numbers = numbers[:RUN_CAP]
-        request_id = _later_than(max((i.key[len(REQUESTS):-5] for i in workspace.list(REQUESTS)), default=""))
+        request_id = later_than(max((i.key[len(REQUESTS):-5] for i in workspace.list(REQUESTS)), default=""))
         workspace.put(f"{REQUESTS}{request_id}.json", json.dumps({
             "request_id": request_id, "numbers": numbers, "rerun": inp.rerun, "requested_by": ctx.user_id,
-            "requested_at": _now()}).encode())
+            "requested_at": now()}).encode())
         note = (f"{len(numbers)} to write" + (f", {skipped} left out" if skipped else "")
                 + ". About a minute each, a few at a time; the tickets table's Replay column fills in as they land.")
         return RunOut(request_id=request_id, numbers=numbers, count=len(numbers), skipped=skipped, note=note)
@@ -329,7 +318,7 @@ def _decide(workspace: ObjectStore, status: str):
             raise OperationError("no_replay", f"No replay has been written for {inp.number} yet.")
         if r.status != "proposed":
             raise OperationError("already_decided", f"The replay of {inp.number} is {r.status}.")
-        return _save(workspace, r.model_copy(update={"status": status, "decided_by": ctx.user_id, "decided_at": _now()}))
+        return _save(workspace, r.model_copy(update={"status": status, "decided_by": ctx.user_id, "decided_at": now()}))
     return run
 
 

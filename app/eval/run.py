@@ -18,6 +18,7 @@ from ..core.dispatcher import Dispatcher
 from ..core.dispatcher.pending import PendingActions
 from ..core.ports.graph import Scope
 from ..core.schema import load as load_schema
+from ..shared.stamps import STAMP
 from ..shared import config
 from ..shared.context import RequestContext
 from ..wiring import build_registry
@@ -33,7 +34,6 @@ GROUPS: dict[str, list[Task]] = {"Explore": explore.TASKS, "Match": match.TASKS,
                                  "Discovery": discovery.TASKS}
 SYSTEM_PROMPT = Path(__file__).resolve().parents[1] / "assistant" / "prompts" / "system.md"
 OUT = Path(__file__).resolve().parents[2] / "docs" / "eval"
-STAMP = "%Y%m%dT%H%M%SZ"
 
 
 def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None = None) -> dict[str, Any]:

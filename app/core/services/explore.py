@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ..ports.graph import EntityRecord, GraphStore, Scope
+from ..ports.graph import EntityRecord, GraphStore, Scope, field_sources
 from ..ports.objectstore import ObjectStore
 from .review import Proposal, decided_between, open_proposals, open_proposals_among, unjudged_pairs
 from .trust import trust_table
@@ -178,7 +178,7 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
                    for l in graph.removed_links(scope, [e.id])]
         kind = str(e.fields.get("kind", ""))
         known = schema.entity_types[e.type].field_names(kind or None) if e.type in schema.entity_types else []
-        gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+        gave = field_sources(e.fields)
         return EntityOut(id=e.id, type=e.type, kind=kind, name=str(e.fields.get("name", "")),
                          status=str(e.fields.get("status", "")), status_by=str(e.fields.get("status_by", "")), removed=removed,
                          last_seen_run=str(e.fields.get("last_seen_run", "")),

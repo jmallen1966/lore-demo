@@ -10,12 +10,11 @@ a delete so the person sees what would go.
 admin_delete_mappings: the drafts, previews, approvals and active pointers under the scope, and its profiles when
 asked. A dataset with no mapping afterwards is onboarded again from the start.
 
-admin_delete_loads: the loads under the scope. Batch records are history across datasets, so they go only when
-everything goes.
+admin_delete_loads: the loads under the scope; the mappings stay, so a load runs the dataset again.
 
-admin_delete_graph: every entity and relationship in the caller's scope of the graph, and the match proposals, which
-are about entities and die with them. The lake's source area is never touched by any of these, so a batch run
-rebuilds the graph from the active mappings.
+admin_delete_graph: every entity and relationship in the caller's scope of the graph, and with them the match
+proposals and the confirmations, which are about entities and die with them. The lake's source area is never touched
+by any of these, so a load of every dataset rebuilds the graph from the active mappings.
 """
 from __future__ import annotations
 
@@ -23,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ..ports.graph import GraphStore, Scope
+from ..ports.graph import GraphStore, Scope, field_sources
 from .trust import HUMAN
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation
@@ -246,7 +245,7 @@ def list_decisions(graph: GraphStore):
         scope = Scope(ctx.client_id, ctx.scope)
         entities = []
         for e in graph.decided_entities(scope):
-            gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+            gave = field_sources(e.fields)
             mine = {k: str(e.fields[k]) for k, s in gave.items() if s == HUMAN and k in e.fields and k != "kind"}
             entities.append(DecidedEntity(id=e.id, type=e.type, kind=str(e.fields.get("kind", "")),
                                           name=str(e.fields.get("name", "")), status=str(e.fields.get("status", "")),

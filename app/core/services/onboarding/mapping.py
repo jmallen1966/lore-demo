@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ....shared.context import RequestContext
 from ....shared.errors import OperationError
 from ....shared.lake import Lake
+from ....shared.stamps import later_than, now
 from ...ingest.profile import Profile, profile_files
 from ...mapping import EntityMap, Gap, Mapping, RelationshipMap, Report, check, split_target
 from ...mapping.apply import Result, apply, tables_from_files
@@ -25,7 +26,7 @@ from ...ports.objectstore import ObjectStore
 from ...registry import NamedError, Operation
 from ...schema import load as load_schema
 from ..trust import TrustRow, join_trust, placement, trust_table
-from .common import SAMPLE, RejectCount, estate, later_than, now, read_files, reject_counts, snapshot_files
+from .common import SAMPLE, RejectCount, estate, read_files, reject_counts, snapshot_files
 
 
 # The profile of one pull.

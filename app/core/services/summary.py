@@ -9,6 +9,7 @@ from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import Operation
 from .descriptions import description
+from .onboarding.ingest import newest_runs
 from ..schema import Schema
 
 
@@ -44,8 +45,8 @@ def count_entities(graph: GraphStore, workspace: ObjectStore, schema: Schema):
                            kinds=[KindCount(kind=k, count=n) for k, n in tally[t].kinds.items()],
                            sources=list(tally[t].sources))
                  for t in order if t in tally]
-        runs = [o.key.split("/")[3] for o in workspace.list("loads/") if o.key.endswith("/run.json") and o.key.count("/") == 4]
-        return GraphOut(entities=sum(t.count for t in types), last_load=max(runs, default=""), types=types)
+        return GraphOut(entities=sum(t.count for t in types), last_load=max(newest_runs(workspace).values(), default=""),
+                        types=types)
     return run
 
 

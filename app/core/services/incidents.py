@@ -138,12 +138,16 @@ def _s(value) -> str:
     return value if isinstance(value, str) else ("" if value is None else str(value))
 
 
-def _row(t: dict) -> TicketRow:
+def _service(t: dict) -> str:
+    """The ticket's configuration item by display name, however the source wrote the reference."""
     ci = t.get("cmdb_ci")
+    return _s(ci.get("display_value")) if isinstance(ci, dict) else _s(ci)
+
+
+def _row(t: dict) -> TicketRow:
     return TicketRow(number=_s(t.get("number")), opened_at=_s(t.get("opened_at")), resolved_at=_s(t.get("resolved_at")),
                      state=_s(t.get("state")), priority=_s(t.get("priority")),
-                     short_description=_s(t.get("short_description")),
-                     service=_s(ci.get("display_value")) if isinstance(ci, dict) else _s(ci),
+                     short_description=_s(t.get("short_description")), service=_service(t),
                      assignment_group=_s(t.get("assignment_group")))
 
 
@@ -196,9 +200,7 @@ def _ticket(key: str, t: dict, inp: RecordsIn) -> Record:
                for n in list(t.get("work_notes") or []) + list(t.get("comments") or []) if isinstance(n, dict)]
     entries += [Entry(at=_s(a.get("at")), by=_s(a.get("by")), text=f"{_s(a.get('field'))}: {_s(a.get('to'))}".strip(": "))
                 for a in t.get("activity") or [] if isinstance(a, dict)]
-    ci = t.get("cmdb_ci")
-    service = _s(ci.get("display_value")) if isinstance(ci, dict) else _s(ci)
-    facts = [("priority", _s(t.get("priority"))), ("service", service), ("assignment group", _s(t.get("assignment_group"))),
+    facts = [("priority", _s(t.get("priority"))), ("service", _service(t)), ("assignment group", _s(t.get("assignment_group"))),
              ("category", _s(t.get("category"))), ("close code", _s(t.get("close_code"))),
              ("problem", _s(t.get("problem_id"))), ("caused by", _s(t.get("caused_by"))),
              ("close notes", _s(t.get("close_notes")))]
@@ -335,8 +337,7 @@ def _knowledge(sources: ObjectStore, at: Paths, t: dict, e: dict | None, inp: Re
     """The runbook for the incident's service and the post-mortem for the ticket, by the labels the pages carry."""
     pages = _pages(sources, at.wiki)
     names = set()
-    ci = t.get("cmdb_ci")
-    names.add((_s(ci.get("display_value")) if isinstance(ci, dict) else _s(ci)).lower())
+    names.add(_service(t).lower())
     if e:
         names.add(_s(e.get("service")).lower())
         names.update(_s(x).lower() for x in e.get("entities") or [])

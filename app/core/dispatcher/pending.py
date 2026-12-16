@@ -16,13 +16,13 @@ from typing import Any
 from pydantic import BaseModel
 
 from ...shared.context import RequestContext
+from ...shared.stamps import STAMP
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
 from ..registry import Operation
 
 PENDING = "pending/"
 TTL = timedelta(minutes=15)
-STAMP = "%Y%m%dT%H%M%SZ"
 
 
 def now_stamp() -> str:

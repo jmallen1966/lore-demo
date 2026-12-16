@@ -22,13 +22,13 @@ Proposals live in the lake's workspace under matches/<proposal id>.json until th
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
+from ...shared.stamps import later_than, now
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
@@ -47,6 +47,25 @@ class Side(BaseModel):
     kind: str
     sources: list[str]
     fields: dict[str, Any]          # the schema fields it carries, beyond kind and name
+
+
+class Proposal(BaseModel):
+    proposal_id: str
+    type: str
+    a_id: str
+    a_name: str
+    a_sources: list[str]
+    b_id: str
+    b_name: str
+    b_sources: list[str]
+    rule: list[str]                 # the schema rule that pairs them, or [] when a person paired them by hand
+    judgement: str                  # same, different or unsure
+    reason: str
+    judged_by: str                  # the user, and the agent that acted for them
+    status: str                     # proposed, approved or rejected
+    decided_by: str = ""
+    decided_at: str = ""
+    created: str
 
 
 class Candidate(BaseModel):
@@ -69,29 +88,6 @@ class CandidatesOut(BaseModel):
     total: int                      # pairs found, of which up to `limit` are listed from `offset` on
     offset: int = 0
     candidates: list[Candidate]
-
-
-class Proposal(BaseModel):
-    proposal_id: str
-    type: str
-    a_id: str
-    a_name: str
-    a_sources: list[str]
-    b_id: str
-    b_name: str
-    b_sources: list[str]
-    rule: list[str]                 # the schema rule that pairs them, or [] when a person paired them by hand
-    judgement: str                  # same, different or unsure
-    reason: str
-    judged_by: str                  # the user, and the agent that acted for them
-    status: str                     # proposed, approved or rejected
-    decided_by: str = ""
-    decided_at: str = ""
-    created: str
-
-
-Candidate.model_rebuild()
-CandidatesOut.model_rebuild()
 
 
 class ProposeIn(BaseModel):
@@ -128,19 +124,21 @@ class SplitIn(BaseModel):
     source: str = Field(description="The source whose record comes out, as its source key names it.")
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
-
-def _later_than(stamp: str) -> str:
-    now = _now()
-    if now > stamp:
-        return now
-    return (datetime.strptime(stamp, "%Y%m%dT%H%M%SZ") + timedelta(seconds=1)).strftime("%Y%m%dT%H%M%SZ")
-
-
 def _sources(e: EntityRecord) -> list[str]:
     return list(dict.fromkeys(k.split(":")[0] for k in e.fields.get("source_keys", [])))
+
+
+def _of(e: EntityRecord) -> tuple[str, str, list[str]]:
+    """One side of a proposal as the record carries it: id, name, sources."""
+    return e.id, str(e.fields.get("name", "")), _sources(e)
+
+
+def _proposal(workspace: ObjectStore, type: str, a: tuple[str, str, list[str]], b: tuple[str, str, list[str]],
+              rule: list[str], judgement: str, reason: str, judged_by: str) -> Proposal:
+    """A new proposal over two sides, stamped after the last one, proposed until a person decides it."""
+    return Proposal(proposal_id=later_than(max(_ids(workspace), default="")), type=type,
+                    a_id=a[0], a_name=a[1], a_sources=a[2], b_id=b[0], b_name=b[1], b_sources=b[2],
+                    rule=rule, judgement=judgement, reason=reason, judged_by=judged_by, status="proposed", created=now())
 
 
 def _side(e: EntityRecord) -> Side:
@@ -282,11 +280,7 @@ def propose_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
                                                        "answer is no, with nothing to record. A person may still match "
                                                        "a pair by hand in the panel.")
         who = ctx.user_id + (f" via {ctx.calling_agent}" if ctx.calling_agent else "")
-        return _save(workspace, Proposal(
-            proposal_id=_later_than(max(_ids(workspace), default="")), type=a.type, a_id=a.id,
-            a_name=str(a.fields.get("name", "")), a_sources=_sources(a), b_id=b.id, b_name=str(b.fields.get("name", "")),
-            b_sources=_sources(b), rule=rule, judgement=inp.judgement, reason=inp.reason,
-            judged_by=who, status="proposed", created=_now()))
+        return _save(workspace, _proposal(workspace, a.type, _of(a), _of(b), rule, inp.judgement, inp.reason, who))
     return run
 
 
@@ -319,12 +313,8 @@ def _to_decide(graph: GraphStore, workspace: ObjectStore, schema: Schema, ctx: R
         raise OperationError("already_decided", f"Proposal {have.proposal_id} already joined them.")
     if have is not None:
         return have
-    return _save(workspace, Proposal(
-        proposal_id=_later_than(max(_ids(workspace), default="")), type=a.type, a_id=a.id,
-        a_name=str(a.fields.get("name", "")), a_sources=_sources(a), b_id=b.id, b_name=str(b.fields.get("name", "")),
-        b_sources=_sources(b), rule=pair_rule(schema, a, b), judgement=judgement,
-        reason=inp.reason or f"decided by hand by {ctx.user_id}", judged_by=ctx.user_id, status="proposed",
-        created=_now()))
+    return _save(workspace, _proposal(workspace, a.type, _of(a), _of(b), pair_rule(schema, a, b), judgement,
+                                      inp.reason or f"decided by hand by {ctx.user_id}", ctx.user_id))
 
 
 def approve_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
@@ -332,7 +322,7 @@ def approve_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
         p = _to_decide(graph, workspace, schema, ctx, inp, "same")
         graph.merge(Scope(ctx.client_id, ctx.scope), p.a_id, p.b_id, order(trust_table(workspace), p.type))
         return _save(workspace, p.model_copy(update={"status": "approved", "decided_by": ctx.user_id,
-                                                     "decided_at": _now()}))
+                                                     "decided_at": now()}))
     return run
 
 
@@ -341,7 +331,7 @@ def reject_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
         p = _to_decide(graph, workspace, schema, ctx, inp, "different")
         graph.mark_not_this(Scope(ctx.client_id, ctx.scope), p.a_id, p.b_id)
         return _save(workspace, p.model_copy(update={"status": "rejected", "decided_by": ctx.user_id,
-                                                     "decided_at": _now()}))
+                                                     "decided_at": now()}))
     return run
 
 
@@ -358,12 +348,10 @@ def split_entity(graph: GraphStore, workspace: ObjectStore):
         new_id = uuid.uuid4().hex
         graph.split(scope, e.id, inp.source, new_id)
         new = graph.get_entity(scope, new_id)
-        return _save(workspace, Proposal(
-            proposal_id=_later_than(max(_ids(workspace), default="")), type=e.type, a_id=e.id,
-            a_name=str(e.fields.get("name", "")), a_sources=[s for s in sources if s != inp.source], b_id=new_id,
-            b_name=str(new.fields.get("name", "")) if new else "", b_sources=[inp.source], rule=[], judgement="different",
-            reason=f"split out by {ctx.user_id}", judged_by=ctx.user_id, status="rejected", decided_by=ctx.user_id,
-            decided_at=_now(), created=_now()))
+        kept = (e.id, str(e.fields.get("name", "")), [s for s in sources if s != inp.source])
+        split = (new_id, str(new.fields.get("name", "")) if new else "", [inp.source])
+        p = _proposal(workspace, e.type, kept, split, [], "different", f"split out by {ctx.user_id}", ctx.user_id)
+        return _save(workspace, p.model_copy(update={"status": "rejected", "decided_by": ctx.user_id, "decided_at": now()}))
     return run
 
 

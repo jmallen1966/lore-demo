@@ -57,7 +57,8 @@ def merge_fields(old: dict[str, Any] | None, fields: dict[str, Any], source: str
     return out, [f"{k}:{gave[k]}" for k in out if k in gave]
 
 
-def _gave(props: dict[str, Any]) -> dict[str, str]:
+def field_sources(props: dict[str, Any]) -> dict[str, str]:
+    """Which source gave each field, field -> source, from the record's field_sources entries."""
     return dict(e.rpartition(":")[::2] for e in props.get("field_sources", []))
 
 
@@ -67,8 +68,8 @@ def merge_props(into: dict[str, Any], gone: dict[str, Any], into_id: str, from_i
     that gave it, `into`'s standing on a tie; gone's source pairs and not_this marks are added, the source pairs are
     put in trust order, and the two ids drop out of not_this."""
     out = dict(into)
-    gave = _gave(into)
-    for f, src in _gave(gone).items():
+    gave = field_sources(into)
+    for f, src in field_sources(gone).items():
         if f in gone and (f not in out or rank(trust, src) < rank(trust, gave.get(f, ""))):
             out[f], gave[f] = gone[f], src
     out["field_sources"] = [f"{f}:{src}" for f, src in gave.items() if f in out]
@@ -92,7 +93,7 @@ def split_props(props: dict[str, Any], source: str, new_id: str) -> tuple[dict[s
     mine = [i for i, k in enumerate(keys) if k.startswith(source + ":")]
     if not mine or len(mine) == len(keys):
         raise KeyError(f"split: {source} is not one of several sources of the entity")
-    gave = _gave(props)
+    gave = field_sources(props)
     fields = {f: props[f] for f, src in gave.items() if src == source and f in props}
     if "kind" in props:
         fields.setdefault("kind", props["kind"])

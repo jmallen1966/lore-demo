@@ -19,19 +19,20 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, all_entities
+from ...shared.stamps import now
+from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, all_entities, field_sources
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
 from .descriptions import description
 from ..schema import Schema
 from ..dispatcher.pending import mine as pending_mine
+from .onboarding.ingest import Run, newest_runs, run_key
 from .review import _all as all_proposals
 from .trust import HUMAN, order, trust_table
 
@@ -52,10 +53,6 @@ class Conflict(BaseModel):
     current: str                    # the source whose value the entity carries
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
-
 def _text(v: Any) -> str:
     return "" if v is None else v if isinstance(v, str) else json.dumps(v, sort_keys=True)
 
@@ -63,16 +60,9 @@ def _text(v: Any) -> str:
 def latest_records(workspace: ObjectStore) -> dict[tuple[str, str], dict[str, Any]]:
     """What each source last said about each of its records: (source, key) -> fields, from the newest run of every
     dataset under loads/."""
-    newest: dict[tuple[str, str], str] = {}
-    for o in workspace.list("loads/"):
-        parts = o.key[len("loads/"):].split("/")
-        if len(parts) == 4 and parts[3] == "entities.jsonl":
-            source, dataset, run = parts[0], parts[1], parts[2]
-            if run > newest.get((source, dataset), ""):
-                newest[(source, dataset)] = run
     out: dict[tuple[str, str], dict[str, Any]] = {}
-    for (source, dataset), run in newest.items():
-        raw = (workspace.get(f"loads/{source}/{dataset}/{run}/entities.jsonl") or b"").decode("utf-8")
+    for (source, dataset), run in newest_runs(workspace).items():
+        raw = (workspace.get(run_key(source, dataset, run, "entities.jsonl")) or b"").decode("utf-8")
         for line in raw.splitlines():
             if line.strip():
                 rec = json.loads(line)
@@ -82,7 +72,7 @@ def latest_records(workspace: ObjectStore) -> dict[tuple[str, str], dict[str, An
 
 def conflicts(e: EntityRecord, records: dict[tuple[str, str], dict[str, Any]]) -> list[Conflict]:
     """The fields two of the entity's sources disagree on, leaving out a field a person has settled."""
-    gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+    gave = field_sources(e.fields)
     given: dict[str, list[SourceValue]] = {}
     for key in e.fields.get("source_keys", []):
         source, _, record_key = key.partition(":")
@@ -159,7 +149,7 @@ def approve_entity(graph: GraphStore, workspace: ObjectStore):
         if e is None:
             raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")
         links = graph.link_counts(scope, [e.id]).get(e.id, 0)
-        c = Confirmation(entity_id=e.id, by=ctx.user_id, at=_now(), fields=_snapshot(e), links=links)
+        c = Confirmation(entity_id=e.id, by=ctx.user_id, at=now(), fields=_snapshot(e), links=links)
         workspace.put(f"{CONFIRMATIONS}{e.id}.json", c.model_dump_json().encode())
         return _state(c, e, links)
     return run
@@ -288,19 +278,14 @@ def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope, user_id: str
                                   type=e.type, title=f"{name} has not been confirmed",
                                   detail=f"tier {_tier(e.fields)} service; nobody has said it is right yet",
                                   since=str(e.fields.get("last_seen_run", "")), tier=_tier(e.fields)))
-    newest: dict[tuple[str, str], str] = {}
-    for o in workspace.list("loads/"):
-        parts = o.key[len("loads/"):].split("/")
-        if len(parts) == 4 and parts[3] == "run.json" and parts[2] > newest.get((parts[0], parts[1]), ""):
-            newest[(parts[0], parts[1])] = parts[2]
-    for (source, dataset), run in sorted(newest.items()):
-        summary = json.loads(workspace.get(f"loads/{source}/{dataset}/{run}/run.json") or b"{}")
-        for r in summary.get("rejects", []):
-            items.append(WorkItem(item_id=f"rejects:{source}/{dataset}:{r['reason']}", kind="rejects",
+    for (source, dataset), run in sorted(newest_runs(workspace).items()):
+        raw = workspace.get(run_key(source, dataset, run, "run.json"))
+        for r in (Run.model_validate_json(raw).rejects if raw else []):
+            items.append(WorkItem(item_id=f"rejects:{source}/{dataset}:{r.reason}", kind="rejects",
                                   subject_id=f"{source}/{dataset}", subject_name=f"{source}/{dataset}", type="",
-                                  title=f"{r['count']} row{'s' if r['count'] != 1 else ''} of {source}/{dataset} rejected: {r['reason']}",
+                                  title=f"{r.count} row{'s' if r.count != 1 else ''} of {source}/{dataset} rejected: {r.reason}",
                                   detail="still rejected by the newest run; the mapping or the source needs a change",
-                                  since=run, tier=9, reason=r["reason"], source=source, dataset=dataset))
+                                  since=run, tier=9, reason=r.reason, source=source, dataset=dataset))
     gone = _dismissed(workspace)
     return [i for i in items if i.item_id not in gone]
 
@@ -336,7 +321,7 @@ def dismiss_work(graph: GraphStore, workspace: ObjectStore):
         if inp.item_id not in {i.item_id for i in _items(graph, workspace, Scope(ctx.client_id, ctx.scope))}:
             raise OperationError("no_such_item", "No open item has that id; list the work first.")
         gone = _dismissed(workspace)
-        gone[inp.item_id] = {"by": ctx.user_id, "at": _now()}
+        gone[inp.item_id] = {"by": ctx.user_id, "at": now()}
         workspace.put(DISMISSED, json.dumps(gone, indent=1).encode())
         return Dismissed(item_id=inp.item_id, by=ctx.user_id, at=gone[inp.item_id]["at"])
     return run
@@ -371,12 +356,12 @@ def correct(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Sc
     first, beside the fields the person set before. Returns every field the person has set, these included."""
     for field in changes:
         known_field(schema, e, field)
-    gave = dict(entry.rpartition(":")[::2] for entry in e.fields.get("field_sources", []))
+    gave = field_sources(e.fields)
     mine = {k: _text(e.fields[k]) for k, s in gave.items() if s == HUMAN and k in e.fields}
     mine.update(changes)
     if "kind" in e.fields:
         mine["kind"] = str(e.fields["kind"])
-    graph.upsert_entity(scope, e.id, e.type, mine, HUMAN, e.id, _now(), order(trust_table(workspace), e.type))
+    graph.upsert_entity(scope, e.id, e.type, mine, HUMAN, e.id, now(), order(trust_table(workspace), e.type))
     return {k: v for k, v in mine.items() if k != "kind"}
 
 

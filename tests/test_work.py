@@ -11,6 +11,8 @@ from app.core.dispatcher import Dispatcher
 from app.core.ports.graph import Scope
 from app.core.schema import load
 from app.core.dispatcher.pending import PendingActions
+from app.core.services.onboarding.common import RejectCount
+from app.core.services.onboarding.ingest import Run
 from app.core.services.review import Proposal, _save
 from app.shared.context import RequestContext
 from app.shared.errors import NotAuthorized, OperationError
@@ -38,8 +40,10 @@ def load_of(work, source, dataset, run, entities, rejects=()):
     """A load as a run writes it: the records each source gave, and the run summary with its rejects by reason."""
     work.put(f"loads/{source}/{dataset}/{run}/entities.jsonl",
              "\n".join(json.dumps({"target": t, "key": k, "fields": f}) for t, k, f in entities).encode())
-    work.put(f"loads/{source}/{dataset}/{run}/run.json", json.dumps({"rejects": [
-        {"reason": r, "count": n, "examples": []} for r, n in rejects]}).encode())
+    summary = Run(run_id=run, source=source, dataset=dataset, snapshot="", mapping_version="v1", started_by="a",
+                  status="applied", rows_in={}, entities=len(entities), relationships=0, rejected=sum(n for _, n in rejects),
+                  by_target={}, by_type={}, rejects=[RejectCount(reason=r, count=n, examples=[]) for r, n in rejects])
+    work.put(f"loads/{source}/{dataset}/{run}/run.json", summary.model_dump_json().encode())
 
 
 def two_sources(graph, work):

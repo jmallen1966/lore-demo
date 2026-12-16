@@ -1,9 +1,7 @@
 """What the onboarding modules share (architecture.md, section 13): where a dataset's pulls lie in the lake and
-how their files are read, the UTC stamps that name a mapping's versions and a load's runs, and the one way rejects
-are counted for a preview and a load alike. No operation is defined here."""
+how their files are read, and the one way rejects are counted for a preview and a load alike. No operation is
+defined here."""
 from __future__ import annotations
-
-from datetime import datetime, timedelta, timezone
 
 from pydantic import BaseModel
 
@@ -14,19 +12,6 @@ from ...mapping.apply import Reject
 from ...ports.objectstore import ObjectStore
 
 SAMPLE = 3          # records shown per target, relationship type and reject reason
-
-
-def now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
-
-def later_than(stamp: str) -> str:
-    """A stamp for now that sorts after the given one, even within the same second; "" means none before."""
-    current = now()
-    if current > stamp:
-        return current
-    last = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
-    return (last + timedelta(seconds=1)).strftime("%Y%m%dT%H%M%SZ")
 
 
 def pull_names(store: ObjectStore, e: LakeDataset) -> list[str]:

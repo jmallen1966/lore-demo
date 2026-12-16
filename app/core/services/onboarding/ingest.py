@@ -22,6 +22,7 @@ from ....shared.context import RequestContext
 from ....shared.errors import OperationError
 from ....shared.lake import Lake
 from ....shared.settings import Settings
+from ....shared.stamps import later_than
 from ...mapping import split_target
 from ...mapping.apply import Result, apply, tables_from_files
 from ...ports.graph import GraphStore, Scope
@@ -30,7 +31,7 @@ from ...registry import NamedError, Operation, OutputBudget
 from ...schema import load as load_schema
 from ..descriptions import description
 from ..trust import order, trust_table
-from .common import RejectCount, later_than, read_files, reject_counts, snapshot_files
+from .common import RejectCount, read_files, reject_counts, snapshot_files
 from .mapping import Draft, current, with_status
 
 
@@ -65,6 +66,16 @@ def run_ids(workspace: ObjectStore, source: str, dataset: str) -> list[str]:
     """The dataset's runs, oldest first; a run exists once its run.json is written."""
     prefix = f"loads/{source}/{dataset}/"
     return sorted({o.key[len(prefix):].split("/")[0] for o in workspace.list(prefix) if o.key.endswith("/run.json")})
+
+
+def newest_runs(workspace: ObjectStore) -> dict[tuple[str, str], str]:
+    """The newest run of every dataset that has one, (source, dataset) -> run id: what each source last said."""
+    out: dict[tuple[str, str], str] = {}
+    for o in workspace.list("loads/"):
+        parts = o.key[len("loads/"):].split("/")
+        if len(parts) == 4 and parts[3] == "run.json" and parts[2] > out.get((parts[0], parts[1]), ""):
+            out[(parts[0], parts[1])] = parts[2]
+    return out
 
 
 def _run_summary(ctx: RequestContext, draft: Draft, snapshot: str, run_id: str, r: Result) -> Run:
