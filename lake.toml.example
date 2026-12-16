@@ -1,0 +1,59 @@
+# lake.toml — every dataset Lore reads from the lake: what it is and where it is.
+# Paths are under the bucket's source area. A dataset not listed here is not read.
+#
+# kind is one of two words:
+#   estate   what the estate is made of: services, hosts, people, teams, rotations.
+#            Mapped by an approved mapping and loaded into the graph.
+#   event    what happened in the estate, each with a time: a ticket, an episode,
+#            a page, a channel, a wiki page. Read as it is, by its own ids. Never mapped.
+#
+# pulls says how the dataset lands:
+#   true     one folder per pull under the path, named by the pull; the newest by name is the current one
+#   false    one file per record under the path, named by the record's id
+#
+# Every field is written on every entry. A missing field stops Lore at start and names the entry.
+
+[servicenow.cmdb]
+kind = "estate"
+path = "servicenow/cmdb"
+pulls = true
+
+[itsi.services]
+kind = "estate"
+path = "itsi/services"
+pulls = true
+
+[pagerduty.oncall]
+kind = "estate"
+path = "pagerduty/oncall"
+pulls = true
+
+[workday.workers]
+kind = "estate"
+path = "workday/workers"
+pulls = true
+
+[servicenow.incidents]
+kind = "event"
+path = "servicenow/incidents"
+pulls = false
+
+[itsi.episodes]
+kind = "event"
+path = "itsi/episodes"
+pulls = false
+
+[pagerduty.incidents]
+kind = "event"
+path = "pagerduty/incidents"
+pulls = false
+
+[slack.channels]
+kind = "event"
+path = "slack/channels"
+pulls = false
+
+[confluence.pages]
+kind = "event"
+path = "confluence/pages"
+pulls = false

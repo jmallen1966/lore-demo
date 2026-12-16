@@ -45,6 +45,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
+from ...shared.lake import Dataset as LakeDataset
+from ...shared.lake import Lake
 from ..ingest.profile import Profile, profile_files
 from ..mapping import Mapping, check, split_target
 from ..mapping.templates import available, describe, load_template
@@ -91,6 +93,7 @@ PULLS = 10
 
 
 def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: list[str], shipped: bool) -> Dataset:
+    # snapshots: the pull names newest first, [""] for a flat dataset's own files, [] when nothing has landed
     """What Lore has done with one dataset: its mapping's state, its loads and the newest load's outcome, and which of
     its pulls each load took."""
     versions = _versions(workspace, source, dataset)
@@ -104,7 +107,7 @@ def _dataset_row(workspace: ObjectStore, source: str, dataset: str, snapshots: l
         by_pull[r.snapshot] = row.last_load = LastLoad(run_id=r.run_id, snapshot=r.snapshot, status=r.status, entities=r.entities,
                                                        relationships=r.relationships, rejected=r.rejected, error=r.error)
         row.loads += 1
-    row.pulls = [Pull(name=n, load=by_pull.get(n)) for n in (snapshots or [""])[:PULLS]]
+    row.pulls = [Pull(name=n, load=by_pull.get(n)) for n in snapshots[:PULLS]]
     return row
 
 
@@ -113,28 +116,35 @@ class Source(BaseModel):
     datasets: list[Dataset]
 
 
+class EventDataset(BaseModel):
+    source: str
+    dataset: str
+
+
 class ListSourcesOut(BaseModel):
-    sources: list[Source]
+    sources: list[Source]           # the estate datasets, by source
+    events: list[EventDataset]      # the event datasets: read as they are by the incident tools, never mapped
 
 
-def list_sources(store: ObjectStore, workspace: ObjectStore):
+def _pull_names(store: ObjectStore, e: LakeDataset) -> list[str]:
+    """What the lake holds at an estate entry: the pull names, newest first; [""] for a flat dataset with files;
+    [] when nothing has landed yet."""
+    rel = [o.key[len(e.prefix):] for o in store.list(e.prefix)]
+    if e.pulls:
+        return sorted({r.split("/")[0] for r in rel if r.count("/") == 1 and r.split("/")[0]}, reverse=True)
+    return [""] if any(r and "/" not in r for r in rel) else []
+
+
+def list_sources(store: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: ListSourcesIn) -> ListSourcesOut:
-        tree: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
         templates = set(available())
-        for obj in store.list(""):
-            parts = obj.key.split("/")
-            if len(parts) == 4 and all(parts):
-                tree[parts[0]][parts[1]].add(parts[2])
-            elif len(parts) == 3 and all(parts):
-                tree[parts[0]][parts[1]].add("")       # a flat dataset: files directly under it
-            # anything else is ignored, never reported
-        sources = []
-        for source in sorted(tree):
-            datasets = [_dataset_row(workspace, source, dataset, sorted((s for s in snaps if s), reverse=True),
-                                     (source, dataset) in templates)
-                        for dataset, snaps in sorted(tree[source].items())]
-            sources.append(Source(name=source, datasets=datasets))
-        return ListSourcesOut(sources=sources)
+        tree: dict[str, list[Dataset]] = defaultdict(list)
+        for e in sorted(lake.estate(), key=lambda e: (e.source, e.dataset)):
+            tree[e.source].append(_dataset_row(workspace, e.source, e.dataset, _pull_names(store, e),
+                                               (e.source, e.dataset) in templates))
+        events = [EventDataset(source=e.source, dataset=e.dataset)
+                  for e in sorted(lake.events(), key=lambda e: (e.source, e.dataset))]
+        return ListSourcesOut(sources=[Source(name=n, datasets=d) for n, d in tree.items()], events=events)
     return run
 
 
@@ -147,32 +157,46 @@ class GetProfileIn(BaseModel):
     refresh: bool = Field(default=False, description="Recompute even if a profile is already saved.")
 
 
-def _snapshot_files(store: ObjectStore, inp: GetProfileIn) -> tuple[str, list[str]]:
+def _estate(lake: Lake, source: str, dataset: str) -> LakeDataset:
+    """The lake entry an estate operation works on. Raises no_such_dataset when the lake file does not list it, or
+    lists it as an event dataset, which is read as it is and never mapped."""
+    e = lake.find(source, dataset)
+    if e is None:
+        raise OperationError("no_such_dataset", f"No dataset {dataset} in source {source}. Use mapping_list_sources "
+                                                "to see what exists.")
+    if e.kind != "estate":
+        raise OperationError("no_such_dataset", f"{e.name} is an event dataset: read as it is by the incident tools, "
+                                                "never mapped or loaded.")
+    return e
+
+
+def _snapshot_files(store: ObjectStore, lake: Lake, inp: GetProfileIn) -> tuple[str, list[str]]:
     """The snapshot to profile and its keys. Raises the operation's named errors."""
-    keys = [o.key for o in store.list(f"{inp.source}/{inp.dataset}/")]
+    e = _estate(lake, inp.source, inp.dataset)
+    keys = [o.key for o in store.list(e.prefix)]
     if not keys:
-        raise OperationError("no_such_dataset", f"No dataset {inp.dataset} in source {inp.source}. Use "
-                                                "mapping_list_sources to see what exists.")
-    depth = {len(k.split("/")) for k in keys}
-    snapshots = sorted({k.split("/")[2] for k in keys if len(k.split("/")) == 4}, reverse=True)
+        raise OperationError("no_such_dataset", f"Nothing has landed at {e.path} for {e.name} yet.")
+    if not e.pulls:
+        if inp.snapshot:
+            raise OperationError("no_such_snapshot", f"{e.name} is pulled without snapshots: it has one set of files.")
+        return "", [k for k in keys if "/" not in k[len(e.prefix):]]
+    snapshots = _pull_names(store, e)
     if inp.snapshot:
         if inp.snapshot not in snapshots:
-            raise OperationError("no_such_snapshot", f"No snapshot {inp.snapshot} in {inp.source}/{inp.dataset}. "
-                                                     f"Snapshots: {', '.join(snapshots) or 'none, it is flat'}.")
+            raise OperationError("no_such_snapshot", f"No snapshot {inp.snapshot} in {e.name}. "
+                                                     f"Snapshots: {', '.join(snapshots) or 'none yet'}.")
         chosen = inp.snapshot
     elif snapshots:
         chosen = snapshots[0]
-    elif 3 in depth:
-        chosen = ""                                    # flat: the dataset's own files
     else:
-        raise OperationError("no_such_dataset", f"No files in {inp.source}/{inp.dataset}.")
-    prefix = f"{inp.source}/{inp.dataset}/" + (f"{chosen}/" if chosen else "")
-    return chosen, [k for k in keys if k.startswith(prefix) and len(k.split("/")) == (4 if chosen else 3)]
+        raise OperationError("no_such_dataset", f"No pulls at {e.path} for {e.name} yet.")
+    prefix = e.prefix + chosen + "/"
+    return chosen, [k for k in keys if k.startswith(prefix) and "/" not in k[len(prefix):]]
 
 
-def _profile(sources: ObjectStore, workspace: ObjectStore, inp: GetProfileIn) -> Profile:
+def _profile(sources: ObjectStore, workspace: ObjectStore, lake: Lake, inp: GetProfileIn) -> Profile:
     """The profile of the snapshot inp names (or the newest), from the workspace cache or computed and cached."""
-    snapshot, keys = _snapshot_files(sources, inp)
+    snapshot, keys = _snapshot_files(sources, lake, inp)
     cache = f"profiles/{inp.source}/{inp.dataset}/{snapshot or 'flat'}.json"
     profile = None
     if not inp.refresh:
@@ -189,10 +213,10 @@ def _profile(sources: ObjectStore, workspace: ObjectStore, inp: GetProfileIn) ->
     return profile
 
 
-def get_source_profile(sources: ObjectStore, workspace: ObjectStore):
+def get_source_profile(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: GetProfileIn) -> Profile:
         # the whole profile in one call: onboarding runs rarely, so completeness beats a small result here
-        return _profile(sources, workspace, inp)
+        return _profile(sources, workspace, lake, inp)
     return run
 
 
@@ -309,21 +333,21 @@ def _later_than(version: str) -> str:
     return (last + timedelta(seconds=1)).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _check(sources: ObjectStore, workspace: ObjectStore, mapping: Mapping, snapshot: str = "") -> tuple[str, list[str], list[str]]:
+def _check(sources: ObjectStore, workspace: ObjectStore, lake: Lake, mapping: Mapping, snapshot: str = "") -> tuple[str, list[str], list[str]]:
     """Check against the schema and the profile of the pull named, or the dataset's newest: the snapshot, the
     problems and the notes. Raises no_such_dataset for an unknown dataset, no_such_snapshot for an unknown pull."""
-    profile = _profile(sources, workspace, GetProfileIn(source=mapping.source, dataset=mapping.dataset, snapshot=snapshot))
+    profile = _profile(sources, workspace, lake, GetProfileIn(source=mapping.source, dataset=mapping.dataset, snapshot=snapshot))
     report = check(mapping, load_schema(), profile)
     return profile.snapshot, report.problems, report.notes
 
 
-def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
+def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: CreateDraftIn) -> Draft:
         mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot"}))
         if _versions(workspace, mapping.source, mapping.dataset):
             raise OperationError("draft_exists", f"{mapping.source}/{mapping.dataset} already has a mapping draft; "
                                                  "read it with mapping_get_draft and update it.")
-        snapshot, problems, notes = _check(sources, workspace, mapping, inp.snapshot)
+        snapshot, problems, notes = _check(sources, workspace, lake, mapping, inp.snapshot)
         draft = Draft(source=mapping.source, dataset=mapping.dataset, status="draft", version=_now(),
                       created_by=ctx.user_id, checked_against=snapshot, problems=problems, notes=notes,
                       mapping=mapping)
@@ -332,11 +356,11 @@ def create_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
     return run
 
 
-def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore):
+def update_mapping_draft(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: UpdateDraftIn) -> Draft:
         mapping = Mapping.model_validate(inp.model_dump(exclude={"snapshot"}))
         current = _current(workspace, mapping.source, mapping.dataset)
-        snapshot, problems, notes = _check(sources, workspace, mapping, inp.snapshot)
+        snapshot, problems, notes = _check(sources, workspace, lake, mapping, inp.snapshot)
         draft = Draft(source=current.source, dataset=current.dataset, status="draft",
                       version=_later_than(current.version), created_by=ctx.user_id,
                       checked_against=snapshot, problems=problems, notes=notes, mapping=mapping)
@@ -375,13 +399,13 @@ def list_templates(ctx: RequestContext, inp: ListTemplatesIn) -> ListTemplatesOu
     return ListTemplatesOut(templates=out)
 
 
-def get_source_template(sources: ObjectStore, workspace: ObjectStore):
+def get_source_template(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: TemplateIn) -> Draft:
         mapping = load_template(inp.source, inp.dataset)
         if mapping is None:
             raise OperationError("no_such_template", f"No source template for {inp.source}/{inp.dataset}; write the "
                                                      "mapping from the profile and the schema.")
-        snapshot, problems, notes = _check(sources, workspace, mapping, inp.snapshot)
+        snapshot, problems, notes = _check(sources, workspace, lake, mapping, inp.snapshot)
         return Draft(source=inp.source, dataset=inp.dataset, status="template", version="", created_by="",
                      checked_against=snapshot, problems=problems, notes=notes, mapping=mapping)
     return run
@@ -473,7 +497,7 @@ def _summary(draft: Draft, snapshot: str, r: Result) -> PreviewOut:
                       rejects=list(rejects.values()), unmapped=r.unmapped)
 
 
-def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
+def preview_mapping(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: DatasetIn) -> PreviewOut:
         draft = _current(workspace, inp.source, inp.dataset)
         if draft.problems:
@@ -481,8 +505,8 @@ def preview_mapping(sources: ObjectStore, workspace: ObjectStore):
                                                        f"{len(draft.problems)} problems; fix them with "
                                                        "mapping_update_draft first.")
         where = GetProfileIn(source=draft.source, dataset=draft.dataset)
-        profile = _profile(sources, workspace, where)
-        snapshot, keys = _snapshot_files(sources, where)
+        profile = _profile(sources, workspace, lake, where)
+        snapshot, keys = _snapshot_files(sources, lake, where)
         files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
         columns = {t.name: [c.name for c in t.columns] for t in profile.tables}
         result = apply(draft.mapping, load_schema(), tables_from_files(files), columns)
@@ -605,7 +629,7 @@ class RunIn(BaseModel):
                                                   "means the newest.")
 
 
-def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, graph: GraphStore,
+def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake,
              inp: RunIn) -> Run:
     """One dataset's run: the load written to the lake, then applied to the graph. Raises the named errors."""
     draft = _with_status(workspace, _current(workspace, inp.source, inp.dataset))
@@ -614,7 +638,7 @@ def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, 
                                                   "only an approved mapping loads data. Preview it and approve "
                                                   "it in the web panel first.")
     where = GetProfileIn(source=draft.source, dataset=draft.dataset, snapshot=inp.snapshot)
-    snapshot, keys = _snapshot_files(sources, where)
+    snapshot, keys = _snapshot_files(sources, lake, where)
     files = [(k.rsplit("/", 1)[1], sources.get(k) or b"") for k in keys]
     result = apply(draft.mapping, load_schema(), tables_from_files(files))
     run_id = _later_than(max(_run_ids(workspace, draft.source, draft.dataset), default=""))
@@ -636,9 +660,9 @@ def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, 
     return summary
 
 
-def run_ingest(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore):
+def run_ingest(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake):
     def run(ctx: RequestContext, inp: RunIn) -> Run:
-        return _run_one(ctx, sources, workspace, graph, inp)
+        return _run_one(ctx, sources, workspace, graph, lake, inp)
     return run
 
 
@@ -715,14 +739,14 @@ def preview_batch(workspace: ObjectStore):
     return run
 
 
-def run_batch(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore):
+def run_batch(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake):
     def run(ctx: RequestContext, inp: BatchIn) -> Batch:
         picks = inp.datasets or _active_datasets(workspace)
         batch = Batch(batch_id=_later_than(max(_batch_ids(workspace), default="")), started_by=ctx.user_id,
                       chosen="named" if inp.datasets else "all active", runs=[], skipped=[])
         for pick in picks:
             try:
-                batch.runs.append(_run_one(ctx, sources, workspace, graph, pick))
+                batch.runs.append(_run_one(ctx, sources, workspace, graph, lake, pick))
             except OperationError as e:
                 batch.skipped.append(Skipped(source=pick.source, dataset=pick.dataset, snapshot=pick.snapshot,
                                              reason=e.code, detail=str(e)))
@@ -802,28 +826,31 @@ def approve_mapping(workspace: ObjectStore):
     return run
 
 
-def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
+def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake) -> list[Operation]:
     return [
         Operation(
             name="mapping_list_sources",
         leads_to=('mapping_get_source_profile', 'mapping_get_source_template', 'mapping_get_draft', 'mapping_create_draft'),
             version=1,
             group="Mapping",
-            description=("Lists the datasets the lake holds, by source, with what Lore has done with each: whether a "
-                         "template ships for it, its mapping's status (none, draft, tested, active) with the version "
-                         "and how many problems the checker found, how many loads have run, the newest load's "
-                         "outcome, and its last ten pulls, newest first, each with the load that took it. The first "
-                         "step of onboarding, and the one read that answers which datasets exist, which are mapped or "
-                         "loaded, which have a template and whether a pull is newer than the last load: read a "
-                         "template only for a dataset this listing marks. A load or profile by name takes a pull's "
-                         "name. Says nothing of what is inside the files; the source profile does."),
+            description=("Lists the estate datasets the lake file names, by source, with what Lore has done with "
+                         "each: whether a template ships for it, its mapping's status (none, draft, tested, active) "
+                         "with the version and how many problems the checker found, how many loads have run, the "
+                         "newest load's outcome, and its last ten pulls, newest first, each with the load that took "
+                         "it; a dataset with no pulls yet has nothing to load. Names the event datasets apart: "
+                         "tickets, episodes, pages, channels and wiki pages are read as they are by the incident "
+                         "tools and are never mapped or loaded. The first step of onboarding, and the one read that "
+                         "answers which datasets exist, which are mapped or loaded, which have a template and "
+                         "whether a pull is newer than the last load: read a template only for a dataset this "
+                         "listing marks. A load or profile by name takes a pull's name. Says nothing of what is "
+                         "inside the files; the source profile does."),
             input_model=ListSourcesIn,
             output_model=ListSourcesOut,
             kind="read",
             risk_tier="direct",
             audit_event="sources_listed",
             display_hint="sources",
-            handler=list_sources(sources, workspace),
+            handler=list_sources(sources, workspace, lake),
         ),
         Operation(
             name="mapping_get_source_profile",
@@ -847,7 +874,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             display_hint="profile",
             errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
                     NamedError("no_such_snapshot", "The snapshot does not exist; the message lists those that do.")),
-            handler=get_source_profile(sources, workspace),
+            handler=get_source_profile(sources, workspace, lake),
         ),
         Operation(
             name="mapping_list_templates",
@@ -886,7 +913,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                                                    "mapping from the profile and the schema."),
                     NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
                     NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
-            handler=get_source_template(sources, workspace),
+            handler=get_source_template(sources, workspace, lake),
         ),
         Operation(
             name="mapping_create_draft",
@@ -912,7 +939,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             errors=(NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
                     NamedError("draft_exists", "The dataset already has a mapping draft; read and update it."),
                     NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
-            handler=create_mapping_draft(sources, workspace),
+            handler=create_mapping_draft(sources, workspace, lake),
         ),
         Operation(
             name="mapping_update_draft",
@@ -933,7 +960,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet; create one."),
                     NamedError("no_such_dataset", "The source or dataset does not exist; list the sources first."),
                     NamedError("no_such_snapshot", "The dataset has no pull of that name; the sources listing names them.")),
-            handler=update_mapping_draft(sources, workspace),
+            handler=update_mapping_draft(sources, workspace, lake),
         ),
         Operation(
             name="mapping_preview_draft",
@@ -960,7 +987,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             errors=(NamedError("no_such_draft", "The dataset has no mapping draft yet."),
                     NamedError("draft_has_problems", "The draft still has problems; update it until it has none."),
                     NamedError("no_such_dataset", "The draft's dataset no longer exists in the lake.")),
-            handler=preview_mapping(sources, workspace),
+            handler=preview_mapping(sources, workspace, lake),
         ),
         Operation(
             name="mapping_approve_draft",
@@ -1007,7 +1034,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
                     NamedError("no_such_dataset", "The dataset no longer exists in the lake."),
                     NamedError("no_such_snapshot", "The dataset has no snapshot of that name."),
                     NamedError("apply_failed", "The load was written but the graph refused it; tell the user, a repeat run is safe.")),
-            handler=run_ingest(sources, workspace, graph),
+            handler=run_ingest(sources, workspace, graph, lake),
         ),
         Operation(
             name="ingest_run_batch",
@@ -1025,7 +1052,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore) 
             preview=preview_batch(workspace),
             audit_event="ingest_batch_run",
             display_hint="batch",
-            handler=run_batch(sources, workspace, graph),
+            handler=run_batch(sources, workspace, graph, lake),
         ),
         Operation(
             name="ingest_get_batch",

@@ -13,7 +13,8 @@ type Pull = { name: string; load: LastLoad | null };
 type Dataset = { name: string; template: boolean; mapping: string; mapping_version: string; problems: number;
   loads: number; last_load: LastLoad | null; pulls: Pull[] };
 type Source = { name: string; datasets: Dataset[] };
-export type SourcesData = { sources: Source[] };
+type EventDataset = { source: string; dataset: string };
+export type SourcesData = { sources: Source[]; events: EventDataset[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Row = { source: string; d: Dataset };
 
@@ -166,6 +167,11 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
           ))}
         </tbody>
       </table>
+      {data.events.length > 0 && (
+        <p className="hint small">
+          Event datasets, read as they are and never mapped: {data.events.map((e) => `${e.source} ${e.dataset}`).join(", ")}.
+        </p>
+      )}
     </div>
   );
 }

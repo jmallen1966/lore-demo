@@ -1,4 +1,5 @@
 .env
+lake.toml
 .venv/
 data/state/
 __pycache__/
@@ -12,3 +13,4 @@ logs/
 ui/node_modules/
 ui/dist/
 deploy/box/lore.env
+deploy/box/lake.toml

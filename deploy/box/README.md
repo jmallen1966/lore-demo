@@ -11,6 +11,7 @@ Needs Docker with Compose. From the repo root:
 
 ```bash
 cp deploy/box/lore.env.example deploy/box/lore.env     # then set LORE_ANTHROPIC_API_KEY and LORE_S3_SECRET_KEY
+cp lake.toml.example deploy/box/lake.toml              # the datasets Lore reads; edit for the client's lake
 make box-up
 ```
 

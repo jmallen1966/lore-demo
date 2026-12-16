@@ -92,6 +92,12 @@ def client_id() -> str:
     return get("LORE_CLIENT_ID", "demo")
 
 
+def lake_config() -> str:
+    """LORE_LAKE_CONFIG: the lake file, every dataset Lore reads and what it is (lake.toml.example is the demo's).
+    Empty means no datasets, which only the fakes and the tests want."""
+    return get("LORE_LAKE_CONFIG", "")
+
+
 def object_store() -> str:
     """Which ObjectStore adapter: s3 or fake (the default). Tests pin fake; the demo's .env says s3."""
     return get("LORE_OBJECT_STORE", "fake")

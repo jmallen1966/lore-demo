@@ -10,6 +10,7 @@ from pathlib import Path
 from ..core.services import replays
 from ..core.services.onboarding import Run
 from ..core.services.work import Confirmation, snapshot_of
+from ..shared.lake import parse_lake
 from ..shared.context import RequestContext
 from ..core.ports.graph import GraphStore, Scope
 from ..core.ports.objectstore import ObjectStore
@@ -123,6 +124,45 @@ INCIDENTS = ("INC0010001", "INC0010002", "INC0010003")     # payments-db, every 
                                                             # ITSI episode behind it; notification-hub, open, PLANTED_REPLAY in a work note
 
 
+LAKE_TOML = """
+[servicenow.cmdb]
+kind = "estate"
+path = "servicenow/cmdb"
+pulls = true
+
+[hrsystem.people]
+kind = "estate"
+path = "hrsystem/people"
+pulls = false
+
+[servicenow.incidents]
+kind = "event"
+path = "servicenow/incidents"
+pulls = false
+
+[itsi.episodes]
+kind = "event"
+path = "itsi/episodes"
+pulls = false
+
+[pagerduty.incidents]
+kind = "event"
+path = "pagerduty/incidents"
+pulls = false
+
+[slack.channels]
+kind = "event"
+path = "slack/channels"
+pulls = false
+
+[confluence.pages]
+kind = "event"
+path = "confluence/pages"
+pulls = false
+"""
+LAKE = parse_lake(LAKE_TOML, "eval")     # the lake file of the eval's estate: what seed_lake lands, named
+
+
 def seed_lake(lake, workspace: ObjectStore) -> None:
     """The lake the Mapping and Ingest tasks onboard from and the Incidents tasks read: the ServiceNow CMDB in one
     snapshot, with a template shipped, four records carrying PLANTED_LOAD and two records with no name, which a load
@@ -134,10 +174,10 @@ def seed_lake(lake, workspace: ObjectStore) -> None:
     for key, value in json.loads((FIXTURES / "incidents.json").read_text()).items():
         lake.seed(key, json.dumps(value).encode())
     person = RequestContext(user_id="eval-replay-job", roles=("reviewer",), client_id="eval", channel="panel")
-    texts = replays.get_texts(lake)(person, replays.NumberIn(number=INCIDENTS[0]))
+    texts = replays.get_texts(lake, LAKE)(person, replays.NumberIn(number=INCIDENTS[0]))
     manifest = [replays.ManifestRow(source=s.source, key=s.key, version_id=s.version_id, sha256=s.sha256, size=s.size, read_at=s.read_at)
                 for s in texts.sources]
-    replays.create_replay(lake, workspace)(person, replays.CreateIn(number=INCIDENTS[0], text=(FIXTURES / "replay-INC0010001.md").read_text(),
+    replays.create_replay(lake, workspace, LAKE)(person, replays.CreateIn(number=INCIDENTS[0], text=(FIXTURES / "replay-INC0010001.md").read_text(),
                                                                     manifest=manifest, model="seed", prompt_sha256="0" * 64))
 
 

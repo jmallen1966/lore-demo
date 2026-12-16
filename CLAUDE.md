@@ -64,5 +64,6 @@ The design is `docs/architecture.md`. Read it before any structural change. Desi
 * The prototype in `engine/` queries FalkorDB directly. Do not copy that pattern into `app/`.
 * FalkorDB supports only part of openCypher. Do not assume Neo4j syntax works.
 * Graph and vector are two separate stores to the core, even though FalkorDB provides both.
+* What Lore reads from the lake is declared in `lake.toml` (estate or event, path, pulls), never inferred from the bucket or named in code. The one exception is the incident reader's table of which event entry holds the tickets, episodes and so on, until the record mapping lands.
 * The graph holds approved state only. Proposals, drafts, confirmations and pending actions live in the workspace object store today; the operational store on a relational engine is planned, and when it comes it must run on more than one engine: portable SQL only.
 * The standard schema lives in `app/core/schema/`. The FalkorDB adapter is built from it, not the other way round.

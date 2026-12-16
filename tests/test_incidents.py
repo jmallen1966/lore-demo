@@ -70,13 +70,7 @@ def lake():
                      {"type": "message", "subtype": "channel_join", "user": "U000000001", "ts": "1782998139.000000", "text": "joined"},
                      {"type": "message", "user": "U000000001", "ts": "1782998140.000000", "text": "ack, looking"},
                      {"type": "message", "user": "U000000002", "ts": "1782998200.000000", "text": "rolling back"}]}).encode())
-    lake.seed("confluence/index.json", json.dumps([
-        {"id": "100000001", "title": "Runbook: thing-db connections", "file": "100000001-runbook-thing-db-connections.json",
-         "space": "SRE", "labels": ["runbook", "thing-db", "thing-api"], "version": 2, "updated": "2025-11-14T10:00:00-05:00"},
-        {"id": "100000002", "title": "Post-mortem INC0010001", "file": "100000002-post-mortem-inc0010001.json",
-         "space": "SRE", "labels": ["postmortem", "INC0010001", "final"], "version": 1, "updated": "2026-06-08T15:00:00-04:00"},
-        {"id": "100000003", "title": "bad", "file": "../workspace/x.json", "space": "SRE", "labels": ["postmortem", "INC0010003"],
-         "version": 1, "updated": ""}]).encode())
+    lake.seed("confluence/pages/notes.md", b"not a page: never read")
     lake.seed("confluence/pages/100000001-runbook-thing-db-connections.json", json.dumps({
         "id": "100000001", "title": "Runbook: thing-db connections", "space": {"key": "SRE"}, "labels": ["runbook", "thing-db", "thing-api"],
         "version": {"number": 2, "when": "2025-11-14T10:00:00-05:00", "by": {"displayName": "Marco"}, "message": "threshold to 90"},
@@ -159,7 +153,7 @@ def test_a_link_that_is_absent_or_malformed_is_a_missing_record_not_a_key():
     assert out["missing"] == ["itsi", "runbook", "postmortem"] and out["records"][1]["note"] == "the record before it carries no link"
     assert out["records"][4]["note"] == "no runbook page names this incident's service"          # the CI alone names no page
     assert out["records"][2]["found"] and out["records"][3]["found"]
-    assert out["records"][5]["note"].startswith("the index names the page by a file")              # the index row with a bad file
+    assert out["records"][5]["note"] == "nobody wrote a post-mortem for this ticket"
     lake2 = lake()
     lake2.seed("servicenow/incidents/INC0010004.json",
                json.dumps(ticket("INC0010004", "2026-08-01T00:00:00-04:00", episode="99999999-2222-3333-4444-555555555555")).encode())

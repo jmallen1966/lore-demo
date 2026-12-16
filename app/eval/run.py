@@ -23,7 +23,7 @@ from ..shared.context import RequestContext
 from ..wiring import build_registry
 from . import admin_quality, confirm_maintain, discovery, explore, incidents, mapping_ingest, match
 from .grade import SENTENCE_CAP, grade, sentences, snapshot
-from .seed import seed, seed_lake
+from .seed import LAKE, seed, seed_lake
 from .states import prepare
 from .tasks import Task
 from .tools import DispatcherTools
@@ -40,7 +40,7 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
     """One trial of one task on a fresh estate. Returns the record the report is built from."""
     lake, work, graph, audit = InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load_schema()), InMemoryAuditSink()
     actions = PendingActions(work, graph)
-    registry = build_registry(lake, work, graph)
+    registry = build_registry(lake, work, graph, LAKE)
     dispatcher = Dispatcher(registry, audit, actions)
     scope = Scope("eval", "all")
     seed(graph, work, scope)

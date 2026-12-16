@@ -25,6 +25,7 @@ from app.core.services.graphview import explore_get_graph
 from app.core.services.guides import explore_get_guide
 from app.core.services.about import explore_get_about
 from app.shared import config
+from app.shared.lake import Lake, load_lake
 
 
 def build_object_stores() -> tuple[ObjectStore, ObjectStore]:
@@ -36,6 +37,17 @@ def build_object_stores() -> tuple[ObjectStore, ObjectStore]:
     return InMemoryObjectStore(read_only=True), InMemoryObjectStore()
 
 
+def build_lake() -> Lake:
+    """The lake file LORE_LAKE_CONFIG names, read once; a live object store without one is a refused start, since
+    nothing would be read. Empty, on the fakes, means no datasets: the tests and the eval build theirs."""
+    path = config.lake_config()
+    if not path:
+        if config.object_store() != "fake":
+            raise RuntimeError("LORE_LAKE_CONFIG names the lake file, every dataset Lore reads; copy lake.toml.example.")
+        return Lake()
+    return load_lake(path)
+
+
 def build_graph_store() -> GraphStore:
     if config.graph_store() == "falkordb":
         from app.adapters.falkordb.graph import FalkorGraphStore
@@ -43,10 +55,12 @@ def build_graph_store() -> GraphStore:
     return InMemoryGraphStore(load_schema())
 
 
-def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None) -> Registry:
+def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None,
+                   lake: Lake | None = None) -> Registry:
     """Every operation of the services. The three that decide a pending action are the dispatcher's own: it registers
-    them when it is given the actions."""
+    them when it is given the actions. `lake` is the lake file's datasets; none means an empty lake."""
     graph = graph if graph is not None else InMemoryGraphStore(load_schema())
+    lake = lake if lake is not None else Lake()
     r = Registry()
     r.register(explore_get_status(graph, r))
     r.register(explore_get_schema(workspace))
@@ -58,7 +72,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r.register(explore_get_about())
     for op in maintain.operations(graph, workspace, load_schema()):
         r.register(op)
-    for op in onboarding.operations(sources, workspace, graph):
+    for op in onboarding.operations(sources, workspace, graph, lake):
         r.register(op)
     for op in review.operations(graph, workspace, load_schema()):
         r.register(op)
@@ -70,17 +84,18 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
         r.register(op)
     for op in quality.operations(graph, workspace, load_schema()):
         r.register(op)
-    for op in incidents.operations(sources, workspace):
+    for op in incidents.operations(sources, lake, workspace):
         r.register(op)
-    for op in replays.operations(sources, workspace):
+    for op in replays.operations(sources, workspace, lake):
         r.register(op)
     return r
 
 
 sources, workspace = build_object_stores()
+lake = build_lake()
 graph = build_graph_store()
 actions = PendingActions(workspace, graph)
-registry = build_registry(sources, workspace, graph)
+registry = build_registry(sources, workspace, graph, lake)
 registry.check_links()
 
 

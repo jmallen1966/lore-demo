@@ -453,6 +453,10 @@ Anything these cannot express becomes a reviewed plug-in shipped in a normal rel
 8. First real sync flows through staging and review like any other.
 9. Drift watch. A new, missing, or changed field pauses the mapping and flags it.
 
+### The lake file
+
+What Lore reads from the client's lake is declared, never inferred: one file, `lake.toml` (the setting `LORE_LAKE_CONFIG` names it; `lake.toml.example` is the demo's), with one entry per dataset, `[source.dataset]`, and three fields on every entry: `kind`, `path` under the source area, and `pulls` (one folder per pull, or one file per record). Two kinds. An **estate** dataset is what the estate is made of, services, hosts, people, teams, rotations: it is mapped by an approved mapping and loaded into the graph, and it is what the sources listing shows. An **event** dataset is what happened in the estate, a ticket, an episode, a page, a channel, a wiki page: it is read as it is by the incident tools, by the ids its records carry, and never mapped or loaded; the listing names them apart. A dataset in the bucket with no entry is invisible to both; an entry with a missing or unknown field stops the start naming the entry. The composition root reads the file once and hands the services the entries as a value, like the stores; the tests and the eval build theirs from text. Which event entry holds the tickets, which the episodes and so on is the incident reader's own table for now, by the entry's source and dataset; the record mapping, when it comes, puts that on the entry. The wiki's pages are found by the labels each page carries, not by a pull's index. Decided 2026-12-16.
+
 ### Rules
 
 - Source credentials never pass through the chat or the model. They are entered in a secure settings form, kept in the secret store, and referred to by connection name.

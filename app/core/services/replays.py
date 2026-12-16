@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
+from ...shared.lake import Lake
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
 from . import incidents
@@ -215,14 +216,19 @@ def _save(workspace: ObjectStore, r: Replay, text: str | None = None) -> Replay:
     return r
 
 
+def _has_ticket(sources: ObjectStore, lake: Lake, number: str) -> bool:
+    key = incidents.ticket_key(lake, number)
+    return bool(key) and sources.get(key) is not None
+
+
 def _check_number(number: str) -> None:
     if not incidents.TICKET_ID.match(number):
         raise OperationError("bad_number", f"{number} is not a ServiceNow incident number; they look like INC0010005.")
 
 
-def get_texts(sources: ObjectStore):
+def get_texts(sources: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: NumberIn) -> TextsOut:
-        out = incidents.get_records(sources)(ctx, incidents.RecordsIn(number=inp.number, limit=1))
+        out = incidents.get_records(sources, lake)(ctx, incidents.RecordsIn(number=inp.number, limit=1))
         rows = []
         for r in out.records:
             if not (r.found and r.key):
@@ -239,10 +245,10 @@ def get_texts(sources: ObjectStore):
     return run
 
 
-def create_replay(sources: ObjectStore, workspace: ObjectStore):
+def create_replay(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     def run(ctx: RequestContext, inp: CreateIn) -> Replay:
         _check_number(inp.number)
-        if sources.get(incidents.TICKETS + inp.number + ".json") is None:
+        if not _has_ticket(sources, lake, inp.number):
             raise OperationError("no_such_ticket", f"{inp.number} is not in the lake's incident tickets.")
         try:
             parts = parse(inp.text)
@@ -281,7 +287,7 @@ def list_replays(workspace: ObjectStore):
     return run
 
 
-def run_replay(sources: ObjectStore, workspace: ObjectStore):
+def run_replay(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     """Records who asked for which replays; the assistant service, where the model lives, runs them."""
     def run(ctx: RequestContext, inp: RunIn) -> RunOut:
         if bool(inp.number) == inp.all:
@@ -290,13 +296,13 @@ def run_replay(sources: ObjectStore, workspace: ObjectStore):
         skipped = 0
         if inp.number:
             _check_number(inp.number)
-            if sources.get(incidents.TICKETS + inp.number + ".json") is None:
+            if not _has_ticket(sources, lake, inp.number):
                 raise OperationError("no_such_ticket", f"{inp.number} is not in the lake's incident tickets.")
             if inp.number in have and not inp.rerun:
                 raise OperationError("already_replayed", f"{inp.number} already has a replay. Say rerun to write a new one.")
             numbers = [inp.number]
         else:
-            tickets = incidents.list_tickets(sources)(ctx, incidents.ListIn(limit=200)).tickets
+            tickets = incidents.list_tickets(sources, lake)(ctx, incidents.ListIn(limit=200)).tickets
             numbers = [t.number for t in tickets if inp.rerun or t.number not in have]
             skipped = len(tickets) - len(numbers)
             if not numbers:
@@ -326,7 +332,7 @@ def _decide(workspace: ObjectStore, status: str):
     return run
 
 
-def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
+def operations(sources: ObjectStore, workspace: ObjectStore, lake: Lake) -> list[Operation]:
     number_errors = (NamedError("bad_number", "Not a ServiceNow incident number."),
                      NamedError("no_such_ticket", "No incident ticket with that number is in the lake."))
     return [
@@ -344,7 +350,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             display_hint="",
             exposure="panel",
             errors=number_errors,
-            handler=get_texts(sources),
+            handler=get_texts(sources, lake),
         ),
         Operation(
             name="incident_create_replay",
@@ -360,7 +366,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
             display_hint="replay",
             exposure="panel",
             errors=number_errors + (NamedError("bad_replay", "The text does not have the replay's four sections."),),
-            handler=create_replay(sources, workspace),
+            handler=create_replay(sources, workspace, lake),
         ),
         Operation(
             name="incident_get_replay",
@@ -420,7 +426,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore) -> list[Operation]:
                     NamedError("no_such_ticket", "No incident ticket with that number is in the lake."),
                     NamedError("already_replayed", "That incident has a replay; say rerun for a new one."),
                     NamedError("nothing_to_do", "Every incident already has a replay; say rerun.")),
-            handler=run_replay(sources, workspace),
+            handler=run_replay(sources, workspace, lake),
         ),
         Operation(
             name="incident_approve_replay",

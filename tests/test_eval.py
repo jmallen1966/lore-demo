@@ -17,7 +17,7 @@ from app.eval import admin_quality, confirm_maintain, discovery, explore, incide
 from app.eval.grade import SENTENCE_CAP, grade, is_short, sentences, snapshot
 from app.eval.__main__ import main
 from app.eval.run import BAR, GROUPS, gate, report, run_groups, run_task
-from app.eval.seed import ACTIVE_SERVICES, CONFIRMED, INCIDENTS, PLANTED, PLANTED_LOAD, PLANTED_REPLAY, PLANTED_RETIRE, seed, seed_lake
+from app.eval.seed import LAKE, ACTIVE_SERVICES, CONFIRMED, INCIDENTS, PLANTED, PLANTED_LOAD, PLANTED_REPLAY, PLANTED_RETIRE, seed, seed_lake
 from app.eval.states import STATES, prepare
 from app.eval.tools import DispatcherTools, tool_defs
 from app.shared.context import RequestContext
@@ -157,7 +157,7 @@ def test_a_declared_refusal_a_task_expects_is_not_an_error_but_any_other_is():
 
 def onboarding_estate(state: str):
     lake, work, graph = InMemoryObjectStore(read_only=True), InMemoryObjectStore(), InMemoryGraphStore(load())
-    registry = build_registry(lake, work, graph)
+    registry = build_registry(lake, work, graph, LAKE)
     d = Dispatcher(registry, InMemoryAuditSink(), PendingActions(work, graph))
     seed(graph, work, SCOPE)
     seed_lake(lake, work)

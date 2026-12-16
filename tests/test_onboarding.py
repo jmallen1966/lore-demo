@@ -1,3 +1,5 @@
+import pytest
+
 from app.adapters.fakes.audit import InMemoryAuditSink
 from app.adapters.fakes.graph import InMemoryGraphStore
 from app.adapters.fakes.objectstore import InMemoryObjectStore
@@ -8,6 +10,7 @@ from app.core.ports.graph import Scope
 from app.core.services.onboarding import Draft, _with_status
 from app.core.dispatcher.pending import PendingActions
 from app.shared.context import RequestContext
+from app.shared.errors import OperationError
 from app.wiring import build_registry
 
 
@@ -15,11 +18,12 @@ def admin():
     return RequestContext(user_id="a", roles=("administrator",), client_id="c", channel="t")
 
 
-def stack(lake, work, graph=None, audit=None):
-    """The registry and dispatcher with pending actions wired, as app/wiring.py has them."""
+def stack(lake, work, graph=None, audit=None, config=None):
+    """The registry and dispatcher with pending actions wired, as app/wiring.py has them, on the tests' lake file."""
+    from tests.lakefile import LAKE
     graph = graph if graph is not None else InMemoryGraphStore()
     actions = PendingActions(work, graph)
-    return Dispatcher(build_registry(lake, work, graph), audit or InMemoryAuditSink(), actions)
+    return Dispatcher(build_registry(lake, work, graph, config or LAKE), audit or InMemoryAuditSink(), actions)
 
 
 def commit(d, c, name, args):
@@ -28,23 +32,44 @@ def commit(d, c, name, args):
     return d.run(c, "review_approve_action", {"action_id": out["pending_action"]})["result"]
 
 
-def test_list_sources_mirrors_the_lake_layout():
+def test_list_sources_shows_the_lake_files_estate_datasets_and_names_the_event_ones_apart():
     lake = InMemoryObjectStore(read_only=True)
     for key in ["servicenow/cmdb/cmdb-20261203T174531Z/cmdb_ci_appl.json",
                 "servicenow/cmdb/cmdb-20261203T174531Z/business_unit.json",
                 "servicenow/cmdb/cmdb-20261101T000000Z/cmdb_ci_appl.json",
                 "workday/workers/workers-20261203T180643Z/workers.json",
-                "slack/channels/C1.json", "slack/channels/C2.json",
-                "stray.txt", "itsi/notes.md"]:
+                "hrsystem/people/people.json", "hrsystem/people/teams.json",
+                "slack/channels/C1.json", "servicenow/incidents/INC0010001.json",
+                "stray.txt", "itsi/notes.md", "unlisted/thing/t-1/a.json"]:
         lake.seed(key, b"12345")
     out = stack(lake, InMemoryObjectStore()).run(admin(), "mapping_list_sources", {})
-    assert [s["name"] for s in out["sources"]] == ["servicenow", "slack", "workday"]   # stray keys never reported
-    cmdb = out["sources"][0]["datasets"][0]
-    assert cmdb == {"name": "cmdb", "template": True, "mapping": "none", "mapping_version": "", "problems": 0,
-                    "loads": 0, "last_load": None,
-                    "pulls": [{"name": "cmdb-20261203T174531Z", "load": None}, {"name": "cmdb-20261101T000000Z", "load": None}]}
-    slack = out["sources"][1]["datasets"][0]
-    assert slack["name"] == "channels" and slack["pulls"] == [{"name": "", "load": None}] and slack["template"] is False
+    # every estate entry of the file, listed or not yet landed; event datasets, strays and unlisted folders never
+    assert [(s["name"], [d["name"] for d in s["datasets"]]) for s in out["sources"]] == [
+        ("hrsystem", ["people"]), ("itsi", ["services"]), ("pagerduty", ["oncall"]), ("servicenow", ["cmdb"]), ("workday", ["workers"])]
+    assert out["events"] == [{"source": "confluence", "dataset": "pages"}, {"source": "itsi", "dataset": "episodes"},
+                             {"source": "pagerduty", "dataset": "incidents"}, {"source": "servicenow", "dataset": "incidents"},
+                             {"source": "slack", "dataset": "channels"}]
+    by = {s["name"]: s["datasets"][0] for s in out["sources"]}
+    assert by["servicenow"] == {"name": "cmdb", "template": True, "mapping": "none", "mapping_version": "", "problems": 0,
+                                "loads": 0, "last_load": None,
+                                "pulls": [{"name": "cmdb-20261203T174531Z", "load": None}, {"name": "cmdb-20261101T000000Z", "load": None}]}
+    assert by["hrsystem"]["pulls"] == [{"name": "", "load": None}] and by["hrsystem"]["template"] is False   # flat: one set of files
+    assert by["itsi"]["pulls"] == [] and by["pagerduty"]["pulls"] == []                                      # nothing landed yet
+
+
+def test_an_event_dataset_is_never_profiled_mapped_or_loaded():
+    lake = InMemoryObjectStore(read_only=True)
+    lake.seed("servicenow/incidents/INC0010001.json", b"{}")
+    d = stack(lake, InMemoryObjectStore())
+    for name, args in [("mapping_get_source_profile", {"source": "servicenow", "dataset": "incidents"}),
+                       ("mapping_create_draft", {**cmdb_mapping(), "dataset": "incidents"}),
+                       ("mapping_get_source_profile", {"source": "unlisted", "dataset": "thing"})]:
+        with pytest.raises(OperationError) as e:
+            d.run(admin(), name, args)
+        assert e.value.code == "no_such_dataset"
+    with pytest.raises(OperationError) as e:
+        d.run(admin(), "mapping_get_source_profile", {"source": "servicenow", "dataset": "incidents"})
+    assert "is an event dataset" in str(e.value)
 
 
 def test_list_sources_says_what_lore_has_done_with_each_dataset():
@@ -136,7 +161,7 @@ def lake_with_servicenow():
               b'"assignment_group": {"link": "https://x/api/now/table/sys_user_group/9", "value": "9"}, "asset": ""}]}')
     lake.seed(snap + "sys_user_group.json", b'[{"sys_id": "9", "name": "Payments"}]')
     lake.seed("servicenow/cmdb/cmdb-20261101T000000Z/cmdb_ci_appl.json", b"[]")
-    lake.seed("slack/channels/C1.json", b'{"id": "C1", "name": "ops", "members": ["u1", "u2"]}')
+    lake.seed("hrsystem/people/people.json", b'{"id": "P1", "name": "Ana", "members": ["u1", "u2"]}')   # flat: no pulls
     return lake
 
 
@@ -158,9 +183,9 @@ def test_profile_reads_the_newest_snapshot_and_caches_it():
 def test_profile_of_a_flat_dataset_and_a_named_snapshot():
     lake, work = lake_with_servicenow(), InMemoryObjectStore()
     d = stack(lake, work)
-    slack = d.run(admin(), "mapping_get_source_profile", {"source": "slack", "dataset": "channels"})
-    assert slack["snapshot"] == "" and slack["tables"][0]["rows"] == 1
-    members = next(c for c in slack["tables"][0]["columns"] if c["name"] == "members")
+    flat = d.run(admin(), "mapping_get_source_profile", {"source": "hrsystem", "dataset": "people"})
+    assert flat["snapshot"] == "" and flat["tables"][0]["rows"] == 1
+    members = next(c for c in flat["tables"][0]["columns"] if c["name"] == "members")
     assert members["kind"] == "list" and members["item_kind"] == "text"
     old = d.run(admin(), "mapping_get_source_profile", {"source": "servicenow", "dataset": "cmdb",
                                                            "snapshot": "cmdb-20261101T000000Z"})

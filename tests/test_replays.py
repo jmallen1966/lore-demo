@@ -118,7 +118,8 @@ def test_what_is_not_a_replay_or_not_a_ticket_is_refused():
 
 def test_the_job_s_operations_are_never_a_model_s():
     from app.wiring import build_registry
-    r = build_registry(lake(), InMemoryObjectStore())
+    from tests.lakefile import LAKE
+    r = build_registry(lake(), InMemoryObjectStore(), lake=LAKE)
     names = {op.name for op in r.for_model(("administrator",))}
     assert {"incident_get_replay", "incident_list_replays"} <= names
     assert not names & {"incident_get_texts", "incident_create_replay", "incident_approve_replay", "incident_reject_replay"}

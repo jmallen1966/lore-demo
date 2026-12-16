@@ -25,15 +25,30 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
+from ...shared.lake import Lake
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
 
-TICKETS = "servicenow/incidents/"
-EPISODES = "itsi/episodes/"
-PAGES = "pagerduty/incidents/"
-CHANNELS = "slack/channels/"
-WIKI_INDEX = "confluence/index.json"
-WIKI_PAGES = "confluence/pages/"
+# Where each kind of record is comes from the lake file (an event entry per dataset). Which entry holds the tickets,
+# which the episodes and so on is this reader's own table for now, by the entry's source and dataset: the record
+# mapping, when it comes, will put that on the entry too. An entry the file does not have reads as nothing there.
+ROLES = {"tickets": ("servicenow", "incidents"), "episodes": ("itsi", "episodes"), "pages": ("pagerduty", "incidents"),
+         "channels": ("slack", "channels"), "wiki": ("confluence", "pages")}
+
+
+class Paths:
+    """The prefix of each record kind in the lake, from the lake file; "" where the file lists no such dataset."""
+
+    def __init__(self, lake: Lake):
+        for role, (source, dataset) in ROLES.items():
+            e = lake.find(source, dataset)
+            setattr(self, role, e.prefix if e is not None and e.kind == "event" else "")
+
+    tickets: str
+    episodes: str
+    pages: str
+    channels: str
+    wiki: str
 
 # the shape each system's id takes; anything else is never used as a key
 TICKET_ID = re.compile(r"^INC\d{7,10}$")
@@ -131,12 +146,14 @@ def _row(t: dict) -> TicketRow:
                      assignment_group=_s(t.get("assignment_group")))
 
 
-def list_tickets(sources: ObjectStore, workspace: ObjectStore | None = None):
+def list_tickets(sources: ObjectStore, lake: Lake, workspace: ObjectStore | None = None):
+    at = Paths(lake)
+
     def run(ctx: RequestContext, inp: ListIn) -> TicketsOut:
         from . import replays
         status = replays.statuses(workspace) if workspace is not None else {}
         rows = []
-        for info in sources.list(TICKETS):
+        for info in (sources.list(at.tickets) if at.tickets else []):
             t = _read(sources, info.key)
             if t is not None:
                 rows.append(_row(t).model_copy(update={"replay": status.get(_s(t.get("number")), "")}))
@@ -161,6 +178,8 @@ def _found(source: str, key: str, id: str, title: str, status: str, started: str
 
 def _follow(sources: ObjectStore, source: str, prefix: str, shape: re.Pattern, id) -> tuple[Record | None, dict | None]:
     """The record an id names, or the missing record saying why not."""
+    if not prefix:
+        return _missing(source, "the lake file lists no dataset of these records"), None
     if not id:
         return _missing(source, "the record before it carries no link"), None
     if not isinstance(id, str) or not shape.match(id):
@@ -241,26 +260,23 @@ def _channel(key: str, c: dict, inp: RecordsIn) -> Record:
                   people, facts, entries, inp)
 
 
-def _index(sources: ObjectStore) -> list[dict]:
-    body = sources.get(WIKI_INDEX)
-    try:
-        rows = json.loads(body) if body else []
-    except ValueError:
-        rows = []
-    return [r for r in rows if isinstance(r, dict) and isinstance(r.get("labels"), list)] if isinstance(rows, list) else []
+def _pages(sources: ObjectStore, prefix: str) -> list[tuple[str, dict]]:
+    """The wiki's pages as the pull left them: (key, page) for each file in the shape the pull writes, with labels."""
+    if not prefix:
+        return []
+    out = []
+    for info in sources.list(prefix):
+        file = info.key[len(prefix):]
+        if not WIKI_FILE.match(file):
+            continue                                # not a page file; never read
+        page = _read(sources, info.key)
+        if page is not None and isinstance(page.get("labels"), list):
+            out.append((info.key, page))
+    return out
 
 
-def _wiki_page(sources: ObjectStore, source: str, row: dict | None, note: str) -> tuple[Record | None, dict | None]:
-    """The page an index row names, by the file the pull gave it; the name is checked before it becomes a key."""
-    if row is None:
-        return _missing(source, note), None
-    file = row.get("file")
-    if not isinstance(file, str) or not WIKI_FILE.match(file):
-        return _missing(source, "the index names the page by a file that is not in the shape the pull writes"), None
-    page = _read(sources, WIKI_PAGES + file)
-    if page is None:
-        return _missing(source, f"{file} is not in the lake"), None
-    return None, page
+def _labels(page: dict) -> set[str]:
+    return {_s(x).lower() for x in page.get("labels") or []}
 
 
 def _versions(page: dict) -> list[dict]:
@@ -314,9 +330,9 @@ def _postmortem(key: str, page: dict, inp: RecordsIn) -> Record:
                   [_editor(x) for x in vs], facts, entries, inp)
 
 
-def _knowledge(sources: ObjectStore, t: dict, e: dict | None, inp: RecordsIn) -> list[Record]:
-    """The runbook for the incident's service and the post-mortem for the ticket, through the wiki's index."""
-    rows = _index(sources)
+def _knowledge(sources: ObjectStore, at: Paths, t: dict, e: dict | None, inp: RecordsIn) -> list[Record]:
+    """The runbook for the incident's service and the post-mortem for the ticket, by the labels the pages carry."""
+    pages = _pages(sources, at.wiki)
     names = set()
     ci = t.get("cmdb_ci")
     names.add((_s(ci.get("display_value")) if isinstance(ci, dict) else _s(ci)).lower())
@@ -324,39 +340,50 @@ def _knowledge(sources: ObjectStore, t: dict, e: dict | None, inp: RecordsIn) ->
         names.add(_s(e.get("service")).lower())
         names.update(_s(x).lower() for x in e.get("entities") or [])
     names.discard("")
-    run = next((r for r in rows if "runbook" in r["labels"] and names & {_s(x).lower() for x in r["labels"]}), None)
-    miss, page = _wiki_page(sources, "runbook", run, "no runbook page names this incident's service")
-    runbook = miss or _runbook(WIKI_PAGES + run["file"], page, _s(t.get("opened_at")), inp)
-    pm = next((r for r in rows if "postmortem" in r["labels"] and _s(t.get("number")) in r["labels"]), None)
-    miss, page = _wiki_page(sources, "postmortem", pm, "nobody wrote a post-mortem for this ticket")
-    postmortem = miss or _postmortem(WIKI_PAGES + pm["file"], page, inp)
+    run = next(((k, p) for k, p in pages if "runbook" in _labels(p) and names & _labels(p)), None)
+    runbook = (_runbook(run[0], run[1], _s(t.get("opened_at")), inp) if run
+               else _missing("runbook", "no runbook page names this incident's service" if at.wiki
+                             else "the lake file lists no wiki pages"))
+    number = _s(t.get("number")).lower()
+    pm = next(((k, p) for k, p in pages if "postmortem" in _labels(p) and number in _labels(p)), None)
+    postmortem = (_postmortem(pm[0], pm[1], inp) if pm
+                  else _missing("postmortem", "nobody wrote a post-mortem for this ticket" if at.wiki
+                                else "the lake file lists no wiki pages"))
     return [runbook, postmortem]
 
 
-def get_records(sources: ObjectStore):
+def ticket_key(lake: Lake, number: str) -> str:
+    """The lake key of a ticket, or "" when the lake file lists no tickets."""
+    at = Paths(lake)
+    return at.tickets + number + ".json" if at.tickets else ""
+
+
+def get_records(sources: ObjectStore, lake: Lake):
+    at = Paths(lake)
+
     def run(ctx: RequestContext, inp: RecordsIn) -> RecordsOut:
         if not TICKET_ID.match(inp.number):
             raise OperationError("bad_number", f"{inp.number} is not a ServiceNow incident number; they look like INC0010005.")
-        key = TICKETS + inp.number + ".json"
-        t = _read(sources, key)
+        key = ticket_key(lake, inp.number)
+        t = _read(sources, key) if key else None
         if t is None:
             raise OperationError("no_such_ticket", f"{inp.number} is not in the lake's incident tickets.")
         records = [_ticket(key, t, inp)]
-        miss, e = _follow(sources, "itsi", EPISODES, EPISODE_ID, t.get("correlation_id"))
-        records.append(miss or _episode(EPISODES + _s(e.get("episode_id")) + ".json", e, inp))
+        miss, e = _follow(sources, "itsi", at.episodes, EPISODE_ID, t.get("correlation_id"))
+        records.append(miss or _episode(at.episodes + _s(e.get("episode_id")) + ".json", e, inp))
         pd_link = t.get("pagerduty_incident") if isinstance(t.get("pagerduty_incident"), dict) else {}
-        miss, p = _follow(sources, "pagerduty", PAGES, PAGE_ID, pd_link.get("id"))
-        records.append(miss or _page(PAGES + _s(p.get("id")) + ".json", p, inp))
+        miss, p = _follow(sources, "pagerduty", at.pages, PAGE_ID, pd_link.get("id"))
+        records.append(miss or _page(at.pages + _s(p.get("id")) + ".json", p, inp))
         bridge = (p or {}).get("conference_bridge") if isinstance((p or {}).get("conference_bridge"), dict) else {}
         slack = bridge.get("slack_channel") if isinstance(bridge.get("slack_channel"), dict) else {}
-        miss, c = _follow(sources, "slack", CHANNELS, CHANNEL_ID, slack.get("id"))
-        records.append(miss or _channel(CHANNELS + _s(slack.get("id")) + ".json", c, inp))
-        records += _knowledge(sources, t, e, inp)
+        miss, c = _follow(sources, "slack", at.channels, CHANNEL_ID, slack.get("id"))
+        records.append(miss or _channel(at.channels + _s(slack.get("id")) + ".json", c, inp))
+        records += _knowledge(sources, at, t, e, inp)
         return RecordsOut(number=inp.number, missing=[r.source for r in records if not r.found], records=records)
     return run
 
 
-def operations(sources: ObjectStore, workspace: ObjectStore | None = None) -> list[Operation]:
+def operations(sources: ObjectStore, lake: Lake, workspace: ObjectStore | None = None) -> list[Operation]:
     return [
         Operation(
             name="incident_list_tickets",
@@ -375,7 +402,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore | None = None) -> li
             risk_tier="direct",
             audit_event="tickets_read",
             display_hint="tickets",
-            handler=list_tickets(sources, workspace),
+            handler=list_tickets(sources, lake, workspace),
         ),
         Operation(
             name="incident_get_records",
@@ -401,6 +428,6 @@ def operations(sources: ObjectStore, workspace: ObjectStore | None = None) -> li
             display_hint="incident",
             errors=(NamedError("bad_number", "Not a ServiceNow incident number."),
                     NamedError("no_such_ticket", "No incident ticket with that number is in the lake.")),
-            handler=get_records(sources),
+            handler=get_records(sources, lake),
         ),
     ]
