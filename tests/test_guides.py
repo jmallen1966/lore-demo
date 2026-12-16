@@ -40,8 +40,7 @@ def test_the_pages_stop_where_a_person_acts():
     d = stack()
     steps = lambda p: d.run(viewer(), "explore_get_guide", {"process": p})["guide"]["steps"]   # noqa: E731
     load = steps("load a source")
-    assert load[4]["tool"] == "mapping_get_draft" and "update" in load[4]["stop"]
-    assert load[7]["tool"] == "mapping_preview_draft" and "Approval" in load[7]["stop"]
+    assert [s["tool"] for s in load] == ["mapping_list_sources"] and load[0]["stop"].startswith("Always")   # the load is the person's click
     assert steps("map a dataset")[-1]["tool"] == "mapping_preview_draft" and "Approval" in steps("map a dataset")[-1]["stop"]
     match = steps("judge matches")
     assert match[1]["tool"] == "review_propose_match" and match[1]["stop"] and match[-1]["tool"] == ""

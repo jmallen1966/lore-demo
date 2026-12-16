@@ -99,6 +99,8 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
   const chosen: Choice[] = rows.flatMap((r) => r.d.pulls.filter((p) => ticked.has(ckey(r, p.name))).map((p) => ({ r, pull: p.name })));
   const name = (r: Row) => `${r.source} ${r.d.name}`;
   const words = (c: Choice) => (c.pull && c.pull !== newest(c.r) ? `the ${c.pull} pull of the ${name(c.r)}` : `the ${name(c.r)}`);
+  /** A ticked dataset with no approved mapping is mapped first, against the pull ticked; the load is a later tick. */
+  const mapWords = (c: Choice) => (c.pull && c.pull !== newest(c.r) ? `the ${name(c.r)} against the ${c.pull} pull` : `the ${name(c.r)}`);
 
   const loadSelected = async () => {
     if (chosen.length === 0) return;
@@ -112,7 +114,7 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
         await act!("ingest_run_load", { source: c.r.source, dataset: c.r.d.name, snapshot: c.pull },
                    last ? `I loaded ${direct.map(words).join(", ")} in the panel.` : undefined);
       }
-      if (first.length && say) say(`Load ${first.map(words).join(" and ")}.`);
+      if (first.length && say) say(`Map ${first.map(mapWords).join(" and ")}.`);
       setTicked(new Set());
     }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
@@ -137,7 +139,7 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
           <button type="button" className="small" onClick={loadSelected} disabled={busy !== null || chosen.length === 0}>
             {busy ? `Loading ${busy}…` : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
           </button>
-          <span className="hint small">tick a dataset for its newest pull, or open it and tick a pull; a first load builds the mapping with the assistant</span>
+          <span className="hint small">tick a dataset for its newest pull, or open it and tick a pull; a dataset with no approved mapping is mapped with the assistant first, then ticked again</span>
           {problem && <span className="error"> {problem}</span>}
         </div>
       )}
@@ -151,7 +153,7 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
             <tr>
               <td className="act">
                 <input type="checkbox" checked={ticked.has(ckey(r, newest(r)))} disabled={busy !== null} onChange={() => toggle(r, newest(r))}
-                       title={approved(r) ? "Load at the newest pull" : "First load: the mapping is built with the assistant, then loaded"} />
+                       title={approved(r) ? "Load at the newest pull" : "No approved mapping yet: the assistant builds it first; tick again to load"} />
               </td>
               <td>{r.source}</td>
               <td>{r.d.name}</td>

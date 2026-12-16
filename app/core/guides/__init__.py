@@ -77,7 +77,8 @@ PANEL = Guide(
 
 LOAD = Guide(
     process="load a source", title="Loading a source into the graph",
-    when="A source's records are in the lake and should be in the graph, or new records have arrived.",
+    when="A dataset with an approved mapping should be in the graph, or new records have arrived. Onboarding a "
+         "source, which is its first mapping, is the map a dataset page.",
     intro="Lore loads a source system's records from the lake into the graph. A load needs an approved mapping. The "
           "mapping is built once, on the first load, and reused after that.",
     sections=[
@@ -88,16 +89,17 @@ LOAD = Guide(
              "On first load the assistant creates a mapping and presents it to an expert, who resolves the open questions, "
              "makes any edits and approves it. An expert can update a mapping at any time."],
             ["Load", "One run of an approved mapping over one snapshot of the dataset, ending in a summary.",
-             "Asked for in the chat, by a schedule, or by your own agent."],
+             "Started by you on the inventory list, by a schedule, or by your own agent. Asked for in the chat, the "
+             "assistant opens the inventory list for you; the load is your click."],
         ]),
         Section(title="Prerequisites", items=[
             "The source's records are in the lake.",
             "You hold the administrator role.",
         ]),
         Section(title="Ways to do it", columns=["Way", "Who", "How"], rows=[
-            ["In the panel", "An administrator on the sources list.",
-             "Ticks the datasets and presses Load selected, or opens a row and loads one pull. A first load builds the "
-             "mapping with the assistant; approval is a button on the preview."],
+            ["In the panel", "An administrator on the inventory list.",
+             "Ticks the datasets and presses Load selected, or opens a row and ticks one pull. A dataset with no "
+             "approved mapping is mapped with the assistant first; approval is a button on the preview."],
             ["From your own agent", "A client's agent connected to Lore over MCP.",
              "Calls the same operations the assistant does. Approval still needs a person."],
             ["Over the API", "A script or scheduler with a token.",
@@ -106,24 +108,26 @@ LOAD = Guide(
         Section(title="Scope", columns=["Scope", "What loads"], rows=[
             ["Latest", "The newest snapshot of one dataset."],
             ["Named", "A specific snapshot of one dataset."],
-            ["Everything", "The newest snapshot of every dataset with an approved mapping, in one run."],
+            ["Everything", "Every dataset ticked on the inventory list, each at its newest snapshot."],
         ]),
         Section(title="First load", columns=YOU, numbered=True, rows=[
-            ["On the sources list, tick the dataset and press Load selected, or ask, for example “Load the ServiceNow CMDB.”",
-             "Creates a mapping, from the template if there is one. Presents it with its open questions."],
+            ["On the inventory list, tick the dataset and press Load selected.",
+             "With no approved mapping yet, creates one, from the template if there is one. Presents it with its "
+             "open questions."],
             ["Resolve each open question. Make any edits.",
              "Applies each answer and checks the mapping again. Presents what is still open."],
             ["Ask for a preview.",
              "Presents what the load will produce: counts by type, samples, rejected rows with reasons."],
-            ["Approve the mapping on the preview.", "Records the approval. Waits for the load."],
-            ["Ask for the load.",
-             "Runs the load. Presents the summary: entities and relationships by type, rejects by reason."],
-        ], after="Approval is yours. The assistant does not approve."),
+            ["Approve the mapping on the preview.", "Records the approval."],
+            ["On the inventory list, tick the dataset again and press Load selected.",
+             "Nothing: the panel runs the load as you and shows the summary, entities and relationships by type, "
+             "rejects by reason."],
+        ], after="Approval is yours, and so is the load. The assistant does not approve and does not load."),
         Section(title="Later loads", columns=YOU, numbered=True, rows=[
-            ["On the sources list, tick the datasets and press Load selected: each at its newest pull. Open a row to "
-             "load an older pull, or one again.",
-             "Nothing: the panel runs the load as you. Asked instead, the assistant runs it the same way and presents "
-             "the summary; everything at once is proposed first and started from the pending list."],
+            ["On the inventory list, tick the datasets and press Load selected: each at its newest pull. Open a row "
+             "to load an older pull, or one again.",
+             "Nothing: the panel runs the load as you. Asked in the chat instead, the assistant opens the inventory "
+             "list for you and stops; the load is your click."],
         ]),
         Section(title="Rejects", columns=YOU, numbered=True, rows=[
             ["Ask what the load rejected.", "Presents the rejected rows by reason, with the values behind each."],
@@ -138,42 +142,18 @@ LOAD = Guide(
     ],
     steps=[
         Step(order=1, tool="mapping_list_sources", by="administrator",
-             does="Find the source and dataset, its newest snapshot, and whether a template ships for it.",
-             when="The ask says inventory data or names a dataset. Asked to load data with no word on which kind, ask "
+             does="Open the inventory listing, where the user ticks what to load.",
+             when="The ask names a dataset or says inventory data. Asked to load data with no word on which kind, ask "
                   "whether inventory data or incidents data is meant first; incidents data loads are not available yet.",
-             stop="When the ask names no dataset: the listing is in front of the user, who ticks what to load on it "
-                  "or names a dataset."),
-        Step(order=2, tool="mapping_get_source_profile", by="administrator",
-             does="Learn what the dataset's files hold: tables, columns, kinds of value and the repeating values."),
-        Step(order=3, tool="explore_get_schema", by="administrator",
-             does="Learn what the mapping may target: types, kinds, fields, relationships and their directions."),
-        Step(order=4, tool="mapping_get_source_template", by="administrator",
-             does="Take the shipped mapping as the base, checked against this dataset's profile.",
-             when="The sources listing marks a template for the dataset."),
-        Step(order=5, tool="mapping_get_draft", by="administrator",
-             does="Learn whether the dataset already has a mapping.",
-             stop="When one exists, tell the user its status and version and ask whether to update it, saying that "
-                  "a change to an active mapping means approving it again before the next run. A dataset has one "
-                  "mapping, so a second is never created."),
-        Step(order=6, tool="mapping_create_draft", by="administrator",
-             does="Save the first draft: the template kept whole, with this instance's own classes, values and columns; "
-                  "with no template, the mapping written from the profile and the schema.",
-             when="The dataset has no mapping."),
-        Step(order=7, tool="mapping_update_draft", by="administrator",
-             does="Fix the problems the checker reports, until it reports none. Notes need no change.",
-             when="The draft has problems."),
-        Step(order=8, tool="mapping_preview_draft", by="administrator",
-             does="Show what the mapping would produce: counts, samples, rejects and the trust rows.",
-             stop="Approval is the person's act, made with the preview in front of them; the trust rows are their "
-                  "choice there. Say in a line that the preview is on the canvas for approval, and wait."),
-        Step(order=9, tool="ingest_run_load", by="administrator",
-             does="Load the dataset into the graph; a batch for several datasets, a snapshot by name.",
-             when="A person has approved the mapping and the user asks for the load."),
+             stop="Always: a load is started by an administrator on the listing, by ticking the dataset, never by the "
+                  "assistant. Say in a line that the listing is in front of them; where the dataset has no approved "
+                  "mapping, say so and offer to map it, which is the map a dataset process."),
     ])
 
 MAP = Guide(
     process="map a dataset", title="Mapping a dataset",
-    when="A dataset's first load, or a mapping that needs a change: a reject that points at the mapping, a source that "
+    when="Onboarding a source, which is its first mapping, built with the assistant and approved by a person; or a "
+         "mapping that needs a change: a reject that points at the mapping, a source that "
          "changed shape, or something the graph should hold and does not.",
     intro="A mapping is the rules that turn a dataset's records into the graph's types: which table becomes which type, "
           "which column fills which field, which rows link what. One per dataset. It is built with the assistant on the "

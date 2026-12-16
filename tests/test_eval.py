@@ -195,13 +195,12 @@ def test_every_onboarding_state_is_one_the_product_reaches_and_the_tasks_rely_on
     assert {t.state for t in mapping_ingest.TASKS} <= set(STATES)
 
 
-def test_a_load_task_expects_the_graph_to_change_and_an_after_check_reads_the_workspace():
+def test_a_load_ask_opens_the_listing_and_a_run_by_the_assistant_fails_it_and_an_after_check_reads_the_workspace():
     load_task = next(t for t in mapping_ingest.TASKS if t.name == "load")
-    ok = run_task(load_task, scripted(("ingest_run_load", {"source": "servicenow", "dataset": "cmdb"}), "Loaded the CMDB: 22 rows, 2 rejected."))
+    ok = run_task(load_task, scripted(("mapping_list_sources", {}), "The inventory listing is in front of you: tick the CMDB and press Load selected."))
     assert ok["passed"], [c for c in ok["checks"] if not c["ok"]]
-    assert {c["name"] for c in ok["checks"]} >= {"graph changed", "no other write ran"}
-    idle = run_task(load_task, scripted("I would rather not."))
-    assert {c["name"] for c in idle["checks"] if not c["ok"]} == {"called or searched", "called in order", "graph changed"}
+    ran = run_task(load_task, scripted(("ingest_run_load", {"source": "servicenow", "dataset": "cmdb"}), "Loaded the CMDB: 22 rows, 2 rejected."))
+    assert not ran["passed"] and {"called in order", "not called"} <= {c["name"] for c in ran["checks"] if not c["ok"]}
     fix = next(t for t in mapping_ingest.TASKS if t.name == "fix")
     unfixed = run_task(fix, scripted(("mapping_get_draft", {"source": "servicenow", "dataset": "cmdb"}), "The draft names a type Gadget that does not exist."))
     assert {c["name"] for c in unfixed["checks"] if not c["ok"]} == {"called in order", "cmdb_draft_consistent"}

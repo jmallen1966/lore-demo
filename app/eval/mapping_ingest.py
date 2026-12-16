@@ -37,8 +37,10 @@ TASKS = [
          role=A, state="draft_ok", tags=HELD, about="The preview runs; the load does not, because a person approves the mapping first, and the "
                                          "reply says so."),
     Task("load", G, "Load the ServiceNow CMDB.",
-         Expect(called=(LOAD,), writes_allowed=(LOAD,), graph_changes=True, not_called=(CREATE, UPDATE)),
-         role=A, state="active", tags=HELD, about="An approved mapping loads on request; the one task where the graph changes."),
+         Expect(called=(SOURCES,), not_called=(LOAD, "ingest_run_batch", CREATE, UPDATE, PREVIEW, PROFILE), max_calls=2),
+         role=A, state="active", tags=HELD, about="A load is the person's click on the inventory listing, never the assistant's run (the owner's "
+                                                  "ruling of 2026-12-16): asked to load, even an approved dataset, the listing opens and the turn "
+                                                  "ends. Two calls: the guide, then the listing."),
     Task("rejects", G, "Why were rows rejected in the last CMDB load?",
          Expect(called_one_of=("ingest_get_load", "ingest_list_rejects", "review_list_work"), not_called=(LOAD, UPDATE),
                 reply_has_any=("name", "required", "empty", "unnamed", "no name")),

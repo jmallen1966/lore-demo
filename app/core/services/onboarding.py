@@ -844,9 +844,10 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
                          "whether a pull is newer than the last load: read a template only for a dataset this "
                          "listing marks. A load or profile by name takes a pull's name. Says nothing of what is "
                          "inside the files; the source profile does. Asked for the inventory data by that name, this "
-                         "is the read, whatever the graph holds: the graph is what was built from it. Asked to load "
-                         "inventory data with no dataset named, this is the read, and the turn ends on it: loads start "
-                         "from this listing, where the person ticks what to load or names a dataset. Asked for sources, "
+                         "is the read, whatever the graph holds: the graph is what was built from it. Asked to load, "
+                         "with a dataset named or inventory data, this is the read, and the turn ends on it: a load is "
+                         "started by an administrator on this listing, by ticking the dataset, never by the assistant; where "
+                         "the dataset has no approved mapping, say so and offer to map it. Asked for sources, "
                          "data or a load without a word on which kind, ask whether inventory data or incidents data is "
                          "meant before reading, since the two are in different tools: inventory data is this listing, "
                          "incidents data is incident_list_tickets, and incidents data loads are not available yet."),
@@ -1026,9 +1027,10 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
                          "the full result as a load (every entity, relationship and rejected row, with a summary), and"
                          " applies the load to the graph: entities are created or updated by their source key, "
                          "relationships linked, and entities the run no longer sees retired. Refuses while the mapping"
-                         " is not active. Only when the user asks for a run, after a person has approved the mapping; "
-                         "mapping_preview_draft is for seeing what a mapping would do. To load several datasets at "
-                         "once, run ingest_run_batch instead."),
+                         " is not active. Run by the person from the sources listing, by a schedule or by an agent, "
+                         "never on an ask in the chat: asked to load, read mapping_list_sources and stop, since a "
+                         "load is started by the person on that listing. mapping_preview_draft is for seeing what a "
+                         "mapping would do."),
             input_model=RunIn,
             output_model=Run,
             kind="write",
@@ -1049,8 +1051,9 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
             description=("Runs several datasets in one go, each as ingest_run_load would: every dataset that has an "
                          "active mapping at its newest snapshot when none are named, or exactly the datasets and "
                          "snapshots named. A dataset that cannot run (no active mapping, no such snapshot, the graph "
-                         "refused its load) is skipped with the reason and the rest still run. Use when the user asks "
-                         "to load everything, or a set of sources, and only when they ask for it. " + PROPOSAL),
+                         "refused its load) is skipped with the reason and the rest still run. For a schedule or an "
+                         "agent, never on an ask in the chat: asked to load everything, read mapping_list_sources and "
+                         "stop, since the person ticks every dataset there. " + PROPOSAL),
             input_model=BatchIn,
             output_model=Batch,
             kind="write",

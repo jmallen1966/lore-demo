@@ -61,10 +61,10 @@ def explore_count_entities(graph: GraphStore, workspace: ObjectStore, schema: Sc
                      "templates and the mappings, loaded or not, read mapping_list_sources, which this result leads "
                      "to. Asked to list data with no word on which kind, ask whether inventory data or incidents "
                      "data is meant before reading anything, since the two are in different tools: inventory data is "
-                     "mapping_list_sources, incidents data is incident_list_tickets. Asked to load data with no word "
-                     "on which kind, ask the same question first; inventory data loads start from "
-                     "mapping_list_sources, where the person ticks what to load, and incidents data loads are not "
-                     "available yet. Not for what the workspace "
+                     "mapping_list_sources, incidents data is incident_list_tickets. Asked to load a dataset or "
+                     "inventory data, read mapping_list_sources and stop: a load is started by the person on that "
+                     "listing, by ticking the dataset. Asked to load data with no word on which kind, ask the same "
+                     "question first; incidents data loads are not available yet. Not for what the workspace "
                      "holds, has onboarded, loaded or drafted: admin_get_workspace holds that, and this tool cannot see it. Worth "
                      "saying from it: the largest type or the one notable thing."),
         input_model=CountIn,
