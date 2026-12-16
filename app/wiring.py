@@ -26,14 +26,22 @@ from app.core.services.guides import explore_get_guide
 from app.core.services.about import explore_get_about
 from app.shared import config
 from app.shared.lake import Lake, load_lake
+from app.shared.settings import Settings, load_settings
 
 
-def build_object_stores() -> tuple[ObjectStore, ObjectStore]:
-    """The lake's source area (read-only) and the app's workspace (read-write)."""
+def build_settings() -> Settings:
+    """The settings file LORE_SETTINGS names, read once; empty means the defaults."""
+    path = config.settings_file()
+    return load_settings(path) if path else Settings()
+
+
+def build_object_stores(settings: Settings | None = None) -> tuple[ObjectStore, ObjectStore]:
+    """The lake's source area (read-only) and the app's workspace (read-write), the two areas the settings file names."""
+    settings = settings or build_settings()
     if config.object_store() == "s3":
         from app.adapters.s3.objectstore import S3ObjectStore
         c = config.s3()
-        return (S3ObjectStore(**c, prefix="sources", read_only=True), S3ObjectStore(**c, prefix="workspace"))
+        return (S3ObjectStore(**c, prefix=settings.sources, read_only=True), S3ObjectStore(**c, prefix=settings.workspace))
     return InMemoryObjectStore(read_only=True), InMemoryObjectStore()
 
 
@@ -56,11 +64,13 @@ def build_graph_store() -> GraphStore:
 
 
 def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None,
-                   lake: Lake | None = None) -> Registry:
+                   lake: Lake | None = None, settings: Settings | None = None) -> Registry:
     """Every operation of the services. The three that decide a pending action are the dispatcher's own: it registers
-    them when it is given the actions. `lake` is the lake file's datasets; none means an empty lake."""
+    them when it is given the actions. `lake` is the lake file's datasets; none means an empty lake. `settings` is the
+    settings file's; none means the defaults."""
     graph = graph if graph is not None else InMemoryGraphStore(load_schema())
     lake = lake if lake is not None else Lake()
+    settings = settings or Settings()
     r = Registry()
     r.register(explore_get_status(graph, r))
     r.register(explore_get_schema(workspace))
@@ -72,7 +82,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r.register(explore_get_about())
     for op in maintain.operations(graph, workspace, load_schema()):
         r.register(op)
-    for op in onboarding.operations(sources, workspace, graph, lake):
+    for op in onboarding.operations(sources, workspace, graph, lake, settings):
         r.register(op)
     for op in review.operations(graph, workspace, load_schema()):
         r.register(op)
@@ -91,22 +101,24 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     return r
 
 
-sources, workspace = build_object_stores()
+settings = build_settings()
+sources, workspace = build_object_stores(settings)
 lake = build_lake()
 graph = build_graph_store()
 actions = PendingActions(workspace, graph)
-registry = build_registry(sources, workspace, graph, lake)
+registry = build_registry(sources, workspace, graph, lake, settings)
 registry.check_links()
 
 
-def build_audit() -> AuditSink:
-    """The audit log: a hash-chained file, so records survive a restart; in memory only where a setting says so."""
+def build_audit(settings: Settings | None = None) -> AuditSink:
+    """The audit log: a hash-chained file where the settings file says, so records survive a restart; in memory only
+    where a setting says so."""
     if config.audit_sink() == "file":
-        return FileAuditSink(config.audit_path())
+        return FileAuditSink((settings or build_settings()).audit_path)
     return InMemoryAuditSink()
 
 
-audit = build_audit()
+audit = build_audit(settings)
 
 
 def build_identity() -> IdentityProvider:

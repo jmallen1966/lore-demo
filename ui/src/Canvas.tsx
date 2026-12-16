@@ -123,7 +123,7 @@ function render(kind: string, data: unknown, act: Act, onView?: (view: ViewRef, 
     case "schema": return <Schema data={data as SchemaData} />;
     case "mapping": return <MappingDraft data={data as DraftData} act={act} map={map} onView={onView} />;
     case "preview": return <Preview data={data as PreviewData} act={act} map={map} onView={onView} />;
-    case "rejects": return <Rejects data={data as RejectsData} />;
+    case "rejects": return <Rejects data={data as RejectsData} load={load} />;
     case "status": return <Status data={data as StatusData} />;
     case "workspace": return <Workspace data={data as WorkspaceData} />;
     case "entities": return <Entities data={data as EntitiesData} act={act} open={open} load={load} />;

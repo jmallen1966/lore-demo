@@ -3,7 +3,8 @@
 Three services and the panel, each in its own terminal, after `set -a; . ./.env; set +a` in the repo root
 (`.env` is gitignored; `.env.example` lists every setting). `make setup-app` once. The datasets Lore reads are
 declared in `lake.toml`, copied from `lake.toml.example` and named by `LORE_LAKE_CONFIG`; a dataset not listed there
-is not read.
+is not read. Lore's own non-secret settings, the bucket's two areas and the audit file's path, are `lore.toml`, copied
+from `lore.toml.example` and named by `LORE_SETTINGS`; unset, the defaults apply, which are the example's values.
 
 | What | Command | Where |
 |---|---|---|

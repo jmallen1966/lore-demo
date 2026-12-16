@@ -49,6 +49,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ...shared.lake import Dataset as LakeDataset
 from ...shared.lake import Lake
+from ...shared.settings import Settings
 from ..ingest.profile import Profile, profile_files
 from ..mapping import EntityMap, Gap, Mapping, RelationshipMap, Report, check, split_target
 from ..mapping.templates import available, load_template
@@ -558,6 +559,7 @@ class RejectsOut(BaseModel):
     offset: int = 0
     reasons: list[ReasonCount]  # every reason of the load with its count, whatever the filter
     rows: list[RejectRow]
+    file: str = ""              # where the load's rejects.jsonl is under the bucket, for a person who wants the file
 
 
 def _run_key(source: str, dataset: str, run_id: str, name: str) -> str:
@@ -688,8 +690,10 @@ def _run_ids(workspace: ObjectStore, source: str, dataset: str) -> list[str]:
     return sorted({o.key[len(prefix):].split("/")[0] for o in workspace.list(prefix) if o.key.endswith("/run.json")})
 
 
-def list_rejects(workspace: ObjectStore):
-    """The rejected rows of a run as the load wrote them, each with the values its reason names."""
+def list_rejects(workspace: ObjectStore, settings: Settings | None = None):
+    """The rejected rows of a run as the load wrote them, each with the values its reason names, and where the file is."""
+    settings = settings or Settings()
+
     def run(ctx: RequestContext, inp: ListRejectsIn) -> RejectsOut:
         runs = _run_ids(workspace, inp.source, inp.dataset)
         if not runs:
@@ -707,7 +711,8 @@ def list_rejects(workspace: ObjectStore):
         if inp.reason:
             rows = [r for r in rows if r.reason == inp.reason]
         return RejectsOut(run_id=run_id, source=inp.source, dataset=inp.dataset, reason=inp.reason, total=len(rows),
-                          offset=inp.offset, reasons=list(counts.values()), rows=rows[inp.offset:inp.offset + inp.limit])
+                          offset=inp.offset, reasons=list(counts.values()), rows=rows[inp.offset:inp.offset + inp.limit],
+                          file=settings.in_workspace(_run_key(inp.source, inp.dataset, run_id, "rejects.jsonl")))
     return run
 
 
@@ -767,7 +772,7 @@ Parameters:
 - reason (optional): one reason, exactly as this tool returns it, to see only the rows rejected for it.
 - limit (default 200, max 2000) and offset for paging.
 
-Returns the total number of rejected rows, the count per reason, and for each row: its table, its source key, the reason, its cause, and the values of the columns the reason names. The cause is mapping, source, or either, as the loader judged it from the reason: either means the values decide, a malformed or empty value in the row is the source, the wrong column read is the mapping. A load with no rejected rows returns a total of 0.
+Returns the total number of rejected rows, the count per reason, where the load's rejects file is in the lake, and for each row: its table, its source key, the reason, its cause, and the values of the columns the reason names. The cause is mapping, source, or either, as the loader judged it from the reason: either means the values decide, a malformed or empty value in the row is the source, the wrong column read is the mapping. A load with no rejected rows returns a total of 0.
 
 When to use:
 - The user asks why a load rejected rows, or what was wrong with them.
@@ -781,7 +786,8 @@ Errors: no_such_run means the dataset has no load with that run_id, or no loads 
 In your reply, give the total, each reason with its count and cause, and for an either, say which the values show."""
 
 
-def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake) -> list[Operation]:
+def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake,
+               settings: Settings | None = None) -> list[Operation]:
     return [
         Operation(
             name="explore_list_inventory",
@@ -944,7 +950,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
             display_hint="rejects",
             errors=(NamedError("no_such_run", "The dataset has no run with that id, or no runs at all."),),
             output_budget=OutputBudget(limit=2000),
-            handler=list_rejects(workspace),
+            handler=list_rejects(workspace, settings),
         ),
         Operation(
             name="mapping_get_draft",

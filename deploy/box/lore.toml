@@ -1,0 +1,17 @@
+# lore.toml for the testers' box (deploy/box): the defaults but the audit path, on the audit volume.
+# Named by LORE_SETTINGS. Every value has the default shown, so a deployment without this file runs as before.
+# Secrets and adapter choices are .env's; the datasets Lore reads are lake.toml's.
+
+[lake]
+# The two areas of the bucket: where Lore reads the datasets from (read-only, the paths in lake.toml are under it)
+# and where it writes its own records.
+sources = "sources"
+workspace = "workspace"
+# Under the workspace area the layout is Lore's own and fixed. Each load writes
+# loads/<source>/<dataset>/<run id>/ with entities.jsonl, relationships.jsonl, rejects.jsonl and run.json; the
+# rejects page in the panel names a load's file and offers it as a download. Mappings keep drafts/, previews/,
+# approvals/, active/ and profiles/; replays keep replays/ and jobs/; the trust order is trust.json.
+
+[audit]
+# The audit log file, with LORE_AUDIT_SINK=file: append-only and hash-chained.
+path = "/var/lib/lore/audit/audit.jsonl"

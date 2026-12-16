@@ -43,8 +43,10 @@ def test_the_running_stack_writes_the_file_sink_unless_told_otherwise(monkeypatc
     from app.adapters.fakes.audit import InMemoryAuditSink
     assert isinstance(build_audit(), InMemoryAuditSink)                             # conftest pins fake
     monkeypatch.setenv("LORE_AUDIT_SINK", "file")
-    monkeypatch.setenv("LORE_AUDIT_PATH", str(tmp_path / "audit.jsonl"))
-    assert isinstance(build_audit(), FileAuditSink)
+    (tmp_path / "lore.toml").write_text(f'[audit]\npath = "{tmp_path / "audit.jsonl"}"\n')
+    monkeypatch.setenv("LORE_SETTINGS", str(tmp_path / "lore.toml"))
+    sink = build_audit()
+    assert isinstance(sink, FileAuditSink) and sink.path == tmp_path / "audit.jsonl"      # the path is the settings file's
 
 
 def test_two_writers_on_one_file_share_one_chain(tmp_path):

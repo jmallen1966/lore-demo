@@ -1,5 +1,6 @@
 .env
 lake.toml
+/lore.toml
 .venv/
 data/state/
 __pycache__/

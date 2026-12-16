@@ -122,9 +122,10 @@ def audit_sink() -> str:
     return get("LORE_AUDIT_SINK", "file")
 
 
-def audit_path() -> str:
-    """The audit log file; append-only and hash-chained."""
-    return get("LORE_AUDIT_PATH", "data/state/audit/audit.jsonl")
+def settings_file() -> str:
+    """LORE_SETTINGS: the settings file, Lore's own non-secret settings (lore.toml.example is the demo's). Empty means
+    the defaults."""
+    return get("LORE_SETTINGS", "")
 
 
 def graph_store() -> str:
