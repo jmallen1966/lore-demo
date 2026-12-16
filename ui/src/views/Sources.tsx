@@ -167,11 +167,6 @@ export function Sources({ data, onView, act, say }: { data: SourcesData; onView?
           ))}
         </tbody>
       </table>
-      {data.events.length > 0 && (
-        <p className="hint small">
-          Event datasets, read as they are and never mapped: {data.events.map((e) => `${e.source} ${e.dataset}`).join(", ")}.
-        </p>
-      )}
     </div>
   );
 }
