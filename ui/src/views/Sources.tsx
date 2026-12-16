@@ -1,5 +1,6 @@
 // The datasets the lake holds, by source, with what Lore has done with each: the template, the mapping's state, the
 // loads and the newest load's outcome. The lake's own layout (snapshots, files) is not shown; it is not Lore's.
+import { useState } from "react";
 import { ViewRef } from "../api";
 
 type LastLoad = { run_id: string; status: string; entities: number; relationships: number; rejected: number; error: string };
@@ -7,6 +8,7 @@ type Dataset = { name: string; template: boolean; mapping: string; mapping_versi
   loads: number; last_load: LastLoad | null; snapshots: string[] };
 type Source = { name: string; datasets: Dataset[] };
 export type SourcesData = { sources: Source[] };
+type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 const STATE: Record<string, string> = { draft: "draft", tested: "awaiting approval", active: "active", superseded: "superseded" };
 
@@ -28,7 +30,27 @@ function Load({ l }: { l: LastLoad | null }) {
   return <>{when(l.run_id)} <span className="muted">· {outcome}</span></>;
 }
 
-export function Sources({ data, onView }: { data: SourcesData; onView?: (view: ViewRef, said: string) => void }) {
+/** Loading is the administrator's own act, in their session, once the dataset's mapping is active: the newest snapshot
+ *  through the approved mapping, as the assistant would run it when asked. The listing is fetched again when it ends. */
+function LoadButton({ source, d, act }: { source: string; d: Dataset; act: Act }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (d.mapping !== "active") return null;
+  const run = async () => {
+    setBusy(true); setProblem(null);
+    try { await act("ingest_run_load", { source, dataset: d.name }, `I loaded ${source} ${d.name} in the panel.`); }
+    catch (e) { setProblem(String((e as Error).message ?? e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <span className="action">
+      <button type="button" onClick={run} disabled={busy}>{busy ? "Loading…" : "Load"}</button>
+      {problem && <span className="error"> {problem}</span>}
+    </span>
+  );
+}
+
+export function Sources({ data, onView, act }: { data: SourcesData; onView?: (view: ViewRef, said: string) => void; act?: Act }) {
   const rows = data.sources.flatMap((s) => s.datasets.map((d) => ({ source: s.name, d })));
   const mapping = (source: string, d: Dataset) => d.mapping !== "none" && onView?.(
     { kind: "mapping", operation: "mapping_get_draft", arguments: { source, dataset: d.name } },
@@ -39,7 +61,7 @@ export function Sources({ data, onView }: { data: SourcesData; onView?: (view: V
   return (
     <table className="grid sources">
       <thead>
-        <tr><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th>Loads</th><th>Last load</th></tr>
+        <tr><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th>Loads</th><th>Last load</th><th></th></tr>
       </thead>
       <tbody>
         {rows.map(({ source, d }) => (
@@ -50,6 +72,7 @@ export function Sources({ data, onView }: { data: SourcesData; onView?: (view: V
             <td className={onView && d.mapping !== "none" ? "pick" : undefined} onClick={() => mapping(source, d)}><Mapping d={d} /></td>
             <td>{d.loads || <span className="muted">0</span>}</td>
             <td className={onView && d.last_load ? "pick" : undefined} onClick={() => load(source, d)}><Load l={d.last_load} /></td>
+            <td>{act && <LoadButton source={source} d={d} act={act} />}</td>
           </tr>
         ))}
       </tbody>
