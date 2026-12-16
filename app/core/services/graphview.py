@@ -1,7 +1,9 @@
 """explore_get_graph: a controlled picture of the graph for the canvas, never too many nodes.
 
 Without a focus the view is the estate: the lines of business and their business services; the person drills from
-there.
+there. When no line of business is loaded the estate starts at the highest level that is, business services, else
+offerings, else technical services, platforms, infrastructure, and the result names where it started, so a graph
+loaded bottom-up, or from a source that has no business layer, is a picture and not a blank.
 
 With a focus the picture is its blast radius. Above the focus is its impact: what depends on it, DEPENDS_ON against
 the arrow, and the whole it is part of, BELONGS_TO along the arrow, walked level by level up to the line of business.
@@ -30,6 +32,9 @@ CONTAINS = "BELONGS_TO"
 DEPENDS = "DEPENDS_ON"
 FRAME = (CONTAINS, DEPENDS)
 BUSINESS = ("business", "offering")
+# the estate's levels, top down: the estate starts at the first one with anything loaded
+LEVELS = (("LineOfBusiness", ""), ("Service", "business"), ("Service", "offering"), ("Service", "technical"),
+          ("Service", "platform"), ("Service", "infrastructure"))
 
 
 class GraphIn(BaseModel):
@@ -80,6 +85,8 @@ class GraphViewOut(BaseModel):
     focus_name: str
     up: int
     down: int
+    starts_at: str = ""             # the estate: the level it starts at, "lines of business" when they are loaded,
+                                    # else the highest level that is; blank for an empty graph or a focus
     nodes: list[Node]
     edges: list[Edge]
 
@@ -145,18 +152,25 @@ class _View:
         return self.limit - len(self.nodes)
 
 
-def _estate(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View) -> None:
+def _estate(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View) -> str:
     """The lines of business and their business services, each with a count of what sits beneath; the person drills
-    from there. An estate of any size starts small this way."""
-    _, lobs = graph.list_entities(scope, type="LineOfBusiness", limit=v.limit)
-    level = sorted(lobs, key=_name)
-    for e in level[: v.limit]:
+    from there. An estate of any size starts small this way. With no line of business loaded, the top row is the
+    highest level that is, by tier then name within the limit, and the row beneath is what those contain. Returns
+    the top row's label, blank for an empty graph."""
+    level: list[EntityRecord] = []
+    starts_at = ""
+    for type, kind in LEVELS:
+        _, found = graph.list_entities(scope, type=type, kind=kind, limit=v.limit)
+        if found:
+            level, starts_at = sorted(found, key=_rank)[: v.limit], _label(type, kind)
+            break
+    for e in level:
         v.add(e, "base")
     kids = _children(graph, scope, level)
     services = list({k.id: k for e in level for _, k in kids.get(e.id, [])}.values())
-    if not services:                                                # no lines of business loaded: business services
+    if not services and starts_at == "lines of business":           # lines of business with nothing hung beneath yet
         _, all = graph.list_entities(scope, type="Service", kind="business", limit=v.limit)
-        services = sorted(all, key=_name)
+        services = sorted(all, key=_rank)
     for e in level:
         for l, k in kids.get(e.id, []):
             if k.id in v.nodes or v.room() > 0:
@@ -166,6 +180,7 @@ def _estate(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View) -
         if e.id not in v.nodes and v.room() > 0:
             v.add(e, "base", -1)
     _decorate(graph, scope, workspace, v, [e for e in level + services if e.id in v.nodes])
+    return starts_at
 
 
 def _decorate(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View, of: list[EntityRecord]) -> None:
@@ -291,8 +306,8 @@ def get_graph(graph: GraphStore, workspace: ObjectStore):
         scope = Scope(ctx.client_id, ctx.scope)
         v = _View(inp.limit)
         if not inp.entity_id:
-            _estate(graph, scope, workspace, v)
-            return GraphViewOut(focus="", focus_name="", up=0, down=0, nodes=list(v.nodes.values()), edges=v.edges)
+            starts_at = _estate(graph, scope, workspace, v)
+            return GraphViewOut(focus="", focus_name="", up=0, down=0, starts_at=starts_at, nodes=list(v.nodes.values()), edges=v.edges)
         e = graph.get_entity(scope, inp.entity_id)
         if e is None:
             raise OperationError("no_such_entity", f"No entity {inp.entity_id} in the graph; search for it first.")

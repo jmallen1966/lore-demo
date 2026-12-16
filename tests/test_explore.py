@@ -109,6 +109,32 @@ def test_the_graph_is_counted_by_type_kind_and_source_and_a_type_can_be_listed_w
         d.run(viewer(), "explore_search_entities", {"query": " "})
 
 
+def test_the_estate_starts_at_the_highest_level_loaded_and_says_so():
+    """An ITSI load alone gave technical services and signals and a blank estate (2026-12-16): the estate now starts at
+    the first level, top down, with anything in it, and names it; an empty graph names nothing."""
+    graph = InMemoryGraphStore(load())
+    scope = Scope("c", "all")
+    d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), graph), InMemoryAuditSink())
+    out = d.run(viewer(), "explore_get_graph", {})
+    assert (out["starts_at"], out["nodes"], out["edges"]) == ("", [], [])
+    up = lambda id, type, fields, src="itsi": graph.upsert_entity(scope, id, type, fields, src, id, "r1")   # noqa: E731
+    up("ts", "Service", {"kind": "technical", "name": "payments-api", "tier": "2 - somewhat critical"})
+    up("ts2", "Service", {"kind": "technical", "name": "fraud-scoring"})
+    up("db", "Service", {"kind": "platform", "name": "payments-db"})
+    up("host", "Service", {"kind": "infrastructure", "name": "pgsql-prod-01"})
+    up("sig", "Signal", {"kind": "kpi", "name": "Error rate"})
+    for t, f, to in [("DEPENDS_ON", "ts", "db"), ("DEPENDS_ON", "db", "host"), ("BELONGS_TO", "db", "ts2"), ("HAS", "ts", "sig")]:
+        graph.link(scope, t, f, to, {}, "r1")
+    out = d.run(viewer(), "explore_get_graph", {})
+    assert out["starts_at"] == "technical services"                 # no line of business, business service or offering
+    assert [(n["name"], n["role"], n["level"], n["signals"]) for n in out["nodes"]] == [
+        ("payments-api", "base", 0, 1), ("fraud-scoring", "base", 0, 0), ("payments-db", "base", -1, 0)]   # a tier first; what they contain beneath
+    assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [("BELONGS_TO", "db", "ts2", "frame")]
+    up("bs", "Service", {"kind": "business", "name": "Card Acceptance"}, "servicenow")
+    out = d.run(viewer(), "explore_get_graph", {})
+    assert out["starts_at"] == "business services" and [n["name"] for n in out["nodes"]] == ["Card Acceptance"]
+
+
 def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_and_dependencies_down():
     graph = InMemoryGraphStore(load())
     scope = Scope("c", "all")
@@ -135,7 +161,8 @@ def test_the_graph_view_shows_the_estate_then_a_focus_with_its_blast_radius_up_a
     d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), InMemoryObjectStore(), graph), InMemoryAuditSink())
     # the estate: lines of business and business services only
     out = d.run(viewer(), "explore_get_graph", {})
-    assert out["focus"] == "" and [(n["name"], n["role"], n["level"], n["owner"]) for n in out["nodes"]] == [
+    assert out["focus"] == "" and out["starts_at"] == "lines of business"
+    assert [(n["name"], n["role"], n["level"], n["owner"]) for n in out["nodes"]] == [
         ("Lending", "base", 0, ""), ("Payments", "base", 0, ""), ("Loans", "base", -1, ""), ("Card Acceptance", "base", -1, "")]
     assert [(e["type"], e["from_id"], e["to_id"], e["role"]) for e in out["edges"]] == [
         ("BELONGS_TO", "bs2", "lob2", "frame"), ("BELONGS_TO", "bs", "lob", "frame")]

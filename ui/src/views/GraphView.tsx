@@ -13,7 +13,7 @@ type GNode = { id: string; type: string; kind: string; name: string; tier: strin
   dependents: number; dependencies: number; owner: string; signals: number; confirmed: string; confirmed_by: string; confirmed_at: string;
   members: number; names: string[] };
 type GEdge = { type: string; from_id: string; to_id: string; role: string };
-export type GraphViewData = { focus: string; focus_name: string; up: number; down: number; nodes: GNode[]; edges: GEdge[] };
+export type GraphViewData = { focus: string; focus_name: string; up: number; down: number; starts_at?: string; nodes: GNode[]; edges: GEdge[] };
 export type GraphArgs = { entity_id?: string; up?: number; down?: number; open?: string[] };
 
 const W = 150, H = 76, R = 36, GAP_X = 16, GAP_Y = 40;   // R: the circle's height, where edges attach
@@ -124,6 +124,7 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
   useEffect(() => { setOpened([]); }, [data.focus]);                                                   // groups close when the focus moves
   const seen = Array.from(new Map(data.nodes.slice().sort((a, b) => bandOf(a) - bandOf(b)).map((n) => [lookOf(n.type, n.kind)[0], lookOf(n.type, n.kind)])).values());
   const focused = !!data.focus;
+  const lower = !focused && data.nodes.length > 0 && !!data.starts_at && data.starts_at !== "lines of business";   // the estate, started beneath the business
   const moveTo = (n: GNode) => go?.(focused ? { entity_id: n.id, up: data.up, down: data.down } : { entity_id: n.id },   // the estate has no depths
     `I clicked ${n.name} on the graph: ${facts(n)}.`);
   const openGroup = (n: GNode) => { const next = [...opened, n.id]; setOpened(next); justOpened.current = true;
@@ -133,8 +134,8 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
       <div className="graph-bar">
         {go && <button type="button" className="clear" disabled={!focused} onClick={() => go({}, "I moved the graph back to the estate on the canvas.")}>Estate</button>}
         {focused && open && <button type="button" className="clear" onClick={() => open(data.focus, data.focus_name)}>Open card</button>}
-        {(data.nodes.length === 0 || revealed.length > 0) && <span className="hint small">{data.nodes.length === 0 ? "Nothing to draw yet."
-          : `Opened: ${revealed.map((n) => n.name).join(", ")}`}</span>}
+        {(data.nodes.length === 0 || revealed.length > 0 || lower) && <span className="hint small">{data.nodes.length === 0 ? "Nothing to draw yet: the graph is empty."
+          : lower ? `Starting at ${data.starts_at}: nothing above is loaded yet.` : `Opened: ${revealed.map((n) => n.name).join(", ")}`}</span>}
       </div>
       <div className="graph-area">
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={TYPES} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
