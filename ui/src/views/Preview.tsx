@@ -159,8 +159,7 @@ function TrustRows({ data, firstFor, setFirstFor, choosable }: { data: { source:
 
 /** The mapping and its preview are a pair: two tabs at the top of both pages, the one on view lit, so the person
  *  moves between the rules and the dry run with a click and never by asking a model. */
-export function Pair({ on, source, dataset, onView, approvable }: { on: "mapping" | "preview"; source: string; dataset: string;
-  onView?: OnView; approvable?: boolean }) {
+export function Pair({ on, source, dataset, onView }: { on: "mapping" | "preview"; source: string; dataset: string; onView?: OnView }) {
   const go = (to: "mapping" | "preview") => to === on ? undefined
     : to === "mapping" ? onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source, dataset } },
                                   `I opened the mapping of ${source} ${dataset} on the canvas.`)
@@ -171,10 +170,7 @@ export function Pair({ on, source, dataset, onView, approvable }: { on: "mapping
   const row = (
     <div className="pair" role="tablist" aria-label="Mapping or preview">
       <button type="button" role="tab" aria-selected={on === "mapping"} className={on === "mapping" ? "on" : ""} onClick={() => go("mapping")}>Mapping</button>
-      <button type="button" role="tab" aria-selected={on === "preview"} className={on === "preview" ? "on" : ""} onClick={() => go("preview")}
-              title={approvable ? "The dry run, where the mapping is approved and loaded" : "The dry run over the pull"}>
-        Preview{approvable ? " · approve and load" : ""}
-      </button>
+      <button type="button" role="tab" aria-selected={on === "preview"} className={on === "preview" ? "on" : ""} onClick={() => go("preview")}>Preview</button>
     </div>
   );
   return slot ? createPortal(row, slot) : row;

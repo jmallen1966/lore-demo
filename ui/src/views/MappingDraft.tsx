@@ -42,7 +42,7 @@ export function MappingDraft({ data, load, onView }: { data: DraftData; act?: Ac
   const preview = usePreview(load, data.source, data.dataset, data.problems.length === 0 && data.status !== "draft");
   return (
     <div className="profile mapping">
-      <Pair on="mapping" source={data.source} dataset={data.dataset} onView={onView} approvable={data.status === "tested"} />
+      <Pair on="mapping" source={data.source} dataset={data.dataset} onView={onView} />
       <p className="summary-line">
         <span className="hint">
           {m.source} / {m.dataset} · {data.status}{data.version && ` · version ${data.version}`} · checked against {data.checked_against || "flat"} ·
