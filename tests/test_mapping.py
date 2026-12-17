@@ -47,6 +47,14 @@ def edited(**changes) -> Mapping:
     return Mapping.model_validate(doc)
 
 
+def test_an_open_field_takes_a_sources_own_word_and_a_closed_one_refuses_it(profile):
+    """Category and provider list their usual values as examples (2026-12-17): a value outside them is no problem,
+    since nothing in the code dispatches on it and a person tidies it on the card; a relationship's role stays closed."""
+    assert validate(edited(entities__0__fields__3__lookup={"cmdb_ci_db_postgresql_instance": "database", "cmdb_ci_kubernetes_cluster": "mainframe"}), load(), profile) == []
+    assert validate(edited(entities__0__fields__6__value="ibm"), load(), profile) == []
+    assert any("role is one of" in p for p in validate(edited(relationships__0__properties={"role": "boss"}), load(), profile))
+
+
 @pytest.mark.parametrize("changes, message", [
     ({"schema_version": 2}, "targets schema version 2"),
     ({"entities__0__route__values__cmdb_ci_appl": "Gadget/technical"},
@@ -56,9 +64,6 @@ def edited(**changes) -> Mapping:
     ({"entities__0__route__values__cmdb_ci_appl": "Service/widget"}, "Service has no kind widget"),
     ({"entities__0__fields__0__target": "label"}, "has no field label"),
     ({"entities__0__fields__4__only": None}, "Service (business) has no field version; add only:"),
-    ({"entities__0__fields__3__lookup": {"cmdb_ci_kubernetes_cluster": "mainframe"}},
-     "mainframe not allowed; category is one of database"),
-    ({"entities__0__fields__6__value": "ibm"}, "ibm not allowed; provider is one of aws"),
     ({"entities__0__fields__0__target": "id"}, "id is a system field"),
     ({"entities__0__fields__0__target": "kind"}, "kind is set by the route"),
     ({"entities__2__fields__0__target": "description"}, "Agreement requires name, which no field maps"),

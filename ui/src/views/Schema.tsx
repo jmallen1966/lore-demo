@@ -1,4 +1,4 @@
-type FieldDef = { description: string; required: boolean; values: string[] | null };
+type FieldDef = { description: string; required: boolean; values: string[] | null; examples?: string[] | null };
 type KindDef = { description: string; fields: Record<string, FieldDef> };
 type MatchRule = { fields: string[]; description: string };
 type EntityType = { description: string; fields: Record<string, FieldDef>; kinds: Record<string, KindDef>;
@@ -20,7 +20,7 @@ function FieldRows({ fields, owner }: { fields: Record<string, FieldDef>; owner:
           <td className="muted">{owner}</td>
           <td>{name}</td>
           <td className="muted">{f.required ? "yes" : ""}</td>
-          <td>{f.description}{f.values ? <span className="muted"> · one of {f.values.join(", ")}</span> : null}</td>
+          <td>{f.description}{f.values ? <span className="muted"> · one of {f.values.join(", ")}</span> : f.examples ? <span className="muted"> · such as {f.examples.join(", ")}</span> : null}</td>
         </tr>
       ))}
     </>
@@ -80,7 +80,7 @@ export function Schema({ data }: { data: SchemaData }) {
                 <tr key={`${name}/${pname}`}>
                   <td></td>
                   <td className="muted" colSpan={2}>carries {pname}{f.required ? " (required)" : ""}</td>
-                  <td>{f.description}{f.values ? <span className="muted"> · one of {f.values.join(", ")}</span> : null}</td>
+                  <td>{f.description}{f.values ? <span className="muted"> · one of {f.values.join(", ")}</span> : f.examples ? <span className="muted"> · such as {f.examples.join(", ")}</span> : null}</td>
                 </tr>
               )),
             ])}

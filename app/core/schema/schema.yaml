@@ -63,10 +63,10 @@ entity_types:
         fields:
           category:
             description: What sort of platform.
-            values: [database, cache, queue, broker, load_balancer, api_gateway, orchestrator, code_hosting]
+            examples: [database, cache, queue, broker, load_balancer, api_gateway, orchestrator, code_hosting]
           provider:
             description: Who runs it.
-            values: [aws, azure, gcp, on-prem]
+            examples: [aws, azure, gcp, on-prem]
           version:
             description: The platform's version.
       infrastructure:
@@ -74,10 +74,10 @@ entity_types:
         fields:
           category:
             description: What sort of infrastructure.
-            values: [server, vm, container, cluster, node, region]
+            examples: [server, vm, container, cluster, node, region]
           provider:
             description: Who runs it.
-            values: [aws, azure, gcp, on-prem]
+            examples: [aws, azure, gcp, on-prem]
           region:
             description: Where it runs.
           resource_id:
@@ -88,10 +88,10 @@ entity_types:
         fields:
           category:
             description: What sort of network thing.
-            values: [vpc, subnet, security_group]
+            examples: [vpc, subnet, security_group]
           provider:
             description: Who runs it.
-            values: [aws, azure, gcp, on-prem]
+            examples: [aws, azure, gcp, on-prem]
           region:
             description: Where it is.
           cidr:
@@ -103,7 +103,7 @@ entity_types:
         fields:
           category:
             description: The interface's style.
-            values: [rest, grpc, graphql, event, soap]
+            examples: [rest, grpc, graphql, event, soap]
           endpoint:
             description: Where it is reached.
           version:

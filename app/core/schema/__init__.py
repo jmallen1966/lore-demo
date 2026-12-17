@@ -22,7 +22,8 @@ class FieldDef(BaseModel):
     model_config = ConfigDict(extra="forbid")
     description: str
     required: bool = False
-    values: list[str] | None = None     # allowed values, when the field is a closed set
+    values: list[str] | None = None     # allowed values, when the field is a closed set: code dispatches on it
+    examples: list[str] | None = None   # the usual values, when the field is open: a source's own word is kept as it comes
 
 
 class KindDef(BaseModel):
@@ -87,6 +88,10 @@ def check(schema: Schema) -> None:
         for sys_name in schema.system_fields:
             if sys_name in t.field_names():
                 raise SchemaError(f"{tname}.{sys_name} is a system field; a type cannot declare it")
+        fields = list(t.fields.items()) + [(f"{k}.{n}", fd) for k, kd in t.kinds.items() for n, fd in kd.fields.items()]
+        for fname, fd in fields:
+            if fd.values and fd.examples:
+                raise SchemaError(f"{tname}.{fname}: a field has allowed values or examples, one of the two")
         kind = t.fields.get("kind")
         # a type with kind-specific fields lists them under kinds; a kind that adds no fields (Agreement's sla,
         # slo, ...) is just an allowed value

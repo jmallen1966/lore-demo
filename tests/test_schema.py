@@ -46,7 +46,10 @@ def test_the_standard_schema_loads_and_is_consistent():
     assert svc.fields["kind"].values == list(svc.kinds) == ["business", "offering", "technical", "platform", "infrastructure",
                                                            "network", "api"]
     assert svc.fields["name"].required and "resource_id" in svc.field_names("infrastructure")
-    assert svc.kinds["network"].fields["category"].values == ["vpc", "subnet", "security_group"] and "cidr" in svc.field_names("network")
+    network = svc.kinds["network"].fields["category"]
+    assert network.examples == ["vpc", "subnet", "security_group"] and network.values is None and "cidr" in svc.field_names("network")
+    assert svc.kinds["platform"].fields["provider"].values is None     # open: a source's own word is kept as it comes
+    assert all(f.values for n, f in svc.fields.items() if n == "kind")  # closed: code dispatches on the kind
     assert "resource_id" not in svc.field_names("api") and svc.match[0].fields == ["resource_id"]
     owned = s.relationship_types["OWNED_BY"]
     assert owned.properties["role"].values == ["accountable", "support", "manager"]
@@ -64,6 +67,7 @@ def test_parse_accepts_a_consistent_schema():
     (GOOD.replace("to: Owner", "to: Nobody"), "not an entity type"),
     (GOOD.replace("from_kind: a", "from_kind: z"), "names kind z"),
     (GOOD.replace("values: [a, b]", "values: [a]"), "exactly its kinds"),
+    (GOOD.replace("size: {description: How big.}", "size: {description: How big., values: [s, l], examples: [m]}"), "one of the two"),
     (GOOD.replace("fields: [name]}\n  Owner", "fields: [colour]}\n  Owner"), "match identifier colour"),
     (GOOD.replace("name: {description: Its name., required: true}\n      kind",
                   "id: {description: Mine.}\n      kind"), "system field"),

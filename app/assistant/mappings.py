@@ -59,6 +59,8 @@ def _field(name: str, f: dict[str, Any]) -> str:
         s += " (required)"
     if f.get("values"):
         s += " one of " + "/".join(f["values"])
+    elif f.get("examples"):
+        s += " such as " + "/".join(f["examples"])
     return s
 
 
