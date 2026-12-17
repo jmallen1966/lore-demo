@@ -116,8 +116,7 @@ LOAD = Guide(
              "and what it could not."],
             ["Read the mapping and the mapping model's words. Answer its questions or ask for changes in the chat.",
              "Nothing: the mapping model answers; a change it makes is saved, checked and previewed again."],
-            ["On the preview, where another source already gives a type, choose whether this source is trusted first "
-             "for it. Press Approve and load.",
+            ["On the preview, read the dry run. Press Approve.",
              "Nothing: the panel records the approval and runs the load as you, then shows the graph's counts by type."],
         ], after="Approval is yours, and so is the load. The assistant does not approve and does not load."),
         Section(title="Later loads", columns=YOU, numbered=True, rows=[
@@ -173,7 +172,7 @@ MAP = Guide(
                               "dropped or the field left blank until it is given.",
              "Written by the mapping model; shown on the preview and the mapping page."],
             ["Preview", "What the mapping would produce from the newest pull, writing nothing: counts by type, samples, "
-                        "rejected rows with reasons, the open questions, and per type which source is trusted first.",
+                        "rejected rows with reasons and the open questions.",
              "Made by the job once the mapping has no problems. Where the mapping is approved and loaded, with the "
              "mapping's rules a click away; once the mapping is active, read only."],
         ]),
@@ -192,8 +191,7 @@ MAP = Guide(
              "for a change, for example “Route class u_cmdb_ci_kiosk to Service/infrastructure.”",
              "Nothing: the mapping model answers in the chat. A change it makes is saved as a new version, checked and "
              "previewed again before it answers."],
-            ["On the preview, a click from the mapping page, where another source already gives a type, choose whether "
-             "this source is trusted first for it. Press Approve and load.",
+            ["On the preview, a click from the mapping page, read the dry run. Press Approve.",
              "Nothing: the panel records the approval, runs the load as you and opens the graph's counts; the chat is "
              "the assistant's again."],
         ]),
@@ -202,7 +200,7 @@ MAP = Guide(
              "press Remap against a pull, to check the mapping against that pull.",
              "Nothing: the mapping model saves the change as a new version, checks it against the pull named or the "
              "newest, and opens the preview."],
-            ["Approve and load on the preview.", "Nothing: the load runs the new version, and so does every load after."],
+            ["Press Approve.", "Nothing: the load runs the new version, and so does every load after."],
         ]),
         Section(title="Notes", items=[
             "The assistant does not write mappings. Asked to map or onboard a dataset, it opens the inventory list, where "
@@ -213,8 +211,8 @@ MAP = Guide(
             "Earlier versions are kept.",
             "A source with no template is mapped from its data and the schema by the mapping model. Expect more open "
             "questions.",
-            "Where two sources give the same type, the trust order says whose value stands. It is set at approval and can "
-            "be changed by an administrator at any time.",
+            "Where two sources give the same type, the trust order says whose value stands. An administrator sets it on "
+            "the trust page, which also fills itself as sources are onboarded.",
         ]),
     ],
     steps=[
