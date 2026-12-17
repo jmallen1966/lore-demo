@@ -126,3 +126,35 @@ def test_a_relationship_needs_one_way_to_name_its_type():
 def test_a_relationship_end_whose_target_was_wrong_is_not_also_reported_as_a_wrong_direction(profile):
     problems = validate(edited(entities__2__target="Agreement"), load(), profile)
     assert len(problems) == 1 and "Agreement needs a kind" in problems[0]
+
+
+def test_a_key_made_from_columns_is_checked_column_by_column_and_a_bad_modifier_is_refused():
+    from pydantic import ValidationError
+    base = {"source": "s", "dataset": "d", "schema_version": 1}
+    joined = {"table": "cmdb", "key": "{sys_class_name|lower}:{sys_id}", "target": "Role", "fields": [{"target": "name", "source": "name"}]}
+    assert validate(Mapping.model_validate({**base, "entities": [joined]}), load()) == []
+    with pytest.raises(ValidationError, match="not a modifier"):
+        Mapping.model_validate({**base, "entities": [{**joined, "key": "{sys_class_name|upper}:{sys_id}"}]})
+    with pytest.raises(ValidationError, match="not a modifier"):
+        Mapping.model_validate({**base, "entities": [], "relationships": [
+            {"table": "t", "type": "DEPENDS_ON", "from": "{a|shout}", "to": "b"}]})
+
+
+def test_a_joined_key_naming_a_column_the_snapshot_lacks_is_a_note(profile):
+    from app.core.mapping import check
+    m = Mapping.model_validate({"source": "s", "dataset": "d", "schema_version": 1, "entities": [
+        {"table": "cmdb", "key": "{sys_class_name}:{nope}", "target": "Role", "fields": [{"target": "name", "source": "name"}]}]})
+    report = check(m, load(), profile)
+    assert report.problems == [] and any("cmdb has no column nope" in n for n in report.notes)
+
+
+def test_an_end_joined_over_the_enclosing_row_names_the_parent_tables_key(profile):
+    """A relationship whose from is a join of parent.<column>s resolves to the entity the parent table's key makes, so a
+    wrong direction is caught exactly as for a plain parent.<column>."""
+    m = Mapping.model_validate({"source": "s", "dataset": "d", "schema_version": 1, "entities": [
+        {"table": "cmdb", "key": "{sys_class_name}:{sys_id}", "target": "Service/technical", "fields": [{"target": "name", "source": "name"}]},
+        {"table": "cmdb.commitments", "key": "sys_id", "target": "Agreement/sla", "fields": [{"target": "name", "source": "name"}]},
+    ], "relationships": [
+        {"table": "cmdb.commitments", "type": "GOVERNED_BY", "from": "sys_id", "to": "{parent.sys_class_name}:{parent.sys_id}"}]})
+    problems = validate(m, load(), profile)
+    assert len(problems) == 1 and "GOVERNED_BY does not connect Agreement -> Service" in problems[0]

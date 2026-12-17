@@ -132,7 +132,10 @@ relationships:
   estate: servers, services, people, teams, agreements. Not a table of
   events, audit rows or the pull itself.
 - `table` is the table as the profile names it. `key` is the column
-  holding the record's id.
+  holding the record's id, or, when the id is built from several
+  columns, text with each column in braces, as a `join` is written:
+  "{kind|lower}:{metadata.namespace}/{metadata.name}". `|lower`
+  lower-cases that column.
 - An entry has either one `target` for every row, or a `route`: the
   column whose value decides the type, with a target for each value. A
   value mapped to `skip` drops its rows on purpose. A value with rows
@@ -154,8 +157,9 @@ relationships:
 - `relationships` has one entry per table whose rows link two entities,
   including an entity table with a column that holds another record's
   id. Give one `type`, or a `type_column` with its `type_lookup`. `from`
-  and `to` are the columns holding the ids of the two ends. A `where`
-  may keep only some rows.
+  and `to` are the columns holding the ids of the two ends, or text made
+  from columns in braces as `key` may be. A column that holds a list
+  links each item. A `where` may keep only some rows.
 - In a nested table, `parent.<column>` refers to a column of the
   enclosing row. Here `parent` is the literal word.
 

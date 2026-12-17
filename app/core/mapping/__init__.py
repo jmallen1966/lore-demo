@@ -10,8 +10,10 @@ The closed set of operations and where each lives:
   join                FieldMap.join: text from several columns of the row
   pick                FieldMap.pick: a column holding a list of records becomes a list field of picked columns
   row filter          EntityMap.where, RelationshipMap.where
-  match identifier    EntityMap.key (the source record key, kept in the cross-reference) plus the schema's match rules
-  reference to relationship, with direction      RelationshipMap.from / .to
+  match identifier    EntityMap.key (the source record key, kept in the cross-reference) plus the schema's match rules;
+                      a column, or text made from several columns in braces when the id is built from them
+  reference to relationship, with direction      RelationshipMap.from / .to, each a column or text made from columns;
+                      an end column holding a list links each item
   drop                anything not listed
 
 `validate()` checks a mapping against the standard schema and, when given, a profile of the source, and returns every
@@ -35,10 +37,36 @@ PARENT = "parent."       # in a nested table, parent.<column> reaches the enclos
 SKIP = "skip"            # a route value whose rows are dropped on purpose; a field's source when this instance has no column for it
 
 
+JOIN_MODIFIERS = ("lower",)      # {column|lower}: the value lower-cased, as a Backstage reference lower-cases the kind
+
+
+def join_parts(fmt: str) -> list[tuple[str, str | None]]:
+    """Each {column} or {column|modifier} a join names, in order, as (column, modifier)."""
+    return [(m.group(1), m.group(2)) for m in re.finditer(r"\{([^{}|]+)(?:\|([^{}|]+))?\}", fmt)]
+
+
 def join_columns(fmt: str) -> list[str]:
     """The columns a join names in braces, in order, once each."""
-    return list(dict.fromkeys(re.findall(r"\{([^{}]+)\}", fmt)))
+    return list(dict.fromkeys(c for c, _ in join_parts(fmt)))
 
+
+def is_join(expr: str) -> bool:
+    """Whether a key or an end is text made from columns rather than one column."""
+    return bool(join_columns(expr))
+
+
+def check_join(fmt: str, where: str) -> None:
+    """Raises ValueError when the join names no column or a modifier that does not exist."""
+    parts = join_parts(fmt)
+    if not parts:
+        raise ValueError(f"{where}: join names no column in braces")
+    for column, modifier in parts:
+        if modifier is not None and modifier not in JOIN_MODIFIERS:
+            raise ValueError(f"{where}: {{{column}|{modifier}}} is not a modifier; the modifiers are {', '.join(JOIN_MODIFIERS)}")
+
+
+KEY_HOW = ("a column, or text made from several columns, each in braces, when the id is built from them: "
+           '"{kind|lower}:{metadata.namespace}/{metadata.name}"; |lower lower-cases a column')
 
 TARGET_HOW = ('the entity type and kind written "Type/kind", for example Service/technical or Contact/team; a type '
               'without kinds is written on its own, for example Role')
@@ -97,15 +125,15 @@ class FieldMap(BaseModel):
             raise ValueError(f"field {self.target}: pick needs a source column holding a list of records")
         if self.join is not None and any(x is not None for x in (self.cast, self.lookup, self.split, self.pick)):
             raise ValueError(f"field {self.target}: join takes no transform")
-        if self.join is not None and not join_columns(self.join):
-            raise ValueError(f"field {self.target}: join names no column in braces")
+        if self.join is not None:
+            check_join(self.join, f"field {self.target}")
         return self
 
 
 class EntityMap(BaseModel):
     model_config = FLAT
     table: str
-    key: str                        # the column holding the source record key
+    key: str = Field(description=f"The source record key: {KEY_HOW}.")
     route: Route | None = None      # the type and kind from a column, or ...
     target: str | None = Field(default=None, description=f"One target for every row: {TARGET_HOW}. Use route "
                                                          "instead when the type depends on a column's value.")
@@ -116,6 +144,8 @@ class EntityMap(BaseModel):
     def _one_target(self):
         if (self.route is None) == (self.target is None):
             raise ValueError(f"entities on {self.table}: exactly one of route, target")
+        if is_join(self.key):
+            check_join(self.key, f"entities on {self.table}, key")
         return self
 
     def targets(self) -> list[str]:
@@ -130,11 +160,12 @@ class RelationshipMap(BaseModel):
     type: str | None = None         # one relationship type for every row, or ...
     type_column: str | None = None  # ... the type from a column through type_lookup; unlisted values are dropped
     type_lookup: dict[str, str] | None = None
-    from_key: str = Field(alias="from", description="The column holding the source record key of the from end. In "
-                                                    "a nested table, parent.<column> reaches the enclosing row, for "
-                                                    "example parent.sys_id.")
-    to_key: str = Field(alias="to", description="The column holding the source record key of the to end; "
-                                                "parent.<column> reaches the enclosing row in a nested table.")
+    from_key: str = Field(alias="from", description=f"The source record key of the from end: {KEY_HOW}. In a nested "
+                                                    "table, parent.<column> reaches the enclosing row, for example "
+                                                    "parent.sys_id. A column holding a list links each item.")
+    to_key: str = Field(alias="to", description=f"The source record key of the to end: {KEY_HOW}; parent.<column> "
+                                                "reaches the enclosing row in a nested table. A column holding a list "
+                                                "links each item.")
     where: Where | None = None
     properties: dict[str, str] = {}         # constant link properties
 
@@ -144,6 +175,9 @@ class RelationshipMap(BaseModel):
             raise ValueError(f"relationships on {self.table}: exactly one of type, type_column")
         if (self.type_column is None) != (self.type_lookup is None):
             raise ValueError(f"relationships on {self.table}: type_column and type_lookup go together")
+        for end, expr in (("from", self.from_key), ("to", self.to_key)):
+            if is_join(expr):
+                check_join(expr, f"relationships on {self.table}, {end}")
         return self
 
     def types(self) -> list[str]:
@@ -230,6 +264,11 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
 
     tables = {t.name: t for t in profile.tables} if profile else {}
 
+    def key_ok(table: str, expr: str, where: str) -> None:
+        """A key or an end: one column, or every column a join names."""
+        for column in (join_columns(expr) or [expr]):
+            column_ok(table, column, where)
+
     def column_ok(table: str, column: str, where: str, field: str = "") -> None:
         if not profile or column == SKIP:
             return
@@ -288,7 +327,7 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
         where = f"entities on {e.table}"
         if profile and e.table not in tables:
             note(f"{where}: this snapshot has no table {e.table}")
-        column_ok(e.table, e.key, where)
+        key_ok(e.table, e.key, where)
         if e.route:
             column_ok(e.table, e.route.column, where)
             values_ok(e.table, e.route.column, list(e.route.values), where, "the route",
@@ -355,7 +394,9 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
         where = f"relationships on {r.table}"
         if profile and r.table not in tables:
             note(f"{where}: this snapshot has no table {r.table}")
-        for col in (r.from_key, r.to_key, r.type_column, r.where.column if r.where else None):
+        key_ok(r.table, r.from_key, where)
+        key_ok(r.table, r.to_key, where)
+        for col in (r.type_column, r.where.column if r.where else None):
             if col:
                 column_ok(r.table, col, where)
         if r.type_column and r.type_lookup:
@@ -368,11 +409,13 @@ def check(mapping: Mapping, schema: Schema, profile: Profile | None = None) -> R
         # the ends: a key column on this table, or parent.<key> on the enclosing one, names known entity types
         parent = tables[r.table].parent if r.table in tables else None
 
-        def types_at(column: str) -> set[str] | None:
-            """The entity types a key column names; None when unknown, including when its targets were wrong."""
-            if column.startswith(PARENT) and parent:
-                return keyed.get((parent, column[len(PARENT):])) or None
-            return keyed.get((r.table, column)) or None
+        def types_at(expr: str) -> set[str] | None:
+            """The entity types a key names; None when unknown, including when its targets were wrong. An end that
+            reaches the enclosing row, parent.<column> or a join of such columns, names the parent table's key."""
+            columns = join_columns(expr) or [expr]
+            if parent and all(c.startswith(PARENT) for c in columns):
+                return keyed.get((parent, expr.replace(PARENT, ""))) or None
+            return keyed.get((r.table, expr)) or None
 
         from_types, to_types = types_at(r.from_key), types_at(r.to_key)
         for rtype in types:

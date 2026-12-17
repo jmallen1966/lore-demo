@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from ..ingest.profile import ISO_DATE, MAX_DEPTH, flatten, read_rows
 from ..schema import Schema
-from . import join_columns, PARENT, EntityMap, Mapping, RelationshipMap, split_target, SKIP
+from . import is_join, join_columns, PARENT, EntityMap, Mapping, RelationshipMap, split_target, SKIP
 
 
 class Entity(BaseModel):
@@ -83,11 +83,30 @@ def _text(v: Any) -> str:
 
 
 def _join(fmt: str, row: dict[str, Any]) -> str:
-    """The format with each {column} replaced by the row's value; blank when every column is blank."""
+    """The format with each {column} replaced by the row's value, {column|lower} lower-cased; blank when every
+    column is blank."""
     values = {c: _text(row.get(c)).strip() for c in join_columns(fmt)}
     if not any(values.values()):
         return ""
-    return re.sub(r"\{([^{}]+)\}", lambda m: values.get(m.group(1), ""), fmt).strip()
+
+    def part(m: re.Match) -> str:
+        v = values.get(m.group(1), "")
+        return v.lower() if m.group(2) == "lower" else v
+    return re.sub(r"\{([^{}|]+)(?:\|([^{}|]+))?\}", part, fmt).strip()
+
+
+def _key(expr: str, row: dict[str, Any]) -> str:
+    """A record's key: one column's value, or the text a join makes."""
+    return _join(expr, row) if is_join(expr) else _text(row.get(expr)).strip()
+
+
+def _ends(expr: str, row: dict[str, Any]) -> list[str]:
+    """The keys at one end of a relationship: one, or one per item when the column holds a list."""
+    if is_join(expr):
+        return [k for k in [_join(expr, row)] if k]
+    v = row.get(expr)
+    items = v if isinstance(v, list) else [v]
+    return [k for k in (_text(x).strip() for x in items) if k]
 
 
 def _pick(v: Any, pick: dict[str, str]) -> list[dict[str, Any]]:
@@ -162,7 +181,7 @@ def _entities(m: EntityMap, rows: list[dict[str, Any]], schema: Schema, out: dic
         if m.where and not m.where.keeps(_text(row.get(m.where.column))):
             leave("where")
             continue
-        key = _text(row.get(m.key)).strip()
+        key = _key(m.key, row)
         if not key:
             leave("blank")
             continue
@@ -248,17 +267,16 @@ def _relationships(m: RelationshipMap, rows: list[dict[str, Any]], schema: Schem
             rtype = (m.type_lookup or {}).get(value)
             if rtype is None:
                 continue                                    # unlisted values are dropped
-        from_key, to_key = _text(row.get(m.from_key)).strip(), _text(row.get(m.to_key)).strip()
-        if not from_key or not to_key:
-            continue
-        from_target, to_target = by_key.get(from_key), by_key.get(to_key)
-        if from_target and to_target and not _fits(schema, rtype, from_target, to_target):
-            rejects.append(Reject(table=m.table, key=from_key,
-                                  reason=f"{rtype} does not connect {from_target} -> {to_target}",
-                                  cause="mapping", values={m.from_key: from_key, m.to_key: to_key}))
-            continue
-        out.append(Relationship(type=rtype, from_key=from_key, to_key=to_key, properties=dict(m.properties),
-                                from_target=from_target, to_target=to_target))
+        for from_key in _ends(m.from_key, row):
+            for to_key in _ends(m.to_key, row):
+                from_target, to_target = by_key.get(from_key), by_key.get(to_key)
+                if from_target and to_target and not _fits(schema, rtype, from_target, to_target):
+                    rejects.append(Reject(table=m.table, key=from_key,
+                                          reason=f"{rtype} does not connect {from_target} -> {to_target}",
+                                          cause="mapping", values={m.from_key: from_key, m.to_key: to_key}))
+                    continue
+                out.append(Relationship(type=rtype, from_key=from_key, to_key=to_key, properties=dict(m.properties),
+                                        from_target=from_target, to_target=to_target))
 
 
 def _reads(mapping: Mapping) -> dict[str, set[str]]:
@@ -270,8 +288,12 @@ def _reads(mapping: Mapping) -> dict[str, set[str]]:
             table, column = table.rsplit(".", 1)[0], column[len(PARENT):]
         used.setdefault(table, set()).add(column)
 
+    def use_key(table: str, expr: str) -> None:
+        for c in (join_columns(expr) or [expr]):
+            use(table, c)
+
     for e in mapping.entities:
-        use(e.table, e.key)
+        use_key(e.table, e.key)
         if e.route:
             use(e.table, e.route.column)
         if e.where:
@@ -286,8 +308,8 @@ def _reads(mapping: Mapping) -> dict[str, set[str]]:
                 for c in f.pick.values():
                     use(f"{e.table}.{f.source}", c)          # the list's records are the nested table
     for r in mapping.relationships:
-        use(r.table, r.from_key)
-        use(r.table, r.to_key)
+        use_key(r.table, r.from_key)
+        use_key(r.table, r.to_key)
         if r.type_column:
             use(r.table, r.type_column)
         if r.where:

@@ -137,3 +137,53 @@ def test_join_makes_text_from_columns_and_pick_folds_a_list_of_records_into_a_li
     assert k1.fields["thresholds"] == [{"level": "medium", "from": 1}, {"level": "high", "from": 2}]   # the blank record is dropped
     assert "measures" not in k2.fields and "thresholds" not in k2.fields           # all blank: left out
     assert out.unmapped.get("kpi.levels") == ["color"]                              # the picked columns count as read
+
+
+# a catalog-shaped pull: records referenced by a string built from three columns, links in a nested table; and a
+# state-shaped file whose dependencies are a list on the row
+CATALOG = [
+    {"kind": "Component", "metadata": {"namespace": "default", "name": "pay-api"},
+     "spec": {"type": "service"}, "relations": [{"type": "dependsOn", "targetRef": "resource:default/pay-db"},
+                                                {"type": "dependsOn", "targetRef": "component:default/auth"}]},
+    {"kind": "Component", "metadata": {"namespace": "default", "name": "auth"}, "spec": {"type": "service"}, "relations": []},
+]
+RESOURCES = [{"kind": "Resource", "metadata": {"namespace": "default", "name": "pay-db"}, "spec": {"type": "database"}, "relations": []}]
+STATE = {"format_version": "1.0", "values": {"root_module": {"resources": [
+    {"address": "aws_instance.a", "type": "aws_instance", "values": {"id": "i-1"}, "depends_on": ["aws_subnet.s", "aws_security_group.g"]},
+    {"address": "aws_subnet.s", "type": "aws_subnet", "values": {"id": "subnet-1"}},
+    {"address": "aws_security_group.g", "type": "aws_security_group", "values": {"id": "sg-1"}},
+]}}}
+REF = "{kind|lower}:{metadata.namespace}/{metadata.name}"
+
+
+def test_a_key_made_from_several_columns_names_the_record_as_its_references_do():
+    import json
+    fs = [("components.json", json.dumps(CATALOG).encode()), ("resources.json", json.dumps(RESOURCES).encode())]
+    m = Mapping.model_validate({"source": "s", "dataset": "d", "schema_version": 1, "entities": [
+        {"table": "components", "key": REF, "target": "Service/technical", "fields": [{"target": "name", "source": "metadata.name"}]},
+        {"table": "resources", "key": REF, "target": "Service/platform", "fields": [{"target": "name", "source": "metadata.name"}]},
+    ], "relationships": [
+        {"table": "components.relations", "type": "DEPENDS_ON", "where": {"column": "type", "equals": "dependsOn"},
+         "from": "{parent.kind|lower}:{parent.metadata.namespace}/{parent.metadata.name}", "to": "targetRef"},
+    ]})
+    r = run(m, fs)
+    assert sorted(e.key for e in r.entities) == ["component:default/auth", "component:default/pay-api", "resource:default/pay-db"]
+    assert sorted((x.from_key, x.to_key, x.to_target) for x in r.relationships) == [
+        ("component:default/pay-api", "component:default/auth", "Service/technical"),
+        ("component:default/pay-api", "resource:default/pay-db", "Service/platform")]
+    assert r.rejects == [] and r.unmapped["components"] == ["spec.type"]      # the key's columns count as read
+
+
+def test_an_end_column_holding_a_list_links_each_item():
+    import json
+    fs = [("state.json", json.dumps(STATE).encode())]
+    m = Mapping.model_validate({"source": "s", "dataset": "d", "schema_version": 1, "entities": [
+        {"table": "state.values.root_module.resources", "key": "address", "target": "Service/infrastructure",
+         "fields": [{"target": "name", "source": "values.id"}]},
+    ], "relationships": [
+        {"table": "state.values.root_module.resources", "type": "DEPENDS_ON", "from": "address", "to": "depends_on"},
+    ]})
+    r = run(m, fs)
+    assert len(r.entities) == 3
+    assert sorted(x.to_key for x in r.relationships) == ["aws_security_group.g", "aws_subnet.s"]
+    assert all(x.from_key == "aws_instance.a" and x.to_target == "Service/infrastructure" for x in r.relationships)
