@@ -56,49 +56,8 @@ function Samples({ rows }: { rows: Record<string, unknown>[] }) {
   );
 }
 
-type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+type Act = (operation: string, args: Record<string, unknown>, said?: string, from?: "assistant") => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
-
-/** Approving is the person's own act, in their session, after looking at this preview, and the load follows it: the
- *  pull the preview was run over is loaded as them, in the same click. The assistant has no such tool. The approval
- *  carries the trust choice made on the preview: the types this source is to be trusted first for. Done, the canvas
- *  moves to the graph's counts and the conversation about the mapping is over. */
-function Approve({ data, act, onView, firstFor }: { data: { source: string; dataset: string; status: string; snapshot: string }; act: Act;
-  onView?: OnView; firstFor: string[] }) {
-  const [busy, setBusy] = useState<"" | "approving" | "loading">("");
-  const [problem, setProblem] = useState<string | null>(null);
-  const slot = useContext(CanvasTools);
-  if (data.status !== "tested") return null;
-  const approve = async () => {
-    setProblem(null);
-    const choice = firstFor.length ? `, trusting ${data.source} first for ${firstFor.join(", ")}` : "";
-    try {
-      setBusy("approving");
-      await act("mapping_approve_draft", { source: data.source, dataset: data.dataset, first_for: firstFor });
-      setBusy("loading");
-      await act("ingest_run_loads", { datasets: [{ source: data.source, dataset: data.dataset, snapshot: data.snapshot }] });
-      onView?.({ kind: "counts", operation: "explore_count_entities", arguments: {} },
-               `I approved the ${data.source}/${data.dataset} mapping in the panel${choice} and loaded ${data.snapshot ? `pull ${data.snapshot}` : "it"}.`,
-               undefined, true);
-    }
-    catch (e) { setProblem(String((e as Error).message ?? e)); }
-    finally { setBusy(""); }
-  };
-  // the button sits in the canvas header beside the tabs, above the scrolling preview; a failure reads here, by the counts
-  const button = (
-    <span className="action">
-      <button type="button" onClick={approve} disabled={busy !== ""}>
-        {busy === "approving" ? "Approving…" : busy === "loading" ? "Loading…" : "Approve and load"}
-      </button>
-    </span>
-  );
-  return (
-    <>
-      {slot ? createPortal(button, slot) : button}
-      {problem && <span className="action"><span className="error">{problem}</span></span>}
-    </>
-  );
-}
 
 /** The preview's summary, as the mapping page shows it: the dry run is the evidence, a click away. */
 export type PreviewSummary = { snapshot: string; entities: number; relationships: number; rejected: number };
@@ -158,22 +117,58 @@ function TrustRows({ data, firstFor, setFirstFor, choosable }: { data: { source:
 }
 
 /** The mapping and its preview are a pair: two tabs at the top of both pages, the one on view lit, so the person
- *  moves between the rules and the dry run with a click and never by asking a model. */
-export function Pair({ on, source, dataset, onView }: { on: "mapping" | "preview"; source: string; dataset: string; onView?: OnView }) {
+ *  moves between the rules and the dry run with a click and never by asking a model. Approve is the third button,
+ *  there the whole time and live once the mapping is tested: approving is the person's own act, in their session,
+ *  and the load follows it, the pull the dry run was over, in the same click. The assistant has no such tool. The
+ *  approval carries the trust choice made on the preview. Approved, the mapping voice says the load is running;
+ *  done, the canvas moves to the graph's counts and the conversation about the mapping is over. */
+export function Pair({ on, source, dataset, status, snapshot, onView, act, firstFor = [] }: {
+  on: "mapping" | "preview"; source: string; dataset: string; status: string; snapshot: string;
+  onView?: OnView; act?: Act; firstFor?: string[] }) {
+  const slot = useContext(CanvasTools);
+  const [busy, setBusy] = useState<"" | "approving" | "loading">("");
+  const [problem, setProblem] = useState<string | null>(null);
   const go = (to: "mapping" | "preview") => to === on ? undefined
     : to === "mapping" ? onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source, dataset } },
                                   `I opened the mapping of ${source} ${dataset} on the canvas.`)
     : onView?.({ kind: "preview", operation: "mapping_preview_draft", arguments: { source, dataset } },
                `I opened the preview of the ${source} ${dataset} mapping on the canvas.`);
-  const slot = useContext(CanvasTools);
+  const approve = async () => {
+    if (!act) return;
+    setProblem(null);
+    const pull = snapshot ? `pull ${snapshot}` : "it";
+    const choice = firstFor.length ? `, trusting ${source} first for ${firstFor.join(", ")}` : "";
+    try {
+      setBusy("approving");
+      await act("mapping_approve_draft", { source, dataset, first_for: firstFor }, `Approved. Loading ${pull}…`, "assistant");
+      setBusy("loading");
+      await act("ingest_run_loads", { datasets: [{ source, dataset, snapshot }] });
+      onView?.({ kind: "counts", operation: "explore_count_entities", arguments: {} },
+               `I approved the ${source}/${dataset} mapping in the panel${choice} and loaded ${pull}.`, undefined, true);
+    }
+    catch (e) { setProblem(String((e as Error).message ?? e)); }
+    finally { setBusy(""); }
+  };
   if (!onView) return null;
   const row = (
-    <div className="pair" role="tablist" aria-label="Mapping or preview">
-      <button type="button" role="tab" aria-selected={on === "mapping"} className={on === "mapping" ? "on" : ""} onClick={() => go("mapping")}>Mapping</button>
-      <button type="button" role="tab" aria-selected={on === "preview"} className={on === "preview" ? "on" : ""} onClick={() => go("preview")}>Preview</button>
-    </div>
+    <>
+      <div className="pair" role="tablist" aria-label="Mapping or preview">
+        <button type="button" role="tab" aria-selected={on === "mapping"} className={on === "mapping" ? "on" : ""} onClick={() => go("mapping")}>Mapping</button>
+        <button type="button" role="tab" aria-selected={on === "preview"} className={on === "preview" ? "on" : ""} onClick={() => go("preview")}>Preview</button>
+      </div>
+      <span className="action">
+        <button type="button" onClick={approve} disabled={!act || status !== "tested" || busy !== ""}>
+          {busy === "approving" ? "Approving…" : busy === "loading" ? "Loading…" : "Approve"}
+        </button>
+      </span>
+    </>
   );
-  return slot ? createPortal(row, slot) : row;
+  return (
+    <>
+      {slot ? createPortal(row, slot) : row}
+      {problem && <p className="hint error">{problem}</p>}
+    </>
+  );
 }
 
 /** The dry run of the mapping over the pull: what a load would produce, the evidence on which the mapping is
@@ -183,7 +178,7 @@ export function Preview({ data, act, onView }: { data: PreviewData; act: Act; on
   const [firstFor, setFirstFor] = useState<string[]>([]);
   return (
     <div className="profile preview">
-      <Pair on="preview" source={data.source} dataset={data.dataset} onView={onView} />
+      <Pair on="preview" source={data.source} dataset={data.dataset} status={data.status} snapshot={data.snapshot} onView={onView} act={act} firstFor={firstFor} />
       <OpenQuestions questions={data.open_questions ?? []} />
       <p className="hint">
         {data.source} / {data.dataset} · version {data.version} · {data.status} · snapshot {data.snapshot || "flat"} · rows in: {rows}
@@ -193,8 +188,7 @@ export function Preview({ data, act, onView }: { data: PreviewData; act: Act; on
           <b>{data.entities}</b> entities · <b>{data.relationships}</b> relationships ·{" "}
           <b className={data.rejected ? "warn" : ""}>{data.rejected}</b> rejected
         </span>
-        {data.status === "active" ? <span className="ok">active mapping · loads from the inventory list</span>
-          : <Approve data={data} act={act} onView={onView} firstFor={firstFor} />}
+        {data.status === "active" && <span className="ok">active mapping · loads from the inventory list</span>}
       </p>
       <LeftOut left={data.left_out} />
       <TrustRows data={data} firstFor={firstFor} setFirstFor={setFirstFor} choosable={data.status === "tested"} />

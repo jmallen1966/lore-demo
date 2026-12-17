@@ -31,18 +31,18 @@ function how(f: FieldMap) {
   return "";
 }
 
-type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+type Act = (operation: string, args: Record<string, unknown>, said?: string, from?: "assistant") => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
 /** The mapping: the rules a person reads and talks over in the chat. The dry run over the pull is read beside it as
  *  a line of counts, and the preview, where the mapping is approved and loaded, is the other tab. */
-export function MappingDraft({ data, load, onView }: { data: DraftData; act?: Act; load?: Load; onView?: OnView }) {
+export function MappingDraft({ data, act, load, onView }: { data: DraftData; act?: Act; load?: Load; onView?: OnView }) {
   const added = data.additions?.length ?? 0;
   const m = data.mapping;
   const preview = usePreview(load, data.source, data.dataset, data.problems.length === 0 && data.status !== "draft");
   return (
     <div className="profile mapping">
-      <Pair on="mapping" source={data.source} dataset={data.dataset} onView={onView} />
+      <Pair on="mapping" source={data.source} dataset={data.dataset} status={data.status} snapshot={data.checked_against} onView={onView} act={act} />
       <p className="summary-line">
         <span className="hint">
           {m.source} / {m.dataset} · {data.status}{data.version && ` · version ${data.version}`} · checked against {data.checked_against || "flat"} ·

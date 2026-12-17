@@ -38,7 +38,7 @@ type State = { status: "empty" } | { status: "loading" } | { status: "error"; me
   | { status: "ready"; view: ViewRef; data: unknown };   // the data is kept with the view it answers
 
 export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward }: { view: ViewRef | null; token: string;
-  onSaid?: (text: string) => void; onClear?: () => void; onView?: OnView;
+  onSaid?: (text: string, from?: "assistant") => void; onClear?: () => void; onView?: OnView;
   onBack?: () => void; onForward?: () => void }) {
   const [state, setState] = useState<State>({ status: "empty" });
   const [fetched, setFetched] = useState(0);         // bumped after a panel action, to fetch the view again
@@ -60,10 +60,10 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
   // A read a view makes for itself, as the signed-in user, to show more of what it already lists.
   const load = (operation: string, args: Record<string, unknown>) => runOperation({ kind: "", operation, arguments: args }, token);
 
-  const act = async (operation: string, args: Record<string, unknown>, said?: string) => {
+  const act = async (operation: string, args: Record<string, unknown>, said?: string, from?: "assistant") => {
     await runOperation({ kind: "", operation, arguments: args }, token);
     setFetched((n) => n + 1);
-    if (said) onSaid?.(said);
+    if (said) onSaid?.(said, from);
     if (operation === "ingest_run_loads") void judge({}).catch(() => undefined);   // the judging pass follows a load
   };
   // The judging pass, run by the assistant service as the signed-in user via the assistant: after a load, or asked
@@ -123,7 +123,7 @@ class Guard extends Component<{ children: ReactNode }, { message: string | null 
   }
 }
 
-type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+type Act = (operation: string, args: Record<string, unknown>, said?: string, from?: "assistant") => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
 function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: Load, me?: string,
@@ -136,7 +136,7 @@ function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: L
     case "sources": return <Sources data={data as SourcesData} onView={onView} act={act} map={map} />;
     case "profile": return <Profile data={data as ProfileData} />;
     case "schema": return <Schema data={data as SchemaData} />;
-    case "mapping": return <MappingDraft data={data as DraftData} load={load} onView={onView} />;
+    case "mapping": return <MappingDraft data={data as DraftData} act={act} load={load} onView={onView} />;
     case "preview": return <Preview data={data as PreviewData} act={act} onView={onView} />;
     case "rejects": return <Rejects data={data as RejectsData} load={load} />;
     case "status": return <Status data={data as StatusData} />;

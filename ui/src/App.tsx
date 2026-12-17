@@ -109,7 +109,7 @@ export function App() {
         last={last} onSwitch={switchTo} folded={folded} onFold={fold} />
       <div className={`handle${folded ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
-      <Canvas view={view} token={user} onSaid={(text) => say.current?.(text)} onClear={() => { setView(null); say.current?.("I cleared the canvas; nothing is showing now."); }}
+      <Canvas view={view} token={user} onSaid={(text, from) => say.current?.(text, from)} onClear={() => { setView(null); say.current?.("I cleared the canvas; nothing is showing now."); }}
         onView={(v, said, from, done) => {
           // words said on moving to a view that is not a mapping's go to the assistant, whom the move hands the chat to;
           // on a mapping's view they go to whoever has the chat. A mapping approved and loaded ends its conversation.
