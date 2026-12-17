@@ -12,6 +12,7 @@ from app.assistant import judging
 from app.assistant.fake import FakeProvider
 from app.assistant.provider import ModelReply
 from app.assistant.replays import CoreError
+from app.shared.context import RequestContext
 from tests.test_mappings import DispatcherCore
 from tests.test_review import assistant, person, two_payments
 
@@ -28,8 +29,8 @@ def test_the_pass_packs_each_unjudged_pair_in_full_and_records_the_models_judgem
     d, graph, work = two_payments()
     provider = FakeProvider([reply(lines(1, "same", "servicenow 1 and itsi 9 name one api, and nothing conflicts"))])
     result = judging.Judging(DispatcherCore(d, assistant()), provider).run()
-    assert result == {"type": "", "pairs": 1, "judged": {"same": 1, "different": 0, "unsure": 0}, "unanswered": 0,
-                      "refused": {}, "model_calls": 1}
+    assert result == {"type": "", "kind": "duplicates", "pairs": 1, "judged": {"same": 1, "different": 0, "unsure": 0},
+                      "unanswered": 0, "refused": {}, "model_calls": 1}
     task = provider.calls[0][0][0].text
     assert task.startswith("<schema>\nentity type Service:") and task.rstrip().endswith(judging.CLOSING)
     assert judging.prompt_text().strip() in task and task.index("</pair>") < task.index(judging.prompt_text().strip()[:40])
@@ -116,3 +117,51 @@ def test_the_pass_reaches_the_core_over_mcp_as_the_person_via_the_assistant(mcp_
     assert client.post("/judgements", json={}, headers={"X-Lore-Token": "dev-admin"}).status_code == 503
     for _, (_, x) in held._by_user.items():
         x.tools.close()
+
+
+def fix_lines(n: int, fix: str, reason: str, **parts: str) -> str:
+    out = [f'<fix finding="{n}">{fix}</fix>'] + [f'<{k} finding="{n}">{v}</{k}>' for k, v in parts.items()]
+    return "\n".join(out + [f'<reason finding="{n}">{reason}</reason>'])
+
+
+def test_the_pass_over_a_kind_of_finding_packs_the_subject_and_its_neighbours_and_records_each_fix_as_a_proposal():
+    from tests.test_findings import ctx, estate
+    d, graph, work = estate()
+    agent = RequestContext(user_id="dev-administrator", roles=("administrator",), client_id="c", channel="web", calling_agent="assistant")
+    provider = FakeProvider([reply(fix_lines(1, "same", "one api under two spellings, both payments", other="p1"))])
+    result = judging.Judging(DispatcherCore(d, agent), provider).run("", kind="orphans")
+    assert result == {"type": "", "kind": "orphans", "findings": 1, "judged": {"link": 0, "same": 1, "source": 0, "leave": 0},
+                      "unanswered": 0, "refused": {}, "model_calls": 1}
+    task = provider.calls[0][0][0].text
+    assert task.startswith("<schema>\nentity type Service:") and task.rstrip().endswith(judging.CLOSING_FINDINGS)
+    finding = task[task.index('<finding n="1" kind="orphan">'):task.index("</finding>")]
+    assert "<subject>\nid: p2\nkind: technical\nname: payments api svc" in finding and "sources and keys: backstage:b2" in finding
+    assert finding.count("<neighbour>") == 2 and "could connect: subject OWNED_BY it" in finding
+    assert "type: Service\nid: p1" in finding and "subject DEPENDS_ON it; it DEPENDS_ON subject" in finding
+    [p] = [f["proposal"] for f in d.run(ctx(), "quality_list_findings", {"kind": "orphans"})["findings"]]
+    assert (p["fix"], p["other_id"], p["reason"], p["judged_by"]) == ("same", "p1", "one api under two spellings, both payments", "dev-administrator via assistant")
+    # judged, the finding is no longer unjudged: a second pass finds nothing and calls no model
+    again = judging.Judging(DispatcherCore(d, agent), FakeProvider([])).run("", kind="orphans")
+    assert again["findings"] == 0 and again["model_calls"] == 0
+    # a loose end: the relationship and the direction are the finding's own; a conflict: the source
+    provider = FakeProvider([reply(fix_lines(1, "link", "the one team the pull names", other="t1"))])
+    out = judging.Judging(DispatcherCore(d, agent), provider).run("", kind="loose_ends")
+    assert out["judged"]["link"] == 1 and "<missing>\nrelationship: OWNED_BY\nthe missing end: to\nkey, as the pull spells it: g9" in provider.calls[0][0][0].text
+    provider = FakeProvider([reply(fix_lines(1, "source", "the monitoring tool rates it", source="itsi"))])
+    out = judging.Judging(DispatcherCore(d, agent), provider).run("", kind="conflicts")
+    assert out["judged"]["source"] == 1 and "<conflict>\nfield: tier\nservicenow: 2 - somewhat critical\nitsi: 1 - critical\nstands now, by the trust order: servicenow" in provider.calls[0][0][0].text
+
+
+def test_a_fix_outside_the_four_words_a_missing_part_or_one_the_core_refuses_is_counted_not_recorded():
+    from tests.test_findings import estate
+    d, graph, work = estate()
+    agent = RequestContext(user_id="dev-administrator", roles=("administrator",), client_id="c", channel="web", calling_agent="assistant")
+    assert judging.parse_fixes('<fix finding="1">mend</fix>\n<reason finding="1">x</reason>') == {}
+    assert judging.parse_fixes('<fix finding="1">leave</fix>') == {}
+    assert judging.parse_fixes('<fix finding="2">link</fix>\n<other finding="2"> t1 </other>\n<reason finding="2">a\n b</reason>') == \
+        {2: {"fix": "link", "other": "t1", "reason": "a b"}}
+    provider = FakeProvider([reply(fix_lines(1, "link", "no way given", other="t1"))])       # an orphan's link without its way
+    out = judging.Judging(DispatcherCore(d, agent), provider).run("", kind="orphans")
+    assert out["judged"]["link"] == 0 and out["refused"] == {"invalid_input": 1}
+    with pytest.raises(ValueError):
+        judging.Judging(DispatcherCore(d, agent), FakeProvider([])).run("", kind="gaps")

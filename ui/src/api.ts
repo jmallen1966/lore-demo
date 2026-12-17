@@ -132,7 +132,7 @@ export async function writeMapping(ask: MappingAsk, token: string, onProgress?: 
 export type JudgeResult = { type: string; pairs: number; judged: { same: number; different: number; unsure: number }; unanswered: number;
   refused: Record<string, number>; model_calls: number };
 export type JudgeJob = { job: string; type: string; stage: string; running: boolean; failed: string; result: JudgeResult | null };
-export type JudgeAsk = { type?: string };
+export type JudgeAsk = { type?: string; kind?: string };
 export type Judge = (ask: JudgeAsk, onProgress?: (job: JudgeJob) => void) => Promise<JudgeJob>;
 
 /** Asks the assistant service to judge the pairs the match rules put together that nobody has judged, as the

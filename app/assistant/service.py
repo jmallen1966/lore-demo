@@ -165,6 +165,7 @@ class StartMapping(BaseModel):
 
 class StartJudging(BaseModel):
     type: str = ""          # one entity type; blank for every type with match rules
+    kind: str = ""          # one kind of finding; blank or duplicates for the pairs
 
 
 app = FastAPI(title="Lore assistant")
@@ -243,7 +244,7 @@ def start_judging(body: StartJudging, x_lore_token: str = Header(default="")) ->
     except Unknown:
         raise HTTPException(status_code=401, detail="sign in first") from None
     try:
-        return assistants.judging.start(McpCore(assistant.tools), body.type, owner=owner)
+        return assistants.judging.start(McpCore(assistant.tools), body.type, owner=owner, kind=body.kind)
     except Busy as e:
         raise HTTPException(status_code=409, detail=str(e)) from None
 

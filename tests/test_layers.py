@@ -38,6 +38,7 @@ NESTED_ALLOWED = {
 # every write a model may run at direct tier, with no person deciding it first; adding one is a deliberate act here
 DIRECT_WRITES_A_MODEL_MAY_RUN = {
     "review_propose_match",         # a proposal
+    "quality_propose_fix",          # a proposal on a finding that is not a pair (2026-12-17)
     "incident_run_replay",          # records who asked; the job runs in the assistant service
 }
 

@@ -114,3 +114,56 @@ def test_without_an_index_the_findings_stand_and_the_neighbours_are_empty():
     out = d.run(ctx(), "quality_list_findings", {})
     assert out["counts"] == {"duplicates": 0, "orphans": 1, "conflicts": 1, "loose_ends": 1}     # no similar pair without the index
     assert [f["neighbours"] for f in out["findings"]] == [[], [], []]
+
+
+def test_a_fix_is_proposed_on_a_finding_as_the_persons_via_the_assistant_and_the_finding_carries_it():
+    d, graph, work = estate()
+    agent = RequestContext(user_id="dev-administrator", roles=("administrator",), client_id="c", channel="web", calling_agent="assistant")
+    # an orphan: the same person as a neighbour of its type, or a link to a neighbour under a way the finding lists
+    p = d.run(agent, "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "link", "other_id": "t1", "relationship": "OWNED_BY",
+                                            "direction": "out", "reason": "the team's name is in the service's name"})
+    assert (p["kind"], p["subject_id"], p["fix"], p["other_id"], p["other_name"], p["relationship"], p["direction"], p["status"]) == \
+        ("orphans", "p2", "link", "t1", "payments team", "OWNED_BY", "out", "proposed")
+    assert p["judged_by"] == "dev-administrator via assistant" and p["proposal_id"] and p["created"]
+    f = next(x for x in d.run(ctx(), "quality_list_findings", {"kind": "orphans"})["findings"] if x["finding_id"] == "orphans:p2")
+    assert f["proposal"]["proposal_id"] == p["proposal_id"]
+    with pytest.raises(OperationError) as e:
+        d.run(agent, "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "leave", "reason": "again"})
+    assert e.value.code == "already_proposed"
+    # a loose end: the relationship and the direction are the finding's own, the neighbour is named
+    q = d.run(agent, "quality_propose_fix", {"finding_id": "loose_ends:servicenow/cmdb:OWNED_BY:to:g9", "fix": "link", "other_id": "t1",
+                                            "reason": "the one team of the pull"})
+    assert (q["relationship"], q["direction"], q["other_id"]) == ("OWNED_BY", "out", "t1")
+    # what is refused: a pair, a finding that is not there, a neighbour or a way or a source the finding does not list, an editor
+    c = next(x for x in d.run(ctx(), "quality_list_findings", {"kind": "conflicts"})["findings"])
+    for args, code in [({"finding_id": "duplicates:p1:p2", "fix": "leave", "reason": "x"}, "use_match"),
+                       ({"finding_id": "orphans:nobody", "fix": "leave", "reason": "x"}, "no_such_finding"),
+                       ({"finding_id": "gaps:p2", "fix": "leave", "reason": "x"}, "no_such_finding"),
+                       ({"finding_id": "orphans:p2", "fix": "mend", "reason": "x"}, "invalid_input"),
+                       ({"finding_id": "orphans:p2", "fix": "leave", "reason": " "}, "invalid_input"),
+                       ({"finding_id": c["finding_id"], "fix": "link", "other_id": "t1", "reason": "x"}, "invalid_input"),
+                       ({"finding_id": c["finding_id"], "fix": "source", "source": "backstage", "reason": "x"}, "invalid_input")]:
+        with pytest.raises(OperationError) as e:
+            d.run(agent, "quality_propose_fix", args)
+        assert e.value.code == code, args
+    with pytest.raises(NotAuthorized):
+        d.run(ctx("editor"), "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "leave", "reason": "x"})
+    # a conflict: whose value stands
+    r = d.run(agent, "quality_propose_fix", {"finding_id": c["finding_id"], "fix": "source", "source": "itsi", "reason": "the monitoring tool rates it"})
+    assert (r["field"], r["source"], r["fix"]) == ("tier", "itsi", "source")
+
+
+def test_a_same_fix_needs_a_neighbour_of_the_subjects_type_and_a_link_a_way_the_schema_allows():
+    d, graph, work = estate()
+    with pytest.raises(OperationError) as e:            # the team is not a service
+        d.run(ctx(), "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "same", "other_id": "t1", "reason": "x"})
+    assert e.value.code == "invalid_input"
+    with pytest.raises(OperationError) as e:            # a service is not owned by a service
+        d.run(ctx(), "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "link", "other_id": "p1", "relationship": "OWNED_BY",
+                                             "direction": "out", "reason": "x"})
+    assert e.value.code == "invalid_input"
+    with pytest.raises(OperationError) as e:            # not a neighbour the finding lists
+        d.run(ctx(), "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "same", "other_id": "zz", "reason": "x"})
+    assert e.value.code == "invalid_input"
+    p = d.run(ctx(), "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "same", "other_id": "p1", "reason": "one api under two spellings"})
+    assert (p["fix"], p["other_id"], p["judged_by"]) == ("same", "p1", "dev-administrator")

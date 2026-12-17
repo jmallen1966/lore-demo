@@ -29,9 +29,12 @@ log = logging.getLogger("lore.assistant.judging")
 
 PROMPT = Path(__file__).with_name("prompts") / "judge.md"
 CLOSING = "Judge these pairs now, two lines per pair as described above."
-BATCH = 20              # pairs per model call: a few hundred tokens each, well under the order-matters threshold
+CLOSING_FINDINGS = "Judge these findings now, the lines per finding as described above."
+BATCH = 20              # pairs or findings per model call: a few hundred tokens each, well under the order-matters threshold
 JUDGEMENTS = ("same", "different", "unsure")
-PAGE = 200              # the candidates list's budget
+FIXES = ("link", "same", "source", "leave")
+KINDS = ("duplicates", "orphans", "conflicts", "loose_ends")    # the findings' kinds; duplicates are the pairs
+PAGE = 200              # the candidates and findings lists' budget
 
 Progress = Callable[[str], None]
 
@@ -91,12 +94,52 @@ def pair_text(n: int, c: dict[str, Any], a: dict[str, Any], b: dict[str, Any]) -
                   n=str(n))
 
 
-def task_for(prompt: str, schema: str, pairs: list[str]) -> str:
-    return _block("schema", schema) + "\n\n" + "\n\n".join(pairs) + "\n\n" + prompt.strip() + "\n\n" + CLOSING
+def _ways(ways: list[dict[str, Any]]) -> str:
+    return "; ".join(f"subject {w['type']} it" if w["direction"] == "out" else f"it {w['type']} subject" for w in ways) or "none"
+
+
+def neighbour_text(n: dict[str, Any], e: dict[str, Any]) -> str:
+    """One neighbour as the prompt's <neighbour> describes it: the record in full, its type, the index's score and the
+    ways the schema could connect the subject to it."""
+    return _block("neighbour", f"type: {n['type']}\n" + side_text(e) + f"\nscore: {n['score']:.2f}\ncould connect: {_ways(n['ways'])}")
+
+
+def finding_text(n: int, f: dict[str, Any], entities: dict[str, dict[str, Any]]) -> str:
+    """One finding as the prompt's <finding> describes it: the subject in full, then what its kind adds: the
+    neighbours of an orphan; the missing end and the neighbours of a loose end; the values of a conflict."""
+    parts = [_block("subject", side_text(entities[f["subject"]["id"]]))]
+    if f["kind"] == "loose_ends":
+        parts.append(_block("missing", f"relationship: {f['relationship']}\nthe missing end: {f['end']}\n"
+                                       f"key, as the pull spells it: {f['missing']}\nmeant to be: {f['target']}\n"
+                                       f"from the load of {f['source']}/{f['dataset']}"))
+    if f["kind"] == "conflicts":
+        parts.append(_block("conflict", f"field: {f['field']}\n" + "\n".join(f"{v['source']}: {v['value']}" for v in f["values"])
+                                        + f"\nstands now, by the trust order: {f['current']}"))
+    if f["kind"] in ("orphans", "loose_ends"):
+        near = [neighbour_text(x, entities[x["id"]]) for x in f["neighbours"] if x["id"] in entities]
+        parts.append(_block("neighbours", "\n".join(near) if near else "none"))
+    return _block("finding", "\n".join(parts), n=str(n), kind=f["kind"][:-1] if f["kind"] != "loose_ends" else "loose_end")
+
+
+def task_for(prompt: str, schema: str, pairs: list[str], closing: str = CLOSING) -> str:
+    return _block("schema", schema) + "\n\n" + "\n\n".join(pairs) + "\n\n" + prompt.strip() + "\n\n" + closing
 
 
 _JUDGEMENT = re.compile(r'<judgement pair="(\d+)">\s*(\w+)\s*</judgement>')
 _REASON = re.compile(r'<reason pair="(\d+)">(.*?)</reason>', re.S)
+
+
+_PART = {k: re.compile(rf'<{k} finding="(\d+)">(.*?)</{k}>', re.S) for k in ("fix", "other", "relationship", "direction", "source", "reason")}
+
+
+def parse_fixes(text: str) -> dict[int, dict[str, str]]:
+    """Each finding's fix and its parts, for the findings where the fix is one of the four words and the reason is
+    not empty; the rest are left out, since code reads the exact values and interprets nothing else."""
+    parts: dict[int, dict[str, str]] = {}
+    for k, rx in _PART.items():
+        for n, v in rx.findall(text):
+            parts.setdefault(int(n), {})[k] = " ".join(v.split())
+    return {n: p for n, p in parts.items() if p.get("fix") in FIXES and p.get("reason")}
 
 
 def parse_reply(text: str) -> dict[int, tuple[str, str]]:
@@ -155,11 +198,89 @@ class Judging:
             raise RuntimeError("the reply was cut off; raise LORE_JUDGE_MAX_TOKENS")
         return parse_reply(reply.text)
 
-    def run(self, type_name: str = "", progress: Progress | None = None) -> dict[str, Any]:
+    def _unjudged_findings(self, kind: str, type_name: str) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            page = self.core.run("quality_list_findings", {"kind": kind, "type": type_name, "limit": PAGE, "offset": offset})
+            found.extend(f for f in page["findings"] if not f.get("proposal"))
+            offset += len(page["findings"])
+            if offset >= page["total"] or not page["findings"]:
+                return found
+
+    def _read(self, entities: dict[str, dict[str, Any]], id: str) -> None:
+        if id not in entities:
+            entities[id] = self.core.run("explore_get_entity", {"entity_id": id})
+
+    def _judge_findings(self, schema: dict[str, Any], batch: list[dict[str, Any]], entities: dict[str, dict[str, Any]]) -> dict[int, dict[str, str]]:
+        texts = [finding_text(i + 1, f, entities) for i, f in enumerate(batch)]
+        task = task_for(prompt_text(), schema_text(schema, batch[0]["type"]), texts, CLOSING_FINDINGS)
+        log.info("judging %s %s: %d findings, %d chars", batch[0]["kind"], batch[0]["type"], len(batch), len(task))
+        reply = self.provider.complete([Message(role="user", text=task)], [], system=None)
+        log.info("judging %s: tokens in %s, out %s", batch[0]["kind"],
+                 (reply.usage.get("input") or 0) + (reply.usage.get("cache_written") or 0) + (reply.usage.get("cache_read") or 0),
+                 reply.usage.get("output"))
+        if reply.stop_reason == "max_tokens":
+            raise RuntimeError("the reply was cut off; raise LORE_JUDGE_MAX_TOKENS")
+        return parse_fixes(reply.text)
+
+    def run_findings(self, kind: str, type_name: str = "", progress: Progress | None = None) -> dict[str, Any]:
+        """The pass over one kind of finding: each unjudged finding read in full with its neighbours, judged in batches
+        of one kind and one type, each fix recorded as a proposal on the finding."""
+        stage = progress or (lambda s: None)
+        stage("finding")
+        findings = self._unjudged_findings(kind, type_name)
+        result: dict[str, Any] = {"type": type_name, "kind": kind, "findings": len(findings), "judged": dict.fromkeys(FIXES, 0),
+                                  "unanswered": 0, "refused": {}, "model_calls": 0}
+        if not findings:
+            return result
+        stage("reading")
+        schema = self.core.run("explore_get_schema", {})
+        entities: dict[str, dict[str, Any]] = {}
+        for f in findings:
+            self._read(entities, f["subject"]["id"])
+            for x in f["neighbours"]:
+                self._read(entities, x["id"])
+        findings.sort(key=lambda f: f["type"])
+        batches: list[list[dict[str, Any]]] = []
+        for f in findings:
+            if batches and batches[-1][0]["type"] == f["type"] and len(batches[-1]) < BATCH:
+                batches[-1].append(f)
+            else:
+                batches.append([f])
+        for batch in batches:
+            stage("judging")
+            judged = self._judge_findings(schema, batch, entities)
+            result["model_calls"] += 1
+            stage("recording")
+            for i, f in enumerate(batch):
+                if i + 1 not in judged:
+                    result["unanswered"] += 1
+                    continue
+                fix = judged[i + 1]
+                args = {"finding_id": f["finding_id"], "fix": fix["fix"], "reason": fix["reason"]}
+                if fix["fix"] in ("link", "same"):
+                    args["other_id"] = fix.get("other", "")
+                if fix["fix"] == "link" and kind == "orphans":
+                    args["relationship"], args["direction"] = fix.get("relationship", ""), fix.get("direction", "")
+                if fix["fix"] == "source":
+                    args["source"] = fix.get("source", "")
+                try:
+                    self.core.run("quality_propose_fix", args)
+                    result["judged"][fix["fix"]] += 1
+                except CoreError as e:
+                    result["refused"][e.code or "error"] = result["refused"].get(e.code or "error", 0) + 1
+        return result
+
+    def run(self, type_name: str = "", progress: Progress | None = None, kind: str = "") -> dict[str, Any]:
+        if kind and kind != "duplicates":
+            if kind not in KINDS:
+                raise ValueError(f"the kind is one of {', '.join(KINDS)}")
+            return self.run_findings(kind, type_name, progress)
         stage = progress or (lambda s: None)
         stage("finding")
         pairs = self._unjudged(type_name)
-        result: dict[str, Any] = {"type": type_name, "pairs": len(pairs), "judged": dict.fromkeys(JUDGEMENTS, 0),
+        result: dict[str, Any] = {"type": type_name, "kind": "duplicates", "pairs": len(pairs), "judged": dict.fromkeys(JUDGEMENTS, 0),
                                   "unanswered": 0, "refused": {}, "model_calls": 0}
         if not pairs:
             return result
@@ -205,10 +326,10 @@ class JudgeJobs:
         self._jobs: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
 
-    def start(self, core: Core, type_name: str, *, owner: str) -> dict[str, Any]:
+    def start(self, core: Core, type_name: str, *, owner: str, kind: str = "") -> dict[str, Any]:
         job_id = uuid.uuid4().hex[:12]
-        state: dict[str, Any] = {"job": job_id, "owner": owner, "type": type_name, "stage": "starting", "running": True,
-                                 "failed": "", "result": None}
+        state: dict[str, Any] = {"job": job_id, "owner": owner, "type": type_name, "kind": kind or "duplicates",
+                                 "stage": "starting", "running": True, "failed": "", "result": None}
         with self._lock:
             if any(j["owner"] == owner and j["running"] for j in self._jobs.values()):
                 raise Busy("a judging pass of yours is still running; ask again when it has finished")
@@ -220,7 +341,7 @@ class JudgeJobs:
 
         def work() -> None:
             try:
-                result = Judging(core, self.provider).run(type_name, progress)
+                result = Judging(core, self.provider).run(type_name, progress, kind)
                 with self._lock:
                     state["result"] = result
             except Exception as e:

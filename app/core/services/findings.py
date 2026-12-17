@@ -15,7 +15,14 @@ to say what to do with it packed in by code, so the judge reads and judges and n
 A finding a person dismissed on the work list stays out, by the same item id; a conflict whose values change comes
 back, since its id carries them. A kind that needs the index is empty without one. The thresholds are the schema's:
 duplicates come from its match rules, and the neighbours of an orphan or a loose end are the nearest few with their
-scores, for the judge to weigh."""
+scores, for the judge to weigh.
+
+quality_propose_fix records a judgement on a finding that is not a pair (a pair's judgement is review_propose_match):
+link the subject to one of its neighbours under a relationship the schema allows, same as one of its neighbours, which
+source's value stands for a conflict, or leave it, each with a one-line reason. Code checks that the finding stands,
+that the other entity is one the finding lists and that the way is one the schema allows, and records the proposal
+as the person's via the assistant; a person decides it on the work list, and nothing is written to the graph here.
+A finding carries its open proposal, so a pass judges each once."""
 from __future__ import annotations
 
 import hashlib
@@ -26,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
+from ...shared.stamps import later_than, now
 from ..ports.graph import EntityRecord, GraphStore, Scope, all_entities
 from ..ports.objectstore import ObjectStore
 from ..ports.vector import Embedder, VectorStore
@@ -40,6 +48,31 @@ from .typed import naming_types
 
 KINDS = ("duplicates", "orphans", "conflicts", "loose_ends")
 NEAR = 5                            # neighbours packed with an orphan or a loose end
+FIXES = ("link", "same", "source", "leave")
+FIXES_FOR = {"orphans": ("link", "same", "leave"), "loose_ends": ("link", "same", "leave"), "conflicts": ("source", "leave")}
+
+
+class FixProposal(BaseModel):
+    """A judgement on a finding, waiting on a person; the work list shows it and a person decides it."""
+    proposal_id: str
+    finding_id: str
+    kind: str                       # the finding's kind
+    type: str                       # the subject's entity type
+    subject_id: str
+    subject_name: str
+    fix: str                        # link, same, source or leave
+    other_id: str = ""              # link, same: the neighbour
+    other_name: str = ""
+    relationship: str = ""          # link: the relationship type
+    direction: str = ""             # link: "out", the subject is the from end; "in", the to end
+    field: str = ""                 # source: the conflicting field
+    source: str = ""                # source: whose value stands
+    reason: str
+    judged_by: str                  # the user, and the agent that acted for them
+    status: str                     # proposed, approved or rejected
+    decided_by: str = ""
+    decided_at: str = ""
+    created: str
 
 
 class Way(BaseModel):
@@ -74,6 +107,7 @@ class Finding(BaseModel):
     target: str = ""                # loose ends: the entity type the missing end was meant to be
     source: str = ""                # loose ends: the source and dataset of the load
     dataset: str = ""
+    proposal: FixProposal | None = None     # the judgement waiting on a person, when one has been given
 
 
 class FindingsIn(BaseModel):
@@ -224,7 +258,10 @@ def find_findings(graph: GraphStore, workspace: ObjectStore, schema: Schema, sco
     for k in KINDS:                              # every kind is found, so the counts are whole
         getattr(found, k)()
     gone = _dismissed(workspace)
+    open_by = {p.finding_id: p for p in all_fixes(workspace) if p.status == "proposed"}
     items = [f for f in found.items if f.finding_id not in gone and (not type or f.type == type)]
+    for f in items:
+        f.proposal = open_by.get(f.finding_id)
     counts = {k: sum(1 for f in items if f.kind == k) for k in KINDS}
     chosen = sorted((f for f in items if not kind or f.kind == kind),
                     key=lambda f: (KINDS.index(f.kind), f.type, f.subject.name, f.finding_id))
@@ -241,6 +278,82 @@ def list_findings(graph: GraphStore, workspace: ObjectStore, schema: Schema, vec
         counts, chosen, found = find_findings(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), inp.kind, inp.type, vectors, embedder)
         return FindingsOut(kind=inp.kind, type=inp.type, total=len(chosen), offset=inp.offset, counts=counts,
                            findings=found.page(chosen[inp.offset:inp.offset + inp.limit]))
+    return run
+
+
+# ---------- a judgement on a finding
+
+def _fix_ids(workspace: ObjectStore) -> list[str]:
+    return sorted(o.key[len("fixes/"):-len(".json")] for o in workspace.list("fixes/") if o.key.endswith(".json"))
+
+
+def all_fixes(workspace: ObjectStore) -> list[FixProposal]:
+    return [FixProposal.model_validate_json(workspace.get(f"fixes/{i}.json") or b"") for i in _fix_ids(workspace)]
+
+
+def save_fix(workspace: ObjectStore, p: FixProposal) -> FixProposal:
+    workspace.put(f"fixes/{p.proposal_id}.json", p.model_dump_json().encode())
+    return p
+
+
+class ProposeFixIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    finding_id: str = Field(description="The finding's id, as quality_list_findings gives it.")
+    fix: str = Field(description="What settles it: link, the subject to one of its neighbours; same, the subject is one thing with a neighbour; source, whose value stands for a conflict; leave, nothing to do.")
+    other_id: str = Field(default="", description="For link or same: the neighbour's id, one the finding lists.")
+    relationship: str = Field(default="", description="For a link from an orphan: the relationship type, one the finding's ways give for that neighbour; a loose end's is fixed.")
+    direction: str = Field(default="", description="For a link from an orphan: out when the subject is the from end, in when it is the to end, as the finding's ways give it.")
+    source: str = Field(default="", description="For source: the source whose value stands, one of the conflict's.")
+    reason: str = Field(description="One sentence a person reads beside the finding: the evidence that decided it.")
+
+
+def propose_fix(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None,
+                embedder: Embedder | None = None):
+    def run(ctx: RequestContext, inp: ProposeFixIn) -> FixProposal:
+        if inp.fix not in FIXES:
+            raise OperationError("invalid_input", f"The fix is one of {', '.join(FIXES)}.")
+        if not inp.reason.strip():
+            raise OperationError("invalid_input", "A reason is needed: the person reads it to decide.")
+        kind = inp.finding_id.partition(":")[0]
+        if kind == "duplicates":
+            raise OperationError("use_match", "A pair is judged with review_propose_match, same, different or unsure.")
+        if kind not in FIXES_FOR:
+            raise OperationError("no_such_finding", f"No finding {inp.finding_id}; list the findings first.")
+        scope = Scope(ctx.client_id, ctx.scope)
+        _, chosen, found = find_findings(graph, workspace, schema, scope, kind, "", vectors, embedder)
+        f = next((x for x in chosen if x.finding_id == inp.finding_id), None)
+        if f is None:
+            raise OperationError("no_such_finding", f"No finding {inp.finding_id} stands now; list the findings again.")
+        if f.proposal is not None:
+            raise OperationError("already_proposed", f"Proposal {f.proposal.proposal_id} already settles it and waits on a person.")
+        if inp.fix not in FIXES_FOR[kind]:
+            raise OperationError("invalid_input", f"A finding of kind {kind} takes one of {', '.join(FIXES_FOR[kind])}.")
+        found.page([f])
+        other = next((n for n in f.neighbours if n.id == inp.other_id), None)
+        p = FixProposal(proposal_id=later_than(max(_fix_ids(workspace), default="")), finding_id=f.finding_id, kind=kind,
+                        type=f.type, subject_id=f.subject.id, subject_name=f.subject.name, fix=inp.fix, reason=inp.reason.strip(),
+                        judged_by=ctx.user_id + (f" via {ctx.calling_agent}" if ctx.calling_agent else ""),
+                        status="proposed", created=now())
+        if inp.fix in ("link", "same"):
+            if other is None:
+                raise OperationError("invalid_input", "other_id must be one of the neighbours the finding lists.")
+            p.other_id, p.other_name = other.id, other.name
+        if inp.fix == "same":
+            if other.type != f.type:
+                raise OperationError("invalid_input", f"{other.name} is {other.type} and the subject is {f.type}; only entities of one type can be one thing.")
+            if inp.other_id in f.subject.fields.get("not_this", []):
+                raise OperationError("not_this", "A person has said these two are not one thing.")
+        if inp.fix == "link":
+            relationship, direction = (f.relationship, "out" if f.end == "to" else "in") if kind == "loose_ends" else (inp.relationship, inp.direction)
+            if Way(type=relationship, direction=direction) not in other.ways:
+                raise OperationError("invalid_input", f"The schema has no {relationship or 'such'} link {direction or ''} from {f.subject.name} to "
+                                                      f"{other.name}; the finding's ways for that neighbour are what it allows.")
+            p.relationship, p.direction = relationship, direction
+        if inp.fix == "source":
+            if inp.source not in {v.source for v in f.values}:
+                raise OperationError("invalid_input", f"The source is one of {', '.join(v.source for v in f.values)}.")
+            p.field, p.source = f.field, inp.source
+        return save_fix(workspace, p)
     return run
 
 
@@ -262,6 +375,27 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema, vector
             display_hint="findings",
             errors=(NamedError("invalid_input", "The kind is not one of the four."),
                     NamedError("no_such_type", "The schema has no such entity type.")),
+            leads_to=("quality_propose_fix", "review_propose_match"),
             handler=list_findings(graph, workspace, schema, vectors, embedder),
+        ),
+        Operation(
+            name="quality_propose_fix",
+            version=1,
+            group="Data quality",
+            loading="deferred",
+            description=description("quality_propose_fix"),
+            input_model=ProposeFixIn,
+            output_model=FixProposal,
+            kind="write",
+            excluded_roles=frozenset({"editor"}),      # editors see the findings; a reviewer judges them
+            risk_tier="direct",
+            audit_event="fix_proposed",
+            display_hint="",
+            errors=(NamedError("no_such_finding", "No such finding stands now."),
+                    NamedError("already_proposed", "A proposal already settles it."),
+                    NamedError("use_match", "A pair is judged with review_propose_match."),
+                    NamedError("not_this", "A person has said these are not one thing."),
+                    NamedError("invalid_input", "The fix, the neighbour, the way or the source is not one the finding allows.")),
+            handler=propose_fix(graph, workspace, schema, vectors, embedder),
         ),
     ]
