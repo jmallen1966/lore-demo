@@ -18,6 +18,7 @@ GROUPS: dict[str, str] = {
     "Match decisions": "Decide a proposed match",
     "Confirm": "Attest an entity's values and settle conflicts between sources",
     "Data quality": "See gaps and stale data",
+    "Data quality decisions": "Decide a judge's answer on a finding",
     "Incidents": "What happened when something failed: find the incident, bring its records together from every source, and read or write its replay",
     "Mapping": "Which sources and datasets the lake holds, loaded or not, and how a new one is connected and mapped onto the schema",
     "Ingest": "Load a dataset through its active mapping",
@@ -29,7 +30,8 @@ GROUPS: dict[str, str] = {
 ROLE_GROUPS: dict[str, frozenset[str]] = {
     "viewer": frozenset({"Explore", "My work"}),
     "editor": frozenset({"Explore", "My work", "Maintain", "Match", "Data quality"}),   # Match: the reads; judging is excluded per operation
-    "reviewer": frozenset({"Explore", "My work", "Match", "Match decisions", "Confirm", "Data quality", "Incidents", "Audit"}),
+    "reviewer": frozenset({"Explore", "My work", "Match", "Match decisions", "Confirm", "Data quality", "Data quality decisions",
+                           "Incidents", "Audit"}),
     "administrator": frozenset(GROUPS),
 }
 

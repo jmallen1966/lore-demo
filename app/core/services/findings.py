@@ -22,7 +22,13 @@ link the subject to one of its neighbours under a relationship the schema allows
 source's value stands for a conflict, or leave it, each with a one-line reason. Code checks that the finding stands,
 that the other entity is one the finding lists and that the way is one the schema allows, and records the proposal
 as the person's via the assistant; a person decides it on the work list, and nothing is written to the graph here.
-A finding carries its open proposal, so a pass judges each once."""
+A finding carries its open proposal, so a pass judges each once.
+
+quality_approve_fix is the person's decision, panel-only, and makes the write the fix names: a link is written under
+the source "human", as a load writes one; a same merges the subject into the neighbour, the way an approved match
+does, and records an approved match proposal beside it; a source lands as the person's correction with that
+source's value as it stands now, which heads every trust order and so stands through later loads; a leave dismisses
+the finding by its id. Turning a fix down is review_delete_work on its row, which rejects it."""
 from __future__ import annotations
 
 import hashlib
@@ -41,9 +47,10 @@ from ..registry import NamedError, Operation, OutputBudget
 from .descriptions import description
 from ..schema import Schema
 from .onboarding.ingest import newest_runs, run_key
-from .review import Side, _side, _sources, find_candidates
-from .work import SourceValue, _dismissed, conflicts, latest_records
-from .trust import HUMAN
+from .embedding import index_entities
+from .review import Side, _of, _proposal, _save, _side, _sources, find_candidates
+from .work import DISMISSED, SourceValue, _dismissed, conflicts, latest_records, correct
+from .trust import HUMAN, order, trust_table
 from .typed import naming_types
 
 KINDS = ("duplicates", "orphans", "conflicts", "loose_ends")
@@ -357,6 +364,52 @@ def propose_fix(graph: GraphStore, workspace: ObjectStore, schema: Schema, vecto
     return run
 
 
+class ApproveFixIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    proposal_id: str = Field(description="The fix proposal to approve, as the work list's row names it.")
+
+
+def approve_fix(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None,
+                embedder: Embedder | None = None):
+    def run(ctx: RequestContext, inp: ApproveFixIn) -> FixProposal:
+        scope = Scope(ctx.client_id, ctx.scope)
+        raw = workspace.get(f"fixes/{inp.proposal_id}.json")
+        if raw is None:
+            raise OperationError("no_such_proposal", f"No fix proposal {inp.proposal_id}.")
+        p = FixProposal.model_validate_json(raw)
+        if p.status != "proposed":
+            raise OperationError("already_decided", f"Proposal {p.proposal_id} is {p.status}.")
+        subject = graph.get_entity(scope, p.subject_id)
+        if subject is None or subject.fields.get("status", "active") != "active":
+            raise OperationError("no_such_entity", f"{p.subject_name} is no longer active in the graph; the fix cannot be made.")
+        other = graph.get_entity(scope, p.other_id) if p.other_id else None
+        if p.fix in ("link", "same") and (other is None or other.fields.get("status", "active") != "active"):
+            raise OperationError("no_such_entity", f"{p.other_name} is no longer active in the graph; the fix cannot be made.")
+        if p.fix == "link":
+            a, b = (subject.id, other.id) if p.direction == "out" else (other.id, subject.id)
+            graph.link(scope, p.relationship, a, b, {}, now(), source=HUMAN)
+        elif p.fix == "same":                      # the orphan joins its neighbour, as an approved match merges
+            graph.merge(scope, other.id, subject.id, order(trust_table(workspace), p.type))
+            if vectors is not None and embedder is not None:
+                vectors.delete(scope, [subject.id])
+                kept = graph.get_entity(scope, other.id)
+                index_entities(vectors, embedder, schema, scope, [kept] if kept else [])
+            _save(workspace, _proposal(workspace, p.type, _of(other), _of(subject), [], "same", p.reason, p.judged_by)
+                  .model_copy(update={"status": "approved", "decided_by": ctx.user_id, "decided_at": now()}))
+        elif p.fix == "source":
+            key = next((k.partition(":")[2] for k in subject.fields.get("source_keys", []) if k.startswith(p.source + ":")), None)
+            value = latest_records(workspace).get((p.source, key or ""), {}).get(p.field) if key else None
+            if value in (None, ""):
+                raise OperationError("no_value", f"{p.source} no longer gives {p.field} for {p.subject_name}; nothing to take.")
+            correct(graph, workspace, schema, scope, subject, {p.field: str(value)})
+        else:                                      # leave: the finding is dismissed by its id, as a person would on the list
+            gone = _dismissed(workspace)
+            gone[p.finding_id] = {"by": ctx.user_id, "at": now()}
+            workspace.put(DISMISSED, json.dumps(gone, indent=1).encode())
+        return save_fix(workspace, p.model_copy(update={"status": "approved", "decided_by": ctx.user_id, "decided_at": now()}))
+    return run
+
+
 def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None,
                embedder: Embedder | None = None) -> list[Operation]:
     return [
@@ -397,5 +450,26 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema, vector
                     NamedError("not_this", "A person has said these are not one thing."),
                     NamedError("invalid_input", "The fix, the neighbour, the way or the source is not one the finding allows.")),
             handler=propose_fix(graph, workspace, schema, vectors, embedder),
+        ),
+        Operation(
+            name="quality_approve_fix",
+            version=1,
+            group="Data quality decisions",
+            loading="deferred",
+            description=("A person approves a fix proposal and the write it names is made: a link under the source "
+                         "human, a merge of the subject into its neighbour, a correction with the chosen source's value, "
+                         "or the finding dismissed. Writes the proposal in workspace/fixes/ and the graph."),
+            input_model=ApproveFixIn,
+            output_model=FixProposal,
+            kind="write",
+            risk_tier="direct",
+            audit_event="fix_approved",
+            display_hint="work",
+            exposure="panel",
+            errors=(NamedError("no_such_proposal", "No fix proposal has that id."),
+                    NamedError("already_decided", "The proposal is already approved or rejected."),
+                    NamedError("no_such_entity", "An entity the fix needs is no longer active."),
+                    NamedError("no_value", "The chosen source no longer gives the field.")),
+            handler=approve_fix(graph, workspace, schema, vectors, embedder),
         ),
     ]

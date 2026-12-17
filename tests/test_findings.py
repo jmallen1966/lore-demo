@@ -167,3 +167,48 @@ def test_a_same_fix_needs_a_neighbour_of_the_subjects_type_and_a_link_a_way_the_
     assert e.value.code == "invalid_input"
     p = d.run(ctx(), "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "same", "other_id": "p1", "reason": "one api under two spellings"})
     assert (p["fix"], p["other_id"], p["judged_by"]) == ("same", "p1", "dev-administrator")
+
+
+def test_approving_a_fix_makes_the_write_it_names_and_the_decision_is_a_persons():
+    d, graph, work = estate()
+    agent = RequestContext(user_id="dev-administrator", roles=("administrator",), client_id="c", channel="web", calling_agent="assistant")
+    propose = lambda **a: d.run(agent, "quality_propose_fix", {"reason": "x", **a})["proposal_id"]
+    # link: the relationship is written under the source human, and the orphan is one no more
+    link = propose(finding_id="orphans:p2", fix="link", other_id="t1", relationship="OWNED_BY", direction="out")
+    out = d.run(ctx(), "quality_approve_fix", {"proposal_id": link})
+    assert (out["status"], out["decided_by"]) == ("approved", "dev-administrator") and out["decided_at"]
+    rels = d.run(ctx(), "explore_get_entity", {"entity_id": "p2"})["relationships"]
+    assert [(r["type"], r["direction"], r["other_id"], r["sources"]) for r in rels] == [("OWNED_BY", "out", "t1", ["human"])]
+    assert d.run(ctx(), "quality_list_findings", {"kind": "orphans"})["total"] == 0
+    with pytest.raises(OperationError) as e:
+        d.run(ctx(), "quality_approve_fix", {"proposal_id": link})
+    assert e.value.code == "already_decided"
+    # source: the chosen source's value lands as the person's correction, and the conflict is settled
+    c = next(x for x in d.run(ctx(), "quality_list_findings", {"kind": "conflicts"})["findings"])
+    src = propose(finding_id=c["finding_id"], fix="source", source="itsi")
+    d.run(ctx(), "quality_approve_fix", {"proposal_id": src})
+    card = d.run(ctx(), "explore_get_entity", {"entity_id": "p1"})
+    assert card["fields"]["tier"] == "1 - critical" and card["field_sources"]["tier"] == "human"
+    assert d.run(ctx(), "quality_list_findings", {"kind": "conflicts"})["total"] == 0
+    # leave: the finding is dismissed by its id
+    loose = propose(finding_id="loose_ends:servicenow/cmdb:OWNED_BY:to:g9", fix="leave")
+    d.run(ctx(), "quality_approve_fix", {"proposal_id": loose})
+    assert d.run(ctx(), "quality_list_findings", {"kind": "loose_ends"})["total"] == 0 and work.get("work/dismissed.json")
+    # same: the subject joins its neighbour as an approved match does, and a match proposal records it
+    d2, graph2, work2 = estate()
+    same = d2.run(agent, "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "same", "other_id": "p1", "reason": "one api"})["proposal_id"]
+    d2.run(ctx(), "quality_approve_fix", {"proposal_id": same})
+    assert graph2.get_entity(SCOPE, "p2") is None or graph2.get_entity(SCOPE, "p2").fields.get("status") != "active"
+    kept = d2.run(ctx(), "explore_get_entity", {"entity_id": "p1"})
+    assert "backstage:b2" in kept["source_keys"]
+    [m] = d2.run(ctx(), "review_get_matches", {"status": "approved"})["proposals"]
+    assert (m["a_id"], m["b_id"], m["judgement"], m["status"], m["rule"], m["decided_by"]) == ("p1", "p2", "same", "approved", [], "dev-administrator")
+    assert d2.run(ctx(), "quality_list_findings", {})["counts"]["orphans"] == 0
+    # the decision is a person's in the panel: not an agent's, not an editor's, and never for a model
+    with pytest.raises(OperationError) as e:
+        d2.run(ctx(), "quality_approve_fix", {"proposal_id": "nope"})
+    assert e.value.code == "no_such_proposal"
+    with pytest.raises(NotAuthorized):
+        d2.run(ctx("editor"), "quality_approve_fix", {"proposal_id": same})
+    with pytest.raises(NotAuthorized):
+        d2.run(agent, "quality_approve_fix", {"proposal_id": same})

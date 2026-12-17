@@ -38,6 +38,11 @@ function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRe
     try { await act("review_delete_work", { item_id: i.item_id }, `I dismissed "${i.title}" from the work list in the panel.`); }
     catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
+  const approve = async () => {                      // a fix: the write it names is made
+    setBusy(true); setError(null);
+    try { await act("quality_approve_fix", { proposal_id: i.item_id.slice("fix:".length) }, `I approved "${i.title}" on the work list in the panel.`); }
+    catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
+  };
   return (
     <div className="work-row">
       <div className="work-main">
@@ -47,7 +52,9 @@ function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRe
         <div className="card-why">{i.detail}{i.tier < 9 ? ` · tier ${i.tier}` : ""}</div>
         {error && <div className="error">{error}</div>}
       </div>
-      <span className="action"><button className="quiet" disabled={busy} onClick={dismiss}
+      <span className="action">
+        {i.kind === "fix" && <button className="quiet" disabled={busy} onClick={approve} title="make the write the judge proposed">approve</button>}
+        <button className="quiet" disabled={busy} onClick={dismiss}
         title={i.kind === "fix" ? "turn the judgement down; the finding comes back for the next pass" : "leave the list until this changes"}>dismiss</button></span>
     </div>
   );
