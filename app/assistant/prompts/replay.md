@@ -33,6 +33,8 @@ Markdown only, in four sections:
      is the next row beside it, not under it. Go a level deeper (7.2.1) only where a thread really branches: two
      things tried under one step. A step number is written bare, as 1, 7.1, 7.2.1. A row under a step keeps its own
      time even when it is much later, so the top level stays in time order and each thread reads to its end.
+   - A row has one time. What happened at another time (an approval, a go, that it was done) is its own row under
+     the step, so every time is in the Time column and the thread reads row by row.
    - The step is the thing tried or seen, never what held it: an action held by a rule or set aside for a caveat is
      the step, the rule or caveat sits under it.
    - Things done side by side (two people checking two things) are separate top-level steps, even at the same time.
