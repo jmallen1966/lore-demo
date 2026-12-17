@@ -12,6 +12,7 @@ dependencies = [
   "boto3",
   "falkordb>=1.0",
   "fastapi>=0.110",
+  "fastembed>=0.9",
   "httpx",
   "mcp>=2.3",
   "pyjwt[crypto]>=2.8",

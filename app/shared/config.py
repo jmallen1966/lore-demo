@@ -139,8 +139,14 @@ def vector_store() -> str:
 
 
 def embedder() -> str:
-    """Which Embedder adapter: trigram (the default, lexical, in code). Tests pin trigram."""
+    """Which Embedder adapter: trigram (the default, lexical, in code) or minilm (all-MiniLM-L6-v2 in process).
+    Tests pin trigram."""
     return get("LORE_EMBEDDER", "trigram")
+
+
+def embed_cache() -> str:
+    """Where the minilm embedder's model files are read from; blank means fastembed's own default directory."""
+    return get("LORE_EMBED_CACHE", "")
 
 
 def falkordb() -> dict[str, str | int]:

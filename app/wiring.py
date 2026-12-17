@@ -67,7 +67,10 @@ def build_graph_store() -> GraphStore:
 
 
 def build_embedder() -> Embedder:
-    """The embedder, by LORE_EMBEDDER: trigram, lexical and in code, is the only one so far."""
+    """The embedder, by LORE_EMBEDDER: minilm, the model in process, or trigram, lexical and in code."""
+    if config.embedder() == "minilm":
+        from app.adapters.embed.minilm import MiniLMEmbedder
+        return MiniLMEmbedder(config.embed_cache())
     return TrigramEmbedder()
 
 

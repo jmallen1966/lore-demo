@@ -23,7 +23,7 @@ ALLOWED = {
     "eval": ("app.core", "app.shared", "app.assistant", "app.adapters.fakes", "app.wiring"),   # a composition root on the fakes
 }
 # database, object-store and model client libraries: only adapters import them, and the assistant its own two
-CLIENTS = {"falkordb", "boto3", "botocore", "sqlite3", "psycopg", "psycopg2", "redis", "anthropic", "mcp", "httpx",
+CLIENTS = {"falkordb", "boto3", "botocore", "sqlite3", "psycopg", "psycopg2", "redis", "anthropic", "mcp", "httpx", "fastembed",
            "httpx2", "jwt"}
 CLIENTS_ALLOWED = {"assistant": {"anthropic", "mcp", "httpx2", "httpx"},   # its own model and MCP client adapters
                    "mcp_server": {"mcp"}}                                  # the server SDK it is generated onto
