@@ -26,7 +26,7 @@ Where each kind of text lives is a separate rule, "What goes where" in architect
 
 9. **No shouting.** No capitals, no MUST, no CRITICAL. They make recent models over-use a tool. A calm description of when the tool is the right call does better, and the description's first sentence is that.
 
-10. **Let it think, then check.** A broad nudge toward care beats a scripted step-by-step, and a closing request to double-check is worth adding to most job prompts. Our practice: the assistant's effort setting is the nudge; the replay prompt will gain a closing line asking it to check the timeline against the records before answering, once the evaluation set can show whether the line helps.
+10. **Let it think, then check.** A broad nudge toward care beats a scripted step-by-step. A closing request to double-check catches errors reliably on most models, in code and arithmetic above all. Opus 5 is the exception the page names (read 2026-12-17): it verifies its own work without being asked, a verification line carried over from a prompt tuned for an earlier model makes it over-verify, adding tokens and latency, and such a line is to be removed rather than rewritten. Our practice: the assistant's effort setting is the nudge. The replay prompt's Rule 5 asks it to read the replay back against the records before finishing, and the replay runs on Opus. Whether Rule 5 goes is a measured change on the evaluation set, not a reading of the page, since the replay's check is of names and order against records, not of code or arithmetic; until it is measured, the line stays.
 
 ## Applying it
 
