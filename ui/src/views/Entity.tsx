@@ -1,16 +1,18 @@
 // One entity as a card: what it is, what it is called, its fields, and its links grouped by relation, each link
 // opening the entity at the far end. The ids, status, run and source keys sit in a closed System section at the end.
 import { useState } from "react";
-import { Decide, MergeNote, Proposal, Verdict } from "./Matches";
+import { Decide, DecidePair, MergeNote, Proposal, Verdict } from "./Matches";
 
 type Relationship = { type: string; direction: string; other_id: string; other_type: string; other_name: string;
   other_sources: string[]; sources: string[]; properties: Record<string, unknown> };
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; status_by: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
   missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[];
+  duplicates: { type: string; rule: string[]; a: PairSide; b: PairSide }[];
   removed: { type: string; direction: string; other_id: string; other_type: string; other_name: string; sources: string[] }[];
   trust: string[]; conflicts: { field: string; values: { source: string; value: string }[]; current: string }[];
   confirmation: { by: string; at: string; changed: string[]; days: number; aged: boolean } | null };
+type PairSide = { id: string; name: string; sources: string[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 // each type's label and colour, by type and kind
@@ -159,6 +161,19 @@ export function Entity({ data, open, act, me, graph }: { data: EntityData; open?
             <Verdict p={p} />
             <Decide p={p} act={act} />
             <MergeNote p={p} />
+          </div>
+        );
+      })}
+
+      {act && (data.duplicates ?? []).map((c) => {
+        const other = c.a.id === data.id ? c.b : c.a;
+        return (
+          <div key={other.id} className="card-section card-ask">
+            <div className="card-question">May be the same {c.type.toLowerCase()} as{" "}
+              <span className="card-link-inline" role="button" tabIndex={0} onClick={() => open?.(other.id, other.name)}
+                onKeyDown={(e) => e.key === "Enter" && open?.(other.id, other.name)}>{other.name}</span>, from{" "}
+              {other.sources.map(source).join(" and ")}: same {c.rule.map(words).join(" and ")}. Nobody has judged it yet.</div>
+            <DecidePair a={{ id: data.id, name: data.name }} b={other} act={act} />
           </div>
         );
       })}

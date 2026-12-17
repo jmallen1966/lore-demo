@@ -38,6 +38,25 @@ export function Decide({ p, act }: { p: Proposal; act: Act }) {
   );
 }
 
+/** A person decides an unjudged pair by hand, from the card: the decision is recorded as a proposal of their own. */
+export function DecidePair({ a, b, act }: { a: { id: string; name: string }; b: { id: string; name: string }; act: Act }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async (op: string, verb: string) => {
+    setBusy(true); setError(null);
+    try {
+      await act(op, { a_id: a.id, b_id: b.id, reason: "decided on the card" }, `I ${verb} ${a.name} and ${b.name} as one, on the card in the panel.`);
+    } catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
+  };
+  return (
+    <span className="action">
+      <button disabled={busy} onClick={() => go("review_approve_match", "merged")}>Yes, merge them</button>{" "}
+      <button className="quiet" disabled={busy} onClick={() => go("review_reject_match", "kept apart")}>No, keep them apart</button>
+      {error && <span className="error"> {error}</span>}
+    </span>
+  );
+}
+
 export function Matches({ data, act }: { data: MatchesData; act: Act }) {
   return (
     <div className="profile matches">

@@ -18,7 +18,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import EntityRecord, GraphStore, Scope, field_sources
 from ..ports.objectstore import ObjectStore
-from .review import Proposal, decided_between, open_proposals, open_proposals_among, unjudged_pairs
+from .review import Candidate, Proposal, decided_between, find_candidates, open_proposals, open_proposals_among, unjudged_pairs
 from .trust import trust_table
 from .work import Conflict, ConfirmationOut, confirmation_of, conflicts, latest_records
 from ..registry import NamedError, Operation, OutputBudget
@@ -148,6 +148,7 @@ class EntityOut(Entity):
     missing: list[str]              # the schema's fields for this type and kind that no source has given
     relationships: list[Relationship]
     proposals: list[Proposal]       # match proposals touching this entity that a person has not decided
+    duplicates: list[Candidate] = []  # pairs the match rules put it in that nobody has judged: a decision to make
     not_this: list[NotThis]         # entities a person has said are not this one, each decision said in words
     trust: list[str]                # the type's sources in order of trust; empty when none is set
     conflicts: list[Conflict] = []  # fields two sources disagree on, with every source's value
@@ -188,6 +189,8 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
                          field_sources={k: s for k, s in gave.items() if k in e.fields},
                          missing=[f for f in known if f not in e.fields], relationships=links,
                          proposals=open_proposals(workspace, e.id), trust=trust_table(workspace).get(e.type, []),
+                         duplicates=[c for c in find_candidates(graph, workspace, schema, scope, e.type)
+                                     if c.proposal is None and e.id in (c.a.id, c.b.id)],
                          conflicts=conflicts(e, latest_records(workspace)) if len(set(k.split(":")[0] for k in e.fields.get("source_keys", []))) > 1 else [],
                          confirmation=confirmation_of(workspace, e, len(links)),
                          not_this=not_this_of(workspace, graph, scope, e))

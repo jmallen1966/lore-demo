@@ -63,6 +63,14 @@ def test_get_entity_returns_every_field_and_both_directions_of_relationships():
          "other_sources": ["workday"], "sources": [], "properties": {"role": "accountable"}}]
     team = d.run(viewer(), "explore_get_entity", {"entity_id": "team"})
     assert [(r["direction"], r["other_name"]) for r in team["relationships"]] == [("in", "payments-api"), ("in", "payments-db")]
+    # a pair the match rules put it in that nobody has judged is on the card, a decision to make there by hand
+    assert out["duplicates"] == []
+    graph.upsert_entity(scope, "api2", "Service", {"kind": "technical", "name": "Payments API"}, "itsi", "k1", "r2")
+    dup = d.run(viewer(), "explore_get_entity", {"entity_id": "api"})["duplicates"]
+    assert [(c["rule"], c["a"]["id"], c["b"]["id"], c["b"]["sources"]) for c in dup] == [(["kind", "name"], "api", "api2", ["itsi"])]
+    reviewer = RequestContext(user_id="lena", roles=("reviewer",), client_id="c", channel="t")
+    d.run(reviewer, "review_reject_match", {"a_id": "api", "b_id": "api2", "reason": "decided on the card"})
+    assert d.run(viewer(), "explore_get_entity", {"entity_id": "api"})["duplicates"] == []     # decided: no longer a pair
     with pytest.raises(OperationError) as e:
         d.run(viewer(), "explore_get_entity", {"entity_id": "nope"})
     assert e.value.code == "no_such_entity"
