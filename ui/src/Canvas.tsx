@@ -83,16 +83,6 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
             <button type="button" className="clear" onClick={onBack} disabled={!onBack} title="Back to the view before">◀</button>
             <button type="button" className="clear" onClick={onForward} disabled={!onForward} title="Forward again">▶</button>
           </span>
-          {onView && (
-            <span className="openers" aria-label="Open a page">
-              {OPENERS.map((o) => (
-                <button key={o.kind} type="button" className={`clear${view?.kind === o.kind ? " on" : ""}`}
-                        onClick={() => onView({ kind: o.kind, operation: o.operation, arguments: o.arguments }, `I opened the ${o.said} on the canvas.`)}>
-                  {o.label}
-                </button>
-              ))}
-            </span>
-          )}
           {view ? title(view, state.status === "ready" ? state.data : undefined) : "Canvas"}
         </span>
         <span className="head-tools" ref={setTools} />
@@ -125,7 +115,21 @@ function title(view: ViewRef, data?: unknown): string {
 }
 
 /** The pages a person reaches several times a session, opened with a click and no model call (2026-12-17): each is a
- *  view the assistant also opens on request, and the chat is told, so "it" in the next question is the page. */
+ *  view the assistant also opens on request, and the chat is told, so "it" in the next question is the page. The row
+ *  sits in the app bar beside the name and the role, the one on view lit. */
+export function Openers({ view, onView }: { view: ViewRef | null; onView: OnView }) {
+  return (
+    <span className="openers" aria-label="Open a page">
+      {OPENERS.map((o) => (
+        <button key={o.kind} type="button" className={`clear${view?.kind === o.kind ? " on" : ""}`}
+                onClick={() => onView({ kind: o.kind, operation: o.operation, arguments: o.arguments }, `I opened the ${o.said} on the canvas.`)}>
+          {o.label}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 const OPENERS: { label: string; kind: string; operation: string; arguments: Record<string, unknown>; said: string }[] = [
   { label: "Inventory", kind: "sources", operation: "explore_list_inventory", arguments: {}, said: "inventory" },
   { label: "Trust", kind: "trust", operation: "admin_get_trust", arguments: {}, said: "trust table" },

@@ -309,8 +309,9 @@ button.link:hover { color: var(--text); }
 .head-title { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .nav { display: inline-flex; gap: 4px; }
 /* the openers: the pages reached several times a session, a click each, the one on view lit */
-.openers { display: inline-flex; gap: 4px; margin: 0 14px 0 10px; }
-.openers .clear { padding: 2px 9px; font-size: 13px; }
+.openers { display: inline-flex; gap: 6px; margin-left: 22px; }
+.openers .clear { font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+.openers .clear:hover { color: var(--text); border-color: var(--line-strong); }
 .openers .clear.on { color: var(--text); border-color: var(--line-strong); background: var(--raised); }
 .nav .clear { padding: 2px 8px; font-size: 13px; }
 .nav .clear:disabled { opacity: 0.35; cursor: default; }

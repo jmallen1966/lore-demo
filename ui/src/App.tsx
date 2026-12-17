@@ -3,7 +3,7 @@ import { DEV_USERS, DevUser, ViewRef } from "./api";
 
 const ABOUT: ViewRef = { kind: "about", operation: "explore_get_about", arguments: {} };
 import { Assistant, MappingOnCanvas, Voice } from "./Assistant";
-import { Canvas } from "./Canvas";
+import { Canvas, Openers, OnView } from "./Canvas";
 import { Session, renew, signIn } from "./signin";
 
 const MIN = 260;        // narrowest the assistant goes, px
@@ -90,10 +90,20 @@ export function App() {
   if (auth.mode === "loading") {
     return <div className="signing-in">{fault ? `Lore could not start the sign-in: ${fault}` : "Signing in…"}</div>;
   }
+  // Opening a view, from the canvas, a page's own links or the app bar's openers. Words said on moving to a view that
+  // is not a mapping's go to the assistant, whom the move hands the chat to; on a mapping's view they go to whoever has
+  // the chat. A mapping approved and loaded ends its conversation.
+  const open: OnView = (v, said, from, done) => {
+    setView(v);
+    if (done) setLast(null);
+    if (said) say.current?.(said, from, v.kind === "mapping" || v.kind === "preview" ? undefined : null);
+  };
+
   return (
     <div className="app" style={{ gridTemplateColumns: columns }}>
       <header className="brand">
         <img src={import.meta.env.BASE_URL + "lore-dark.png"} alt="Lore" />
+        <Openers view={view} onView={open} />
         {auth.mode === "entra" ? (
           <span className="who">{auth.session.name}<button type="button" onClick={auth.session.signOut}>Sign out</button></span>
         ) : (
@@ -110,13 +120,7 @@ export function App() {
       <div className={`handle${folded ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
       <Canvas view={view} token={user} onSaid={(text, from) => say.current?.(text, from)} onClear={() => { setView(null); say.current?.("I cleared the canvas; nothing is showing now."); }}
-        onView={(v, said, from, done) => {
-          // words said on moving to a view that is not a mapping's go to the assistant, whom the move hands the chat to;
-          // on a mapping's view they go to whoever has the chat. A mapping approved and loaded ends its conversation.
-          setView(v);
-          if (done) setLast(null);
-          if (said) say.current?.(said, from, v.kind === "mapping" || v.kind === "preview" ? undefined : null);
-        }} onBack={back} onForward={forward} />
+        onView={open} onBack={back} onForward={forward} />
     </div>
   );
 }
