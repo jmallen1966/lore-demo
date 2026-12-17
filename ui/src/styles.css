@@ -218,6 +218,10 @@ body.dragging { user-select: none; cursor: col-resize; }
 .profile details.nested { margin-left: 24px; }
 .mapping .problems { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--error-bg); color: var(--error-text); }
 .mapping .problems ul { margin: 6px 0 0; padding-left: 18px; }
+/* the open questions, one line on both pages, the list a click away */
+.profile details.problems { margin: 8px 0; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--error-bg); color: var(--error-text); }
+.profile details.problems summary { padding: 2px 0; }
+.profile details.problems ul { margin: 6px 0 2px; padding-left: 18px; }
 .warn { color: var(--accent-deep); }
 .ok { color: var(--ok); }
 .summary-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

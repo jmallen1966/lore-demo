@@ -26,11 +26,15 @@ export const STAGE: Record<string, string> = { starting: "starting", profiling: 
  *  mapping is on the canvas. */
 export function OpenQuestions({ questions }: { questions: string[] }) {
   if (!questions.length) return null;
+  // One line, since the chat asks them one at a time and a list here got lost (2026-12-17); the whole set is a click
+  // away, for whoever opens the mapping after the chat is gone.
   return (
-    <div className="problems">
-      <b>{questions.length} open question{questions.length === 1 ? "" : "s"}</b> <span className="muted small">· the mapping stands without the answers; answer one in the chat</span>
+    <details className="problems">
+      <summary>
+        <b>{questions.length} open question{questions.length === 1 ? "" : "s"}</b> <span className="muted small">· the next one is in the chat</span>
+      </summary>
       <ul>{questions.map((q, i) => <li key={i}>{q}</li>)}</ul>
-    </div>
+    </details>
   );
 }
 
