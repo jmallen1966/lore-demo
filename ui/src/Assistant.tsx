@@ -1,7 +1,7 @@
 import { FormEvent, MutableRefObject, useEffect, useRef, useState } from "react";
 import { sendMappingMessage, sendMessage, Step, ViewRef } from "./api";
 
-type Turn = { role: "user" | "assistant" | "note"; text: string; error?: boolean; steps?: Step[]; who?: Voice };
+type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[]; who?: Voice };
 
 /** A dataset whose mapping the chat talks to the mapping model about. */
 export type MappingOnCanvas = { source: string; dataset: string };
@@ -59,18 +59,16 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
   const running = useRef(false);
   const current = useRef<MappingOnCanvas | null>(null);
   current.current = mapping ?? null;
-  // What the person did in the panel since they last typed, opening a page, clearing the canvas, approving a mapping:
-  // shown as a note in the chat and sent with their next message as facts beside their words, never as a message of
-  // its own (2026-12-17, after the owner found the reply to every click annoying). The last few are enough.
+  // What the person did in the panel since they last typed, opening a page, clicking an entity on the graph, approving
+  // a mapping: kept silently and sent with their next message as facts beside their words, never as a message of its
+  // own and never shown, since the canvas shows it (2026-12-17, after the owner found a reply, then a line, per click
+  // noise). The last three are enough: "it" in the next question is the latest.
   const facts = useRef<string[]>([]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy, steps, stage]);   // keep the newest turn in view
   useEffect(() => {
     if (say) say.current = (text, from) => {
       if (from === "assistant") setTurns((t) => [...t, { role: "assistant", text, who: "mapping" }]);
-      else {
-        facts.current = [...facts.current.filter((f) => f !== text), text].slice(-5);
-        setTurns((t) => [...t, { role: "note", text }]);
-      }
+      else facts.current = [...facts.current.filter((f) => f !== text), text].slice(-3);
     };
   });
 
