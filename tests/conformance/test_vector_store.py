@@ -48,6 +48,9 @@ def test_upsert_search_and_alike_within_a_scope(store):
     assert [h.id for h in hits] == ["api", "svc", "db"] and hits[0].score == pytest.approx(1.0, abs=1e-5)
     assert hits[1].score > 0.8 > hits[2].score                     # the near spelling is near, the other service is not
     assert [h.id for h in store.search(A, EMBED.embed(["payments"])[0], TAG, k=10)][0] in ("api", "svc", "db", "team")
+    # with no type, a search reaches every type: the team is a hit, which a Service search never gives
+    assert [h.id for h in store.search(A, EMBED.embed(["payments team"])[0], TAG, k=1)] == ["team"]
+    assert "team" not in [h.id for h in store.search(A, EMBED.embed(["payments team"])[0], TAG, k=5, type="Service")]
     assert store.search(B, EMBED.embed(["kestrel ledger"])[0], TAG, k=5) == [] or \
         [h.id for h in store.search(B, EMBED.embed(["kestrel ledger"])[0], TAG, k=5)] == ["other"]   # never A's entries
     # alike: every pair of the type at or above the threshold, once, lesser id first, highest first

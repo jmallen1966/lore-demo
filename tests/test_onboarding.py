@@ -123,6 +123,7 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                                                      "admin_update_trust",
                                                      "quality_get_coverage",
                                                      "quality_list_stale",
+                                                     "quality_list_findings",
                                                      "incident_list_tickets",
                                                      "incident_get_records",
                                                      "incident_get_replay",
@@ -131,7 +132,8 @@ def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(
                             ("dev-viewer", explore + ["review_list_work"]),
                             ("dev-editor", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity",
                                                       "review_list_candidates", "review_get_matches",
-                                                      "review_list_work", "quality_get_coverage", "quality_list_stale"])]:
+                                                      "review_list_work", "quality_get_coverage", "quality_list_stale",
+                                                      "quality_list_findings"])]:
         runner = MCPTools(http_connect(mcp_url, token=token))
         try:
             assert [t.name for t in runner.tools()] == expected, token
