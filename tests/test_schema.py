@@ -49,6 +49,8 @@ def test_the_standard_schema_loads_and_is_consistent():
     network = svc.kinds["network"].fields["category"]
     assert network.examples == ["vpc", "subnet", "security_group"] and network.values is None and "cidr" in svc.field_names("network")
     assert svc.kinds["platform"].fields["provider"].values is None     # open: a source's own word is kept as it comes
+    assert any(c.from_type == "Contact" and c.from_kind == "team" and c.to == "Contact" and c.to_kind == "team"
+               for c in s.relationship_types["BELONGS_TO"].connects)     # a team to the group above it (2026-12-17)
     assert all(f.values for n, f in svc.fields.items() if n == "kind")  # closed: code dispatches on the kind
     assert "resource_id" not in svc.field_names("api") and svc.match[0].fields == ["resource_id"]
     owned = s.relationship_types["OWNED_BY"]

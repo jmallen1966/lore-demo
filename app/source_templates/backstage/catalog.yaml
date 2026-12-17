@@ -60,8 +60,8 @@
 #     definition's own format (servers in OpenAPI), where no column reaches, so endpoint and version stay blank
 #   partOf of an API or a resource to its system: BELONGS_TO does not connect an api or a platform to a business
 #     service; the component that provides the API links it, and the components that depend on a resource link that
-#   partOf of a domain to a larger domain, childOf and parentOf of groups: the schema links no line of business to a
-#     line of business and no team to a team, so a group's place in the organisation is not carried
+#   partOf of a domain to a larger domain: the schema links no line of business to a line of business
+#   parentOf of a group: the same link as the child's childOf seen from the parent, carried once, from the child
 #   spec.type of a group (team, business-unit, product-area, root), of a system and of a domain: categories the schema
 #     has no field for; every group is a Contact/team, since "members of these groups are modeled in the catalog as
 #     kind User" whatever its type
@@ -206,6 +206,13 @@ relationships:
   - table: resources.relations
     type: DEPENDS_ON
     where: {column: type, equals: dependsOn}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+
+  # a group's place in the organisation: childOf, "the parent group in the hierarchy"; the team to the group above it
+  - table: groups.relations
+    type: BELONGS_TO
+    where: {column: type, equals: childOf}
     from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
     to: targetRef
 

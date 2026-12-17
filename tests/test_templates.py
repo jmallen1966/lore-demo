@@ -109,7 +109,9 @@ def test_the_backstage_catalog_template_keys_by_entity_reference_and_leaves_the_
                                                           "LineOfBusiness": 2, "Service/platform": 5, "Contact/team": 10,
                                                           "Contact/person": 28}
     assert all(e.key == e.key.lower() and ":default/" in e.key for e in result.entities)
-    assert Counter(r.type for r in result.relationships) == {"OWNED_BY": 31, "DEPENDS_ON": 36, "BELONGS_TO": 37, "EXPOSES": 7}
+    assert Counter(r.type for r in result.relationships) == {"OWNED_BY": 31, "DEPENDS_ON": 36, "BELONGS_TO": 46, "EXPOSES": 7}
+    teams = [r for r in result.relationships if r.type == "BELONGS_TO" and r.from_key.startswith("group:") and r.to_key.startswith("group:")]
+    assert len(teams) == 9 and all(r.from_target and r.to_target for r in teams)      # every group's childOf lands on its parent group
     assert sorted(r.key for r in result.rejects) == ["component:default/reporting-job", "resource:default/kafka-payments",
                                                      "resource:default/notification-webhooks", "resource:default/redis-sessions"]
     dangling = [r for r in result.relationships if not (r.from_target and r.to_target)]

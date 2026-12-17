@@ -353,8 +353,8 @@ relationship_types:
 
   BELONGS_TO:
     description: Child to parent. A technical service to its business service, an offering to the business service
-      it is a variant of, a business service to its line of business, a person to a team, infrastructure to the
-      cluster or region it sits in, and an application, a platform or a machine to the technical service that
+      it is a variant of, a business service to its line of business, a person to a team, a team to the group above
+      it, infrastructure to the cluster or region it sits in, and an application, a platform or a machine to the technical service that
       delivers it, as a CMDB's technical service contains its configuration items.
     connects:
       - {from: Service, from_kind: technical, to: Service, to_kind: business}
@@ -369,6 +369,8 @@ relationship_types:
       - {from: Service, from_kind: infrastructure, to: Service, to_kind: technical,
          description: "A machine to the technical service that runs it."}
       - {from: Contact, from_kind: person, to: Contact, to_kind: team}
+      - {from: Contact, from_kind: team, to: Contact, to_kind: team,
+         description: "A team to the group above it: a squad to its tribe, a department to its division."}
     properties:
       role:
         description: Only for a person on a team.
