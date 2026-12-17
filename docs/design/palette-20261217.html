@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lore palette and type proposal</title>
+<style>
+/* ---------- the two themes: every value an engineer pastes into styles.css ---------- */
+.theme-light {
+  --page: #f3ede3;        /* the window: warm parchment, the lowest surface */
+  --pane: #faf7f1;        /* a pane (chat, canvas): one step up */
+  --raised: #ffffff;      /* a card, a table, a user turn, a lit tab: the top step */
+  --line: #d6cdbd;        /* hairlines between rows and panes */
+  --line-strong: #a89b84; /* borders that outline a control: inputs, quiet buttons, selects */
+  --text: #1f1a14;        /* body ink, warm near-black */
+  --muted: #5e564a;       /* secondary ink: hints, headers, labels; 6.2:1 on the page */
+  --accent: #f0a03c;      /* the flame: fills only on light (buttons, bars, rings), never text */
+  --accent-ink: #1f1a14;  /* ink on an accent fill */
+  --accent-deep: #a3470d; /* the flame as text: links, warnings, the mapping model's edge */
+  --ok: #1e6b3a;          /* a good state as text */
+  --error-bg: #fbe4e0;    /* an error box */
+  --error-text: #8b1d1d;  /* ink in an error box, and an error line on a pane */
+  --graph: #fdfbf7;       /* the drawing surface: a shade off the pane so the frame reads */
+  --edge: #8a8275;        /* a frame line (BELONGS_TO), solid */
+  --edge-dep: #6b6357;    /* a dependency line, dashed, with its arrowhead */
+  --edge-signal: #0e8aa6; /* a signal line, dotted, no arrow */
+  --dots: #e4dccd;        /* the graph's dot grid */
+  --user-turn: #efe6d6;   /* the person's turn: a warm tint, the assistant's is raised white */
+  --shadow: 0 1px 3px rgba(60, 40, 10, 0.12);
+  --k-lob: #b45309; --k-business: #7e22ce; --k-offering: #c026d3; --k-technical: #1d4ed8; --k-platform: #0f8f7a;
+  --k-infra: #6b8e0a; --k-team: #4338ca; --k-person: #db2777; --k-rota: #64748b; --k-rule: #dc2626;
+  --k-agreement: #8a6d0b; --k-signal: #0891b2; --k-action: #15803d;
+  color-scheme: light;
+}
+.theme-dark {
+  --page: #111317;        /* the window: near-black with a cool cast, the lowest surface */
+  --pane: #1a1d23;        /* a pane: one clear step up */
+  --raised: #262a33;      /* a card, a table head, a lit tab: the top step */
+  --line: #3b4150;        /* hairlines */
+  --line-strong: #737b8b; /* control borders: 3.4:1 on raised */
+  --text: #f1ede6;        /* body ink, warm cream */
+  --muted: #aab1bd;       /* secondary ink: 7.8:1 on the pane */
+  --accent: #f0a03c;      /* the flame: fills, and text too on dark (7.9:1) */
+  --accent-ink: #111317;  /* ink on an accent fill */
+  --accent-deep: #f58a5a; /* the mapping model's edge, warnings: a lighter deep orange that holds 7:1 */
+  --ok: #8fd694;
+  --error-bg: #4a2323;
+  --error-text: #ffb4b4;
+  --graph: #20242c;       /* the drawing surface: between pane and raised */
+  --edge: #8b93a3;
+  --edge-dep: #b3bbc9;
+  --edge-signal: #34c3e0;
+  --dots: #2f3440;
+  --user-turn: #2d3340;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --k-lob: #d9880f; --k-business: #a86ae6; --k-offering: #d66ddc; --k-technical: #3f82ea; --k-platform: #18a593;
+  --k-infra: #76a62e; --k-team: #6e78e3; --k-person: #e45e9a; --k-rota: #8b95a8; --k-rule: #e64f4f;
+  --k-agreement: #b89c2a; --k-signal: #1fa8c7; --k-action: #2fb354;
+  color-scheme: dark;
+}
+
+/* ---------- the type ladder ---------- */
+:root { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.5; }
+.t-base { font-size: 16px; line-height: 1.5; }
+.t-second { font-size: 14px; line-height: 1.45; }
+.t-table { font-size: 15px; line-height: 1.4; }
+.t-node { font-size: 14px; line-height: 1.25; }
+.t-owner { font-size: 13px; line-height: 1.25; }
+.t-head { font-size: 15px; line-height: 1.4; font-weight: 600; letter-spacing: 0.01em; }
+.t-title { font-size: 20px; line-height: 1.3; font-weight: 700; }
+
+/* ---------- the page itself, in the light theme ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 22px; line-height: 1.3; margin: 40px 0 8px; }
+h3 { font-size: 17px; line-height: 1.3; margin: 24px 0 8px; }
+p { margin: 0 0 12px; max-width: 72ch; }
+.lead { font-size: 17px; max-width: 76ch; }
+section.theme { padding: 28px; border-radius: 14px; background: var(--page); color: var(--text); margin-top: 20px; border: 1px solid var(--line); }
+section.theme h2 { margin-top: 0; }
+.vars { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 12px 0 20px; }
+.vars th, .vars td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.vars th { color: var(--muted); font-weight: 600; background: var(--pane); }
+.vars tr:last-child td { border-bottom: 0; }
+.vars code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.sw { display: inline-block; width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--line-strong); vertical-align: -4px; margin-right: 6px; }
+.ratio { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; white-space: nowrap; }
+.ratio.ok::after { content: " pass"; color: var(--ok); }
+.ratio.fill::after { content: " fill only"; color: var(--muted); }
+.ratio.large::after { content: " pass (3:1 floor)"; color: var(--ok); }
+.mocks { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 12px; }
+.mock { background: var(--pane); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; min-height: 320px; display: flex; flex-direction: column; }
+.mock.wide { grid-column: 1 / -1; }
+.mock-cap { font-size: 13px; color: var(--muted); padding: 6px 12px; background: var(--page); border-bottom: 1px solid var(--line); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.panel-head b { color: var(--text); font-weight: 600; }
+.panel-head .clear, .quiet { font: inherit; font-size: 14px; color: var(--muted); background: var(--raised); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.body { padding: 16px; flex: 1; }
+.grid { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.grid th, .grid td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.grid th { color: var(--muted); font-weight: 600; background: var(--pane); }
+.grid tbody th { color: var(--text); white-space: nowrap; width: 1%; background: var(--raised); }
+.grid tr:last-child td, .grid tr:last-child th { border-bottom: 0; }
+.bar { display: inline-block; height: 8px; max-width: 120px; margin-right: 8px; background: var(--accent-deep); vertical-align: middle; border-radius: 2px; }
+.theme-dark .bar { background: var(--accent); }
+.hint { color: var(--muted); margin: 0; font-size: 14px; }
+.sources-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.action { display: inline-block; }
+.action button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; box-shadow: var(--shadow); }
+.action button.small { padding: 4px 10px; font-size: 14px; border-radius: 6px; }
+.action button.quiet { background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); box-shadow: none; font-weight: 500; }
+a.link, button.link { color: var(--accent-deep); text-decoration: underline; background: none; border: 0; font: inherit; padding: 0; cursor: pointer; }
+.theme-dark a.link, .theme-dark button.link { color: var(--accent); }
+.pair { display: inline-flex; gap: 2px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--page); }
+.pair button { font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); background: none; border: 1px solid transparent; border-radius: 6px; padding: 4px 14px; cursor: pointer; }
+.pair button.on { color: var(--text); background: var(--raised); border-color: var(--line); box-shadow: var(--shadow); }
+.summary-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.trust p { margin: 10px 0 6px; font-size: 14px; color: var(--muted); }
+.grid.narrow { width: auto; }
+select { background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 15px; }
+details.fold { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; margin: 8px 0; background: var(--raised); }
+details.fold summary { cursor: pointer; font-weight: 600; }
+details.fold summary span { color: var(--muted); font-weight: 400; }
+.warn { color: var(--accent-deep); } .theme-dark .warn { color: var(--accent); }
+.ok-text { color: var(--ok); }
+.err { background: var(--error-bg); color: var(--error-text); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 15px; }
+/* chat */
+.voice { display: inline-flex; gap: 2px; }
+.voice button { font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); background: none; border: 1px solid transparent; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.voice button.on { color: var(--text); border-color: var(--line); background: var(--raised); box-shadow: var(--shadow); }
+.turns { padding: 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.turn { max-width: 88%; padding: 10px 14px; border-radius: 10px; line-height: 1.5; font-size: 16px; }
+.turn.user { align-self: flex-end; background: var(--user-turn); }
+.turn.assistant { align-self: flex-start; background: var(--raised); border-left: 3px solid var(--accent); box-shadow: var(--shadow); }
+.turn.mapping { border-left-color: var(--accent-deep); }
+.turn .who { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.02em; }
+.composer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+.composer input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); color: var(--text); font: inherit; }
+.composer input::placeholder { color: var(--muted); }
+.composer button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; }
+/* graph */
+.graph-bar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.graph-bar .hint { margin-left: auto; }
+.graph-area { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--graph);
+  background-image: radial-gradient(var(--dots) 1.2px, transparent 1.2px); background-size: 22px 22px; }
+.graph-area svg { display: block; width: 100%; height: auto; }
+.graph-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-top: 8px; align-items: center; }
+.graph-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.legend-big { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 12px 0; }
+.legend-big span { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+.legend-big .ring { width: 22px; height: 22px; border-radius: 50%; border: 3px solid; background: var(--graph); flex: none; }
+.legend-big code { color: var(--muted); font-size: 13px; }
+/* type ladder */
+.ladder { background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 6px 16px; margin: 12px 0; }
+.ladder .row { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ladder .row:last-child { border-bottom: 0; }
+.ladder .spec { color: var(--muted); font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ladder .muted { color: var(--muted); }
+pre.paste { background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.45; overflow: auto; color: var(--text); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.note { font-size: 14px; color: var(--muted); max-width: 80ch; }
+@media (max-width: 900px) { .mocks, .two { grid-template-columns: 1fr; } .mock.wide { grid-column: auto; } .ladder .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="theme-light">
+<div class="wrap">
+  <h1>Lore: palette and type proposal</h1>
+  <p class="lead">Two themes, one set of variable names. Light is the proposal; dark is the alternative with proper depth between its surfaces. Every text and background pairing below carries its measured WCAG ratio. The floor is 4.5:1 for body and secondary text, 3:1 for large text, borders that outline a control, and graph marks. The flame's orange, #f0a03c, stays as the accent in both.</p>
+  <p class="note">This page is set in the proposed light theme at the proposed type ladder, so what you read here is the proposal itself. Nothing in the app has changed.</p>
+
+  <!-- ====================================================== LIGHT ====================================================== -->
+  <section class="theme theme-light" id="light">
+    <h2>Light theme</h2>
+    <p>Parchment rather than white: the page is a warm off-white, each pane a step lighter, and cards and tables sit white on top, so the three levels read without borders doing the work. Ink is a warm near-black and the secondary ink a warm brown-grey at 6.2:1, well clear of the floor, so hints and table headers no longer fade. The flame's orange stays as the fill for the primary button, the bar and the focus ring; as text it is too pale on a light ground, so links, warnings and the mapping model's edge use a deeper step of the same orange at 5.2:1 and above. Lines are a sand hairline for rows and a darker sand for anything you click, so a control's edge is visible on its own.</p>
+
+    <h3>Variables and measured ratios</h3>
+    <table class="vars">
+      <thead><tr><th>Variable</th><th>Value</th><th>Role</th><th>On page #f3ede3</th><th>On pane #faf7f1</th><th>On raised #ffffff</th></tr></thead>
+      <tbody>
+        <tr><td><code>--page</code></td><td><span class="sw" style="background:#f3ede3"></span><code>#f3ede3</code></td><td>the window</td><td colspan="3" class="note">lowest surface; page to raised is 1.16:1, enough to read as a step with a hairline</td></tr>
+        <tr><td><code>--pane</code></td><td><span class="sw" style="background:#faf7f1"></span><code>#faf7f1</code></td><td>chat and canvas panes</td><td colspan="3" class="note">one step up</td></tr>
+        <tr><td><code>--raised</code></td><td><span class="sw" style="background:#ffffff"></span><code>#ffffff</code></td><td>cards, tables, user turns, lit tabs, inputs</td><td colspan="3" class="note">top step, with a soft 12% shadow where it floats</td></tr>
+        <tr><td><code>--line</code></td><td><span class="sw" style="background:#d6cdbd"></span><code>#d6cdbd</code></td><td>row and pane hairlines</td><td colspan="3" class="note">decorative; not held to a ratio</td></tr>
+        <tr><td><code>--line-strong</code></td><td><span class="sw" style="background:#a89b84"></span><code>#a89b84</code></td><td>borders on inputs, selects, quiet buttons</td><td class="ratio">2.35</td><td class="ratio">2.55</td><td class="ratio">2.73</td></tr>
+        <tr><td><code>--text</code></td><td><span class="sw" style="background:#1f1a14"></span><code>#1f1a14</code></td><td>body ink</td><td class="ratio ok">14.83</td><td class="ratio ok">16.15</td><td class="ratio ok">17.27</td></tr>
+        <tr><td><code>--muted</code></td><td><span class="sw" style="background:#5e564a"></span><code>#5e564a</code></td><td>secondary ink: hints, headers, labels</td><td class="ratio ok">6.21</td><td class="ratio ok">6.76</td><td class="ratio ok">7.23</td></tr>
+        <tr><td><code>--accent</code></td><td><span class="sw" style="background:#f0a03c"></span><code>#f0a03c</code></td><td>the flame, as a fill: buttons, bar, focus ring</td><td class="ratio fill">1.84</td><td class="ratio fill">2.00</td><td class="ratio fill">2.14</td></tr>
+        <tr><td><code>--accent-ink</code></td><td><span class="sw" style="background:#1f1a14"></span><code>#1f1a14</code></td><td>ink on an accent fill</td><td colspan="3" class="ratio ok">8.06 on #f0a03c</td></tr>
+        <tr><td><code>--accent-deep</code></td><td><span class="sw" style="background:#a3470d"></span><code>#a3470d</code></td><td>the flame as text: links, warnings, mapping edge</td><td class="ratio ok">5.21</td><td class="ratio ok">5.67</td><td class="ratio ok">6.06</td></tr>
+        <tr><td><code>--ok</code></td><td><span class="sw" style="background:#1e6b3a"></span><code>#1e6b3a</code></td><td>a good state as text</td><td class="ratio ok">5.60</td><td class="ratio ok">6.10</td><td class="ratio ok">6.52</td></tr>
+        <tr><td><code>--error-bg</code> / <code>--error-text</code></td><td><span class="sw" style="background:#fbe4e0"></span><code>#fbe4e0</code> / <span class="sw" style="background:#8b1d1d"></span><code>#8b1d1d</code></td><td>error box and its ink</td><td colspan="3" class="ratio ok">7.54 text on box; 7.87 text on page</td></tr>
+        <tr><td><code>--graph</code></td><td><span class="sw" style="background:#fdfbf7"></span><code>#fdfbf7</code></td><td>the drawing surface</td><td colspan="3" class="note">text 16.71, muted 6.99 on it</td></tr>
+        <tr><td><code>--edge</code></td><td><span class="sw" style="background:#8a8275"></span><code>#8a8275</code></td><td>frame line, solid</td><td colspan="3" class="ratio large">3.67 on graph</td></tr>
+        <tr><td><code>--edge-dep</code></td><td><span class="sw" style="background:#6b6357"></span><code>#6b6357</code></td><td>dependency line, dashed, arrowhead</td><td colspan="3" class="ratio large">5.73 on graph</td></tr>
+        <tr><td><code>--edge-signal</code></td><td><span class="sw" style="background:#0e8aa6"></span><code>#0e8aa6</code></td><td>signal line, dotted</td><td colspan="3" class="ratio large">3.90 on graph</td></tr>
+        <tr><td><code>--user-turn</code></td><td><span class="sw" style="background:#efe6d6"></span><code>#efe6d6</code></td><td>the person's turn in the chat</td><td colspan="3" class="ratio ok">13.95 text; 5.84 muted on it</td></tr>
+      </tbody>
+    </table>
+    <p class="note">The one pairing under the floor is the control border, #a89b84, at 2.35 to 2.73. A border is a non-text element and 3:1 is the target; getting there needs #8f8268, which makes every input look disabled. The remedy is that no control relies on its border alone: inputs and selects sit on raised white against the pane, buttons carry a fill or a shadow, and focus draws a 2px accent ring. Ratios for the hairline <code>--line</code> are not held since it separates, it does not outline.</p>
+
+    <h3>The four surfaces</h3>
+    <div class="mocks">
+      <div class="mock">
+        <div class="mock-cap">Inventory: the sources table, the bar and the buttons</div>
+        <div class="panel-head"><span><b>sources</b></span><button class="clear">Clear</button></div>
+        <div class="body">
+          <div class="sources-bar"><span class="action"><button class="small">Load selected</button></span><span class="hint">2 datasets ticked</span></div>
+          <table class="grid">
+            <thead><tr><th></th><th>Source</th><th>Dataset</th><th>Rows</th><th>Mapping</th><th></th></tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" checked></td><td>servicenow</td><td>cmdb</td><td><span class="bar" style="width:92px"></span>46</td><td><button class="link">active</button></td><td><span class="action"><button class="small quiet">Remap</button></span></td></tr>
+              <tr><td><input type="checkbox" checked></td><td>servicenow</td><td>cmdb.outbound_relations</td><td><span class="bar" style="width:120px"></span>81</td><td><span class="ok-text">loaded 16 Dec</span></td><td></td></tr>
+              <tr><td><input type="checkbox"></td><td>itsi</td><td>services</td><td><span class="bar" style="width:40px"></span>9</td><td><span class="warn">draft, 2 problems</span></td><td><span class="action"><button class="small quiet">Map</button></span></td></tr>
+              <tr><td><input type="checkbox"></td><td>pagerduty</td><td>schedules</td><td><span class="bar" style="width:18px"></span>4</td><td><span class="hint">not mapped</span></td><td><span class="action"><button class="small quiet">Map</button></span></td></tr>
+            </tbody>
+          </table>
+          <p class="hint" style="margin-top:10px">Tick a dataset to load it; one without a mapping opens on its mapping page.</p>
+        </div>
+      </div>
+
+      <div class="mock">
+        <div class="mock-cap">Preview: summary line, trust rows, the primary button</div>
+        <div class="panel-head"><span>preview <b>servicenow/cmdb</b></span><button class="clear">Clear</button></div>
+        <div class="body">
+          <div class="pair"><button>Mapping</button><button class="on">Preview</button></div>
+          <p class="hint">servicenow / cmdb, version 20261216T222725Z, tested, snapshot cmdb-20261208T192632Z. Rows in: cmdb 46, cmdb.outbound_relations 81. <a class="link" href="#light">open the mapping</a></p>
+          <div class="summary-line"><span><b>64</b> entities, <b>210</b> relationships, <b>0</b> rejected</span><span class="action"><button>Approve and load</button></span></div>
+          <p class="hint">Left out, nothing to map: cmdb 153 by blank</p>
+          <div class="trust">
+            <p>Trust once approved: a later source fills gaps and never overwrites a more trusted one</p>
+            <table class="grid narrow">
+              <tbody>
+                <tr><th>Service</th><td><select><option>servicenow, then itsi</option></select></td></tr>
+                <tr><th>Contact</th><td class="hint">servicenow, first source</td></tr>
+                <tr><th>LineOfBusiness</th><td class="hint">servicenow, first source</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <details class="fold"><summary>Service/technical <span>19</span></summary></details>
+          <details class="fold"><summary>Service/platform <span>7</span></summary></details>
+          <div class="err">2 rows rejected: install_status 6 is not in the keep list</div>
+        </div>
+      </div>
+
+      <div class="mock">
+        <div class="mock-cap">Chat: the Assistant | Mapping tabs, three turns, the composer</div>
+        <div class="panel-head"><span class="voice"><button>Assistant</button><button class="on">Mapping: servicenow/cmdb</button></span><button class="clear">Fold</button></div>
+        <div class="turns">
+          <div class="turn assistant"><span class="who">assistant</span>The estate starts at technical services: nothing above is loaded yet. Nine services, twenty-seven signals.</div>
+          <div class="turn user">the preview is in the panel not the mapping</div>
+          <div class="turn assistant mapping"><span class="who">mapping model</span>You're right: the panel shows the preview, not the mapping. In this version the Service/technical tier reads <code>attributes.business_criticality</code>, and <code>attributes.install_status</code> keeps 1, 3 and 7.</div>
+        </div>
+        <div class="composer"><input placeholder="Ask about this mapping, or ask for a change"><button>Send</button></div>
+      </div>
+
+      <div class="mock">
+        <div class="mock-cap">Graph: twelve nodes, three rows, the three line styles, labels backed</div>
+        <div class="panel-head"><span>graph <b>Card Acceptance</b></span><button class="clear">Clear</button></div>
+        <div class="body">
+          <div class="graph-bar"><button class="clear">Estate</button><button class="clear">Open card</button><span class="hint">Starting at lines of business</span></div>
+          <div class="graph-area">
+            <svg viewBox="0 0 560 330" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+              <defs>
+                <marker id="arrL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--edge-dep)"/></marker>
+              </defs>
+              <!-- row 1 y=40, row 2 y=150, row 3 y=260: row height 110 -->
+              <!-- frame lines, solid -->
+              <path d="M70 60 C70 100 210 100 210 130" stroke="var(--edge)" stroke-width="1.5" fill="none"/>
+              <path d="M210 60 C210 100 350 100 350 130" stroke="var(--edge)" stroke-width="1.5" fill="none"/>
+              <path d="M350 170 C350 210 490 210 490 240" stroke="var(--edge)" stroke-width="1.5" fill="none"/>
+              <!-- dependency lines, dashed with arrow -->
+              <path d="M210 170 C210 210 70 210 70 240" stroke="var(--edge-dep)" stroke-width="1.5" stroke-dasharray="6 4" fill="none" marker-end="url(#arrL)"/>
+              <path d="M210 170 C210 210 210 210 210 240" stroke="var(--edge-dep)" stroke-width="1.5" stroke-dasharray="6 4" fill="none" marker-end="url(#arrL)"/>
+              <path d="M350 170 C350 210 210 210 210 240" stroke="var(--edge-dep)" stroke-width="1.5" stroke-dasharray="6 4" fill="none" marker-end="url(#arrL)"/>
+              <!-- a line that crosses behind a label, to show the backing -->
+              <path d="M490 60 C490 110 90 100 90 240" stroke="var(--edge-dep)" stroke-width="1.5" stroke-dasharray="6 4" fill="none" marker-end="url(#arrL)"/>
+              <!-- signal line, dotted, no arrow -->
+              <path d="M210 170 C210 210 350 210 350 240" stroke="var(--edge-signal)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round" fill="none"/>
+              <!-- nodes: circle 40, focused 52 with ring -->
+              <g>
+                <circle cx="70" cy="40" r="20" fill="var(--graph)" stroke="var(--k-lob)" stroke-width="3"/>
+                <rect x="20" y="66" width="100" height="18" rx="4" fill="var(--graph)"/><text x="70" y="79" font-size="14" text-anchor="middle" fill="var(--text)">Merchant Services</text>
+              </g>
+              <g>
+                <circle cx="210" cy="40" r="26" fill="var(--graph)" stroke="var(--k-business)" stroke-width="3"/>
+                <circle cx="210" cy="40" r="32" fill="none" stroke="var(--accent)" stroke-width="4" opacity="0.45"/>
+                <rect x="158" y="72" width="104" height="18" rx="4" fill="var(--graph)"/><text x="210" y="85" font-size="14" font-weight="600" text-anchor="middle" fill="var(--text)">Card Acceptance</text>
+                <text x="210" y="102" font-size="13" text-anchor="middle" fill="var(--muted)">Payments Platform</text>
+              </g>
+              <g>
+                <circle cx="350" cy="40" r="20" fill="var(--graph)" stroke="var(--k-offering)" stroke-width="3"/>
+                <rect x="290" y="66" width="120" height="18" rx="4" fill="var(--graph)"/><text x="350" y="79" font-size="14" text-anchor="middle" fill="var(--text)">Card Acceptance, Online</text>
+              </g>
+              <g>
+                <circle cx="490" cy="40" r="20" fill="var(--graph)" stroke="var(--k-team)" stroke-width="3"/>
+                <rect x="445" y="66" width="90" height="18" rx="4" fill="var(--graph)"/><text x="490" y="79" font-size="14" text-anchor="middle" fill="var(--text)">Payments Team</text>
+              </g>
+              <g>
+                <circle cx="70" cy="150" r="20" fill="var(--graph)" stroke="var(--k-technical)" stroke-width="3"/>
+                <rect x="25" y="176" width="90" height="18" rx="4" fill="var(--graph)"/><text x="70" y="189" font-size="14" text-anchor="middle" fill="var(--text)">payments-api</text>
+              </g>
+              <g>
+                <circle cx="210" cy="150" r="20" fill="var(--graph)" stroke="var(--k-technical)" stroke-width="3"/>
+                <rect x="150" y="176" width="120" height="18" rx="4" fill="var(--graph)"/><text x="210" y="189" font-size="14" text-anchor="middle" fill="var(--text)">tokenization-service</text>
+              </g>
+              <g>
+                <circle cx="350" cy="150" r="20" fill="var(--graph)" stroke="var(--k-platform)" stroke-width="3"/>
+                <rect x="305" y="176" width="90" height="18" rx="4" fill="var(--graph)"/><text x="350" y="189" font-size="14" text-anchor="middle" fill="var(--text)">pay-prod-eks</text>
+              </g>
+              <g>
+                <circle cx="490" cy="150" r="20" fill="var(--graph)" stroke="var(--k-rule)" stroke-width="3"/>
+                <rect x="430" y="176" width="120" height="18" rx="4" fill="var(--graph)"/><text x="490" y="189" font-size="14" text-anchor="middle" fill="var(--text)">notify on sev1</text>
+              </g>
+              <g>
+                <circle cx="70" cy="260" r="20" fill="var(--graph)" stroke="var(--k-infra)" stroke-width="3"/>
+                <rect x="30" y="286" width="80" height="18" rx="4" fill="var(--graph)"/><text x="70" y="299" font-size="14" text-anchor="middle" fill="var(--text)">ledger-pg-02</text>
+              </g>
+              <g>
+                <circle cx="210" cy="260" r="20" fill="var(--graph)" stroke="var(--k-infra)" stroke-width="3"/>
+                <rect x="165" y="286" width="90" height="18" rx="4" fill="var(--graph)"/><text x="210" y="299" font-size="14" text-anchor="middle" fill="var(--text)">kafka-prod-01</text>
+              </g>
+              <g>
+                <circle cx="350" cy="260" r="20" fill="var(--graph)" stroke="var(--k-signal)" stroke-width="3"/>
+                <rect x="300" y="286" width="100" height="18" rx="4" fill="var(--graph)"/><text x="350" y="299" font-size="14" text-anchor="middle" fill="var(--text)">p95 latency KPI</text>
+              </g>
+              <g>
+                <circle cx="490" cy="260" r="20" fill="var(--graph)" stroke="var(--k-person)" stroke-width="3"/>
+                <rect x="450" y="286" width="80" height="18" rx="4" fill="var(--graph)"/><text x="490" y="299" font-size="14" text-anchor="middle" fill="var(--text)">Priya Nair</text>
+                <text x="490" y="316" font-size="13" text-anchor="middle" fill="var(--muted)">on rota</text>
+              </g>
+            </svg>
+          </div>
+          <div class="graph-legend">
+            <span><i class="dot" style="background:var(--k-lob)"></i>Line of business</span><span><i class="dot" style="background:var(--k-business)"></i>Business service</span><span><i class="dot" style="background:var(--k-offering)"></i>Offering</span><span><i class="dot" style="background:var(--k-technical)"></i>Technical service</span><span><i class="dot" style="background:var(--k-platform)"></i>Platform</span><span><i class="dot" style="background:var(--k-infra)"></i>Infrastructure</span><span><i class="dot" style="background:var(--k-signal)"></i>Signal</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3>The graph, specified</h3>
+    <p>Node: a 40px circle, 3px stroke in the kind colour, filled with the graph surface so a line never shows through it; in focus, 52px with a 4px accent ring at 45% opacity. Hover brightens the stroke, not the fill. Label: 14px at 1.25 line height, body ink, centred under the circle on a backing pill of the graph surface (1px 6px padding, 4px radius), so a line passing behind the label is hidden there and nowhere else. An owner line under the label is 13px in muted ink, on its own backing. Row height 110px (today 76) and node width 160px (today 150), which gives 26px of clear surface between a label and the next row's circle. Lines: a frame (belongs to) is solid, 1.5px, in <code>--edge</code>; a dependency is dashed 6 4, 1.5px, in <code>--edge-dep</code> with a 7px filled arrowhead at the dependent end; a signal is dotted 2 4 with round caps, 1.5px, in <code>--edge-signal</code>, no arrow. All three clear 3:1 on the graph surface. The dot grid is <code>--dots</code> at 22px pitch, a shade off the surface, there for scale and nothing else.</p>
+
+    <h3>Kind colours on the light graph surface</h3>
+    <div class="legend-big">
+      <span><i class="ring" style="border-color:var(--k-lob)"></i>Line of business <code>#b45309 4.9</code></span>
+      <span><i class="ring" style="border-color:var(--k-business)"></i>Business service <code>#7e22ce 6.8</code></span>
+      <span><i class="ring" style="border-color:var(--k-offering)"></i>Offering <code>#c026d3 4.6</code></span>
+      <span><i class="ring" style="border-color:var(--k-technical)"></i>Technical service <code>#1d4ed8 6.5</code></span>
+      <span><i class="ring" style="border-color:var(--k-platform)"></i>Platform <code>#0f8f7a 3.9</code></span>
+      <span><i class="ring" style="border-color:var(--k-infra)"></i>Infrastructure <code>#6b8e0a 3.7</code></span>
+      <span><i class="ring" style="border-color:var(--k-team)"></i>Team <code>#4338ca 7.6</code></span>
+      <span><i class="ring" style="border-color:var(--k-person)"></i>Person <code>#db2777 4.4</code></span>
+      <span><i class="ring" style="border-color:var(--k-rota)"></i>On-call rota <code>#64748b 4.6</code></span>
+      <span><i class="ring" style="border-color:var(--k-rule)"></i>Rule <code>#dc2626 4.7</code></span>
+      <span><i class="ring" style="border-color:var(--k-agreement)"></i>Agreement <code>#8a6d0b 4.8</code></span>
+      <span><i class="ring" style="border-color:var(--k-signal)"></i>Signal <code>#0891b2 3.6</code></span>
+      <span><i class="ring" style="border-color:var(--k-action)"></i>Action <code>#15803d 4.9</code></span>
+    </div>
+    <p class="note">The figure beside each is its ratio against the graph surface; all thirteen clear the 3:1 mark floor, and the twelve coloured ones sit inside the light lightness band with chroma above the grey floor (the rota is the one declared neutral: a schedule, not a thing). Thirteen kinds is past what any palette can keep apart for every pair under colour-vision deficiency, so identity never rests on colour alone: every node carries its name, every row is one level, and the legend names each kind. The pairs the validator flags are technical blue against offering fuchsia under protan vision, and person pink against rule red for normal vision, which share no row.</p>
+
+    <h3>Type ladder, at true size</h3>
+    <div class="ladder">
+      <div class="row"><span class="t-title">Card Acceptance</span><span class="spec">title, card name: 20px / 1.3, 700 (today 18px)</span></div>
+      <div class="row"><span class="t-base">The estate starts at technical services: nothing above is loaded yet.</span><span class="spec">base, chat turns, body: 16px / 1.5 (today 15px / 1.45)</span></div>
+      <div class="row"><span class="t-head" style="color:var(--muted)">preview <span style="color:var(--text)">servicenow/cmdb</span></span><span class="spec">panel head: 15px / 1.4, 600</span></div>
+      <div class="row"><span class="t-table">servicenow &nbsp; cmdb &nbsp; 46 rows &nbsp; active</span><span class="spec">tables, selects, tabs: 15px / 1.4 (today 14px, and 13px in nested tables)</span></div>
+      <div class="row"><span class="t-second muted">Left out, nothing to map: cmdb 153 by blank</span><span class="spec">hints, secondary, buttons in a bar, legend labels: 14px / 1.45 (today 12 to 13px)</span></div>
+      <div class="row"><span class="t-node">tokenization-service</span><span class="spec">node label: 14px / 1.25 (today 13px)</span></div>
+      <div class="row"><span class="t-owner muted">Payments Platform</span><span class="spec">node owner line, card tags, the "mapping model" label: 13px / 1.25 (today 11px). Nothing smaller than 13px anywhere.</span></div>
+    </div>
+    <p class="note">System-ui throughout, as today. Numbers in table columns take <code>font-variant-numeric: tabular-nums</code> so the row counts align. The 11px and 12px sizes go: the smallest text in the app becomes 13px, and it is only ever a secondary line next to something larger.</p>
+  </section>
+
+  <!-- ====================================================== DARK ====================================================== -->
+  <section class="theme theme-dark" id="dark">
+    <h2>Dark theme</h2>
+    <p>Today's dark is four navies within one band, so nothing sits in front of anything. This one keeps a cool cast but steps clearly: a near-black window, a pane one visible step up, cards and lit tabs a further step, and the graph surface between pane and card, so the picture has its own ground. Ink is a warm cream and the secondary ink a cool grey at 7.8:1, so hints read. On a dark ground the flame's orange holds 7.9:1 as text, so here it is both fill and ink; the mapping model's deeper orange is lifted to a salmon that keeps 7:1. Lines step too: a hairline for rows, a stronger grey for control borders at 3.4:1 on a card.</p>
+
+    <h3>Variables and measured ratios</h3>
+    <table class="vars">
+      <thead><tr><th>Variable</th><th>Value</th><th>Role</th><th>On page #111317</th><th>On pane #1a1d23</th><th>On raised #262a33</th></tr></thead>
+      <tbody>
+        <tr><td><code>--page</code></td><td><span class="sw" style="background:#111317"></span><code>#111317</code></td><td>the window</td><td colspan="3" class="note">lowest surface; page to raised is 1.29:1, a visible step on a dark ground</td></tr>
+        <tr><td><code>--pane</code></td><td><span class="sw" style="background:#1a1d23"></span><code>#1a1d23</code></td><td>chat and canvas panes</td><td colspan="3" class="note">one step up</td></tr>
+        <tr><td><code>--raised</code></td><td><span class="sw" style="background:#262a33"></span><code>#262a33</code></td><td>cards, table heads, lit tabs, inputs</td><td colspan="3" class="note">top step</td></tr>
+        <tr><td><code>--line</code></td><td><span class="sw" style="background:#3b4150"></span><code>#3b4150</code></td><td>row and pane hairlines</td><td colspan="3" class="note">decorative; not held to a ratio</td></tr>
+        <tr><td><code>--line-strong</code></td><td><span class="sw" style="background:#737b8b"></span><code>#737b8b</code></td><td>borders on inputs, selects, quiet buttons</td><td class="ratio large">4.37</td><td class="ratio large">3.97</td><td class="ratio large">3.38</td></tr>
+        <tr><td><code>--text</code></td><td><span class="sw" style="background:#f1ede6"></span><code>#f1ede6</code></td><td>body ink</td><td class="ratio ok">15.94</td><td class="ratio ok">14.47</td><td class="ratio ok">12.31</td></tr>
+        <tr><td><code>--muted</code></td><td><span class="sw" style="background:#aab1bd"></span><code>#aab1bd</code></td><td>secondary ink</td><td class="ratio ok">8.62</td><td class="ratio ok">7.82</td><td class="ratio ok">6.66</td></tr>
+        <tr><td><code>--accent</code></td><td><span class="sw" style="background:#f0a03c"></span><code>#f0a03c</code></td><td>the flame: fills and text</td><td class="ratio ok">8.68</td><td class="ratio ok">7.88</td><td class="ratio ok">6.70</td></tr>
+        <tr><td><code>--accent-ink</code></td><td><span class="sw" style="background:#111317"></span><code>#111317</code></td><td>ink on an accent fill</td><td colspan="3" class="ratio ok">8.68 on #f0a03c</td></tr>
+        <tr><td><code>--accent-deep</code></td><td><span class="sw" style="background:#f58a5a"></span><code>#f58a5a</code></td><td>mapping edge, warnings</td><td class="ratio ok">7.67</td><td class="ratio ok">6.97</td><td class="ratio ok">5.93</td></tr>
+        <tr><td><code>--ok</code></td><td><span class="sw" style="background:#8fd694"></span><code>#8fd694</code></td><td>a good state as text</td><td class="ratio ok">10.82</td><td class="ratio ok">9.82</td><td class="ratio ok">8.36</td></tr>
+        <tr><td><code>--error-bg</code> / <code>--error-text</code></td><td><span class="sw" style="background:#4a2323"></span><code>#4a2323</code> / <span class="sw" style="background:#ffb4b4"></span><code>#ffb4b4</code></td><td>error box and its ink</td><td colspan="3" class="ratio ok">8.00 text on box</td></tr>
+        <tr><td><code>--graph</code></td><td><span class="sw" style="background:#20242c"></span><code>#20242c</code></td><td>the drawing surface</td><td colspan="3" class="note">text 13.33, muted 7.21 on it</td></tr>
+        <tr><td><code>--edge</code></td><td><span class="sw" style="background:#8b93a3"></span><code>#8b93a3</code></td><td>frame line, solid</td><td colspan="3" class="ratio large">5.04 on graph</td></tr>
+        <tr><td><code>--edge-dep</code></td><td><span class="sw" style="background:#b3bbc9"></span><code>#b3bbc9</code></td><td>dependency line, dashed, arrowhead</td><td colspan="3" class="ratio large">8.05 on graph</td></tr>
+        <tr><td><code>--edge-signal</code></td><td><span class="sw" style="background:#34c3e0"></span><code>#34c3e0</code></td><td>signal line, dotted</td><td colspan="3" class="ratio large">7.43 on graph</td></tr>
+        <tr><td><code>--user-turn</code></td><td><span class="sw" style="background:#2d3340"></span><code>#2d3340</code></td><td>the person's turn in the chat</td><td colspan="3" class="ratio ok">10.85 text; 5.87 muted on it</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Every pairing in the dark theme is above its floor, the control border included.</p>
+
+    <h3>The four surfaces</h3>
+    <div class="mocks">
+      <div class="mock">
+        <div class="mock-cap">Inventory: the sources table, the bar and the buttons</div>
+        <div class="panel-head"><span><b>sources</b></span><button class="clear">Clear</button></div>
+        <div class="body">
+          <div class="sources-bar"><span class="action"><button class="small">Load selected</button></span><span class="hint">2 datasets ticked</span></div>
+          <table class="grid">
+            <thead><tr><th></th><th>Source</th><th>Dataset</th><th>Rows</th><th>Mapping</th><th></th></tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" checked></td><td>servicenow</td><td>cmdb</td><td><span class="bar" style="width:92px"></span>46</td><td><button class="link">active</button></td><td><span class="action"><button class="small quiet">Remap</button></span></td></tr>
+              <tr><td><input type="checkbox" checked></td><td>servicenow</td><td>cmdb.outbound_relations</td><td><span class="bar" style="width:120px"></span>81</td><td><span class="ok-text">loaded 16 Dec</span></td><td></td></tr>
+              <tr><td><input type="checkbox"></td><td>itsi</td><td>services</td><td><span class="bar" style="width:40px"></span>9</td><td><span class="warn">draft, 2 problems</span></td><td><span class="action"><button class="small quiet">Map</button></span></td></tr>
+              <tr><td><input type="checkbox"></td><td>pagerduty</td><td>schedules</td><td><span class="bar" style="width:18px"></span>4</td><td><span class="hint">not mapped</span></td><td><span class="action"><button class="small quiet">Map</button></span></td></tr>
+            </tbody>
+          </table>
+          <p class="hint" style="margin-top:10px">Tick a dataset to load it; one without a mapping opens on its mapping page.</p>
+        </div>
+      </div>
+
+      <div class="mock">
+        <div class="mock-cap">Preview: summary line, trust rows, the primary button</div>
+        <div class="panel-head"><span>preview <b>servicenow/cmdb</b></span><button class="clear">Clear</button></div>
+        <div class="body">
+          <div class="pair"><button>Mapping</button><button class="on">Preview</button></div>
+          <p class="hint">servicenow / cmdb, version 20261216T222725Z, tested, snapshot cmdb-20261208T192632Z. Rows in: cmdb 46, cmdb.outbound_relations 81. <a class="link" href="#dark">open the mapping</a></p>
+          <div class="summary-line"><span><b>64</b> entities, <b>210</b> relationships, <b>0</b> rejected</span><span class="action"><button>Approve and load</button></span></div>
+          <p class="hint">Left out, nothing to map: cmdb 153 by blank</p>
+          <div class="trust">
+            <p>Trust once approved: a later source fills gaps and never overwrites a more trusted one</p>
+            <table class="grid narrow">
+              <tbody>
+                <tr><th>Service</th><td><select><option>servicenow, then itsi</option></select></td></tr>
+                <tr><th>Contact</th><td class="hint">servicenow, first source</td></tr>
+                <tr><th>LineOfBusiness</th><td class="hint">servicenow, first source</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <details class="fold"><summary>Service/technical <span>19</span></summary></details>
+          <details class="fold"><summary>Service/platform <span>7</span></summary></details>
+          <div class="err">2 rows rejected: install_status 6 is not in the keep list</div>
+        </div>
+      </div>
+
+      <div class="mock">
+        <div class="mock-cap">Chat: the Assistant | Mapping tabs, three turns, the composer</div>
+        <div class="panel-head"><span class="voice"><button>Assistant</button><button class="on">Mapping: servicenow/cmdb</button></span><button class="clear">Fold</button></div>
+        <div class="turns">
+          <div class="turn assistant"><span class="who">assistant</span>The estate starts at technical services: nothing above is loaded yet. Nine services, twenty-seven signals.</div>
+          <div class="turn user">the preview is in the panel not the mapping</div>
+          <div class="turn assistant mapping"><span class="who">mapping model</span>You're right: the panel shows the preview, not the mapping. In this version the Service/technical tier reads <code>attributes.business_criticality</code>, and <code>attributes.install_status</code> keeps 1, 3 and 7.</div>
+        </div>
+        <div class="composer"><input placeholder="Ask about this mapping, or ask for a change"><button>Send</button></div>
+      </div>
+
+      <div class="mock">
+        <div class="mock-cap">Graph: twelve nodes, three rows, the three line styles, labels backed</div>
+        <div class="panel-head"><span>graph <b>Card Acceptance</b></span><button class="clear">Clear</button></div>
+        <div class="body">
+          <div class="graph-bar"><button class="clear">Estate</button><button class="clear">Open card</button><span class="hint">Starting at lines of business</span></div>
+          <div class="graph-area">
+            <svg viewBox="0 0 560 330" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+              <defs>
+                <marker id="arrD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--edge-dep)"/></marker>
+              </defs>
+              <path d="M70 60 C70 100 210 100 210 130" stroke="var(--edge)" stroke-width="1.5" fill="none"/>
+              <path d="M210 60 C210 100 350 100 350 130" stroke="var(--edge)" stroke-width="1.5" fill="none"/>
+              <path d="M350 170 C350 210 490 210 490 240" stroke="var(--edge)" stroke-width="1.5" fill="none"/>
+              <path d="M210 170 C210 210 70 210 70 240" stroke="var(--edge-dep)" stroke-width="1.5" stroke-dasharray="6 4" fill="none" marker-end="url(#arrD)"/>
+              <path d="M210 170 C210 210 210 210 210 240" stroke="var(--edge-dep)" stroke-width="1.5" stroke-dasharray="6 4" fill="none" marker-end="url(#arrD)"/>
+              <path d="M350 170 C350 210 210 210 210 240" stroke="var(--edge-dep)" stroke-width="1.5" stroke-dasharray="6 4" fill="none" marker-end="url(#arrD)"/>
+              <path d="M490 60 C490 110 90 100 90 240" stroke="var(--edge-dep)" stroke-width="1.5" stroke-dasharray="6 4" fill="none" marker-end="url(#arrD)"/>
+              <path d="M210 170 C210 210 350 210 350 240" stroke="var(--edge-signal)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round" fill="none"/>
+              <g><circle cx="70" cy="40" r="20" fill="var(--graph)" stroke="var(--k-lob)" stroke-width="3"/><rect x="20" y="66" width="100" height="18" rx="4" fill="var(--graph)"/><text x="70" y="79" font-size="14" text-anchor="middle" fill="var(--text)">Merchant Services</text></g>
+              <g><circle cx="210" cy="40" r="26" fill="var(--graph)" stroke="var(--k-business)" stroke-width="3"/><circle cx="210" cy="40" r="32" fill="none" stroke="var(--accent)" stroke-width="4" opacity="0.45"/><rect x="158" y="72" width="104" height="18" rx="4" fill="var(--graph)"/><text x="210" y="85" font-size="14" font-weight="600" text-anchor="middle" fill="var(--text)">Card Acceptance</text><text x="210" y="102" font-size="13" text-anchor="middle" fill="var(--muted)">Payments Platform</text></g>
+              <g><circle cx="350" cy="40" r="20" fill="var(--graph)" stroke="var(--k-offering)" stroke-width="3"/><rect x="290" y="66" width="120" height="18" rx="4" fill="var(--graph)"/><text x="350" y="79" font-size="14" text-anchor="middle" fill="var(--text)">Card Acceptance, Online</text></g>
+              <g><circle cx="490" cy="40" r="20" fill="var(--graph)" stroke="var(--k-team)" stroke-width="3"/><rect x="445" y="66" width="90" height="18" rx="4" fill="var(--graph)"/><text x="490" y="79" font-size="14" text-anchor="middle" fill="var(--text)">Payments Team</text></g>
+              <g><circle cx="70" cy="150" r="20" fill="var(--graph)" stroke="var(--k-technical)" stroke-width="3"/><rect x="25" y="176" width="90" height="18" rx="4" fill="var(--graph)"/><text x="70" y="189" font-size="14" text-anchor="middle" fill="var(--text)">payments-api</text></g>
+              <g><circle cx="210" cy="150" r="20" fill="var(--graph)" stroke="var(--k-technical)" stroke-width="3"/><rect x="150" y="176" width="120" height="18" rx="4" fill="var(--graph)"/><text x="210" y="189" font-size="14" text-anchor="middle" fill="var(--text)">tokenization-service</text></g>
+              <g><circle cx="350" cy="150" r="20" fill="var(--graph)" stroke="var(--k-platform)" stroke-width="3"/><rect x="305" y="176" width="90" height="18" rx="4" fill="var(--graph)"/><text x="350" y="189" font-size="14" text-anchor="middle" fill="var(--text)">pay-prod-eks</text></g>
+              <g><circle cx="490" cy="150" r="20" fill="var(--graph)" stroke="var(--k-rule)" stroke-width="3"/><rect x="430" y="176" width="120" height="18" rx="4" fill="var(--graph)"/><text x="490" y="189" font-size="14" text-anchor="middle" fill="var(--text)">notify on sev1</text></g>
+              <g><circle cx="70" cy="260" r="20" fill="var(--graph)" stroke="var(--k-infra)" stroke-width="3"/><rect x="30" y="286" width="80" height="18" rx="4" fill="var(--graph)"/><text x="70" y="299" font-size="14" text-anchor="middle" fill="var(--text)">ledger-pg-02</text></g>
+              <g><circle cx="210" cy="260" r="20" fill="var(--graph)" stroke="var(--k-infra)" stroke-width="3"/><rect x="165" y="286" width="90" height="18" rx="4" fill="var(--graph)"/><text x="210" y="299" font-size="14" text-anchor="middle" fill="var(--text)">kafka-prod-01</text></g>
+              <g><circle cx="350" cy="260" r="20" fill="var(--graph)" stroke="var(--k-signal)" stroke-width="3"/><rect x="300" y="286" width="100" height="18" rx="4" fill="var(--graph)"/><text x="350" y="299" font-size="14" text-anchor="middle" fill="var(--text)">p95 latency KPI</text></g>
+              <g><circle cx="490" cy="260" r="20" fill="var(--graph)" stroke="var(--k-person)" stroke-width="3"/><rect x="450" y="286" width="80" height="18" rx="4" fill="var(--graph)"/><text x="490" y="299" font-size="14" text-anchor="middle" fill="var(--text)">Priya Nair</text><text x="490" y="316" font-size="13" text-anchor="middle" fill="var(--muted)">on rota</text></g>
+            </svg>
+          </div>
+          <div class="graph-legend">
+            <span><i class="dot" style="background:var(--k-lob)"></i>Line of business</span><span><i class="dot" style="background:var(--k-business)"></i>Business service</span><span><i class="dot" style="background:var(--k-offering)"></i>Offering</span><span><i class="dot" style="background:var(--k-technical)"></i>Technical service</span><span><i class="dot" style="background:var(--k-platform)"></i>Platform</span><span><i class="dot" style="background:var(--k-infra)"></i>Infrastructure</span><span><i class="dot" style="background:var(--k-signal)"></i>Signal</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3>Kind colours on the dark graph surface</h3>
+    <div class="legend-big">
+      <span><i class="ring" style="border-color:var(--k-lob)"></i>Line of business <code>#d9880f 5.5</code></span>
+      <span><i class="ring" style="border-color:var(--k-business)"></i>Business service <code>#a86ae6 4.3</code></span>
+      <span><i class="ring" style="border-color:var(--k-offering)"></i>Offering <code>#d66ddc 5.2</code></span>
+      <span><i class="ring" style="border-color:var(--k-technical)"></i>Technical service <code>#3f82ea 4.1</code></span>
+      <span><i class="ring" style="border-color:var(--k-platform)"></i>Platform <code>#18a593 5.1</code></span>
+      <span><i class="ring" style="border-color:var(--k-infra)"></i>Infrastructure <code>#76a62e 5.4</code></span>
+      <span><i class="ring" style="border-color:var(--k-team)"></i>Team <code>#6e78e3 4.0</code></span>
+      <span><i class="ring" style="border-color:var(--k-person)"></i>Person <code>#e45e9a 4.7</code></span>
+      <span><i class="ring" style="border-color:var(--k-rota)"></i>On-call rota <code>#8b95a8 5.2</code></span>
+      <span><i class="ring" style="border-color:var(--k-rule)"></i>Rule <code>#e64f4f 4.1</code></span>
+      <span><i class="ring" style="border-color:var(--k-agreement)"></i>Agreement <code>#b89c2a 5.8</code></span>
+      <span><i class="ring" style="border-color:var(--k-signal)"></i>Signal <code>#1fa8c7 5.5</code></span>
+      <span><i class="ring" style="border-color:var(--k-action)"></i>Action <code>#2fb354 5.7</code></span>
+    </div>
+    <p class="note">Same hues as the light set, stepped for the dark surface: all inside the dark lightness band, all above the chroma floor (rota aside, the declared neutral), all above 3:1 on the graph. The same two pairs lean on the label: technical blue against offering fuchsia under protan vision, and offering against business service for normal vision at 8.4 (they share a hue family on purpose; lightness and the row keep them apart).</p>
+
+    <h3>Type ladder, at true size, on dark</h3>
+    <div class="ladder">
+      <div class="row"><span class="t-title">Card Acceptance</span><span class="spec">title, card name: 20px / 1.3, 700</span></div>
+      <div class="row"><span class="t-base">The estate starts at technical services: nothing above is loaded yet.</span><span class="spec">base: 16px / 1.5</span></div>
+      <div class="row"><span class="t-table">servicenow &nbsp; cmdb &nbsp; 46 rows &nbsp; active</span><span class="spec">tables, selects, tabs: 15px / 1.4</span></div>
+      <div class="row"><span class="t-second muted">Left out, nothing to map: cmdb 153 by blank</span><span class="spec">hints, secondary: 14px / 1.45</span></div>
+      <div class="row"><span class="t-node">tokenization-service</span><span class="spec">node label: 14px / 1.25</span></div>
+      <div class="row"><span class="t-owner muted">Payments Platform</span><span class="spec">owner line, tags: 13px / 1.25, the smallest size</span></div>
+    </div>
+  </section>
+
+  <h2>For the engineer: the :root blocks</h2>
+  <p>The same eleven names as today, plus the ones added (marked), one comment each. The font size line changes with the ladder. The kind colours go in <code>LOOK</code> in Entity.tsx, by theme; they are listed under each block.</p>
+  <div class="two">
+    <pre class="paste">/* Light. Warm parchment ground, the flame's orange as the accent. */
+:root {
+  --navy: #f3ede3;        /* the window (name kept so no selector changes; rename to --page when convenient) */
+  --panel: #faf7f1;       /* a pane: chat, canvas */
+  --raised: #ffffff;      /* a card, a table, a user turn, a lit tab, an input */
+  --line: #d6cdbd;        /* hairlines between rows and panes */
+  --text: #1f1a14;        /* body ink */
+  --muted: #5e564a;       /* secondary ink, 6.2:1 on the window */
+  --accent: #f0a03c;      /* the flame: fills only on light (buttons, bar, focus ring) */
+  --accent-deep: #a3470d; /* the flame as text: links, warnings, the mapping model's edge */
+  --error-bg: #fbe4e0;    /* an error box */
+  --error-text: #8b1d1d;  /* ink in an error box */
+  --line-strong: #a89b84; /* added: borders that outline a control */
+  --accent-ink: #1f1a14;  /* added: ink on an accent fill */
+  --ok: #1e6b3a;          /* added: a good state as text (today's .ok is a literal) */
+  --graph: #fdfbf7;       /* added: the drawing surface */
+  --edge: #8a8275;        /* added: frame line, solid */
+  --edge-dep: #6b6357;    /* added: dependency line, dashed, with arrowhead */
+  --edge-signal: #0e8aa6; /* added: signal line, dotted */
+  --dots: #e4dccd;        /* added: the graph's dot grid */
+  --user-turn: #efe6d6;   /* added: the person's turn in the chat */
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+}
+/* LOOK, light */
+LineOfBusiness #b45309   Service:business #7e22ce   Service:offering #c026d3
+Service:technical #1d4ed8   Service:platform #0f8f7a   Service:infrastructure #6b8e0a
+Contact:team #4338ca   Contact:person #db2777   Contact:rota #64748b
+Rule #dc2626   Agreement #8a6d0b   Signal #0891b2   Action #15803d</pre>
+    <pre class="paste">/* Dark. Stepped charcoal ground, the flame's orange as the accent. */
+:root {
+  --navy: #111317;        /* the window */
+  --panel: #1a1d23;       /* a pane: chat, canvas */
+  --raised: #262a33;      /* a card, a table head, a lit tab, an input */
+  --line: #3b4150;        /* hairlines between rows and panes */
+  --text: #f1ede6;        /* body ink, warm cream */
+  --muted: #aab1bd;       /* secondary ink, 7.8:1 on a pane */
+  --accent: #f0a03c;      /* the flame: fills and text, 7.9:1 on a pane */
+  --accent-deep: #f58a5a; /* the mapping model's edge, warnings; 7:1 on a pane */
+  --error-bg: #4a2323;    /* an error box */
+  --error-text: #ffb4b4;  /* ink in an error box */
+  --line-strong: #737b8b; /* added: borders that outline a control, 3.4:1 on a card */
+  --accent-ink: #111317;  /* added: ink on an accent fill */
+  --ok: #8fd694;          /* added: a good state as text */
+  --graph: #20242c;       /* added: the drawing surface, between pane and card */
+  --edge: #8b93a3;        /* added: frame line, solid */
+  --edge-dep: #b3bbc9;    /* added: dependency line, dashed, with arrowhead */
+  --edge-signal: #34c3e0; /* added: signal line, dotted */
+  --dots: #2f3440;        /* added: the graph's dot grid */
+  --user-turn: #2d3340;   /* added: the person's turn in the chat */
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+}
+/* LOOK, dark */
+LineOfBusiness #d9880f   Service:business #a86ae6   Service:offering #d66ddc
+Service:technical #3f82ea   Service:platform #18a593   Service:infrastructure #76a62e
+Contact:team #6e78e3   Contact:person #e45e9a   Contact:rota #8b95a8
+Rule #e64f4f   Agreement #b89c2a   Signal #1fa8c7   Action #2fb354</pre>
+  </div>
+  <p class="note">Rules that follow from the values: on light, <code>--accent</code> is never used as a text colour (today's .warn, .about .accent, .steps li.started and button.link move to <code>--accent-deep</code>; the bar moves to it as well, since an 8px orange bar at 2:1 vanishes on parchment); the composer and .action buttons take <code>--accent-ink</code> instead of <code>--navy</code>; the .ok literal becomes <code>--ok</code>; the graph's hard-coded edge greys and the react-flow dot colour become the edge and dots variables; and every 11px and 12px size becomes 13px, every 13px becomes 14px.</p>
+</div>
+</body>
+</html>

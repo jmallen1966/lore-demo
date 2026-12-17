@@ -17,38 +17,43 @@ type GEdge = { type: string; from_id: string; to_id: string; role: string };
 export type GraphViewData = { focus: string; focus_name: string; up: number; down: number; starts_at?: string; nodes: GNode[]; edges: GEdge[] };
 export type GraphArgs = { entity_id?: string; up?: number; down?: number; open?: string[] };
 
-const W = 150, H = 76, R = 36, GAP_X = 16, GAP_Y = 40;   // R: the circle's height, where edges attach
+const W = 160, H = 64, GAP_X = 16, GAP_Y = 46;   // H: a two-line pill; edges leave from the node's real bottom
 
 type Data = { node: GNode; focused: boolean; revealed: boolean };
 
+/** A node is a pill, its kind's colour at a third with a border in the full colour, the name inside and nothing else
+ *  but a mark: a green check once a person has confirmed it, a circular arrow in the accent when it was confirmed but
+ *  has changed since, nothing when nobody has. No hover text and no line beneath: what the node carries goes to the
+ *  assistant on a click and is on the card. */
 function Bubble({ data }: NodeProps<FlowNode<Data>>) {
   const { node, focused, revealed } = data;
   const [, colour] = lookOf(node.type, node.kind);
   const halo = revealed ? { boxShadow: `0 0 0 5px ${colour}55, 0 0 18px ${colour}` } : {};
   if (node.role === "group") {
     return (
-      <div className="bubble group" title={`${node.names.join(", ")}${node.members > node.names.length ? ", …" : ""} · click to open`}>
+      <div className="bubble group">
         <Handle type="target" position={Position.Top} className="port" />
-        <div className="bubble-circle" style={{ borderColor: colour, color: colour }}>+{node.members}</div>
-        <div className="bubble-name">{node.name}</div>
-        <Handle type="source" position={Position.Bottom} className="port" style={{ top: R, bottom: "auto" }} />
+        <div className="pill" style={{ borderColor: colour, color: colour }}><span>+{node.members} · {node.name}</span></div>
+        <Handle type="source" position={Position.Bottom} className="port" />
       </div>
     );
   }
-  const when = node.confirmed_at ? node.confirmed_at.slice(0, 10) : "";
-  const check = node.confirmed === "current" ? `confirmed by ${node.confirmed_by} on ${when}`
-    : node.confirmed === "lapsed" ? `confirmed by ${node.confirmed_by} on ${when}, changed since` : "not confirmed by anyone";
   return (
-    <div className={`bubble${focused ? " focused" : ""}`} title={`${node.name}: ${facts(node)}`}>
+    <div className={`bubble${focused ? " focused" : ""}`}>
       <Handle type="target" position={Position.Top} className="port" />
-      <div className={`bubble-circle ${node.confirmed || "none"}`} style={{ borderColor: colour, background: node.confirmed ? colour : "transparent", ...halo }} title={check} />
-      <div className="bubble-name">{node.name || node.id}</div>
-      {focused && <div className="bubble-owner" title={node.owner ? `owned by ${node.owner}` : "no owner recorded"}>{node.owner || "no owner"}</div>}
-      <Handle type="source" position={Position.Bottom} className="port" style={{ top: R, bottom: "auto" }} />
+      <div className={`pill ${node.confirmed || "none"}`} style={{ background: `${colour}55`, borderColor: colour, ...halo }}>
+        {node.confirmed === "current" && <i className="mark check" aria-label="confirmed">✓</i>}
+        {node.confirmed === "lapsed" && <i className="mark lapsed" aria-label="confirmed, changed since">↻</i>}
+        <span>{node.name || node.id}</span>
+      </div>
+      <Handle type="source" position={Position.Bottom} className="port" />
     </div>
   );
 }
 const TYPES = { bubble: Bubble };
+
+/** An edge carries a class per end, so one style rule can pick every line of a node. */
+const endClass = (id: string) => "end-" + id.replace(/[^a-zA-Z0-9_-]/g, "_");
 
 /** Every edge as parent above child. A frame edge is containment: BELONGS_TO runs child → parent in the graph, so it
  *  is turned round; a DEPENDS_ON frame edge (the estate's delivering step) already runs parent → child. A depends edge
@@ -88,7 +93,7 @@ function layout(data: GraphViewData, revealed: string[]): [FlowNode<Data>[], Flo
   const edges = data.edges.map((e) => {
     const arrow = e.role === "depends";                       // a frame step and a signal's line carry no arrow
     const [source, target] = parentChild(e);
-    return { id: `${e.type}:${e.from_id}:${e.to_id}`, source, target, className: `rel ${e.role}`,
+    return { id: `${e.type}:${e.from_id}:${e.to_id}`, source, target, className: `rel ${e.role} ${endClass(source)} ${endClass(target)}`,
       markerEnd: arrow ? { type: MarkerType.ArrowClosed, width: 12, height: 12 } : undefined };
   });
   return [placed, edges];
@@ -122,6 +127,11 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
   const [nodes, setNodes, onNodesChange] = useNodesState(laid);
   const [edges, setEdges, onEdgesChange] = useEdgesState(laidEdges);
   useEffect(() => { setNodes(laid); setEdges(laidEdges); }, [laid, laidEdges, setNodes, setEdges]);   // props change, state follows
+  // the node under the pointer: its lines light up and the rest fade, by one style rule for its id, so no edge is
+  // rebuilt and nothing redraws but the strokes
+  const [over, setOver] = useState<string | null>(null);
+  const lit = over ? `.graph-area .react-flow__edge.${endClass(over)} .react-flow__edge-path { stroke: var(--text); stroke-width: 2.6; }
+    .graph-area .react-flow__edge:not(.${endClass(over)}) .react-flow__edge-path { opacity: 0.25; }` : "";
   useEffect(() => { setOpened([]); }, [data.focus]);                                                   // groups close when the focus moves
   const seen = Array.from(new Map(data.nodes.slice().sort((a, b) => bandOf(a) - bandOf(b)).map((n) => [lookOf(n.type, n.kind)[0], lookOf(n.type, n.kind)])).values());
   const focused = !!data.focus;
@@ -139,18 +149,20 @@ export function GraphView({ data, go, open }: { data: GraphViewData; go?: (args:
           : lower ? `Starting at ${data.starts_at}: nothing above is loaded yet.` : `Opened: ${revealed.map((n) => n.name).join(", ")}`}</span>}
       </div>
       <div className="graph-area">
+        {lit && <style>{lit}</style>}
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={TYPES} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
           fitView fitViewOptions={{ padding: 0.15, maxZoom: 1.1 }} minZoom={0.15} proOptions={{ hideAttribution: true }}
           nodesConnectable={false} elementsSelectable={false} colorMode="dark"
           onNodeClick={(_, n) => { const d = n.data as Data; if (d.node.role === "group") openGroup(d.node); else if (d.node.id !== data.focus) moveTo(d.node); }}
-          onNodeDoubleClick={(_, n) => { const d = n.data as Data; if (d.node.role !== "group") open?.(d.node.id, d.node.name); }}>
+          onNodeDoubleClick={(_, n) => { const d = n.data as Data; if (d.node.role !== "group") open?.(d.node.id, d.node.name); }}
+          onNodeMouseEnter={(_, n) => setOver(n.id)} onNodeMouseLeave={() => setOver(null)}>
           <Background gap={24} size={1} />
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>
       <div className="graph-legend">
         {seen.map(([label, colour]) => <span key={label}><i className="card-dot" style={{ background: colour }} />{label}</span>)}
-        <span className="hint"><i className="legend-circle current" /> confirmed · <i className="legend-circle lapsed" /> changed since · <i className="legend-circle none" /> not confirmed</span>
+        <span className="hint"><i className="mark check">✓</i> confirmed · <i className="mark lapsed">↻</i> changed since</span>
       </div>
     </div>
   );

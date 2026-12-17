@@ -14,18 +14,19 @@ export type EntityData = { id: string; type: string; kind: string; name: string;
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 // each type's label and colour, by type and kind
+// the kind colours of the designer's dark theme (2026-12-17): each clears 3:1 on the drawing surface
 export const LOOK: Record<string, [string, string]> = {
-  LineOfBusiness: ["Line of business", "#f59e0b"],
-  "Service:business": ["Business service", "#A100FF"], "Service:offering": ["Offering", "#c084fc"],
-  "Service:technical": ["Technical service", "#3b82f6"],
-  "Service:platform": ["Platform", "#0d9488"], "Service:infrastructure": ["Infrastructure", "#059669"],
-  "Service:api": ["API", "#65a30d"], Service: ["Service", "#3b82f6"],
-  "Contact:team": ["Team", "#6366f1"], "Contact:person": ["Person", "#ec4899"], "Contact:rota": ["On-call rota", "#c2410c"],
-  Contact: ["Contact", "#6366f1"], Role: ["Role", "#7c3aed"],
-  "Rule:notify": ["Notify rule", "#ea580c"], "Rule:limit": ["Limit rule", "#b91c1c"], Rule: ["Rule", "#ea580c"],
-  Agreement: ["Agreement", "#d97706"], Signal: ["Signal", "#0891b2"], Action: ["Action", "#16a34a"],
+  LineOfBusiness: ["Line of business", "#d9880f"],
+  "Service:business": ["Business service", "#a86ae6"], "Service:offering": ["Offering", "#d66ddc"],
+  "Service:technical": ["Technical service", "#3f82ea"],
+  "Service:platform": ["Platform", "#18a593"], "Service:infrastructure": ["Infrastructure", "#76a62e"],
+  "Service:api": ["API", "#8fbf3a"], Service: ["Service", "#3f82ea"],
+  "Contact:team": ["Team", "#6e78e3"], "Contact:person": ["Person", "#e45e9a"], "Contact:rota": ["On-call rota", "#8b95a8"],
+  Contact: ["Contact", "#6e78e3"], Role: ["Role", "#9b7df0"],
+  "Rule:notify": ["Notify rule", "#e64f4f"], "Rule:limit": ["Limit rule", "#c23b3b"], Rule: ["Rule", "#e64f4f"],
+  Agreement: ["Agreement", "#b89c2a"], Signal: ["Signal", "#1fa8c7"], Action: ["Action", "#2fb354"],
 };
-export const lookOf = (type: string, kind?: string): [string, string] => LOOK[`${type}:${kind}`] || LOOK[type] || [type, "#94a3b8"];
+export const lookOf = (type: string, kind?: string): [string, string] => LOOK[`${type}:${kind}`] || LOOK[type] || [type, "#8b95a8"];
 
 // how a relation reads on the card, from the entity's side
 export const REL: Record<string, string> = { BELONGS_TO: "belongs to", DEPENDS_ON: "depends on", OWNED_BY: "owned by",

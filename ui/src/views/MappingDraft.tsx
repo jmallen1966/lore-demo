@@ -14,7 +14,7 @@ export type DraftData = { source: string; dataset: string; status: string; versi
   template: boolean; additions: Record<string, unknown>[]; mapping: Mapping };
 
 import { OnView } from "../Canvas";
-import { OpenQuestions, usePreview } from "./Preview";
+import { OpenQuestions, Pair, usePreview } from "./Preview";
 
 const gap = (g: Gap) => g.gap === "route_value" ? `${g.table}: ${g.column} = ${g.value} (${g.rows} rows) has no target`
   : g.gap === "lookup_value" ? `${g.table}: ${g.field}'s lookup does not cover ${g.column} = ${g.value} (${g.rows} rows)`
@@ -35,15 +35,14 @@ type Act = (operation: string, args: Record<string, unknown>, said?: string) => 
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
 /** The mapping: the rules a person reads and talks over in the chat. The dry run over the pull is read beside it as
- *  a line of counts, and the preview, where the mapping is approved and loaded, is a click away. */
+ *  a line of counts, and the preview, where the mapping is approved and loaded, is the other tab. */
 export function MappingDraft({ data, load, onView }: { data: DraftData; act?: Act; load?: Load; onView?: OnView }) {
   const added = data.additions?.length ?? 0;
   const m = data.mapping;
   const preview = usePreview(load, data.source, data.dataset, data.problems.length === 0 && data.status !== "draft");
-  const openPreview = () => onView?.({ kind: "preview", operation: "mapping_preview_draft", arguments: { source: data.source, dataset: data.dataset } },
-                                     `I opened the preview of the ${data.source} ${data.dataset} mapping on the canvas.`);
   return (
     <div className="profile mapping">
+      <Pair on="mapping" source={data.source} dataset={data.dataset} onView={onView} approvable={data.status === "tested"} />
       <p className="summary-line">
         <span className="hint">
           {m.source} / {m.dataset} · {data.status}{data.version && ` · version ${data.version}`} · checked against {data.checked_against || "flat"} ·
@@ -56,8 +55,6 @@ export function MappingDraft({ data, load, onView }: { data: DraftData; act?: Ac
         <p className="muted small">
           Dry run over {preview.snapshot || "the flat files"}: <b>{preview.entities}</b> entities, <b>{preview.relationships}</b> relationships,{" "}
           <b className={preview.rejected ? "warn" : ""}>{preview.rejected}</b> rejected
-          {onView && <> · <button type="button" className="link" onClick={openPreview}>
-            {data.status === "tested" ? "open the preview to approve and load" : "open the preview"}</button></>}
         </p>
       )}
       <OpenQuestions questions={data.open_questions ?? []} />

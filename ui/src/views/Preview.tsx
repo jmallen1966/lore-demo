@@ -148,19 +148,38 @@ function TrustRows({ data, firstFor, setFirstFor, choosable }: { data: { source:
   );
 }
 
+/** The mapping and its preview are a pair: two tabs at the top of both pages, the one on view lit, so the person
+ *  moves between the rules and the dry run with a click and never by asking a model. */
+export function Pair({ on, source, dataset, onView, approvable }: { on: "mapping" | "preview"; source: string; dataset: string;
+  onView?: OnView; approvable?: boolean }) {
+  const go = (to: "mapping" | "preview") => to === on ? undefined
+    : to === "mapping" ? onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source, dataset } },
+                                  `I opened the mapping of ${source} ${dataset} on the canvas.`)
+    : onView?.({ kind: "preview", operation: "mapping_preview_draft", arguments: { source, dataset } },
+               `I opened the preview of the ${source} ${dataset} mapping on the canvas.`);
+  if (!onView) return null;
+  return (
+    <div className="pair" role="tablist" aria-label="Mapping or preview">
+      <button type="button" role="tab" aria-selected={on === "mapping"} className={on === "mapping" ? "on" : ""} onClick={() => go("mapping")}>Mapping</button>
+      <button type="button" role="tab" aria-selected={on === "preview"} className={on === "preview" ? "on" : ""} onClick={() => go("preview")}
+              title={approvable ? "The dry run, where the mapping is approved and loaded" : "The dry run over the pull"}>
+        Preview{approvable ? " · approve and load" : ""}
+      </button>
+    </div>
+  );
+}
+
 /** The dry run of the mapping over the pull: what a load would produce, the evidence on which the mapping is
- *  approved, here, with the trust choice; the approval loads the pull. The mapping's rules are a click away. */
+ *  approved, here, with the trust choice; the approval loads the pull. The mapping's rules are the other tab. */
 export function Preview({ data, act, onView }: { data: PreviewData; act: Act; onView?: OnView }) {
   const rows = Object.entries(data.rows_in).map(([t, n]) => `${t} ${n}`).join(", ");
   const [firstFor, setFirstFor] = useState<string[]>([]);
-  const mapping = () => onView?.({ kind: "mapping", operation: "mapping_get_draft", arguments: { source: data.source, dataset: data.dataset } },
-                                 `I opened the mapping of ${data.source} ${data.dataset} on the canvas.`);
   return (
     <div className="profile preview">
+      <Pair on="preview" source={data.source} dataset={data.dataset} onView={onView} />
       <OpenQuestions questions={data.open_questions ?? []} />
       <p className="hint">
         {data.source} / {data.dataset} · version {data.version} · {data.status} · snapshot {data.snapshot || "flat"} · rows in: {rows}
-        {onView && <> · <button type="button" className="link" onClick={mapping}>open the mapping</button></>}
       </p>
       <p className="summary-line">
         <span>
