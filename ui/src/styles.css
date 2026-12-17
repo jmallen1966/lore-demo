@@ -153,7 +153,7 @@ body.dragging { user-select: none; cursor: col-resize; }
   padding: 12px;
   border-top: 1px solid var(--line);
 }
-.composer input {
+.composer textarea {
   flex: 1;
   min-width: 0;             /* shrinks with the pane; the browser's default would push Send past the edge */
   padding: 10px 12px;
@@ -162,11 +162,17 @@ body.dragging { user-select: none; cursor: col-resize; }
   background: var(--raised);
   color: var(--text);
   font: inherit;
+  line-height: 1.4;
+  resize: none;             /* the box sizes itself to the text as the person types, up to the cap */
+  max-height: 40vh;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
-.composer input::placeholder { color: var(--muted); }
-.composer input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.composer textarea::placeholder { color: var(--muted); }
+.composer textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .composer button {
   flex: none;
+  align-self: flex-end;     /* Send stays on the last line as the box grows */
   padding: 10px 14px;
   border: 0;
   border-radius: 8px;

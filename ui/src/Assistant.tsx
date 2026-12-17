@@ -72,7 +72,17 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
     const text = draft.trim();
     if (!text || busy) return;
     setDraft("");
+    const box = (e.currentTarget as HTMLFormElement).querySelector("textarea");
+    if (box) box.style.height = "";
     void submit(text);
+  }
+
+  /** The box grows with the text as the person types, up to the stylesheet's cap, then scrolls; Enter sends,
+   *  Shift+Enter breaks the line. */
+  function grow(e: FormEvent<HTMLTextAreaElement>) {
+    const box = e.currentTarget;
+    box.style.height = "";
+    box.style.height = `${box.scrollHeight}px`;
   }
 
   /** `to` names who answers when the page knows better than the header: null is the assistant. */
@@ -158,9 +168,12 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
         <div ref={end} />
       </div>
       <form className="composer" onSubmit={send}>
-        <input
+        <textarea
           value={draft}
+          rows={1}
           onChange={(e) => setDraft(e.target.value)}
+          onInput={grow}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
           placeholder={mapping ? "Ask about this mapping, or ask for a change" : "Message"}
           autoFocus
         />
