@@ -31,3 +31,15 @@ Where each kind of text lives is a separate rule, "What goes where" in architect
 ## Applying it
 
 For a system prompt: all ten. For a tool description: 1, 2, 7, 8, 9, and 3 for its arguments. For a job prompt: all ten, and 6 measured. For a note on a result: 1, 2, 7. The commit message names the checks that changed the text.
+
+## Last checked against the source
+
+The write-prompt skill fetches the page at the start of each run and compares it to the ten checks. This section is what the last comparison saw, so the next can tell a new difference from one already decided. The skill proposes the update; the owner makes it.
+
+**Date:** 2026-12-17. **Page:** the one cited in the first paragraph, titled "Prompting best practices".
+
+**Result:** checks 1 to 9 as on the page, wording aside. Check 10 changed, the Opus 5 exception; recorded in the check the same day.
+
+**Headings on the page, in order:** Model-specific guidance; General principles (Be clear and direct; Add context to improve performance; Use examples effectively; Structure prompts with XML tags; Give Claude a role; Long context prompting; Model self-knowledge); Output and formatting (Communication style and verbosity; Control the format of responses; LaTeX output; Document creation; Migrating away from prefilled responses); Tool use (Tool usage; Optimize parallel tool calling); Thinking and reasoning (Overthinking and excessive thoroughness; Leverage thinking and interleaved thinking capabilities); Agentic systems (Long-horizon reasoning and state tracking; Balancing autonomy and safety; Payments, account numbers, and financial records; Research and information gathering; Subagent orchestration; Chain complex prompts; Reduce file creation in agentic coding; Overeagerness; Avoid focusing on passing tests and hardcoding; Minimizing hallucinations in agentic coding); Capability-specific tips (Improved vision capabilities; Frontend design; Medication dosing); Migration considerations (Migrating to Claude Sonnet 5.5); Next steps.
+
+**On the page and outside the ten, seen and not taken up:** the model-specific guides; asking for more than the minimum and numbered steps when order matters; asking the model to quote relevant passages before answering over long material; format indicators in tags; LaTeX output; model self-knowledge; skipping summaries after tool calls; parallel tool calls; adaptive thinking over a token budget; confirming before irreversible actions; the payments and medication blocks; subagent orchestration; the over-engineering block; speculation about code not opened; context awareness across windows; prefilled responses returning an error on 4.6 and later. Most are about an agent that acts, which Lore's model does through the dispatcher, where the code decides, or about domains Lore has none of. A later run names only what is new against this list.
