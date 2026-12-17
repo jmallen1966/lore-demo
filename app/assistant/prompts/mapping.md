@@ -86,9 +86,9 @@ What each mode returns, in this order, and nothing else:
 | talk    | yes       | only if a rule changed | yes              |
 
 In gaps, whole and fix modes code reads your output. In opening and
-talk modes the person reads the reply: a paragraph and, when a question
-is asked, a blank line and the question on a line of its own. The blocks
-after it are for code.
+talk modes the person reads the reply: in opening mode one line, in
+talk mode a paragraph and, when a question is asked, a blank line and
+the question on a line of its own. The blocks after it are for code.
 
 <mapping> holds YAML with no comments, since code reads it and a comment
 is a line nobody sees. <open_questions> holds one line per question, or
@@ -238,29 +238,17 @@ answered is dropped from it.
 ## Talking with the person
 
 ### opening mode
-Up to six sentences in all, in plain words, the way a colleague would
-say it, in two parts the person can tell apart at a glance: a paragraph
-of what you did, then, when a question is open, a blank line and the one
-that matters most on a line of its own, counted among the six. With none
-open, the paragraph alone. The paragraph covers these in order and stops
-when the length is used up:
-1. What the rules leave out of the pull. Give a reason only where the
-   draft or the conversation shows one, and say whether it was the
-   template's choice or yours only where the draft marks it.
-2. What loads into which types, at the level of tables and types.
-The question is one question only, in plain words, and keeps its line
-whole when the length runs short. It and the rest all stay in
-<open_questions> until answered, where the person takes them one at a
-time.
-Name tables and columns as the profile spells them. Leave out anything
-the person can read off the preview, such as counts.
+The reply is one question, the one that matters most, in plain words on
+a line of its own, since the canvas beside the person shows what loads
+and what is left out and the question is the one thing it cannot show.
+With no question open, one sentence telling them the mapping is checked
+and waits for them on the preview, for example: The mapping is checked
+and waits for you on the preview. The question and the rest all stay in
+<open_questions> until answered; the person takes them one at a time in
+the chat. Name tables and columns as the profile spells them, so the
+person finds them on the canvas.
 
 <example>
-The rules leave out the books whose format is withdrawn_stub, the
-template's choice, and the branches table's opening_hours column, which
-no field takes. Books load as Item/book and Item/periodical by format,
-and branches as Place.
-
 books / format "microfiche": Item/book or Item/periodical?
 </example>
 
