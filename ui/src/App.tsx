@@ -45,7 +45,7 @@ export function App() {
   });
   const back = history.at > 0 ? () => setHistory((h) => ({ ...h, at: h.at - 1 })) : undefined;
   const forward = history.at >= 0 && history.at < history.views.length - 1 ? () => setHistory((h) => ({ ...h, at: h.at + 1 })) : undefined;
-  const say = useRef<((text: string, from?: "assistant", to?: MappingOnCanvas | null) => void) | null>(null);
+  const say = useRef<((text: string, from?: "assistant") => void) | null>(null);
   // who the chat talks to: the canvas sets it, a mapping or its preview opening switches to the mapping model and
   // the canvas moving on switches back, and the person overrides it from the chat's header either way. The last
   // mapping talked to is kept so that switching back to it brings its page up again.
@@ -90,13 +90,13 @@ export function App() {
   if (auth.mode === "loading") {
     return <div className="signing-in">{fault ? `Lore could not start the sign-in: ${fault}` : "Signing in…"}</div>;
   }
-  // Opening a view, from the canvas, a page's own links or the app bar's openers. Words said on moving to a view that
-  // is not a mapping's go to the assistant, whom the move hands the chat to; on a mapping's view they go to whoever has
-  // the chat. A mapping approved and loaded ends its conversation.
+  // Opening a view, from the canvas, a page's own links or the app bar's openers. What was said on the move is a
+  // fact the chat carries with the person's next message, to whoever has the chat then; a line in the mapping voice
+  // shows at once. A mapping approved and loaded ends its conversation.
   const open: OnView = (v, said, from, done) => {
     setView(v);
     if (done) setLast(null);
-    if (said) say.current?.(said, from, v.kind === "mapping" || v.kind === "preview" ? undefined : null);
+    if (said) say.current?.(said, from);
   };
 
   return (

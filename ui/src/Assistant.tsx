@@ -1,7 +1,7 @@
 import { FormEvent, MutableRefObject, useEffect, useRef, useState } from "react";
 import { sendMappingMessage, sendMessage, Step, ViewRef } from "./api";
 
-type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[]; who?: Voice };
+type Turn = { role: "user" | "assistant" | "note"; text: string; error?: boolean; steps?: Step[]; who?: Voice };
 
 /** A dataset whose mapping the chat talks to the mapping model about. */
 export type MappingOnCanvas = { source: string; dataset: string };
@@ -46,7 +46,7 @@ function Steps({ steps }: { steps: Step[] }) {
  *  been talked to (`last`), lets the person switch either way with `onSwitch`; the page decides what the canvas
  *  does on a switch. The mapping model's turns are labelled, so two conversations read apart. */
 export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
-  say?: MutableRefObject<((text: string, from?: "assistant", to?: MappingOnCanvas | null) => void) | null>; mapping?: MappingOnCanvas | null;
+  say?: MutableRefObject<((text: string, from?: "assistant") => void) | null>; mapping?: MappingOnCanvas | null;
   last?: MappingOnCanvas | null; onSwitch?: (to: Voice) => void; folded?: boolean; onFold?: () => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
@@ -59,11 +59,18 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
   const running = useRef(false);
   const current = useRef<MappingOnCanvas | null>(null);
   current.current = mapping ?? null;
+  // What the person did in the panel since they last typed, opening a page, clearing the canvas, approving a mapping:
+  // shown as a note in the chat and sent with their next message as facts beside their words, never as a message of
+  // its own (2026-12-17, after the owner found the reply to every click annoying). The last few are enough.
+  const facts = useRef<string[]>([]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [turns, busy, steps, stage]);   // keep the newest turn in view
   useEffect(() => {
-    if (say) say.current = (text, from, to) => {
+    if (say) say.current = (text, from) => {
       if (from === "assistant") setTurns((t) => [...t, { role: "assistant", text, who: "mapping" }]);
-      else void submit(text, to);
+      else {
+        facts.current = [...facts.current.filter((f) => f !== text), text].slice(-5);
+        setTurns((t) => [...t, { role: "note", text }]);
+      }
     };
   });
 
@@ -92,6 +99,10 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
     setTurns((t) => [...t, { role: "user", text }]);
     setBusy(true);
     if (to === undefined) to = current.current;
+    if (facts.current.length) {
+      text = facts.current.join(" ") + "\n\n" + text;    // the person's acts in the panel, then their words
+      facts.current = [];
+    }
     if (to) {
       // the mapping model answers, with the mapping's whole state; a changed mapping shows on the canvas again
       try {
