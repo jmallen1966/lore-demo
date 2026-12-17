@@ -308,6 +308,10 @@ button.link:hover { color: var(--text); }
 /* back and forward over the views the canvas has shown */
 .head-title { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .nav { display: inline-flex; gap: 4px; }
+/* the openers: the pages reached several times a session, a click each, the one on view lit */
+.openers { display: inline-flex; gap: 4px; margin: 0 14px 0 10px; }
+.openers .clear { padding: 2px 9px; font-size: 13px; }
+.openers .clear.on { color: var(--text); border-color: var(--line-strong); background: var(--raised); }
 .nav .clear { padding: 2px 8px; font-size: 13px; }
 .nav .clear:disabled { opacity: 0.35; cursor: default; }
 .nav .clear:disabled:hover { color: var(--muted); border-color: var(--line); }
