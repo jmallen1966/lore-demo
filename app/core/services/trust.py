@@ -5,9 +5,10 @@ approved match: a field, the name included, comes from the most trusted source t
 fills gaps and never overwrites. A type with no row keeps the plain rule, the first source to give a field keeps
 it. The table fills itself as sources are onboarded: a mapping's approval puts its source into the row of every
 type the mapping produced, after the sources that mapped the type before it, so the first source to map a type
-heads its row, unless the person approving puts it first for that type: the approval carries that choice, made on
-the preview's trust rows in the panel. admin_update_trust reorders a row later. The table is one file,
-workspace/trust.json, in the lake, and the schema view shows it.
+heads its row. The order is set in one place, the trust page in the panel, where an administrator moves a source
+earlier or later through admin_update_trust (2026-12-17; until then the approval could put its source first, a
+choice made on the preview, and the argument stays for callers that pass it). The table is one file,
+workspace/trust.json, in the lake.
 """
 from __future__ import annotations
 

@@ -145,7 +145,7 @@ function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: L
     case "entity": return <Entity data={data as EntityData} act={act} open={open} me={me} graph={onView ? graph : undefined} />;
     case "matches": return <Matches data={data as MatchesData} act={act} />;
     case "candidates": return <Candidates data={data as CandidatesData} act={act} judge={judge} />;
-    case "trust": return <Trust data={data as TrustData} />;
+    case "trust": return <Trust data={data as TrustData} act={act} load={load} />;
     case "guide": {
       const page = (process: string, title: string) => onView?.(
         { kind: "guide", operation: "explore_get_guide", arguments: { process } }, `I opened the manual page ${title} on the canvas.`);

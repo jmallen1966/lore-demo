@@ -74,57 +74,15 @@ export function usePreview(load: Load | undefined, source: string, dataset: stri
   return preview;
 }
 
-/** One row per type the mapping produces: where the source sits once approved. A type another source already gives
- *  offers the choice, as the two resulting orders, where the choice can still be made; the first source for a type
- *  is just a line. */
-function TrustRows({ data, firstFor, setFirstFor, choosable }: { data: { source: string; trust: { type: string; sources: string[] }[] };
-  firstFor: string[]; setFirstFor: (t: string[]) => void; choosable: boolean }) {
-  const rows = data.trust ?? [];
-  if (!rows.length) return null;
-  const toggle = (type: string, first: boolean) =>
-    setFirstFor(first ? [...firstFor.filter((t) => t !== type), type] : firstFor.filter((t) => t !== type));
-  const order = (r: { type: string; sources: string[] }, first: boolean) =>
-    (first ? [data.source, ...r.sources.filter((x) => x !== data.source)] : r.sources).join(", then ");
-  return (
-    <div className="trust-rows">
-      <p className="muted small">
-        Trust once approved{rows.some((r) => r.sources.length > 1) ? " · a later source fills gaps and never overwrites a more trusted one" : ""}
-      </p>
-      <table className="grid narrow">
-        <tbody>
-          {rows.map((r) => {
-            const others = r.sources.filter((x) => x !== data.source);
-            const first = firstFor.includes(r.type);
-            return (
-              <tr key={r.type}>
-                <th>{r.type}</th>
-                <td>
-                  {others.length === 0 ? <span className="muted">{data.source}, first source</span>
-                    : choosable ? (
-                      <select value={first ? "first" : "after"} onChange={(e) => toggle(r.type, e.target.value === "first")}>
-                        <option value="after">{order(r, false)}</option>
-                        <option value="first">{order(r, true)}</option>
-                      </select>
-                    ) : order(r, first)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 /** The mapping and its preview are a pair: two tabs at the top of both pages, the one on view lit, so the person
  *  moves between the rules and the dry run with a click and never by asking a model. Approve is the third button,
  *  there the whole time and live once the mapping is tested: approving is the person's own act, in their session,
  *  and the load follows it, the pull the dry run was over, in the same click. The assistant has no such tool. The
- *  approval carries the trust choice made on the preview. Approved, the mapping voice says the load is running;
+ *  order of trust is set on the trust page, not here. Approved, the mapping voice says the load is running;
  *  done, the canvas moves to the graph's counts and the conversation about the mapping is over. */
-export function Pair({ on, source, dataset, status, snapshot, onView, act, firstFor = [] }: {
-  on: "mapping" | "preview"; source: string; dataset: string; status: string; snapshot: string;
-  onView?: OnView; act?: Act; firstFor?: string[] }) {
+export function Pair({ on, source, dataset, status, snapshot, onView, act }: {
+  on: "mapping" | "preview"; source: string; dataset: string; status: string; snapshot: string; onView?: OnView; act?: Act }) {
   const slot = useContext(CanvasTools);
   const [busy, setBusy] = useState<"" | "approving" | "loading">("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -137,14 +95,13 @@ export function Pair({ on, source, dataset, status, snapshot, onView, act, first
     if (!act) return;
     setProblem(null);
     const pull = snapshot ? `pull ${snapshot}` : "it";
-    const choice = firstFor.length ? `, trusting ${source} first for ${firstFor.join(", ")}` : "";
     try {
       setBusy("approving");
-      await act("mapping_approve_draft", { source, dataset, first_for: firstFor }, `Approved. Loading ${pull}…`, "assistant");
+      await act("mapping_approve_draft", { source, dataset }, `Approved. Loading ${pull}…`, "assistant");
       setBusy("loading");
       await act("ingest_run_loads", { datasets: [{ source, dataset, snapshot }] });
       onView?.({ kind: "counts", operation: "explore_count_entities", arguments: {} },
-               `I approved the ${source}/${dataset} mapping in the panel${choice} and loaded ${pull}.`, undefined, true);
+               `I approved the ${source}/${dataset} mapping in the panel and loaded ${pull}.`, undefined, true);
     }
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(""); }
@@ -172,13 +129,12 @@ export function Pair({ on, source, dataset, status, snapshot, onView, act, first
 }
 
 /** The dry run of the mapping over the pull: what a load would produce, the evidence on which the mapping is
- *  approved, here, with the trust choice; the approval loads the pull. The mapping's rules are the other tab. */
+ *  approved, here; the approval loads the pull. The mapping's rules are the other tab. */
 export function Preview({ data, act, onView }: { data: PreviewData; act: Act; onView?: OnView }) {
   const rows = Object.entries(data.rows_in).map(([t, n]) => `${t} ${n}`).join(", ");
-  const [firstFor, setFirstFor] = useState<string[]>([]);
   return (
     <div className="profile preview">
-      <Pair on="preview" source={data.source} dataset={data.dataset} status={data.status} snapshot={data.snapshot} onView={onView} act={act} firstFor={firstFor} />
+      <Pair on="preview" source={data.source} dataset={data.dataset} status={data.status} snapshot={data.snapshot} onView={onView} act={act} />
       <OpenQuestions questions={data.open_questions ?? []} />
       <p className="hint">
         {data.source} / {data.dataset} · version {data.version} · {data.status} · snapshot {data.snapshot || "flat"} · rows in: {rows}
@@ -191,7 +147,6 @@ export function Preview({ data, act, onView }: { data: PreviewData; act: Act; on
         {data.status === "active" && <span className="ok">active mapping · loads from the inventory list</span>}
       </p>
       <LeftOut left={data.left_out} />
-      <TrustRows data={data} firstFor={firstFor} setFirstFor={setFirstFor} choosable={data.status === "tested"} />
       {data.by_target.map((t) => (
         <details key={t.target}>
           <summary><b>{t.target}</b> · {t.count}</summary>
