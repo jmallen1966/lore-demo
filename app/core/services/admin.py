@@ -25,6 +25,7 @@ from ...shared.errors import OperationError
 from ..ports.graph import GraphStore, Scope, field_sources
 from .trust import HUMAN
 from ..ports.objectstore import ObjectStore
+from ..ports.vector import VectorStore
 from ..registry import NamedError, Operation
 from .descriptions import description
 
@@ -158,9 +159,11 @@ def delete_loads(workspace: ObjectStore):
     return run
 
 
-def delete_graph(workspace: ObjectStore, graph: GraphStore):
+def delete_graph(workspace: ObjectStore, graph: GraphStore, vectors: VectorStore | None = None):
     def run(ctx: RequestContext, inp: NoArgs) -> Deleted:
         n = graph.clear(Scope(ctx.client_id, ctx.scope))
+        if vectors is not None:                                  # the index holds nothing the graph does not
+            vectors.clear(Scope(ctx.client_id, ctx.scope))
         matches = _delete_all(workspace, [o.key for o in workspace.list("matches/")])
         confirmations = _delete_all(workspace, [o.key for o in workspace.list("confirmations/")])
         return Deleted(source="", dataset="", deleted=n + matches + confirmations, entities=n, matches=matches,
@@ -259,7 +262,7 @@ def list_decisions(graph: GraphStore):
     return run
 
 
-def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
+def operations(workspace: ObjectStore, graph: GraphStore, vectors: VectorStore | None = None) -> list[Operation]:
     scope_errors = (NamedError("scope_invalid", "A dataset was named without its source."),)
     return [
         Operation(
@@ -337,6 +340,6 @@ def operations(workspace: ObjectStore, graph: GraphStore) -> list[Operation]:
             preview=preview_graph(workspace, graph),
             audit_event="graph_deleted",
             display_hint="workspace",
-            handler=delete_graph(workspace, graph),
+            handler=delete_graph(workspace, graph, vectors),
         ),
     ]

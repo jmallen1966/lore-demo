@@ -8,7 +8,7 @@ type Relationship = { type: string; direction: string; other_id: string; other_t
 export type EntityData = { id: string; type: string; kind: string; name: string; status: string; status_by: string; last_seen_run: string;
   source_keys: string[]; source_names: string[]; fields: Record<string, unknown>; field_sources: Record<string, string>;
   missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[];
-  duplicates: { type: string; rule: string[]; a: PairSide; b: PairSide }[];
+  duplicates: { type: string; rule: string[]; score: number; a: PairSide; b: PairSide }[];
   removed: { type: string; direction: string; other_id: string; other_type: string; other_name: string; sources: string[] }[];
   trust: string[]; conflicts: { field: string; values: { source: string; value: string }[]; current: string }[];
   confirmation: { by: string; at: string; changed: string[]; days: number; aged: boolean } | null };
@@ -172,7 +172,7 @@ export function Entity({ data, open, act, me, graph }: { data: EntityData; open?
             <div className="card-question">May be the same {c.type.toLowerCase()} as{" "}
               <span className="card-link-inline" role="button" tabIndex={0} onClick={() => open?.(other.id, other.name)}
                 onKeyDown={(e) => e.key === "Enter" && open?.(other.id, other.name)}>{other.name}</span>, from{" "}
-              {other.sources.map(source).join(" and ")}: same {c.rule.map(words).join(" and ")}. Nobody has judged it yet.</div>
+              {other.sources.map(source).join(" and ")}: {c.rule[0] === "similar" ? `names alike, ${c.score.toFixed(2)}` : `same ${c.rule.map(words).join(" and ")}`}. Nobody has judged it yet.</div>
             <DecidePair a={{ id: data.id, name: data.name }} b={other} act={act} />
           </div>
         );

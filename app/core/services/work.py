@@ -33,13 +33,14 @@ from ...shared.errors import OperationError
 from ...shared.stamps import STAMP, now
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, all_entities, field_sources
 from ..ports.objectstore import ObjectStore
+from ..ports.vector import VectorStore
 from ..registry import NamedError, Operation, OutputBudget
 from .descriptions import description
 from ..schema import Schema
 from ..dispatcher.pending import mine as pending_mine
 from .onboarding.ingest import Run, newest_runs, run_key
 from .review import _all as all_proposals
-from .review import find_candidates
+from .review import SIMILAR, find_candidates
 from .trust import HUMAN, order, trust_table
 
 DISMISSED = "work/dismissed.json"
@@ -261,7 +262,8 @@ def _dismissed(workspace: ObjectStore) -> dict[str, dict[str, str]]:
     return json.loads(raw) if raw else {}
 
 
-def _items(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Scope, user_id: str = "") -> list[WorkItem]:
+def _items(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Scope, user_id: str = "",
+           vectors: VectorStore | None = None) -> list[WorkItem]:
     items: list[WorkItem] = []
     for a in pending_mine(workspace, user_id):     # the person's own decisions, first: they expire
         items.append(WorkItem(item_id=f"pending:{a.id}", kind="pending", subject_id=a.id, subject_name=a.title, type="",
@@ -276,15 +278,16 @@ def _items(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Sco
         items.append(WorkItem(item_id=f"merge:{p.proposal_id}", kind="merge", subject_id=p.a_id, subject_name=p.a_name,
                               type=p.type, title=f"Are {p.a_name} and {p.b_name} the same {p.type.lower()}?",
                               detail=p.reason, since=p.created, tier=_tier(a.fields) if a else 9))
-    for c in find_candidates(graph, workspace, schema, scope):       # pairs the rules put together, nobody has judged
+    for c in find_candidates(graph, workspace, schema, scope, vectors=vectors):   # pairs the rules put together, nobody has judged
         if c.proposal is not None:                                   # judged: it is a merge above
             continue
         a, b = sorted((c.a, c.b), key=lambda s: s.id)
         tier = min(_tier(a.fields), _tier(b.fields))
+        how = (f"names alike, {c.score:.2f}" if c.rule == [SIMILAR]
+               else f"same {' and '.join(f.replace('_', ' ') for f in c.rule)}")
         items.append(WorkItem(item_id=f"duplicates:{a.id}:{b.id}", kind="duplicates", subject_id=a.id, subject_name=a.name,
                               type=c.type, title=f"{a.name} and {b.name} may be one {c.type.lower()}",
-                              detail=f"same {' and '.join(f.replace('_', ' ') for f in c.rule)}, from "
-                                     f"{', '.join(a.sources)} and {', '.join(b.sources)}; nobody has judged them",
+                              detail=f"{how}, from {', '.join(a.sources)} and {', '.join(b.sources)}; nobody has judged them",
                               since="", tier=tier, other_id=b.id))
     counts = graph.link_counts(scope, [i for i in confirmed if i in by_id]) if confirmed else {}
     for id, c in confirmed.items():
@@ -324,11 +327,11 @@ def _items(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Sco
     return [i for i in items if i.item_id not in gone]
 
 
-def list_work(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+def list_work(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None):
     def run(ctx: RequestContext, inp: WorkIn) -> WorkOut:
         if inp.kind and inp.kind not in KINDS:
             raise OperationError("invalid_input", f"The kind is one of {', '.join(KINDS)}.")
-        items = _items(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), ctx.user_id)
+        items = _items(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), ctx.user_id, vectors)
         counts = {k: sum(1 for i in items if i.kind == k) for k in KINDS}
         chosen = sorted((i for i in items if not inp.kind or i.kind == inp.kind),
                         key=lambda i: (KINDS.index(i.kind), i.tier, i.since, i.item_id))
@@ -350,9 +353,9 @@ class Dismissed(BaseModel):
     at: str
 
 
-def dismiss_work(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+def dismiss_work(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None):
     def run(ctx: RequestContext, inp: DismissIn) -> Dismissed:
-        if inp.item_id not in {i.item_id for i in _items(graph, workspace, schema, Scope(ctx.client_id, ctx.scope))}:
+        if inp.item_id not in {i.item_id for i in _items(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), vectors=vectors)}:
             raise OperationError("no_such_item", "No open item has that id; list the work first.")
         gone = _dismissed(workspace)
         gone[inp.item_id] = {"by": ctx.user_id, "at": now()}
@@ -411,7 +414,7 @@ def update_field(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     return run
 
 
-def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> list[Operation]:
+def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None) -> list[Operation]:
     return [
         Operation(
             name="review_list_work",
@@ -428,7 +431,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             display_hint="work",
             output_budget=OutputBudget(limit=1000),
             errors=(NamedError("invalid_input", "The kind is not one of the six."),),
-            handler=list_work(graph, workspace, schema),
+            handler=list_work(graph, workspace, schema, vectors),
         ),
         Operation(
             name="review_delete_work",
@@ -445,7 +448,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             display_hint="work",
             exposure="panel",
             errors=(NamedError("no_such_item", "No open item has that id."),),
-            handler=dismiss_work(graph, workspace, schema),
+            handler=dismiss_work(graph, workspace, schema, vectors),
         ),
         Operation(
             name="review_update_field",

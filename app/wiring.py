@@ -18,6 +18,9 @@ from app.core.services.explore import explore_get_entity, explore_search_entitie
 from app.core.services.schema import explore_get_schema
 from app.adapters.fakes.graph import InMemoryGraphStore
 from app.core.ports.graph import GraphStore
+from app.adapters.embed.trigram import TrigramEmbedder
+from app.adapters.fakes.vector import InMemoryVectorStore
+from app.core.ports.vector import Embedder, VectorStore
 from app.core.schema import load as load_schema
 from app.core.services.status import explore_get_status
 from app.core.services.summary import explore_count_entities
@@ -63,32 +66,49 @@ def build_graph_store() -> GraphStore:
     return InMemoryGraphStore(load_schema())
 
 
+def build_embedder() -> Embedder:
+    """The embedder, by LORE_EMBEDDER: trigram, lexical and in code, is the only one so far."""
+    return TrigramEmbedder()
+
+
+def build_vector_store(embedder: Embedder | None = None) -> VectorStore:
+    """The vector index, by LORE_VECTOR_STORE: a graph of its own on FalkorDB, or in memory."""
+    if config.vector_store() == "falkordb":
+        from app.adapters.falkordb.vector import FalkorVectorStore
+        return FalkorVectorStore(**config.falkordb(), dimension=(embedder or build_embedder()).describe().dimension)
+    return InMemoryVectorStore()
+
+
 def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore | None = None,
-                   lake: Lake | None = None, settings: Settings | None = None) -> Registry:
+                   lake: Lake | None = None, settings: Settings | None = None,
+                   vectors: VectorStore | None = None, embedder: Embedder | None = None) -> Registry:
     """Every operation of the services. The three that decide a pending action are the dispatcher's own: it registers
     them when it is given the actions. `lake` is the lake file's datasets; none means an empty lake. `settings` is the
-    settings file's; none means the defaults."""
+    settings file's; none means the defaults. `vectors` and `embedder` are the index and what fills it; none means
+    an index in memory under the trigram embedder."""
     graph = graph if graph is not None else InMemoryGraphStore(load_schema())
     lake = lake if lake is not None else Lake()
     settings = settings or Settings()
+    embedder = embedder or TrigramEmbedder()
+    vectors = vectors if vectors is not None else InMemoryVectorStore()
     r = Registry()
     r.register(explore_get_status(graph, r))
     r.register(explore_get_schema(workspace))
     r.register(explore_search_entities(graph, load_schema(), workspace))
-    r.register(explore_get_entity(graph, load_schema(), workspace))
+    r.register(explore_get_entity(graph, load_schema(), workspace, vectors))
     r.register(explore_count_entities(graph, workspace, load_schema()))
     r.register(explore_get_graph(graph, workspace))
     r.register(explore_get_guide())
     r.register(explore_get_about())
     for op in maintain.operations(graph, workspace, load_schema()):
         r.register(op)
-    for op in onboarding.operations(sources, workspace, graph, lake, settings):
+    for op in onboarding.operations(sources, workspace, graph, lake, settings, vectors, embedder):
         r.register(op)
-    for op in review.operations(graph, workspace, load_schema()):
+    for op in review.operations(graph, workspace, load_schema(), vectors, embedder):
         r.register(op)
-    for op in work.operations(graph, workspace, load_schema()):
+    for op in work.operations(graph, workspace, load_schema(), vectors):
         r.register(op)
-    for op in admin.operations(workspace, graph):
+    for op in admin.operations(workspace, graph, vectors):
         r.register(op)
     for op in trust.operations(workspace, load_schema()):
         r.register(op)
@@ -105,8 +125,10 @@ settings = build_settings()
 sources, workspace = build_object_stores(settings)
 lake = build_lake()
 graph = build_graph_store()
+embedder = build_embedder()
+vectors = build_vector_store(embedder)
 actions = PendingActions(workspace, graph)
-registry = build_registry(sources, workspace, graph, lake, settings)
+registry = build_registry(sources, workspace, graph, lake, settings, vectors, embedder)
 registry.check_links()
 
 

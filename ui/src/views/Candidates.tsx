@@ -3,7 +3,7 @@
 import { Decide, Proposal } from "./Matches";
 
 type Side = { id: string; name: string; type: string; kind: string; sources: string[]; fields: Record<string, unknown> };
-type Candidate = { type: string; rule: string[]; a: Side; b: Side; proposal: Proposal | null };
+type Candidate = { type: string; rule: string[]; score: number; a: Side; b: Side; proposal: Proposal | null };
 export type CandidatesData = { type: string; candidates: Candidate[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
@@ -21,7 +21,7 @@ export function Candidates({ data, act }: { data: CandidatesData; act: Act }) {
             {data.candidates.map((c) => (
               <tr key={c.a.id + c.b.id}>
                 <td className="muted">{c.type}</td>
-                <td className="muted">{c.rule.join(" + ")}</td>
+                <td className="muted">{c.rule[0] === "similar" ? `names alike, ${c.score.toFixed(2)}` : c.rule.join(" + ")}</td>
                 <td><b>{c.a.name}</b> <span className="muted small">{c.a.kind} · {c.a.sources.join(", ")}</span><div className="muted small">{show(c.a.fields)}</div></td>
                 <td><b>{c.b.name}</b> <span className="muted small">{c.b.kind} · {c.b.sources.join(", ")}</span><div className="muted small">{show(c.b.fields)}</div></td>
                 <td>{c.proposal ? <><b>{c.proposal.judgement}</b><div className="muted small">{c.proposal.reason} · {c.proposal.judged_by}</div></> : <span className="muted">not judged yet</span>}</td>

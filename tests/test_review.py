@@ -127,3 +127,49 @@ def test_a_pair_no_match_rule_pairs_is_refused_and_nothing_is_recorded():
     assert e.value.code == "no_rule_pairs_them"
     assert d.run(assistant(), "review_get_matches", {})["proposals"] == []
     assert [k for k in work.list("matches/")] == []
+
+
+def test_the_vector_index_pairs_names_that_read_alike_and_the_load_and_the_merge_keep_it_in_step():
+    """A similar rule on Service: the index pairs payments-api with payments api svc, which no field rule does; a
+    load writes the entries; a merge rewrites the kept entity's entry and drops the other's; a decision clears it."""
+    from app.adapters.embed.trigram import TrigramEmbedder
+    from app.adapters.fakes.vector import InMemoryVectorStore
+    from app.core.mapping.apply import Entity, Result
+    from app.core.services.embedding import entity_text, rebuild
+    from app.core.services.onboarding.ingest import Run, apply_load
+    from app.core.dispatcher.pending import PendingActions
+    graph, work, vectors, embedder = InMemoryGraphStore(load()), InMemoryObjectStore(), InMemoryVectorStore(), TrigramEmbedder()
+    d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph, vectors=vectors, embedder=embedder),
+                   InMemoryAuditSink(), PendingActions(work, graph))
+    graph.upsert_entity(SCOPE, "p1", "Service", {"kind": "technical", "name": "payments-api", "repo": "git/pay"}, "servicenow", "1", "r1")
+    graph.upsert_entity(SCOPE, "db", "Service", {"kind": "technical", "name": "payments-db"}, "servicenow", "2", "r1")
+    assert entity_text(load(), graph.get_entity(SCOPE, "p1")) == "payments-api"                   # the names alone
+    assert d.run(assistant(), "review_list_candidates", {})["candidates"] == []                     # nothing indexed yet
+    # a load from another source writes its entries; the index then pairs the near spelling, not the other service
+    result = Result(rows_in={}, rejects=[], unmapped={}, relationships=[], entities=[
+        Entity(target="Service/technical", key="x", fields={"kind": "technical", "name": "payments api svc"}),
+        Entity(target="Service/technical", key="z", fields={"kind": "technical", "name": "fraud-scoring"})])
+    summary = Run(run_id="r2", source="itsi", dataset="services", snapshot="", mapping_version="v", started_by="a",
+                  status="loaded", rows_in={}, entities=2, relationships=0, rejected=0, by_target={}, by_type={}, rejects=[])
+    assert apply_load(graph, SCOPE, "itsi", "r2", result, summary, None, vectors, embedder).indexed == 2
+    assert vectors.count(SCOPE) == 2
+    assert rebuild(vectors, embedder, load(), graph, SCOPE) == 4 and vectors.count(SCOPE) == 4   # the whole graph again
+    x = graph.find_by_source_key(SCOPE, "itsi", "x")
+    found = d.run(assistant(), "review_list_candidates", {})["candidates"]
+    assert [(c["rule"], sorted((c["a"]["id"], c["b"]["id"]))) for c in found] == [(["similar"], sorted(("p1", x)))]
+    assert 0.8 <= found[0]["score"] <= 1
+    assert d.run(person(), "review_list_work", {"kind": "duplicates"})["items"][0]["detail"].startswith("names alike, 0.8")
+    card = d.run(person(), "explore_get_entity", {"entity_id": "p1"})["duplicates"]
+    assert [(c["rule"], c["score"] > 0.8) for c in card] == [(["similar"], True)]
+    # the assistant may propose it: the similar rule pairs them, so it is not refused
+    p = d.run(assistant(), "review_propose_match", {"a_id": "p1", "b_id": x, "judgement": "same", "reason": "one api"})
+    assert p["rule"] == ["similar"]
+    # approved, the kept entity's entry carries both names and the other's entry is gone
+    d.run(person(), "review_approve_match", {"proposal_id": p["proposal_id"]})
+    assert vectors.count(SCOPE) == 3 and x not in vectors.get(SCOPE, [x])
+    assert vectors.get(SCOPE, ["p1"])["p1"].text == "payments-api | payments api svc"
+    assert d.run(assistant(), "review_list_candidates", {})["candidates"] == []
+    # deleting the graph clears the index
+    out = d.run(person(), "admin_delete_graph", {})
+    d.run(person(), "review_approve_action", {"action_id": out["pending_action"]})
+    assert vectors.count(SCOPE) == 0

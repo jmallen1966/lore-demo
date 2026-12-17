@@ -33,7 +33,8 @@ class KindDef(BaseModel):
 
 class MatchRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    fields: list[str]                   # together they identify a record; rules are listed strongest first
+    fields: list[str] = []              # together they identify a record; rules are listed strongest first
+    similar: float | None = None        # or: entities whose texts the vector index scores at or above this, 0 to 1
     description: str = ""
 
 
@@ -92,6 +93,10 @@ def check(schema: Schema) -> None:
         if t.kinds and (kind is None or kind.values != list(t.kinds)):
             raise SchemaError(f"{tname}: the kind field's values must be exactly its kinds {list(t.kinds)}")
         for rule in t.match:
+            if bool(rule.fields) == (rule.similar is not None):
+                raise SchemaError(f"{tname}: a match rule names fields or a similarity threshold, one of the two")
+            if rule.similar is not None and not 0 < rule.similar <= 1:
+                raise SchemaError(f"{tname}: a similarity threshold is above 0 and at most 1")
             for f in rule.fields:
                 if f not in t.field_names():
                     raise SchemaError(f"{tname}: match identifier {f} is not a field of the type")

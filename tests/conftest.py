@@ -12,6 +12,8 @@ os.environ["LORE_ENV"] = "development"           # the development sign-in; prod
 os.environ["LORE_ASSISTANT_PROVIDER"] = "fake"   # the service under test never calls a real model
 os.environ["LORE_OBJECT_STORE"] = "fake"        # never the real lake
 os.environ["LORE_GRAPH_STORE"] = "fake"         # never the real graph
+os.environ["LORE_VECTOR_STORE"] = "fake"        # never the real index
+os.environ["LORE_EMBEDDER"] = "trigram"         # the lexical embedder in code: no model, the same on every run
 os.environ["LORE_AUDIT_SINK"] = "fake"          # never the running audit log
 
 

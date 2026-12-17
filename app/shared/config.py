@@ -133,6 +133,16 @@ def graph_store() -> str:
     return get("LORE_GRAPH_STORE", "fake")
 
 
+def vector_store() -> str:
+    """Which VectorStore adapter: falkordb or fake (the default). Tests pin fake."""
+    return get("LORE_VECTOR_STORE", "fake")
+
+
+def embedder() -> str:
+    """Which Embedder adapter: trigram (the default, lexical, in code). Tests pin trigram."""
+    return get("LORE_EMBEDDER", "trigram")
+
+
 def falkordb() -> dict[str, str | int]:
     """FalkorDB, which holds the graph. The app's graph is its own, never the prototype's estate graph."""
     return {"host": get("LORE_FALKORDB_HOST", "127.0.0.1"), "port": int(get("LORE_FALKORDB_PORT", "6380")),

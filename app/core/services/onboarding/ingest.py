@@ -27,9 +27,11 @@ from ...mapping import split_target
 from ...mapping.apply import Result, apply, tables_from_files
 from ...ports.graph import GraphStore, Scope
 from ...ports.objectstore import ObjectStore
+from ...ports.vector import Embedder, VectorStore
 from ...registry import NamedError, Operation, OutputBudget
 from ...schema import load as load_schema
 from ..descriptions import description
+from ..embedding import index_entities
 from ..trust import order, trust_table
 from .common import RejectCount, read_files, reject_counts, snapshot_files
 from .mapping import Draft, current, with_status
@@ -55,6 +57,7 @@ class Run(BaseModel):
     linked: int = 0
     unresolved_ends: int = 0    # relationships skipped because an end matched no entity
     retired: int = 0
+    indexed: int = 0            # entities whose entry in the vector index was written as the load landed
     error: str = ""             # the kind of failure when the apply did not complete
 
 
@@ -87,10 +90,12 @@ def _run_summary(ctx: RequestContext, draft: Draft, snapshot: str, run_id: str, 
 
 
 def apply_load(graph: GraphStore, scope: Scope, source: str, run_id: str, result: Result, summary: Run,
-               trust: dict[str, list[str]] | None = None) -> Run:
+               trust: dict[str, list[str]] | None = None, vectors: VectorStore | None = None,
+               embedder: Embedder | None = None) -> Run:
     """The load into the graph. Ids are the core's own; a source key seen before finds its entity again, and a new
     one starts its own entity: two sources' records meet only through a reviewed match, never here. On an entity
-    with several sources, the type's trust order says whose field stands."""
+    with several sources, the type's trust order says whose field stands. With the index and the embedder, the
+    entities loaded are embedded as they stand after the load, one batch, so the index follows the graph."""
     ids: dict[str, str] = {}
     orders: dict[str, list[str]] = {}       # the trust order per type, looked up once
     created = updated = 0
@@ -112,8 +117,11 @@ def apply_load(graph: GraphStore, scope: Scope, source: str, run_id: str, result
         graph.link(scope, x.type, a, b, x.properties, run_id, source=source)
         linked += 1
     retired = graph.retire(scope, source, run_id)
+    indexed = 0
+    if vectors is not None and embedder is not None and ids:
+        indexed = index_entities(vectors, embedder, load_schema(), scope, list(graph.get_entities(scope, list(ids.values())).values()))
     return summary.model_copy(update={"status": "applied", "created": created, "updated": updated, "linked": linked,
-                                      "unresolved_ends": unresolved, "retired": retired})
+                                      "unresolved_ends": unresolved, "retired": retired, "indexed": indexed})
 
 
 class RunIn(BaseModel):
@@ -130,7 +138,7 @@ def _lines(rows) -> bytes:
 
 
 def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake,
-             inp: RunIn) -> Run:
+             inp: RunIn, vectors: VectorStore | None = None, embedder: Embedder | None = None) -> Run:
     """One dataset's run: the load written to the lake, then applied to the graph. Raises the named errors."""
     draft = with_status(workspace, current(workspace, inp.source, inp.dataset))
     if draft.status != "active":
@@ -147,7 +155,7 @@ def _run_one(ctx: RequestContext, sources: ObjectStore, workspace: ObjectStore, 
     workspace.put(run_key(draft.source, draft.dataset, run_id, "run.json"), summary.model_dump_json().encode())
     try:
         summary = apply_load(graph, Scope(ctx.client_id, ctx.scope), draft.source, run_id, result, summary,
-                             trust_table(workspace))
+                             trust_table(workspace), vectors, embedder)
     except Exception as e:
         failed = summary.model_copy(update={"error": type(e).__name__})
         workspace.put(run_key(draft.source, draft.dataset, run_id, "run.json"), failed.model_dump_json().encode())
@@ -177,12 +185,13 @@ class Loads(BaseModel):
     skipped: list[Skipped]      # the datasets that could not run, each with the reason
 
 
-def run_loads(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake):
+def run_loads(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake,
+              vectors: VectorStore | None = None, embedder: Embedder | None = None):
     def run(ctx: RequestContext, inp: LoadIn) -> Loads:
         out = Loads(runs=[], skipped=[])
         for pick in inp.datasets:
             try:
-                out.runs.append(_run_one(ctx, sources, workspace, graph, lake, pick))
+                out.runs.append(_run_one(ctx, sources, workspace, graph, lake, pick, vectors, embedder))
             except OperationError as e:
                 out.skipped.append(Skipped(source=pick.source, dataset=pick.dataset, snapshot=pick.snapshot,
                                            reason=e.code, detail=str(e)))
@@ -255,7 +264,8 @@ def list_rejects(workspace: ObjectStore, settings: Settings | None = None):
 
 
 def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake,
-               settings: Settings | None = None) -> list[Operation]:
+               settings: Settings | None = None, vectors: VectorStore | None = None,
+               embedder: Embedder | None = None) -> list[Operation]:
     return [
         Operation(
             name="ingest_run_loads",
@@ -277,7 +287,7 @@ def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, 
                     NamedError("no_such_dataset", "A dataset is not in the lake file, or nothing has landed: skipped with the reason."),
                     NamedError("no_such_snapshot", "A dataset has no pull of that name: skipped with the reason."),
                     NamedError("apply_failed", "A load was written but the graph refused it: skipped with the reason; a repeat run is safe.")),
-            handler=run_loads(sources, workspace, graph, lake),
+            handler=run_loads(sources, workspace, graph, lake, vectors, embedder),
         ),
         Operation(
             name="ingest_list_rejects",

@@ -31,11 +31,15 @@ from ...shared.errors import OperationError
 from ...shared.stamps import later_than, now
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, fold_name
 from ..ports.objectstore import ObjectStore
+from ..ports.vector import Embedder, VectorStore
 from ..registry import NamedError, Operation, OutputBudget
 from .descriptions import description
 from ..schema import Schema
+from .embedding import entity_text, index_entities
 from .typed import naming_types
 from .trust import order, trust_table
+
+SIMILAR = "similar"             # the rule name of a pair the vector index put together
 
 JUDGEMENTS = ("same", "different", "unsure")
 
@@ -70,7 +74,8 @@ class Proposal(BaseModel):
 
 class Candidate(BaseModel):
     type: str
-    rule: list[str]                 # the fields the schema rule compares
+    rule: list[str]                 # the fields the schema rule compares, or ["similar"] for the vector index's pair
+    score: float = 0.0              # the index's similarity, for a similar pair; 0 for a rule's
     a: Side
     b: Side
     proposal: Proposal | None = None    # the assistant's judgement, when it has given one; a person decides it
@@ -199,9 +204,16 @@ def unjudged_pairs(workspace: ObjectStore, schema: Schema, entities: list[Entity
     return sorted(out)
 
 
-def pair_rule(schema: Schema, a: EntityRecord, b: EntityRecord) -> list[str]:
-    """The first schema rule under which the two hold equal, non-empty values."""
+def pair_rule(schema: Schema, a: EntityRecord, b: EntityRecord, embedder: Embedder | None = None) -> list[str]:
+    """The first schema rule under which the two hold equal, non-empty values; or ["similar"] when a similar rule
+    of the type scores their texts at or above its threshold, which needs the embedder."""
     for rule in schema.entity_types[a.type].match:
+        if rule.similar is not None:
+            if embedder is not None:
+                va, vb = embedder.embed([entity_text(schema, a), entity_text(schema, b)])
+                if sum(x * y for x, y in zip(va, vb)) >= rule.similar:
+                    return [SIMILAR]
+            continue
         values = []
         for f in rule.fields:
             x, y = a.fields.get(f), b.fields.get(f)
@@ -223,46 +235,61 @@ def _pair(graph: GraphStore, scope: Scope, a_id: str, b_id: str) -> tuple[Entity
     return a, b
 
 
-def find_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Scope, only: str = "") -> list[Candidate]:
+def find_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Scope, only: str = "",
+                    vectors: VectorStore | None = None) -> list[Candidate]:
     """Every pair the match rules put together that nobody has judged: of one type when given, else of every type
-    with rules. Shared with the quality list of duplicates."""
+    with rules. A field rule pairs equal values through the graph; a similar rule pairs texts the vector index scores
+    at or above its threshold, when the index is given. A pair is of different sources, active on both sides, not
+    decided and not marked not-this. Shared with the quality list of duplicates."""
     taken = {frozenset((p.a_id, p.b_id)) for p in _all(workspace) if p.status == "approved"}
     proposed = {frozenset((p.a_id, p.b_id)): p for p in _all(workspace) if p.status == "proposed"}
     out, seen = [], set()
+
+    def keep(type: str, rule: list[str], a_id: str, b_id: str, entities: dict[str, EntityRecord], score: float = 0.0) -> None:
+        pair = frozenset((a_id, b_id))
+        if pair in seen or pair in taken or a_id not in entities or b_id not in entities:
+            return
+        a, b = entities[a_id], entities[b_id]
+        if (set(_sources(a)) & set(_sources(b)) or b_id in a.fields.get("not_this", [])
+                or a_id in b.fields.get("not_this", [])
+                or a.fields.get("status", "active") != "active" or b.fields.get("status", "active") != "active"):
+            return
+        seen.add(pair)
+        out.append(Candidate(type=type, rule=rule, score=score, a=_side(a), b=_side(b), proposal=proposed.get(pair)))
+
     for type, t in schema.entity_types.items():
         if only and type != only:
             continue
         for rule in t.match:
+            if rule.similar is not None:
+                if vectors is None:
+                    continue
+                alike = vectors.alike(scope, type, rule.similar)
+                entities = graph.get_entities(scope, sorted({id for p in alike for id in (p.a_id, p.b_id)}))
+                for p in alike:
+                    keep(type, [SIMILAR], p.a_id, p.b_id, entities, round(p.score, 3))
+                continue
             groups = graph.duplicates(scope, type, rule.fields)
             entities = graph.get_entities(scope, [id for group in groups for id in group])
             for group in groups:
                 for i, a_id in enumerate(group):
                     for b_id in group[i + 1:]:
-                        pair = frozenset((a_id, b_id))
-                        if pair in seen or pair in taken:
-                            continue
-                        a, b = entities[a_id], entities[b_id]
-                        if (set(_sources(a)) & set(_sources(b)) or b_id in a.fields.get("not_this", [])
-                                or a_id in b.fields.get("not_this", [])):
-                            continue
-                        seen.add(pair)
-                        out.append(Candidate(type=type, rule=list(rule.fields), a=_side(a), b=_side(b),
-                                             proposal=proposed.get(pair)))
+                        keep(type, list(rule.fields), a_id, b_id, entities)
     return out
 
 
-def list_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+def list_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None):
     def run(ctx: RequestContext, inp: CandidatesIn) -> CandidatesOut:
         if inp.type and inp.type not in schema.entity_types:
             raise OperationError("no_such_type", f"{inp.type} is not an entity type; the types are "
                                                  f"{', '.join(schema.entity_types)}.")
-        found = find_candidates(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), inp.type)
+        found = find_candidates(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), inp.type, vectors)
         return CandidatesOut(type=inp.type, total=len(found), offset=inp.offset,
                              candidates=found[inp.offset:inp.offset + inp.limit])
     return run
 
 
-def propose_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+def propose_match(graph: GraphStore, workspace: ObjectStore, schema: Schema, embedder: Embedder | None = None):
     def run(ctx: RequestContext, inp: ProposeIn) -> Proposal:
         if inp.judgement not in JUDGEMENTS:
             raise OperationError("invalid_input", f"The judgement is one of {', '.join(JUDGEMENTS)}.")
@@ -274,7 +301,7 @@ def propose_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
                                                      f"{have.status}.")
         if b.id in a.fields.get("not_this", []):
             raise OperationError("not_this", "A person has said these two are not one thing.")
-        rule = pair_rule(schema, a, b)
+        rule = pair_rule(schema, a, b, embedder)
         if not rule:            # ruling of 2026-12-15: only a pair the schema puts together reaches the reviewer's queue
             raise OperationError("no_rule_pairs_them", "No match rule pairs these two: they are not a candidate, so the "
                                                        "answer is no, with nothing to record. A person may still match "
@@ -293,7 +320,7 @@ def get_matches(workspace: ObjectStore):
 
 
 def _to_decide(graph: GraphStore, workspace: ObjectStore, schema: Schema, ctx: RequestContext, inp: DecideIn,
-               judgement: str) -> Proposal:
+               judgement: str, embedder: Embedder | None = None) -> Proposal:
     """The proposal a person is deciding: the one named, or one made now for a pair chosen by hand."""
     scope = Scope(ctx.client_id, ctx.scope)
     if inp.proposal_id:
@@ -313,22 +340,28 @@ def _to_decide(graph: GraphStore, workspace: ObjectStore, schema: Schema, ctx: R
         raise OperationError("already_decided", f"Proposal {have.proposal_id} already joined them.")
     if have is not None:
         return have
-    return _save(workspace, _proposal(workspace, a.type, _of(a), _of(b), pair_rule(schema, a, b), judgement,
+    return _save(workspace, _proposal(workspace, a.type, _of(a), _of(b), pair_rule(schema, a, b, embedder), judgement,
                                       inp.reason or f"decided by hand by {ctx.user_id}", ctx.user_id))
 
 
-def approve_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+def approve_match(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None,
+                  embedder: Embedder | None = None):
     def run(ctx: RequestContext, inp: DecideIn) -> Proposal:
-        p = _to_decide(graph, workspace, schema, ctx, inp, "same")
-        graph.merge(Scope(ctx.client_id, ctx.scope), p.a_id, p.b_id, order(trust_table(workspace), p.type))
+        scope = Scope(ctx.client_id, ctx.scope)
+        p = _to_decide(graph, workspace, schema, ctx, inp, "same", embedder)
+        graph.merge(scope, p.a_id, p.b_id, order(trust_table(workspace), p.type))
+        if vectors is not None and embedder is not None:        # the one entity's text has its other names now
+            vectors.delete(scope, [p.b_id])
+            kept = graph.get_entity(scope, p.a_id)
+            index_entities(vectors, embedder, schema, scope, [kept] if kept else [])
         return _save(workspace, p.model_copy(update={"status": "approved", "decided_by": ctx.user_id,
                                                      "decided_at": now()}))
     return run
 
 
-def reject_match(graph: GraphStore, workspace: ObjectStore, schema: Schema):
+def reject_match(graph: GraphStore, workspace: ObjectStore, schema: Schema, embedder: Embedder | None = None):
     def run(ctx: RequestContext, inp: DecideIn) -> Proposal:
-        p = _to_decide(graph, workspace, schema, ctx, inp, "different")
+        p = _to_decide(graph, workspace, schema, ctx, inp, "different", embedder)
         graph.mark_not_this(Scope(ctx.client_id, ctx.scope), p.a_id, p.b_id)
         return _save(workspace, p.model_copy(update={"status": "rejected", "decided_by": ctx.user_id,
                                                      "decided_at": now()}))
@@ -355,7 +388,8 @@ def split_entity(graph: GraphStore, workspace: ObjectStore):
     return run
 
 
-def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> list[Operation]:
+def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None,
+               embedder: Embedder | None = None) -> list[Operation]:
     pair_errors = (NamedError("no_such_entity", "An id names no entity in the graph."),
                    NamedError("different_types", "The two entities are of different types."))
     return [
@@ -374,7 +408,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             display_hint="candidates",
             errors=(NamedError("no_such_type", "The type is not in the schema."),),
             output_budget=OutputBudget(limit=200),
-            handler=list_candidates(graph, workspace, schema),
+            handler=list_candidates(graph, workspace, schema, vectors),
         ),
         Operation(
             name="review_propose_match",
@@ -395,7 +429,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
                                   NamedError("not_this", "A person has said these are not one thing."),
                                   NamedError("no_rule_pairs_them", "No match rule pairs the two; they are not a candidate."),
                                   NamedError("invalid_input", "The judgement is not same, different or unsure.")),
-            handler=propose_match(graph, workspace, schema),
+            handler=propose_match(graph, workspace, schema, embedder),
         ),
         Operation(
             name="review_get_matches",
@@ -428,7 +462,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             exposure="panel",
             errors=pair_errors + (NamedError("no_such_proposal", "No proposal has that id."),
                                   NamedError("already_decided", "The proposal was decided already.")),
-            handler=approve_match(graph, workspace, schema),
+            handler=approve_match(graph, workspace, schema, vectors, embedder),
         ),
         Operation(
             name="review_reject_match",
@@ -447,7 +481,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             exposure="panel",
             errors=pair_errors + (NamedError("no_such_proposal", "No proposal has that id."),
                                   NamedError("already_decided", "The proposal was decided already.")),
-            handler=reject_match(graph, workspace, schema),
+            handler=reject_match(graph, workspace, schema, embedder),
         ),
         Operation(
             name="review_delete_match",

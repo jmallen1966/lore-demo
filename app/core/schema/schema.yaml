@@ -101,6 +101,8 @@ entity_types:
         description: A technical service is known by its repository.
       - fields: [kind, name]
         description: Otherwise the name, within the kind.
+      - similar: 0.8
+        description: Names that read alike by the vector index, payments-api and payments api svc, for a judgement.
 
   Contact:
     description: Who owns, acts, is paged or is told.

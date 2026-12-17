@@ -174,10 +174,10 @@ Keep each interface small: every operation here must be implemented and tested b
 | Port | Operations |
 |---|---|
 | GraphStore | As built: get_entity and get_entities (many ids, one read), list_entities (type, kind, status; offset, limit, total; by name), search (text; offset, limit, total), tally (active entities by type, kind and source), count, find_by_source_key, find_by_fields, duplicates, upsert_entity, link, remove_link, retire, set_status, merge, split, mark_not_this, neighbours, links, link_counts, decided_entities, removed_links, clear. Planned: bulk upserts, find_path, apply_batch (idempotent, journaled). No service reads a whole graph through search; an aggregate over a type pages through list_entities |
-| VectorStore | upsert, delete, search (with filter), rebuild |
+| VectorStore | As built (2026-12-17): upsert, delete, get, search (k nearest, one type, the embedder named so two embedders' vectors are never compared), alike (every pair of a type at or above a threshold, one call, so a store with an index answers it there), clear, count. One entry per active entity, its text the entity's names, the vector a unit vector, the embedder recorded on the entry; the conformance suite runs on the fake and on FalkorDB (LORE_LIVE_TESTS). Rebuild is a core function over the graph (services/embedding.py), not yet an operation |
 | OperationalStore | Planned. Repositories for assertions, cross-references, proposals, sync runs, mapping drafts, pending actions, conversations, and the change sequence |
 | ObjectStore | put, get, list, delete |
-| Embedder | embed; reports its model name and version |
+| Embedder | As built (2026-12-17): describe (name and dimension) and embed (texts to unit vectors). The one adapter is lexical, in code: character trigrams hashed into a fixed dimension, the same on every run, no model; a model's embeddings are a second adapter under the same port, when the owner picks one |
 | IdentityProvider | verify a token (issuer, audience, expiry); return the user and their groups |
 | SecretStore | get a secret by name |
 | AuditSink | append a record; append-only and hash-chained |
@@ -252,6 +252,7 @@ A property graph keeps one value per property and no history beneath it. To supp
 - An idempotent worker job reads the sequence and updates the vector index.
 - A reconciliation job compares content hashes and repairs drift.
 - Each vector entry records the embedding model and version. On an embedder change, a new index is built alongside and swapped in. Vectors from different models are never mixed.
+- As built (2026-12-17), with no worker and no change sequence yet: the load writes the entries of the entities it landed, one batch after the graph; an approved match rewrites the kept entity's entry, with its other names, and drops the merged one's; deleting the graph clears the index. A store refuses to search across embedders; a changed embedder means a rebuild, which is a core function and not yet an operation. The index serves one use so far: the `similar` match rule in the schema (Service, 0.8), which pairs entities of a type whose names the index scores at or above the threshold, beside the field rules, so the candidates read, the decisions list and the entity card show pairs the field rules miss, payments-api against payments api svc, for a judgement; the threshold picks the pair and never decides it.
 
 ### Other data rules
 
@@ -628,7 +629,8 @@ app/
     schema/          #   the standard schema, database-neutral
     ingest/          #   ingestion engine, identity resolution, survivorship
   adapters/
-    falkordb/        #   graph and vector
+    falkordb/        #   graph, and the vector index as a graph of its own beside it
+    embed/           #   embedders: trigram, lexical and in code
     files/           #   the audit log
     s3/              #   object store
     identity/        #   sign-on providers, plus the development stub

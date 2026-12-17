@@ -18,6 +18,7 @@ from ...shared.context import RequestContext
 from ...shared.errors import OperationError
 from ..ports.graph import EntityRecord, GraphStore, Scope, field_sources
 from ..ports.objectstore import ObjectStore
+from ..ports.vector import VectorStore
 from .review import Candidate, Proposal, decided_between, find_candidates, open_proposals, open_proposals_among, unjudged_pairs
 from .trust import trust_table
 from .work import Conflict, ConfirmationOut, confirmation_of, conflicts, latest_records
@@ -159,7 +160,7 @@ SYSTEM = ("status", "status_by", "last_seen_run", "source_keys", "source_names",
           "name")
 
 
-def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
+def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore, vectors: VectorStore | None = None):
     def run(ctx: RequestContext, inp: GetEntityIn) -> EntityOut:
         scope = Scope(ctx.client_id, ctx.scope)
         e = graph.get_entity(scope, inp.entity_id)
@@ -189,7 +190,7 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
                          field_sources={k: s for k, s in gave.items() if k in e.fields},
                          missing=[f for f in known if f not in e.fields], relationships=links,
                          proposals=open_proposals(workspace, e.id), trust=trust_table(workspace).get(e.type, []),
-                         duplicates=[c for c in find_candidates(graph, workspace, schema, scope, e.type)
+                         duplicates=[c for c in find_candidates(graph, workspace, schema, scope, e.type, vectors)
                                      if c.proposal is None and e.id in (c.a.id, c.b.id)],
                          conflicts=conflicts(e, latest_records(workspace)) if len(set(k.split(":")[0] for k in e.fields.get("source_keys", []))) > 1 else [],
                          confirmation=confirmation_of(workspace, e, len(links)),
@@ -197,7 +198,7 @@ def get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore):
     return run
 
 
-def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore) -> Operation:
+def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore, vectors: VectorStore | None = None) -> Operation:
     return Operation(
         name="explore_get_entity",
         leads_to=("maintain_update_entity", "maintain_delete_relationship",   # an entity read, then a change to it,
@@ -213,7 +214,7 @@ def explore_get_entity(graph: GraphStore, schema: Schema, workspace: ObjectStore
         audit_event="entity_read",
         display_hint="entity",
         errors=(NamedError("no_such_entity", "No entity has that id; search for it first."),),
-        handler=get_entity(graph, schema, workspace),
+        handler=get_entity(graph, schema, workspace, vectors),
     )
 
 

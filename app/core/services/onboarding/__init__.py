@@ -7,12 +7,14 @@ from ....shared.lake import Lake
 from ....shared.settings import Settings
 from ...ports.graph import GraphStore
 from ...ports.objectstore import ObjectStore
+from ...ports.vector import Embedder, VectorStore
 from ...registry import Operation
 from . import ingest, inventory, mapping
 
 
 def operations(sources: ObjectStore, workspace: ObjectStore, graph: GraphStore, lake: Lake,
-               settings: Settings | None = None) -> list[Operation]:
+               settings: Settings | None = None, vectors: VectorStore | None = None,
+               embedder: Embedder | None = None) -> list[Operation]:
     return [inventory.operation(sources, workspace, lake),
             *mapping.operations(sources, workspace, lake),
-            *ingest.operations(sources, workspace, graph, lake, settings)]
+            *ingest.operations(sources, workspace, graph, lake, settings, vectors, embedder)]
