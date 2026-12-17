@@ -13,9 +13,11 @@ type Act = (operation: string, args: Record<string, unknown>, said?: string) => 
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 const PAGE = 100;
 
-const HEADING: Record<string, string> = { pending: "Changes waiting on you", merge: "Merges to decide",
-  duplicates: "Possible duplicates", confirm: "Entities to confirm", reconfirm: "Confirmations to give again",
+const HEADING: Record<string, string> = { pending: "Changes waiting on you", merge: "Merges to decide", fix: "Fixes to decide",
+  duplicates: "Possible duplicates", orphans: "Entities with no relationship", conflicts: "Fields the sources disagree on",
+  loose_ends: "Links a load could not write", confirm: "Entities to confirm", reconfirm: "Confirmations to give again",
   rejects: "Rows a load keeps rejecting" };
+const JUDGED: Record<string, string> = { duplicates: "Judge them", orphans: "Judge them", conflicts: "Judge them", loose_ends: "Judge them" };
 
 /** The view a row opens: the decisions for a pending action, the candidates of its type for a duplicate pair, the
  *  rejected rows for rejects, the entity card for the rest. */
@@ -45,19 +47,21 @@ function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRe
         <div className="card-why">{i.detail}{i.tier < 9 ? ` · tier ${i.tier}` : ""}</div>
         {error && <div className="error">{error}</div>}
       </div>
-      <span className="action"><button className="quiet" disabled={busy} onClick={dismiss} title="leave the list until this changes">dismiss</button></span>
+      <span className="action"><button className="quiet" disabled={busy} onClick={dismiss}
+        title={i.kind === "fix" ? "turn the judgement down; the finding comes back for the next pass" : "leave the list until this changes"}>dismiss</button></span>
     </div>
   );
 }
 
-/** Asks for the judging pass over every unjudged pair: each judgement comes back as a merge to decide. */
-export function JudgeButton({ judge, type, label }: { judge: Judge; type?: string; label: string }) {
+/** Asks for the judging pass over every unjudged pair, or every unjudged finding of one kind: each judgement comes
+ *  back as a merge or a fix to decide. */
+export function JudgeButton({ judge, type, kind, label }: { judge: Judge; type?: string; kind?: string; label: string }) {
   const [stage, setStage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const run = async () => {
     setError(null);
     try {
-      const job = await judge({ type: type || undefined }, (j) => setStage(j.stage));
+      const job = await judge({ type: type || undefined, kind: kind || undefined }, (j) => setStage(j.stage));
       if (job.failed) setError(job.failed);
     }
     catch (e) { setError(String((e as Error).message ?? e)); }
@@ -66,7 +70,7 @@ export function JudgeButton({ judge, type, label }: { judge: Judge; type?: strin
   return (
     <span className="action">
       <button type="button" className="quiet" onClick={(e) => { e.preventDefault(); void run(); }} disabled={stage !== ""}
-              title="Lore judges each pair from its names, fields, links and sources; you decide each judgement">
+              title="Lore judges each from its records, neighbours and sources; you decide each judgement">
         {stage ? `Judging… ${stage}` : label}
       </button>
       {error && <span className="error"> {error}</span>}
@@ -92,7 +96,7 @@ function Section({ kind, count, given, act, onView, judge, load }: { kind: strin
     <details className="card-section work-kind" open={count > 0}>
       <summary className="card-label">{HEADING[kind]} <span className="count">{count}</span>
         {rows.length < count && <span className="muted small"> · first {rows.length} shown</span>}
-        {kind === "duplicates" && judge && count > 0 && <JudgeButton judge={judge} label="Judge them" />}</summary>
+        {JUDGED[kind] && judge && count > 0 && <JudgeButton judge={judge} kind={kind} label={JUDGED[kind]} />}</summary>
       {rows.map((i) => <Row key={i.item_id} i={i} act={act} onView={onView} />)}
       {rows.length === 0 && <div className="card-why">{count > 0 ? "Loading…" : "Nothing here."}</div>}
     </details>

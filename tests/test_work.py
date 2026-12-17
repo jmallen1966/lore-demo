@@ -66,16 +66,19 @@ def test_the_list_holds_merges_confirmations_and_rejects_most_critical_first_and
                          b_name="Auth", b_sources=["itsi"], rule=["name"], judgement="same", reason="same name",
                          judged_by="dev-administrator via assistant", status="proposed", created="20261209T100000Z"))
     out = d.run(ctx("reviewer"), "review_list_work", {})
-    assert out["counts"] == {"pending": 0, "merge": 1, "duplicates": 0, "confirm": 1, "reconfirm": 0, "rejects": 1} and out["total"] == 3
+    assert out["counts"] == {"pending": 0, "merge": 1, "fix": 0, "duplicates": 0, "orphans": 3, "conflicts": 2, "loose_ends": 0,
+                             "confirm": 1, "reconfirm": 0, "rejects": 1} and out["total"] == 8
     kinds = [(i["kind"], i["subject_name"]) for i in out["items"]]
-    assert kinds == [("merge", "auth"), ("confirm", "payments-api"), ("rejects", "itsi/services")]   # the tier 2 service asks to be confirmed
-    merge, confirm, rejects = out["items"]
+    assert kinds == [("merge", "auth"), ("orphans", "payments-api"), ("orphans", "auth"), ("orphans", "Auth"),    # nothing is linked here
+                     ("conflicts", "payments-api"), ("conflicts", "payments-api"),
+                     ("confirm", "payments-api"), ("rejects", "itsi/services")]                      # the tier 2 service asks to be confirmed
+    merge, confirm, rejects = (next(i for i in out["items"] if i["kind"] == k) for k in ("merge", "confirm", "rejects"))
     assert merge["title"] == "Are auth and Auth the same service?" and merge["item_id"] == "merge:p1"
     assert (confirm["tier"], confirm["type"], confirm["title"]) == (2, "Service", "payments-api has not been confirmed")
     assert rejects["title"] == "2 rows of itsi/services rejected: x = 9 is not routed" and rejects["reason"] == "x = 9 is not routed"
     assert [i["kind"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "rejects"})["items"]] == ["rejects"]
-    page = d.run(ctx("reviewer"), "review_list_work", {"limit": 1, "offset": 1})                     # the next page
-    assert (page["total"], page["offset"], [i["kind"] for i in page["items"]]) == (3, 1, ["confirm"])
+    page = d.run(ctx("reviewer"), "review_list_work", {"limit": 1, "offset": 6})                     # the next page
+    assert (page["total"], page["offset"], [i["kind"] for i in page["items"]]) == (8, 6, ["confirm"])
     with pytest.raises(OperationError) as e:
         d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})          # the trust order's pick is not work
     assert e.value.code == "invalid_input"
@@ -222,3 +225,41 @@ def test_a_person_confirms_an_entity_and_the_confirmation_lapses_when_it_changes
         d.run(ctx("viewer"), "review_approve_entity", {"entity_id": "e1"})
     d.run(ctx("reviewer"), "review_approve_entity", {"entity_id": "e1"})
     assert commit(d, ctx(), "admin_delete_graph", {})["confirmations"] == 1 and not work.get("confirmations/e1.json")
+
+
+def test_the_findings_and_their_judgements_wait_on_the_list_and_a_turned_down_fix_brings_the_finding_back():
+    from tests.test_findings import estate
+    d, graph, work = estate()
+    agent = RequestContext(user_id="dev-administrator", roles=("administrator",), client_id="c", channel="web", calling_agent="assistant")
+    out = d.run(ctx("reviewer"), "review_list_work", {})
+    assert {k: v for k, v in out["counts"].items() if v} == {"duplicates": 1, "orphans": 1, "conflicts": 1, "loose_ends": 1, "confirm": 1}
+    by = {i["kind"]: i for i in out["items"]}
+    assert by["orphans"]["title"] == "payments api svc has no relationship" and by["orphans"]["item_id"] == "orphans:p2"
+    assert by["orphans"]["detail"] == "a service technical from backstage; nobody has judged what it belongs to"
+    assert by["conflicts"]["title"] == "payments-api: tier given differently by servicenow and itsi" and by["conflicts"]["field"] == "tier"
+    assert by["conflicts"]["detail"] == "servicenow says 2 - somewhat critical; itsi says 1 - critical; servicenow's stands by the trust order"
+    assert by["loose_ends"]["title"] == "payments-api: OWNED_BY to a contact the pull did not carry"
+    assert by["loose_ends"]["detail"] == "key g9 in servicenow/cmdb; nobody has judged where it points"
+    # judged, the orphan is a fix to decide, worded as a question
+    p = d.run(agent, "quality_propose_fix", {"finding_id": "orphans:p2", "fix": "link", "other_id": "t1", "relationship": "OWNED_BY",
+                                            "direction": "out", "reason": "the team's name is in the service's name"})
+    out = d.run(ctx("reviewer"), "review_list_work", {})
+    assert out["counts"]["orphans"] == 0 and out["counts"]["fix"] == 1
+    fix = next(i for i in out["items"] if i["kind"] == "fix")
+    assert (fix["item_id"], fix["title"], fix["detail"], fix["other_id"]) == \
+        (f"fix:{p['proposal_id']}", "Link payments api svc to payments team by OWNED_BY?", "the team's name is in the service's name", "t1")
+    for args, title in [({"finding_id": "loose_ends:servicenow/cmdb:OWNED_BY:to:g9", "fix": "leave", "reason": "x"}, "Leave payments-api as it is?")]:
+        d.run(agent, "quality_propose_fix", args)
+        assert title in [i["title"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "fix"})["items"]]
+    # turned down, the proposal is rejected and the finding is back for the next pass; a dismissed finding stays out
+    gone = d.run(ctx(), "review_delete_work", {"item_id": fix["item_id"]})
+    assert gone["by"] == "dev-administrator"
+    out = d.run(ctx("reviewer"), "review_list_work", {})
+    assert out["counts"]["fix"] == 1 and out["counts"]["orphans"] == 1
+    assert [f["proposal"] for f in d.run(ctx(), "quality_list_findings", {"kind": "orphans"})["findings"]] == [None]
+    d.run(ctx(), "review_delete_work", {"item_id": "orphans:p2"})
+    assert d.run(ctx("reviewer"), "review_list_work", {})["counts"]["orphans"] == 0
+    assert d.run(ctx(), "quality_list_findings", {"kind": "orphans"})["total"] == 0
+    with pytest.raises(OperationError) as e:
+        d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})          # the kind is conflicts, as the findings name it
+    assert e.value.code == "invalid_input"

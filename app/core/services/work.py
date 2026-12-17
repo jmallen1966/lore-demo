@@ -40,12 +40,12 @@ from ..schema import Schema
 from ..dispatcher.pending import mine as pending_mine
 from .onboarding.ingest import Run, newest_runs, run_key
 from .review import _all as all_proposals
-from .review import SIMILAR, find_candidates
+from .review import SIMILAR
 from .trust import HUMAN, order, trust_table
 
 DISMISSED = "work/dismissed.json"
 CONFIRMATIONS = "confirmations/"    # one record per confirmed entity, by id
-KINDS = ("pending", "merge", "duplicates", "confirm", "reconfirm", "rejects")
+KINDS = ("pending", "merge", "fix", "duplicates", "orphans", "conflicts", "loose_ends", "confirm", "reconfirm", "rejects")
 CRITICAL = 2                        # a service of this tier or above is asked for a confirmation
 CONFIRM_DAYS = 180                  # the confirmation age: older than this, a confirmation is asked for again
 
@@ -221,15 +221,15 @@ def delete_confirmation(graph: GraphStore, workspace: ObjectStore):
 
 class WorkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: str = Field(default="", description="One kind only: pending, merge, duplicates, confirm, reconfirm or rejects; "
-                                              "every kind when blank.")
+    kind: str = Field(default="", description="One kind only: pending, merge, fix, duplicates, orphans, conflicts, loose_ends, "
+                                              "confirm, reconfirm or rejects; every kind when blank.")
     limit: int = Field(default=100, ge=1, le=1000, description="At most this many items.")
     offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
 
 class WorkItem(BaseModel):
     item_id: str
-    kind: str                       # pending, merge, duplicates, confirm, reconfirm or rejects
+    kind: str                       # one of KINDS
     subject_id: str                 # the entity's id, or source/dataset for rejects
     subject_name: str
     type: str                       # the entity type, blank for rejects
@@ -257,6 +257,17 @@ def _tier(fields: dict[str, Any]) -> int:
     return int(t[0]) if t and t[0].isdigit() else 9
 
 
+def _fix_title(p: Any) -> str:
+    """A fix proposal as a question the person answers, as a merge is."""
+    if p.fix == "link":
+        return f"Link {p.subject_name} to {p.other_name} by {p.relationship}?"
+    if p.fix == "same":
+        return f"Is {p.subject_name} the same {p.type.lower()} as {p.other_name}?"
+    if p.fix == "source":
+        return f"{p.subject_name}: take {p.source}'s {p.field.replace('_', ' ')}?"
+    return f"Leave {p.subject_name} as it is?"
+
+
 def _dismissed(workspace: ObjectStore) -> dict[str, dict[str, str]]:
     raw = workspace.get(DISMISSED)
     return json.loads(raw) if raw else {}
@@ -278,17 +289,42 @@ def _items(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Sco
         items.append(WorkItem(item_id=f"merge:{p.proposal_id}", kind="merge", subject_id=p.a_id, subject_name=p.a_name,
                               type=p.type, title=f"Are {p.a_name} and {p.b_name} the same {p.type.lower()}?",
                               detail=p.reason, since=p.created, tier=_tier(a.fields) if a else 9))
-    for c in find_candidates(graph, workspace, schema, scope, vectors=vectors):   # pairs the rules put together, nobody has judged
-        if c.proposal is not None:                                   # judged: it is a merge above
+    from .findings import all_fixes, find_findings   # here, not at the top: the findings read this module's conflicts and dismissals
+    fixes = [p for p in all_fixes(workspace) if p.status == "proposed"]
+    subjects = graph.get_entities(scope, [p.subject_id for p in fixes]) if fixes else {}
+    for p in fixes:                                                  # a judgement on a finding, waiting on a person
+        e = subjects.get(p.subject_id)
+        items.append(WorkItem(item_id=f"fix:{p.proposal_id}", kind="fix", subject_id=p.subject_id, subject_name=p.subject_name,
+                              type=p.type, title=_fix_title(p), detail=p.reason, since=p.created,
+                              tier=_tier(e.fields) if e else 9, other_id=p.other_id, field=p.field))
+    _, findings, _ = find_findings(graph, workspace, schema, scope, vectors=vectors, embedder=None)
+    for f in findings:                                               # what code found that nobody has judged
+        if f.proposal is not None:                                   # judged: a fix above
             continue
-        a, b = sorted((c.a, c.b), key=lambda s: s.id)
-        tier = min(_tier(a.fields), _tier(b.fields))
-        how = (f"names alike, {c.score:.2f}" if c.rule == [SIMILAR]
-               else f"same {' and '.join(f.replace('_', ' ') for f in c.rule)}")
-        items.append(WorkItem(item_id=f"duplicates:{a.id}:{b.id}", kind="duplicates", subject_id=a.id, subject_name=a.name,
-                              type=c.type, title=f"{a.name} and {b.name} may be one {c.type.lower()}",
-                              detail=f"{how}, from {', '.join(a.sources)} and {', '.join(b.sources)}; nobody has judged them",
-                              since="", tier=tier, other_id=b.id))
+        a = f.subject
+        if f.kind == "duplicates":
+            b = f.other
+            how = (f"names alike, {f.score:.2f}" if f.rule == [SIMILAR]
+                   else f"same {' and '.join(x.replace('_', ' ') for x in f.rule)}")
+            items.append(WorkItem(item_id=f.finding_id, kind="duplicates", subject_id=a.id, subject_name=a.name,
+                                  type=f.type, title=f"{a.name} and {b.name} may be one {f.type.lower()}",
+                                  detail=f"{how}, from {', '.join(a.sources)} and {', '.join(b.sources)}; nobody has judged them",
+                                  since="", tier=min(_tier(a.fields), _tier(b.fields)), other_id=b.id))
+        elif f.kind == "orphans":
+            items.append(WorkItem(item_id=f.finding_id, kind="orphans", subject_id=a.id, subject_name=a.name, type=f.type,
+                                  title=f"{a.name} has no relationship",
+                                  detail=f"a {f.type.lower()}{' ' + a.kind if a.kind else ''} from {', '.join(a.sources)}; nobody has judged what it belongs to",
+                                  since="", tier=_tier(a.fields)))
+        elif f.kind == "conflicts":
+            items.append(WorkItem(item_id=f.finding_id, kind="conflicts", subject_id=a.id, subject_name=a.name, type=f.type,
+                                  title=f"{a.name}: {f.field.replace('_', ' ')} given differently by {' and '.join(v.source for v in f.values)}",
+                                  detail="; ".join(f"{v.source} says {v.value or 'nothing'}" for v in f.values) + f"; {f.current}'s stands by the trust order",
+                                  since="", tier=_tier(a.fields), field=f.field))
+        elif f.kind == "loose_ends":
+            items.append(WorkItem(item_id=f.finding_id, kind="loose_ends", subject_id=a.id, subject_name=a.name, type=f.type,
+                                  title=f"{a.name}: {f.relationship} {'to' if f.end == 'to' else 'from'} a {f.target.lower()} the pull did not carry",
+                                  detail=f"key {f.missing} in {f.source}/{f.dataset}; nobody has judged where it points",
+                                  since="", tier=_tier(a.fields), source=f.source, dataset=f.dataset))
     counts = graph.link_counts(scope, [i for i in confirmed if i in by_id]) if confirmed else {}
     for id, c in confirmed.items():
         e = by_id.get(id)
@@ -357,6 +393,12 @@ def dismiss_work(graph: GraphStore, workspace: ObjectStore, schema: Schema, vect
     def run(ctx: RequestContext, inp: DismissIn) -> Dismissed:
         if inp.item_id not in {i.item_id for i in _items(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), vectors=vectors)}:
             raise OperationError("no_such_item", "No open item has that id; list the work first.")
+        if inp.item_id.startswith("fix:"):                           # a judgement a person turns down: rejected, the finding comes back
+            from .findings import all_fixes, save_fix
+            at = now()
+            p = next(p for p in all_fixes(workspace) if p.proposal_id == inp.item_id[len("fix:"):])
+            save_fix(workspace, p.model_copy(update={"status": "rejected", "decided_by": ctx.user_id, "decided_at": at}))
+            return Dismissed(item_id=inp.item_id, by=ctx.user_id, at=at)
         gone = _dismissed(workspace)
         gone[inp.item_id] = {"by": ctx.user_id, "at": now()}
         workspace.put(DISMISSED, json.dumps(gone, indent=1).encode())
@@ -430,7 +472,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema, vector
             audit_event="work_listed",
             display_hint="work",
             output_budget=OutputBudget(limit=1000),
-            errors=(NamedError("invalid_input", "The kind is not one of the six."),),
+            errors=(NamedError("invalid_input", "The kind is not one of those listed."),),
             handler=list_work(graph, workspace, schema, vectors),
         ),
         Operation(
@@ -438,8 +480,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema, vector
             version=1,
             group="Match decisions",
             loading="deferred",
-            description=("A person dismisses a work item: it leaves the list until its cause changes. Writes "
-                         "workspace/work/dismissed.json."),
+            description=("A person dismisses a work item: it leaves the list until its cause changes, and a fix "
+                         "proposal is rejected. Writes workspace/work/dismissed.json or the proposal."),
             input_model=DismissIn,
             output_model=Dismissed,
             kind="write",
