@@ -1,14 +1,17 @@
 // What waits on a person, as one list of decisions in collapsible sections, one per kind: pending changes, merges to
 // decide, possible duplicates, entities to confirm or confirm again, rows a load keeps rejecting. A section with items
 // starts open, an empty one is a heading with its count. Each row opens where the decision is made; a row can be
-// dismissed until its cause changes.
-import { useState } from "react";
+// dismissed until its cause changes. The list comes as one page in kind order, so a kind the page did not reach
+// fetches its own page (2026-12-17, after 182 merges filled the page and the kinds below read empty beside their counts).
+import { useEffect, useRef, useState } from "react";
 import { Judge, ViewRef } from "../api";
 
 export type WorkItem = { item_id: string; kind: string; subject_id: string; subject_name: string; type: string; title: string;
   detail: string; since: string; tier: number; field: string; other_id: string; reason: string; source: string; dataset: string };
 export type WorkData = { kind: string; total: number; counts: Record<string, number>; items: WorkItem[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
+const PAGE = 100;
 
 const HEADING: Record<string, string> = { pending: "Changes waiting on you", merge: "Merges to decide",
   duplicates: "Possible duplicates", confirm: "Entities to confirm", reconfirm: "Confirmations to give again",
@@ -71,25 +74,43 @@ export function JudgeButton({ judge, type, label }: { judge: Judge; type?: strin
   );
 }
 
-export function Work({ data, act, onView, judge }: { data: WorkData; act: Act; onView?: (view: ViewRef, said: string) => void;
-  judge?: Judge }) {
+/** One kind's section: the rows the list's page gave it, or its own page when the list's page fell short of its count. */
+function Section({ kind, count, given, act, onView, judge, load }: { kind: string; count: number; given: WorkItem[]; act: Act;
+  onView?: (view: ViewRef, said: string) => void; judge?: Judge; load?: Load }) {
+  const [own, setOwn] = useState<WorkItem[] | null>(null);
+  const short = given.length < count;
+  const fetch = useRef(load); fetch.current = load;       // the canvas remakes load each render; a refetch follows the count, not the render
+  useEffect(() => {
+    setOwn(null);
+    if (!short || !fetch.current) return;
+    let live = true;
+    fetch.current("review_list_work", { kind, limit: PAGE }).then((out) => { if (live) setOwn((out as WorkData).items); }).catch(() => {});
+    return () => { live = false; };
+  }, [kind, count, short]);
+  const rows = own ?? given;
+  return (
+    <details className="card-section work-kind" open={count > 0}>
+      <summary className="card-label">{HEADING[kind]} <span className="count">{count}</span>
+        {rows.length < count && <span className="muted small"> · first {rows.length} shown</span>}
+        {kind === "duplicates" && judge && count > 0 && <JudgeButton judge={judge} label="Judge them" />}</summary>
+      {rows.map((i) => <Row key={i.item_id} i={i} act={act} onView={onView} />)}
+      {rows.length === 0 && <div className="card-why">{count > 0 ? "Loading…" : "Nothing here."}</div>}
+    </details>
+  );
+}
+
+export function Work({ data, act, onView, judge, load }: { data: WorkData; act: Act; onView?: (view: ViewRef, said: string) => void;
+  judge?: Judge; load?: Load }) {
   const kinds = Object.keys(HEADING).filter((k) => !data.kind || k === data.kind);
   const total = Object.values(data.counts).reduce((a, b) => a + b, 0);
   return (
     <div className="profile work">
-      <p className="hint">decisions{data.kind ? ` · ${HEADING[data.kind].toLowerCase()}` : ""} · {total} waiting{data.items.length < data.total ? ` · first ${data.items.length} shown` : ""}</p>
+      <p className="hint">decisions{data.kind ? ` · ${HEADING[data.kind].toLowerCase()}` : ""} · {total} waiting</p>
       {total === 0 && <p className="hint">Nothing is waiting on you.</p>}
-      {kinds.map((k) => {
-        const rows = data.items.filter((i) => i.kind === k);
-        return (
-          <details key={k} className="card-section work-kind" open={rows.length > 0}>
-            <summary className="card-label">{HEADING[k]} <span className="count">{data.counts[k] ?? 0}</span>
-              {k === "duplicates" && judge && (data.counts[k] ?? 0) > 0 && <JudgeButton judge={judge} label="Judge them" />}</summary>
-            {rows.map((i) => <Row key={i.item_id} i={i} act={act} onView={onView} />)}
-            {rows.length === 0 && <div className="card-why">Nothing here.</div>}
-          </details>
-        );
-      })}
+      {kinds.map((k) => (
+        <Section key={k} kind={k} count={data.counts[k] ?? 0} given={data.items.filter((i) => i.kind === k)}
+                 act={act} onView={onView} judge={judge} load={load} />
+      ))}
     </div>
   );
 }

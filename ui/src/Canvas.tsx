@@ -176,7 +176,7 @@ function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: L
       return <Guide data={data as GuideData} open={onView ? page : undefined} />;
     }
     case "about": return <About data={data as AboutData} />;
-    case "work": return <Work data={data as WorkData} act={act} onView={onView} judge={judge} />;
+    case "work": return <Work data={data as WorkData} act={act} onView={onView} judge={judge} load={load} />;
     case "pending": return <Pending data={data as PendingData} act={act} />;
     case "decisions": return <Decisions data={data as DecisionsData} open={open} />;
     case "coverage": return <Coverage data={data as CoverageData} />;
