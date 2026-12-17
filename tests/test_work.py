@@ -66,7 +66,7 @@ def test_the_list_holds_merges_confirmations_and_rejects_most_critical_first_and
                          b_name="Auth", b_sources=["itsi"], rule=["name"], judgement="same", reason="same name",
                          judged_by="dev-administrator via assistant", status="proposed", created="20261209T100000Z"))
     out = d.run(ctx("reviewer"), "review_list_work", {})
-    assert out["counts"] == {"pending": 0, "merge": 1, "confirm": 1, "rejects": 1} and out["total"] == 3
+    assert out["counts"] == {"pending": 0, "merge": 1, "duplicates": 0, "confirm": 1, "reconfirm": 0, "rejects": 1} and out["total"] == 3
     kinds = [(i["kind"], i["subject_name"]) for i in out["items"]]
     assert kinds == [("merge", "auth"), ("confirm", "payments-api"), ("rejects", "itsi/services")]   # the tier 2 service asks to be confirmed
     merge, confirm, rejects = out["items"]
@@ -90,6 +90,43 @@ def test_the_list_holds_merges_confirmations_and_rejects_most_critical_first_and
     assert e.value.code == "no_such_item"
     with pytest.raises(NotAuthorized):                            # dismissing is a person's act, not an agent's
         d.run(ctx(agent="assistant"), "review_delete_work", {"item_id": "merge:p1"})
+
+
+def test_the_list_holds_possible_duplicates_nobody_has_judged_and_confirmations_past_the_age():
+    d, graph, work = stack()
+    graph.upsert_entity(SCOPE, "e2", "Service", {"kind": "technical", "name": "auth", "tier": "2 - somewhat critical"}, "servicenow", "ci2", "r1")
+    graph.upsert_entity(SCOPE, "e3", "Service", {"kind": "technical", "name": "Auth"}, "itsi", "k3", "r2")
+    graph.upsert_entity(SCOPE, "e4", "Service", {"kind": "technical", "name": "auth"}, "itsi", "k4", "r2")
+    # a pair the rules put together, that nobody has judged, is a decision; the pair from one source is not a pair
+    out = d.run(ctx("reviewer"), "review_list_work", {"kind": "duplicates"})
+    assert [(i["subject_name"], i["other_id"], i["title"], i["tier"]) for i in out["items"]] == [
+        ("auth", "e3", "auth and Auth may be one service", 2), ("auth", "e4", "auth and auth may be one service", 2)]
+    assert out["items"][0]["item_id"] == "duplicates:e2:e3" and out["items"][0]["detail"] == (
+        "same kind and name, from servicenow and itsi; nobody has judged them")
+    # judged by the assistant, it is a merge to decide, and no longer a duplicate
+    d.run(ctx("reviewer", agent="assistant"), "review_propose_match", {"a_id": "e2", "b_id": "e3", "judgement": "same", "reason": "one name"})
+    counts = d.run(ctx("reviewer"), "review_list_work", {})["counts"]
+    assert (counts["duplicates"], counts["merge"]) == (1, 1)
+    # a confirmation older than the confirmation age asks to be given again, even though nothing moved
+    d.run(ctx("reviewer"), "review_approve_entity", {"entity_id": "e2"})
+    assert d.run(ctx("reviewer"), "review_list_work", {})["counts"]["reconfirm"] == 0
+    old = json.loads(work.get("confirmations/e2.json")) | {"at": "20260101T090000Z"}
+    work.put("confirmations/e2.json", json.dumps(old).encode())
+    items = d.run(ctx("reviewer"), "review_list_work", {"kind": "reconfirm"})["items"]
+    assert len(items) == 1 and items[0]["item_id"] == "reconfirm:e2:20260101T090000Z" and items[0]["since"] == "20260101T090000Z"
+    assert items[0]["title"].startswith("auth: confirmed by dev-reviewer ") and items[0]["title"].endswith(" days ago")
+    assert items[0]["detail"] == "older than the confirmation age, 180 days; look again and confirm it"
+    c = d.run(ctx("reviewer"), "explore_get_entity", {"entity_id": "e2"})["confirmation"]
+    assert c["aged"] and c["days"] > 180 and c["changed"] == []
+    assert {n["id"]: n["confirmed"] for n in d.run(ctx("reviewer"), "explore_get_graph", {"entity_id": "e2"})["nodes"]}["e2"] == "lapsed"
+    # a change since outranks the age: one item, the confirm kind
+    graph.upsert_entity(SCOPE, "e2", "Service", {"kind": "technical", "name": "auth", "tier": "1 - critical"}, "servicenow", "ci2", "r3")
+    counts = d.run(ctx("reviewer"), "review_list_work", {})["counts"]
+    assert (counts["confirm"], counts["reconfirm"]) == (1, 0)
+    # confirmed again now, it is current
+    d.run(ctx("reviewer"), "review_approve_entity", {"entity_id": "e2"})
+    counts = d.run(ctx("reviewer"), "review_list_work", {})["counts"]
+    assert (counts["confirm"], counts["reconfirm"]) == (0, 0)
 
 
 def test_a_persons_correction_settles_a_conflict_and_stands_through_later_loads():

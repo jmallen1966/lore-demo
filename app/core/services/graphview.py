@@ -68,7 +68,7 @@ class Node(BaseModel):
     owner: str = ""                 # the owning team, or person when no team owns it
     signals: int = 0
     confirmed: str = ""             # "current": a person confirmed it and nothing moved since; "lapsed": something
-    confirmed_by: str = ""          # moved since; blank: nobody has
+    confirmed_by: str = ""          # moved since, or the confirmation is older than the confirmation age; blank: nobody has
     confirmed_at: str = ""
     members: int = 0                # a group: how many it stands for
     names: list[str] = Field(default_factory=list)   # a group: the top members by tier and name
@@ -200,7 +200,7 @@ def _decorate(graph: GraphStore, scope: Scope, workspace: ObjectStore, v: _View,
     for e in held:
         c = _state(confirmed[e.id], e, counts.get(e.id, 0))
         n = v.nodes[e.id]
-        n.confirmed, n.confirmed_by, n.confirmed_at = ("lapsed" if c.changed else "current"), c.by, c.at
+        n.confirmed, n.confirmed_by, n.confirmed_at = ("lapsed" if c.changed or c.aged else "current"), c.by, c.at
 
 
 class _Walk:

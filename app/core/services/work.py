@@ -9,7 +9,11 @@ from its kind, its subject and its cause, so a conflict whose values change come
 
 A person's confirmation, review_approve_entity, says an entity is right as it stands, under their name and the
 time, with what they saw; a later change lapses it, and the entity comes back to the list to be confirmed again.
-Critical services nobody has confirmed are on the list too.
+Critical services nobody has confirmed are on the list too, and so, since 2026-12-17, is every confirmation older
+than the confirmation age (reconfirm): a confirmation says the entity was right then, and after long enough a person
+should look again even when nothing moved. The list also holds the pairs the match rules put together that nobody
+has judged (duplicates), the same pairs the candidates read gives: before, a possible duplicate was nowhere a person
+looked unless the assistant happened to propose it. Nothing proposes them: the list says they exist.
 
 A conflict is settled by a person's correction, review_update_field: the value is recorded under the source
 "human", which heads every type's trust order (trust.order), so it stands through later loads until the person
@@ -19,13 +23,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...shared.context import RequestContext
 from ...shared.errors import OperationError
-from ...shared.stamps import now
+from ...shared.stamps import STAMP, now
 from ..ports.graph import SYSTEM_FIELDS, EntityRecord, GraphStore, Scope, all_entities, field_sources
 from ..ports.objectstore import ObjectStore
 from ..registry import NamedError, Operation, OutputBudget
@@ -34,12 +39,14 @@ from ..schema import Schema
 from ..dispatcher.pending import mine as pending_mine
 from .onboarding.ingest import Run, newest_runs, run_key
 from .review import _all as all_proposals
+from .review import find_candidates
 from .trust import HUMAN, order, trust_table
 
 DISMISSED = "work/dismissed.json"
 CONFIRMATIONS = "confirmations/"    # one record per confirmed entity, by id
-KINDS = ("pending", "merge", "confirm", "rejects")
+KINDS = ("pending", "merge", "duplicates", "confirm", "reconfirm", "rejects")
 CRITICAL = 2                        # a service of this tier or above is asked for a confirmation
+CONFIRM_DAYS = 180                  # the confirmation age: older than this, a confirmation is asked for again
 
 
 class SourceValue(BaseModel):
@@ -104,6 +111,8 @@ class ConfirmationOut(BaseModel):
     by: str
     at: str
     changed: list[str]              # the fields that moved since, and "links" when relationships did; empty: current
+    days: int = 0                   # how old the confirmation is
+    aged: bool = False              # older than the confirmation age: asked for again even when nothing moved
 
 
 def _snapshot(e: EntityRecord) -> dict[str, str]:
@@ -122,12 +131,21 @@ def _confirmations(workspace: ObjectStore) -> dict[str, Confirmation]:
     return out
 
 
+def _days(stamp: str) -> int:
+    try:
+        then = datetime.strptime(stamp, STAMP).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return 0
+    return max(0, (datetime.now(timezone.utc) - then).days)
+
+
 def _state(c: Confirmation, e: EntityRecord, links: int) -> ConfirmationOut:
-    now = _snapshot(e)
-    changed = sorted(k for k in set(c.fields) | set(now) if c.fields.get(k) != now.get(k))
+    current = _snapshot(e)
+    changed = sorted(k for k in set(c.fields) | set(current) if c.fields.get(k) != current.get(k))
     if links != c.links:
         changed.append("links")
-    return ConfirmationOut(by=c.by, at=c.at, changed=changed)
+    days = _days(c.at)
+    return ConfirmationOut(by=c.by, at=c.at, changed=changed, days=days, aged=days > CONFIRM_DAYS)
 
 
 def confirmation_of(workspace: ObjectStore, e: EntityRecord, links: int) -> ConfirmationOut | None:
@@ -202,14 +220,15 @@ def delete_confirmation(graph: GraphStore, workspace: ObjectStore):
 
 class WorkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: str = Field(default="", description="One kind only: pending, merge, confirm or rejects; every kind when blank.")
+    kind: str = Field(default="", description="One kind only: pending, merge, duplicates, confirm, reconfirm or rejects; "
+                                              "every kind when blank.")
     limit: int = Field(default=100, ge=1, le=1000, description="At most this many items.")
     offset: int = Field(default=0, ge=0, description="How many to skip, for the next page; the total is reported.")
 
 
 class WorkItem(BaseModel):
     item_id: str
-    kind: str                       # pending, merge, confirm or rejects
+    kind: str                       # pending, merge, duplicates, confirm, reconfirm or rejects
     subject_id: str                 # the entity's id, or source/dataset for rejects
     subject_name: str
     type: str                       # the entity type, blank for rejects
@@ -218,6 +237,7 @@ class WorkItem(BaseModel):
     since: str                      # when it arose: the proposal's time, the run's id
     tier: int                       # the entity's tier when it has one, 9 otherwise; lower first
     field: str = ""                 # the field, for a conflict
+    other_id: str = ""              # the other entity, for a duplicate pair
     reason: str = ""                # the reason, for rejects
     source: str = ""                # the source, for rejects
     dataset: str = ""
@@ -241,7 +261,7 @@ def _dismissed(workspace: ObjectStore) -> dict[str, dict[str, str]]:
     return json.loads(raw) if raw else {}
 
 
-def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope, user_id: str = "") -> list[WorkItem]:
+def _items(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Scope, user_id: str = "") -> list[WorkItem]:
     items: list[WorkItem] = []
     for a in pending_mine(workspace, user_id):     # the person's own decisions, first: they expire
         items.append(WorkItem(item_id=f"pending:{a.id}", kind="pending", subject_id=a.id, subject_name=a.title, type="",
@@ -256,21 +276,35 @@ def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope, user_id: str
         items.append(WorkItem(item_id=f"merge:{p.proposal_id}", kind="merge", subject_id=p.a_id, subject_name=p.a_name,
                               type=p.type, title=f"Are {p.a_name} and {p.b_name} the same {p.type.lower()}?",
                               detail=p.reason, since=p.created, tier=_tier(a.fields) if a else 9))
+    for c in find_candidates(graph, workspace, schema, scope):       # pairs the rules put together, nobody has judged
+        if c.proposal is not None:                                   # judged: it is a merge above
+            continue
+        a, b = sorted((c.a, c.b), key=lambda s: s.id)
+        tier = min(_tier(a.fields), _tier(b.fields))
+        items.append(WorkItem(item_id=f"duplicates:{a.id}:{b.id}", kind="duplicates", subject_id=a.id, subject_name=a.name,
+                              type=c.type, title=f"{a.name} and {b.name} may be one {c.type.lower()}",
+                              detail=f"same {' and '.join(f.replace('_', ' ') for f in c.rule)}, from "
+                                     f"{', '.join(a.sources)} and {', '.join(b.sources)}; nobody has judged them",
+                              since="", tier=tier, other_id=b.id))
     counts = graph.link_counts(scope, [i for i in confirmed if i in by_id]) if confirmed else {}
     for id, c in confirmed.items():
         e = by_id.get(id)
         if e is None:
             continue
         state = _state(c, e, counts.get(id, 0))
-        if not state.changed:
-            continue
         name = str(e.fields.get("name", ""))
-        moved = ", ".join(k.replace("_", " ") for k in state.changed)
-        cause = hashlib.sha1("|".join(state.changed).encode()).hexdigest()[:8]
-        items.append(WorkItem(item_id=f"confirm:{id}:{cause}", kind="confirm", subject_id=id, subject_name=name,
-                              type=e.type, title=f"{name}: changed since {c.by} confirmed it: {moved}",
-                              detail=f"confirmed {c.at}; confirm it again, or correct what moved",
-                              since=str(e.fields.get("last_seen_run", "")), tier=_tier(e.fields)))
+        if state.changed:
+            moved = ", ".join(k.replace("_", " ") for k in state.changed)
+            cause = hashlib.sha1("|".join(state.changed).encode()).hexdigest()[:8]
+            items.append(WorkItem(item_id=f"confirm:{id}:{cause}", kind="confirm", subject_id=id, subject_name=name,
+                                  type=e.type, title=f"{name}: changed since {c.by} confirmed it: {moved}",
+                                  detail=f"confirmed {c.at}; confirm it again, or correct what moved",
+                                  since=str(e.fields.get("last_seen_run", "")), tier=_tier(e.fields)))
+        elif state.aged:                                             # confirming again gives a new time, a new cause
+            items.append(WorkItem(item_id=f"reconfirm:{id}:{c.at}", kind="reconfirm", subject_id=id, subject_name=name,
+                                  type=e.type, title=f"{name}: confirmed by {c.by} {state.days} days ago",
+                                  detail=f"older than the confirmation age, {CONFIRM_DAYS} days; look again and confirm it",
+                                  since=c.at, tier=_tier(e.fields)))
     for e in all_entities(graph, scope, type="Service"):         # every service, a page at a time, for the critical ones
         if e.id not in confirmed and _tier(e.fields) <= CRITICAL:
             name = str(e.fields.get("name", ""))
@@ -290,11 +324,11 @@ def _items(graph: GraphStore, workspace: ObjectStore, scope: Scope, user_id: str
     return [i for i in items if i.item_id not in gone]
 
 
-def list_work(graph: GraphStore, workspace: ObjectStore):
+def list_work(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     def run(ctx: RequestContext, inp: WorkIn) -> WorkOut:
         if inp.kind and inp.kind not in KINDS:
             raise OperationError("invalid_input", f"The kind is one of {', '.join(KINDS)}.")
-        items = _items(graph, workspace, Scope(ctx.client_id, ctx.scope), ctx.user_id)
+        items = _items(graph, workspace, schema, Scope(ctx.client_id, ctx.scope), ctx.user_id)
         counts = {k: sum(1 for i in items if i.kind == k) for k in KINDS}
         chosen = sorted((i for i in items if not inp.kind or i.kind == inp.kind),
                         key=lambda i: (KINDS.index(i.kind), i.tier, i.since, i.item_id))
@@ -316,9 +350,9 @@ class Dismissed(BaseModel):
     at: str
 
 
-def dismiss_work(graph: GraphStore, workspace: ObjectStore):
+def dismiss_work(graph: GraphStore, workspace: ObjectStore, schema: Schema):
     def run(ctx: RequestContext, inp: DismissIn) -> Dismissed:
-        if inp.item_id not in {i.item_id for i in _items(graph, workspace, Scope(ctx.client_id, ctx.scope))}:
+        if inp.item_id not in {i.item_id for i in _items(graph, workspace, schema, Scope(ctx.client_id, ctx.scope))}:
             raise OperationError("no_such_item", "No open item has that id; list the work first.")
         gone = _dismissed(workspace)
         gone[inp.item_id] = {"by": ctx.user_id, "at": now()}
@@ -393,8 +427,8 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             audit_event="work_listed",
             display_hint="work",
             output_budget=OutputBudget(limit=1000),
-            errors=(NamedError("invalid_input", "The kind is not pending, merge, confirm or rejects."),),
-            handler=list_work(graph, workspace),
+            errors=(NamedError("invalid_input", "The kind is not one of the six."),),
+            handler=list_work(graph, workspace, schema),
         ),
         Operation(
             name="review_delete_work",
@@ -411,7 +445,7 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema) -> lis
             display_hint="work",
             exposure="panel",
             errors=(NamedError("no_such_item", "No open item has that id."),),
-            handler=dismiss_work(graph, workspace),
+            handler=dismiss_work(graph, workspace, schema),
         ),
         Operation(
             name="review_update_field",

@@ -365,7 +365,8 @@ CONFIRM = Guide(
     ],
     steps=[
         Step(order=1, tool="review_list_work", by="reviewer",
-             does="Read what waits on the person: entities to confirm, proposals to decide, pending changes, rejects."),
+             does="Read what waits on the person: pending changes, proposals to decide, possible duplicates, entities to "
+                  "confirm or confirm again, rejects; one kind when they ask for one."),
         Step(order=2, tool="explore_get_entity", by="reviewer",
              does="Read the entity the user names or picks, with the source of each fact and its disagreements."),
         Step(order=3, by="reviewer",

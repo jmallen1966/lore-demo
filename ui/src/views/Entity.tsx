@@ -10,7 +10,7 @@ export type EntityData = { id: string; type: string; kind: string; name: string;
   missing: string[]; relationships: Relationship[]; proposals: Proposal[]; not_this: { id: string; name: string }[];
   removed: { type: string; direction: string; other_id: string; other_type: string; other_name: string; sources: string[] }[];
   trust: string[]; conflicts: { field: string; values: { source: string; value: string }[]; current: string }[];
-  confirmation: { by: string; at: string; changed: string[] } | null };
+  confirmation: { by: string; at: string; changed: string[]; days: number; aged: boolean } | null };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 // each type's label and colour, by type and kind
@@ -81,6 +81,7 @@ function Confirmed({ data, act, me }: { data: EntityData; act?: Act; me?: string
   const button = act && <span className="action"><button className="quiet" disabled={busy} onClick={confirm}>Confirm</button>{error && <span className="error"> {error}</span>}</span>;
   const by = c && (c.by === me ? "you" : c.by);
   if (!c) return <div className="card-from">Nobody has confirmed this yet {button}</div>;
+  if (c.changed.length === 0 && c.aged) return <div className="card-from warn">Confirmed by {by} {c.days} days ago, longer than the confirmation age: look again {button}</div>;
   if (c.changed.length === 0) return <div className="card-from">Confirmed by {by}, {when(c.at)}</div>;
   return <div className="card-from warn">Changed since {by} confirmed it on {when(c.at)}: {c.changed.map(words).join(", ")} {button}</div>;
 }
