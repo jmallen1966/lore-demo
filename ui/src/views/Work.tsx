@@ -3,7 +3,7 @@
 // starts open, an empty one is a heading with its count. Each row opens where the decision is made; a row can be
 // dismissed until its cause changes.
 import { useState } from "react";
-import { ViewRef } from "../api";
+import { Judge, ViewRef } from "../api";
 
 export type WorkItem = { item_id: string; kind: string; subject_id: string; subject_name: string; type: string; title: string;
   detail: string; since: string; tier: number; field: string; other_id: string; reason: string; source: string; dataset: string };
@@ -47,7 +47,32 @@ function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRe
   );
 }
 
-export function Work({ data, act, onView }: { data: WorkData; act: Act; onView?: (view: ViewRef, said: string) => void }) {
+/** Asks for the judging pass over every unjudged pair: each judgement comes back as a merge to decide. */
+export function JudgeButton({ judge, type, label }: { judge: Judge; type?: string; label: string }) {
+  const [stage, setStage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setError(null);
+    try {
+      const job = await judge({ type: type || undefined }, (j) => setStage(j.stage));
+      if (job.failed) setError(job.failed);
+    }
+    catch (e) { setError(String((e as Error).message ?? e)); }
+    finally { setStage(""); }
+  };
+  return (
+    <span className="action">
+      <button type="button" className="quiet" onClick={(e) => { e.preventDefault(); void run(); }} disabled={stage !== ""}
+              title="Lore judges each pair from its names, fields, links and sources; you decide each judgement">
+        {stage ? `Judging… ${stage}` : label}
+      </button>
+      {error && <span className="error"> {error}</span>}
+    </span>
+  );
+}
+
+export function Work({ data, act, onView, judge }: { data: WorkData; act: Act; onView?: (view: ViewRef, said: string) => void;
+  judge?: Judge }) {
   const kinds = Object.keys(HEADING).filter((k) => !data.kind || k === data.kind);
   const total = Object.values(data.counts).reduce((a, b) => a + b, 0);
   return (
@@ -58,7 +83,8 @@ export function Work({ data, act, onView }: { data: WorkData; act: Act; onView?:
         const rows = data.items.filter((i) => i.kind === k);
         return (
           <details key={k} className="card-section work-kind" open={rows.length > 0}>
-            <summary className="card-label">{HEADING[k]} <span className="count">{data.counts[k] ?? 0}</span></summary>
+            <summary className="card-label">{HEADING[k]} <span className="count">{data.counts[k] ?? 0}</span>
+              {k === "duplicates" && judge && (data.counts[k] ?? 0) > 0 && <JudgeButton judge={judge} label="Judge them" />}</summary>
             {rows.map((i) => <Row key={i.item_id} i={i} act={act} onView={onView} />)}
             {rows.length === 0 && <div className="card-why">Nothing here.</div>}
           </details>

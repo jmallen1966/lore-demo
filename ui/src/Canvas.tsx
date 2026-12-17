@@ -1,5 +1,5 @@
 import { Component, ReactNode, useEffect, useState } from "react";
-import { runOperation, writeMapping, writeReplays, ViewRef } from "./api";
+import { Judge, judgePairs, runOperation, writeMapping, writeReplays, ViewRef } from "./api";
 import { Map } from "./views/Preview";
 import { Sources, SourcesData } from "./views/Sources";
 import { Profile, ProfileData } from "./views/Profile";
@@ -62,7 +62,11 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
     await runOperation({ kind: "", operation, arguments: args }, token);
     setFetched((n) => n + 1);
     if (said) onSaid?.(said);
+    if (operation === "ingest_run_loads") void judge({}).catch(() => undefined);   // the judging pass follows a load
   };
+  // The judging pass, run by the assistant service as the signed-in user via the assistant: after a load, or asked
+  // for on the decisions list or the candidates. The view is fetched again when it ends, so the proposals show.
+  const judge: Judge = (ask, onProgress) => judgePairs(ask, token, onProgress).finally(() => setFetched((n) => n + 1));
   // The replay job, run by the assistant service as the signed-in user; the view asks for it and follows it.
   const write: Write = (ask, onProgress) => writeReplays(ask, token, onProgress);
   // The mapping job, run by the assistant service as the signed-in user: the tick on the inventory list, Map, Remap
@@ -87,7 +91,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token, write, map)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token, write, map, judge)}</Guard>}
       </div>
     </main>
   );
@@ -118,7 +122,7 @@ type Act = (operation: string, args: Record<string, unknown>, said?: string) => 
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
 function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: Load, me?: string,
-                write?: Write, map?: Map) {
+                write?: Write, map?: Map, judge?: Judge) {
   const open = (id: string, name: string) => onView?.(
     { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: id } }, `I opened ${name} on the canvas.`);
   const graph = (id: string, name: string) => onView?.(
@@ -135,7 +139,7 @@ function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: L
     case "entities": return <Entities data={data as EntitiesData} act={act} open={open} load={load} />;
     case "entity": return <Entity data={data as EntityData} act={act} open={open} me={me} graph={onView ? graph : undefined} />;
     case "matches": return <Matches data={data as MatchesData} act={act} />;
-    case "candidates": return <Candidates data={data as CandidatesData} act={act} />;
+    case "candidates": return <Candidates data={data as CandidatesData} act={act} judge={judge} />;
     case "trust": return <Trust data={data as TrustData} />;
     case "guide": {
       const page = (process: string, title: string) => onView?.(
@@ -143,7 +147,7 @@ function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: L
       return <Guide data={data as GuideData} open={onView ? page : undefined} />;
     }
     case "about": return <About data={data as AboutData} />;
-    case "work": return <Work data={data as WorkData} act={act} onView={onView} />;
+    case "work": return <Work data={data as WorkData} act={act} onView={onView} judge={judge} />;
     case "pending": return <Pending data={data as PendingData} act={act} />;
     case "decisions": return <Decisions data={data as DecisionsData} open={open} />;
     case "coverage": return <Coverage data={data as CoverageData} />;

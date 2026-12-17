@@ -1,6 +1,8 @@
 // Pairs the schema's match rules find across sources: waiting for the assistant's judgement, or judged and
 // waiting for the person's decision.
+import { Judge } from "../api";
 import { Decide, Proposal } from "./Matches";
+import { JudgeButton } from "./Work";
 
 type Side = { id: string; name: string; type: string; kind: string; sources: string[]; fields: Record<string, unknown> };
 type Candidate = { type: string; rule: string[]; score: number; a: Side; b: Side; proposal: Proposal | null };
@@ -9,10 +11,12 @@ type Act = (operation: string, args: Record<string, unknown>, said?: string) => 
 
 const show = (f: Record<string, unknown>) => Object.entries(f).map(([k, v]) => `${k.replace(/_/g, " ")}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(" · ");
 
-export function Candidates({ data, act }: { data: CandidatesData; act: Act }) {
+export function Candidates({ data, act, judge }: { data: CandidatesData; act: Act; judge?: Judge }) {
+  const unjudged = data.candidates.filter((c) => !c.proposal).length;
   return (
     <div className="profile candidates">
-      <p className="hint">candidates · {data.type || "every type"} · {data.candidates.length}</p>
+      <p className="hint">candidates · {data.type || "every type"} · {data.candidates.length}
+        {judge && unjudged > 0 && <> · <JudgeButton judge={judge} type={data.type} label={`Judge the ${unjudged} unjudged`} /></>}</p>
       {data.candidates.length === 0 && <p className="hint">No pairs left to judge.</p>}
       {data.candidates.length > 0 && (
         <table className="grid">

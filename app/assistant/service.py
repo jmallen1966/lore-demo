@@ -30,6 +30,7 @@ from .conversation import InMemoryConversationStore
 from .fake import FakeProvider
 from .loop import Assistant, NoTools
 from .mcp_tools import MCPTools, http_connect
+from .judging import JudgeJobs, McpCore
 from .mappings import MappingJobs
 from .replays import ApiCore, Busy, Jobs, ReplayStarter
 
@@ -62,6 +63,14 @@ def build_mapping_provider():
                           cache=False)
 
 
+def build_judge_provider():
+    """The judging pass's model: its own settings, since one call judges a batch of pairs."""
+    if config.assistant_provider() == "fake":
+        return FakeProvider()
+    return ClaudeProvider(model=config.judge_model(), max_tokens=config.judge_max_tokens(), effort=config.judge_effort(),
+                          cache=False)
+
+
 SYSTEM_PROMPT = Path(__file__).with_name("prompts") / "system.md"
 
 
@@ -86,6 +95,7 @@ class Assistants:
         self._lock = threading.Lock()
         self.jobs = Jobs(build_replay_provider())
         self.mappings = MappingJobs(build_mapping_provider())
+        self.judging = JudgeJobs(build_judge_provider())
 
     def for_token(self, token: str) -> tuple[str, Assistant]:
         """The person and their assistant. Raises Unknown when the core names nobody for the token. With no MCP
@@ -153,6 +163,10 @@ class StartMapping(BaseModel):
     snapshot: str = ""      # the pull to map against; empty means the newest
 
 
+class StartJudging(BaseModel):
+    type: str = ""          # one entity type; blank for every type with match rules
+
+
 app = FastAPI(title="Lore assistant")
 assistants = Assistants()
 
@@ -211,6 +225,33 @@ def start_mapping(body: StartMapping, x_lore_token: str = Header(default="")) ->
 def mapping_job(job_id: str, x_lore_token: str = Header(default="")) -> dict:
     """A mapping job's progress, to the person who started it."""
     state = assistants.mappings.status(job_id, owner=_person(x_lore_token.strip()))
+    if state is None:
+        raise HTTPException(status_code=404, detail="no such job")
+    return state
+
+
+@app.post("/judgements")
+def start_judging(body: StartJudging, x_lore_token: str = Header(default="")) -> dict:
+    """The panel's way to run the judging pass over the pairs nobody has judged: after a load, or Judge them on the
+    decisions list or the candidates. The pass runs here over the person's own MCP connection, so the core records
+    each proposal as theirs via the assistant, as it does one the chat makes; one pass per person at a time."""
+    token = x_lore_token.strip()
+    if not config.mcp_url():
+        raise HTTPException(status_code=503, detail="no core is configured for the assistant")
+    try:
+        owner, assistant = assistants.for_token(token)
+    except Unknown:
+        raise HTTPException(status_code=401, detail="sign in first") from None
+    try:
+        return assistants.judging.start(McpCore(assistant.tools), body.type, owner=owner)
+    except Busy as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+@app.get("/judgements/{job_id}")
+def judging_job(job_id: str, x_lore_token: str = Header(default="")) -> dict:
+    """A judging pass's progress, to the person who started it."""
+    state = assistants.judging.status(job_id, owner=_person(x_lore_token.strip()))
     if state is None:
         raise HTTPException(status_code=404, detail="no such job")
     return state

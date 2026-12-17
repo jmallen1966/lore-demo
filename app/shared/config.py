@@ -86,6 +86,20 @@ def mapping_max_tokens() -> int:
     return int(get("LORE_MAPPING_MAX_TOKENS", "64000"))   # thinking counts toward the cap; a whole mapping is a few thousand tokens
 
 
+def judge_model() -> str:
+    """The model the judging pass calls, one call per batch of pairs the match rules put together that nobody has
+    judged. A setting; the user picks it."""
+    return get("LORE_JUDGE_MODEL", "claude-opus-5-5")
+
+
+def judge_effort() -> str:
+    return get("LORE_JUDGE_EFFORT", "medium")
+
+
+def judge_max_tokens() -> int:
+    return int(get("LORE_JUDGE_MAX_TOKENS", "64000"))   # thinking counts toward the cap; the judgements are two lines a pair
+
+
 def mcp_url() -> str | None:
     """Where the assistant finds the MCP server. Unset means no tools."""
     return os.environ.get("LORE_MCP_URL") or None

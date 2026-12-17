@@ -129,6 +129,33 @@ export async function writeMapping(ask: MappingAsk, token: string, onProgress?: 
   return job;
 }
 
+export type JudgeResult = { type: string; pairs: number; judged: { same: number; different: number; unsure: number }; unanswered: number;
+  refused: Record<string, number>; model_calls: number };
+export type JudgeJob = { job: string; type: string; stage: string; running: boolean; failed: string; result: JudgeResult | null };
+export type JudgeAsk = { type?: string };
+export type Judge = (ask: JudgeAsk, onProgress?: (job: JudgeJob) => void) => Promise<JudgeJob>;
+
+/** Asks the assistant service to judge the pairs the match rules put together that nobody has judged, as the
+ * signed-in user via the assistant, and follows the pass until it ends: each judgement lands as a proposal that waits
+ * on a reviewer. Runs after a load and when asked for on the decisions list or the candidates. */
+export async function judgePairs(ask: JudgeAsk, token: string, onProgress?: (job: JudgeJob) => void): Promise<JudgeJob> {
+  const r = await fetch(`${assistant}/judgements`, { method: "POST", headers: headers(token), body: JSON.stringify(ask) });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    throw new Error(body.detail ?? `judging: ${r.status} ${r.statusText}`);
+  }
+  let job = (await r.json()) as JudgeJob;
+  onProgress?.(job);
+  while (job.running) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const s = await fetch(`${assistant}/judgements/${encodeURIComponent(job.job)}`, { headers: headers(token) });
+    if (!s.ok) throw new Error(`judging: ${s.status} ${s.statusText}`);
+    job = (await s.json()) as JudgeJob;
+    onProgress?.(job);
+  }
+  return job;
+}
+
 /** Runs a registered operation as the signed-in user: how the canvas resolves a view reference. */
 export async function runOperation(ref: ViewRef, token: string): Promise<unknown> {
   const r = await fetch(`${ops}/operations/${encodeURIComponent(ref.operation)}`, {
