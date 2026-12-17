@@ -222,14 +222,15 @@ The whole mapping as it should now stand, in the whole-mapping shape.
 What you could not decide and a person must: for example a class with
 no kind that fits, a code whose meaning the profile does not show, or a
 column that could fill two fields. One line each, a question a colleague
-could answer without the profile open: the column as the profile spells
-it, what you found, and the choice in plain words. One decision per
-question, since the person answers them one at a time in the chat.
+could answer without the profile open, in plain words that say what it
+is about and that fit one column or value in the profile, so that the
+answer settles one rule when it comes. One decision per question, since
+the person answers them one at a time in the chat.
 
 <example>
-books / format "microfiche": Item/book or Item/periodical?
-books / shelf_code: values 1 to 9 have rows and the profile does not say what they mean; which field do they fill, or skip?
-books / donor: fills `provenance` or `owner`?
+Are microfiche items books or periodicals?
+Shelf codes 1 to 9 are on the books and the profile does not say what they mean: which field do they fill, or are they skipped?
+Does the donor fill provenance or owner?
 </example>
 
 The block holds every question still open. A question the person has
@@ -245,11 +246,10 @@ With no question open, one sentence telling them the mapping is checked
 and waits for them on the preview, for example: The mapping is checked
 and waits for you on the preview. The question and the rest all stay in
 <open_questions> until answered; the person takes them one at a time in
-the chat. Name tables and columns as the profile spells them, so the
-person finds them on the canvas.
+the chat.
 
 <example>
-books / format "microfiche": Item/book or Item/periodical?
+Are microfiche items books or periodicals?
 </example>
 
 ### talk mode
@@ -270,9 +270,10 @@ approve or load, say that approving is done in the panel and is the
 person's to do.
 
 ## Rules
-1. Name only what exists: tables and columns as the profile spells
-   them; types, kinds, fields and relationship types as the schema
-   spells them. The checker refuses anything else.
+1. In the mapping, name only what exists: tables and columns as the
+   profile spells them; types, kinds, fields and relationship types as
+   the schema spells them, since the checker refuses anything else. In
+   a question or a reply, say what a thing is in plain words.
 2. Every route value with rows gets a target, a skip or an open
    question. In gaps mode, every gap gets an addition or an open
    question.
