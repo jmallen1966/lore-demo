@@ -182,7 +182,13 @@ def test_the_talk_answers_with_the_whole_state_saves_a_change_and_keeps_its_own_
     assert talk.transcript[-1] == ("you", "It holds the id of the support group that owns the record.")
     talk.provider = FakeProvider([reply("Yes: cmdb_ci_appl rows are skipped now.\n<open_questions>\nNo open questions\n</open_questions>")])
     out = talk.say("so the appl question is answered?")
-    assert not out["changed"] and out["open_questions"] == 0                                    # an answered question is dropped from the record
+    assert not out["changed"] and out["open_questions"] == 0                                    # nothing was open: nothing saved
+    d.run(admin(), "mapping_update_draft", {**d.run(admin(), "mapping_get_draft", CMDB)["mapping"],
+                                            "open_questions": ["cmdb: does support_group name a team?"]})
+    talk.provider = FakeProvider([reply("It does; the question is settled.\n<open_questions>\nNo open questions\n</open_questions>")])
+    before = core.calls[:]
+    out = talk.say("support_group is the owning team")
+    assert out["changed"] and out["open_questions"] == 0 and "mapping_update_draft" in core.calls[len(before):]   # a question dropped is a version saved, and the panel is told
     before = core.calls[:]
     out = job.write_mapping(core, FakeProvider([]), "servicenow", "cmdb", snapshot=older)        # a remap: the same mapping against the pull named, then the opening
     assert out["model_calls"] == 1 and core.calls[len(before):] == ["mapping_get_source_profile", "explore_get_schema", "mapping_get_draft",

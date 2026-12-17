@@ -385,7 +385,9 @@ class Talk:
 
     def say(self, message: str, *, progress: Progress | None = None) -> dict[str, Any]:
         """The person's turn: the model answers, and when it changes the rules the new version is checked, saved
-        and previewed before the words come back."""
+        and previewed before the words come back. The reply says the mapping changed whenever a version was saved,
+        the rules or only the open questions, since the panel fetches the page again on that word (2026-12-17, after
+        an answered question left the canvas on the version before)."""
         stage = progress or (lambda s: None)
         if not self.lock.acquire(blocking=False):
             raise Busy("the mapping model is still answering; ask again when it has finished")
@@ -401,8 +403,8 @@ class Talk:
             blocks = self._context(draft, preview)
             blocks["message"] = message
             words, doc, asked = self._ask("talk", blocks, profile, schema, mapping_required=False)
-            changed = doc is not None
-            if changed:
+            version = draft["version"]
+            if doc is not None:
                 stage("checking")
                 questions = list(asked or [])
                 draft = self._save(_whole(doc, self.source, self.dataset, schema), first=False, snapshot=snapshot,
@@ -417,7 +419,7 @@ class Talk:
             self.transcript.append(("you", words))
             return {"source": self.source, "dataset": self.dataset, "version": draft["version"], "problems": len(draft["problems"]),
                     "open_questions": len(draft.get("open_questions") or []), "previewed": preview is not None,
-                    "changed": changed, "model_calls": self.calls - before, "text": words}
+                    "changed": draft["version"] != version, "model_calls": self.calls - before, "text": words}
         finally:
             self.lock.release()
 
