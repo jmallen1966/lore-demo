@@ -159,12 +159,14 @@ export function Pair({ on, source, dataset, onView, approvable }: { on: "mapping
                `I opened the preview of the ${source} ${dataset} mapping on the canvas.`);
   if (!onView) return null;
   return (
+    <div className="pair-bar">
     <div className="pair" role="tablist" aria-label="Mapping or preview">
       <button type="button" role="tab" aria-selected={on === "mapping"} className={on === "mapping" ? "on" : ""} onClick={() => go("mapping")}>Mapping</button>
       <button type="button" role="tab" aria-selected={on === "preview"} className={on === "preview" ? "on" : ""} onClick={() => go("preview")}
               title={approvable ? "The dry run, where the mapping is approved and loaded" : "The dry run over the pull"}>
         Preview{approvable ? " · approve and load" : ""}
       </button>
+    </div>
     </div>
   );
 }
