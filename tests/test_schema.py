@@ -44,8 +44,9 @@ def test_the_standard_schema_loads_and_is_consistent():
     assert s.entity_types["Knowledge"].field_names("link") == ["about", "kind", "runbooks", "replays"]
     svc = s.entity_types["Service"]
     assert svc.fields["kind"].values == list(svc.kinds) == ["business", "offering", "technical", "platform", "infrastructure",
-                                                           "api"]
+                                                           "network", "api"]
     assert svc.fields["name"].required and "resource_id" in svc.field_names("infrastructure")
+    assert svc.kinds["network"].fields["category"].values == ["vpc", "subnet", "security_group"] and "cidr" in svc.field_names("network")
     assert "resource_id" not in svc.field_names("api") and svc.match[0].fields == ["resource_id"]
     owned = s.relationship_types["OWNED_BY"]
     assert owned.properties["role"].values == ["accountable", "support", "manager"]

@@ -204,7 +204,7 @@ def test_the_schema_text_lists_a_types_kinds_from_the_kind_field_even_without_a_
     text = job.schema_text(d.run(admin(), "explore_get_schema", {}))
     signal = text[text.index("entity type Signal"):].splitlines()[1]
     assert signal == "  kinds: kpi, state, change, report"
-    assert "  kinds: business, offering, technical, platform, infrastructure, api" in text        # a type with a kinds table, as before
+    assert "  kinds: business, offering, technical, platform, infrastructure, network, api" in text        # a type with a kinds table, as before
     assert "entity type Role:" in text and "kinds:" not in text[text.index("entity type Role"):].splitlines()[1]   # no kinds: no line
 
 

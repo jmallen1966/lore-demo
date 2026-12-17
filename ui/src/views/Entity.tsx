@@ -22,6 +22,7 @@ export const LOOK: Record<string, [string, string]> = {
   "Service:business": ["Business service", "#a86ae6"], "Service:offering": ["Offering", "#d66ddc"],
   "Service:technical": ["Technical service", "#3f82ea"],
   "Service:platform": ["Platform", "#18a593"], "Service:infrastructure": ["Infrastructure", "#76a62e"],
+  "Service:network": ["Network", "#b5603c"],
   "Service:api": ["API", "#8fbf3a"], Service: ["Service", "#3f82ea"],
   "Contact:team": ["Team", "#6e78e3"], "Contact:person": ["Person", "#e45e9a"], "Contact:rota": ["On-call rota", "#8b95a8"],
   Contact: ["Contact", "#6e78e3"], Role: ["Role", "#9b7df0"],

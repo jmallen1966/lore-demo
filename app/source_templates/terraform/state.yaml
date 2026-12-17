@@ -28,6 +28,8 @@
 #   aws_sqs_queue                      -> Service/platform (queue)
 #   aws_lb                             -> Service/platform (load_balancer)
 #   aws_api_gateway_rest_api, aws_apigatewayv2_api -> Service/platform (api_gateway)
+#   aws_vpc, aws_subnet                -> Service/network (vpc, subnet); the Name tag is the name, cidr_block the cidr
+#   aws_security_group                 -> Service/network (security_group); its own name attribute is the name
 #   depends_on                         -> DEPENDS_ON, the resource to each address it depends on: Terraform's own
 #                                         record of what a thing needs, implicit references included
 # Every provider is aws, since every type mapped is the AWS provider's; the region attribute every resource carries
@@ -35,10 +37,12 @@
 # values.region, which the checker reports as a note and the load leaves blank.
 #
 # Left out on purpose:
-#   every other resource type: the network (aws_vpc, aws_subnet, aws_security_group, aws_route_table), identity
-#     (aws_iam_role, aws_iam_policy), storage (aws_s3_bucket, aws_ebs_volume), DNS, keys and logging are what the
-#     things above are built of, not things that run and can break on their own; a dependency on one is an
-#     unresolved end and is dropped. aws_autoscaling_group and aws_launch_template describe how instances are made,
+#   every other resource type: route tables, gateways and peerings (aws_route_table, aws_internet_gateway,
+#     aws_nat_gateway), identity (aws_iam_role, aws_iam_policy), storage (aws_s3_bucket, aws_ebs_volume), DNS, keys
+#     and logging are what the things above are built of, not things an incident names on their own; a dependency
+#     on one is an unresolved end and is dropped. The VPC, the subnets and the security groups are loaded (2026-12-17)
+#     because every instance depends on a subnet and a security group, and a full subnet or a blocking group is
+#     what an incident names. aws_autoscaling_group and aws_launch_template describe how instances are made,
 #     and the instances they make are not resources of the state. An installation adds the types it treats as
 #     services by copying an entry and naming the type's own name attribute
 #   data resources (mode = data): reads of things managed elsewhere. A mapping entry takes one where, and the type
@@ -361,8 +365,52 @@ entities:
       - {target: provider, value: aws}
       - {target: version, source: values.version}
 
+  # --- the network: what connects and fences the machines ---------------------------------------------------------
+
+  # the VPC
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/network
+    where: {column: type, equals: aws_vpc}
+    fields:
+      - {target: name, source: values.tags.Name}             # the Name tag; a VPC has no name attribute
+      - {target: category, value: vpc}
+      - {target: provider, value: aws}
+      - {target: region, source: values.region}
+      - {target: cidr, source: values.cidr_block}            # "The IPv4 CIDR block for the VPC."
+      - {target: resource_id, source: values.arn}            # "Amazon Resource Name (ARN) of VPC"
+
+  # subnets
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/network
+    where: {column: type, equals: aws_subnet}
+    fields:
+      - {target: name, source: values.tags.Name}
+      - {target: category, value: subnet}
+      - {target: provider, value: aws}
+      - {target: region, source: values.region}
+      - {target: cidr, source: values.cidr_block}            # "The IPv4 CIDR block for the subnet."
+      - {target: resource_id, source: values.arn}            # "The ARN of the subnet."
+
+  # security groups
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/network
+    where: {column: type, equals: aws_security_group}
+    fields:
+      - {target: name, source: values.name}                  # "Name of the security group."
+      - {target: description, source: values.description}    # "Security group description."
+      - {target: category, value: security_group}
+      - {target: provider, value: aws}
+      - {target: region, source: values.region}
+      - {target: resource_id, source: values.arn}            # "ARN of the security group."
+
 relationships:
   # what a resource needs: depends_on holds the addresses of its dependencies, one link per item; an address that
-  # names a resource this mapping does not load (a subnet, a role) is an unresolved end and is dropped
+  # names a resource this mapping does not load (a role, a route table) is an unresolved end and is dropped. A
+  # subnet's or a security group's dependency on its VPC lands as DEPENDS_ON too: the state links them by the VPC's
+  # id, not its address, and the key is the address, so a containment link needs a way to name a VPC by its id that
+  # the mapping format does not have yet
   - {table: state.values.root_module.resources, type: DEPENDS_ON, from: address, to: depends_on}
   - {table: state.values.root_module.child_modules.resources, type: DEPENDS_ON, from: address, to: depends_on}

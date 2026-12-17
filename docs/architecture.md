@@ -218,6 +218,7 @@ The schema belongs to the core as one database-neutral, versioned file. Adapters
 - Relationship rules: which entity types each relationship connects, and in which direction.
 - The standard fields on everything: ID, client ID, domain, status, last-seen run. These system fields cannot be targeted by a mapping.
 - A version number. Within a major version, changes are additive only. Client extensions live in their own namespace. A schema change runs a compatibility check that pauses any mapping it affects.
+- As built (2026-12-17), Service gains the kind `network`: a VPC, a subnet or a security group, with category, provider, region, cidr and resource_id. The owner asked for it and the Terraform state sample made the case: every instance there depends on a subnet and a security group, so with the network left out 42 of the 43 dependency links dropped as unresolved ends, and a full subnet or a blocking group is what an incident names. The Terraform template loads the three types and every dependency now resolves. A subnet's and a security group's link to their VPC lands as DEPENDS_ON, since the state names the VPC by its id and the key is the address; a containment link waits on a way for a mapping to name an entity by a second id, which is named and not built. The similar match rule will pair sibling subnets the day a second source carries them; the judge's prompt rules a thing and its part different.
 
 ### Assertions and survivorship
 

@@ -33,7 +33,7 @@ entity_types:
       kind:
         description: What sort of service it is.
         required: true
-        values: [business, offering, technical, platform, infrastructure, api]
+        values: [business, offering, technical, platform, infrastructure, network, api]
       lifecycle_state:
         description: Free-form from the source (operational, retired, ...). Display only.
     kinds:
@@ -80,6 +80,22 @@ entity_types:
             values: [aws, azure, gcp, on-prem]
           region:
             description: Where it runs.
+          resource_id:
+            description: The provider's id, such as an ARN or an Azure resource id. Blank on-prem.
+      network:
+        description: What connects and fences the machines, such as a VPC, a subnet or a security group. It runs
+          nothing itself, and an incident names it when it fills, blocks or drops.
+        fields:
+          category:
+            description: What sort of network thing.
+            values: [vpc, subnet, security_group]
+          provider:
+            description: Who runs it.
+            values: [aws, azure, gcp, on-prem]
+          region:
+            description: Where it is.
+          cidr:
+            description: The address range, for a VPC or a subnet.
           resource_id:
             description: The provider's id, such as an ARN or an Azure resource id. Blank on-prem.
       api:

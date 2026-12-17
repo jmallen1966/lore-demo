@@ -2,7 +2,7 @@
 // by level up to the business, and its dependencies below. Click a node to move the focus to it, keeping the depths;
 // click a group to open it in place; double click, or the Open card button for the focus, opens the card. The picture
 // reads top to bottom by kind: lines of
-// business, business services, offerings, technical services, platforms, infrastructure, then the focus's signals;
+// business, business services, offerings, technical services, platforms, infrastructure, network, then the focus's signals;
 // inside a kind, by level.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, Background, Controls, Handle, Position, useNodesState, useEdgesState, MarkerType,
@@ -60,7 +60,8 @@ const endClass = (id: string) => "end-" + id.replace(/[^a-zA-Z0-9_-]/g, "_");
  *  runs along the arrow, from what depends to what it depends on, which is also above to below. */
 const parentChild = (e: GEdge): [string, string] => e.role === "frame" && e.type === "BELONGS_TO" ? [e.to_id, e.from_id] : [e.from_id, e.to_id];
 
-const BANDS = ["LineOfBusiness", "Service:business", "Service:offering", "Service:technical", "Service:platform", "Service:infrastructure"];
+const BANDS = ["LineOfBusiness", "Service:business", "Service:offering", "Service:technical", "Service:platform", "Service:infrastructure",
+  "Service:network"];
 const bandOf = (n: GNode) => { const i = BANDS.indexOf(`${n.type}:${n.kind}`); return i >= 0 ? i : BANDS.indexOf(n.type) >= 0 ? BANDS.indexOf(n.type) : BANDS.length; };
 
 /** Rows by kind, then by level inside a kind (higher levels higher), so the shape is the same whatever else is drawn.

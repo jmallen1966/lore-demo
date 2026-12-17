@@ -83,10 +83,18 @@ def test_the_terraform_state_template_fits_the_sample_and_produces_the_cloud_res
     report, result = produced("terraform", "state", pull("terraform_state_sample"))
     assert report.problems == []
     assert any("type = aws_db_instance" in n for n in report.notes)       # resource types the sample lacks: notes
-    assert Counter(e.target for e in result.entities) == {"Service/infrastructure": 11, "Service/platform": 4}
+    assert Counter(e.target for e in result.entities) == {"Service/infrastructure": 11, "Service/platform": 4, "Service/network": 15}
     assert Counter(r.type for r in result.relationships) == {"DEPENDS_ON": 43} and result.rejects == []
+    # with the network loaded (2026-12-17) every dependency resolves: the machines and platforms on their subnets and
+    # security groups, those on their VPC, and the node group on its cluster
     resolved = [r for r in result.relationships if r.from_target and r.to_target]
-    assert [(r.from_key, r.to_key) for r in resolved] == [("aws_eks_node_group.general", "aws_eks_cluster.pay_prod_eks")]
+    assert Counter((r.from_target, r.to_target) for r in resolved) == {
+        ("Service/infrastructure", "Service/network"): 20, ("Service/network", "Service/network"): 14,
+        ("Service/platform", "Service/network"): 8, ("Service/infrastructure", "Service/platform"): 1}
+    assert ("aws_eks_node_group.general", "aws_eks_cluster.pay_prod_eks") in [(r.from_key, r.to_key) for r in resolved]
+    network = {e.key: e.fields for e in result.entities if e.target == "Service/network"}
+    assert network["aws_vpc.pay_prod"]["name"] == "pay-prod" and network["aws_vpc.pay_prod"]["cidr"] == "10.20.0.0/16"
+    assert network["aws_security_group.pgsql"]["name"] == "pay-prod-pgsql" and "cidr" not in network["aws_security_group.pgsql"]
 
 
 def test_the_backstage_catalog_template_keys_by_entity_reference_and_leaves_the_instances_own_types_as_gaps():
