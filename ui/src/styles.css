@@ -303,6 +303,18 @@ body.dragging { user-select: none; cursor: col-resize; }
 button.link { background: none; border: none; color: var(--accent-deep); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
 button.link:hover { color: var(--text); }
 
+/* the work page: tags with counts in two runs, one lit, its list below */
+.tag-runs { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 6px 16px 10px; border-bottom: 1px solid var(--line); }
+.tag-run { display: inline-flex; align-items: center; gap: 8px; }
+.tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.tag:hover { color: var(--text); border-color: var(--line-strong); }
+.tag.on { color: var(--text); border-color: var(--line-strong); background: var(--raised); }
+.tag.off { opacity: 0.55; }
+.tag .count { font-weight: 500; color: var(--text); background: var(--raised); border-radius: 10px; padding: 0 7px; }
+.tag.on .count { background: var(--line); }
+.work-list { padding: 4px 16px 10px; }
+
 /* the work list: one row per thing waiting on a person */
 .work-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .work-row:last-child { border-bottom: none; }
