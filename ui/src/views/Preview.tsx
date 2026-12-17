@@ -131,13 +131,12 @@ export function Pair({ on, source, dataset, status, snapshot, onView, act }: {
 /** The dry run of the mapping over the pull: what a load would produce, the evidence on which the mapping is
  *  approved, here; the approval loads the pull. The mapping's rules are the other tab. */
 export function Preview({ data, act, onView }: { data: PreviewData; act: Act; onView?: OnView }) {
-  const rows = Object.entries(data.rows_in).map(([t, n]) => `${t} ${n}`).join(", ");
   return (
     <div className="profile preview">
       <Pair on="preview" source={data.source} dataset={data.dataset} status={data.status} snapshot={data.snapshot} onView={onView} act={act} />
       <OpenQuestions questions={data.open_questions ?? []} />
       <p className="hint">
-        {data.source} / {data.dataset} · version {data.version} · {data.status} · snapshot {data.snapshot || "flat"} · rows in: {rows}
+        {data.status} · version {data.version} · snapshot {data.snapshot || "flat"}
       </p>
       <p className="summary-line">
         <span>
