@@ -33,6 +33,16 @@ kind = "inventory"
 path = "workday/workers"
 pulls = true
 
+[backstage.catalog]
+kind = "inventory"
+path = "backstage/catalog"
+pulls = true
+
+[terraform.state]
+kind = "inventory"
+path = "terraform/state"
+pulls = true
+
 [servicenow.incidents]
 kind = "incidents"
 path = "servicenow/incidents"

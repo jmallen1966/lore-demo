@@ -125,13 +125,15 @@ reads them along the walk and decides; the graph does not pick the action.
 | Splunk ITSI | KPIs and thresholds (the Signals); no dependencies from ITSI | Signals |
 | Workday | Teams and people | People; teams and who is in them |
 | PagerDuty | Which service covers which component, escalation policies, schedules, teams | Who is paged and when |
+| Backstage | Components with their repos, APIs, systems and domains, groups and users, resources | Repos, APIs, dependencies as engineering declares them |
+| Terraform | The cloud resources in state with their ids, regions, tags and dependencies | Infrastructure ids, provider, region, version |
 
 Each kind of fact has a trusted source and a fallback; the trusted source's value is shown and the others are kept
 beside it (`by_source`). Code applies the table; no AI and no person per field. Most conflicts go away: owned by
 (CMDB) and paged via (PagerDuty) are both true, each in its own lane. The table is editable on the Estate tab. Who is
 on call now is worked out when asked, never stored.
 
-For the demo the four feeds are rendered from one archetype company (`data/records/estate/payments.yaml`, Kestrel
+For the demo the six feeds are rendered from one archetype company (`data/records/estate/payments.yaml`, Kestrel
 Payments) in each API's own shape (`engine/lore/collection/estate.py`), with what each feed gets wrong on purpose.
 The incidents' four tools are faux sources behind small APIs that answer what the real ones would
 (`engine/lore/collection/source.py`, `servicenow.py`, `itsi.py`, `pagerduty.py`, `slack.py`), built from the demo

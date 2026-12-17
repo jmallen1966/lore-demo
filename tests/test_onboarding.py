@@ -45,7 +45,8 @@ def test_list_sources_shows_the_lake_files_inventory_datasets_and_names_the_inci
     out = stack(lake, InMemoryObjectStore()).run(admin(), "explore_list_inventory", {})
     # every inventory entry of the file, listed or not yet landed; incidents datasets, strays and unlisted folders never
     assert [(s["name"], [d["name"] for d in s["datasets"]]) for s in out["sources"]] == [
-        ("hrsystem", ["people"]), ("itsi", ["services"]), ("pagerduty", ["oncall"]), ("servicenow", ["cmdb"]), ("workday", ["workers"])]
+        ("backstage", ["catalog"]), ("hrsystem", ["people"]), ("itsi", ["services"]), ("pagerduty", ["oncall"]),
+        ("servicenow", ["cmdb"]), ("terraform", ["state"]), ("workday", ["workers"])]
     assert out["incidents"] == [{"source": "confluence", "dataset": "pages"}, {"source": "itsi", "dataset": "episodes"},
                              {"source": "pagerduty", "dataset": "incidents"}, {"source": "servicenow", "dataset": "incidents"},
                              {"source": "slack", "dataset": "channels"}]

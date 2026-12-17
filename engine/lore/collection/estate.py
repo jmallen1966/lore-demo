@@ -1,5 +1,5 @@
-"""The estate feeds: what ServiceNow's CMDB (with the CSDM tables), Splunk ITSI, Workday and PagerDuty return from
-their APIs for one company. The company is an archetype file in data/records/estate/ (the truth, plus what each feed
+"""The estate feeds: what ServiceNow's CMDB (with the CSDM tables), Splunk ITSI, Workday, PagerDuty, Backstage and
+Terraform return from their APIs for one company. The company is an archetype file in data/records/estate/ (the truth, plus what each feed
 gets wrong on purpose, written next to the thing it gets wrong under the feed's name). This module renders each feed in
 its API's own shape and writes it to the lake, one folder per pull, one file per API call:
 
@@ -7,9 +7,13 @@ its API's own shape and writes it to the lake, one folder per pull, one file per
   sources/itsi/services/services-<UTC>/service.json         GET .../SA-ITOA/itoa_interface/service  [...]
   sources/workday/workers/workers-<UTC>/<resource>.json    GET /ccx/api/staffing/v6/<tenant>/...   {"total", "data"}
   sources/pagerduty/oncall/oncall-<UTC>/<resource>.json    GET https://api.pagerduty.com/...       {"<resource>": [...], ...}
+  sources/backstage/catalog/catalog-<UTC>/<kind>s.json     GET /api/catalog/entities?filter=kind=<kind>  [...]
+  sources/terraform/state/state-<UTC>/state.json           terraform show -json                    {"format_version", "values"}
 
 The shapes follow the vendors' own references (ServiceNow Table API docs and examples; the ITSI 5.0 REST API reference
-and schema; Workday's staffing v6 OpenAPI file; PagerDuty's OpenAPI spec). ServiceNow publishes few per-table field
+and schema; Workday's staffing v6 OpenAPI file; PagerDuty's OpenAPI spec; Backstage's descriptor format, well-known
+relations and catalog API pages; Terraform's JSON output format page and state encoder, and the AWS provider's resource
+docs). ServiceNow publishes few per-table field
 lists, so the CMDB rows use the fields its official examples show, with every field present and "" when empty, as the
 Table API returns them (sysparm_display_value=false). Ids are made from names, so an archetype renders the same feeds
 every time."""
@@ -30,7 +34,8 @@ from ..storage import lake
 
 ARCHETYPES = config.RECORDS_DIR / "estate"
 FOLDERS = {"cmdb": "sources/servicenow/cmdb/cmdb", "itsi": "sources/itsi/services/services",
-           "workday": "sources/workday/workers/workers", "pagerduty": "sources/pagerduty/oncall/oncall"}
+           "workday": "sources/workday/workers/workers", "pagerduty": "sources/pagerduty/oncall/oncall",
+           "backstage": "sources/backstage/catalog/catalog", "terraform": "sources/terraform/state/state"}
 
 
 @functools.lru_cache(maxsize=8)
@@ -721,10 +726,389 @@ def pagerduty(c: dict) -> dict[str, dict]:
 
 # --- into the lake -------------------------------------------------------------------------------------------------
 
+# --- Backstage software catalog ----------------------------------------------------------------------------------
+# GET /api/catalog/entities?filter=kind=<kind> returns a bare array of final entities (processed and stitched), one file
+# per kind here. The current /entities/by-query wraps the same items in {"items", "totalItems", "pageInfo"}; pageInfo
+# is an object, which Lore's reader does not unwrap, so the collector pulls the array form.
+
+BS_API = "backstage.io/v1alpha1"
+BS_UID = uuid.UUID("6f1b2a3c-4d5e-4f60-8a71-92b3c4d5e6f7")      # one namespace, so a ref renders the same uid each time
+BS_RESOURCE_TYPE = {"postgresql": "database", "redis": "cache", "kafka": "message-queue", "kubernetes": "kubernetes-cluster"}
+
+
+def _bs_ref(kind: str, name: str) -> str:
+    return f"{kind}:default/{name}"
+
+
+def _bs_definition(api: dict) -> str:
+    """The API's definition text in the format its type names, with the base URL where the format puts it."""
+    name, desc, ep = api["name"], api.get("description", ""), api["endpoint"]
+    if api["type"] == "openapi":
+        return (f"openapi: 3.0.3\ninfo:\n  title: {name}\n  description: {desc}\n  version: 1.0.0\nservers:\n"
+                f"  - url: {ep}\npaths: {{}}\n")
+    if api["type"] == "asyncapi":
+        host, _, channel = ep.partition("/")
+        return (f"asyncapi: 2.6.0\ninfo:\n  title: {name}\n  description: {desc}\n  version: 1.0.0\nservers:\n"
+                f"  production:\n    url: {host}\n    protocol: kafka\nchannels:\n  {channel}:\n    description: {desc}\n")
+    pkg = name.replace("-", ".")
+    return f'syntax = "proto3";\n\n// {desc}\n// Served at {ep}\npackage kestrel.{pkg};\n'
+
+
+def backstage(c: dict) -> dict[str, list]:
+    org, web = c["company"]["github_org"], c["company"]["backstage_url"]
+    bs = c.get("backstage") or {}
+    teams = {t["key"]: t for t in c["teams"]}
+    group_of = lambda key: teams[key].get("backstage") if key in teams else key   # noqa: E731  a team key, or a group's own name
+    bs_name = lambda s: _feed(s, "backstage").get("name", s["name"])   # noqa: E731
+
+    entities: dict[str, dict] = {}        # ref -> entity
+    edges: list[tuple[str, str, str]] = []  # (source ref, relation type, target ref)
+    REVERSE = {"ownedBy": "ownerOf", "partOf": "hasPart", "providesApi": "apiProvidedBy", "consumesApi": "apiConsumedBy",
+               "dependsOn": "dependencyOf", "memberOf": "hasMember", "childOf": "parentOf"}
+
+    def add(kind: str, name: str, spec: dict, description: str | None = None, repo: str | None = None,
+            title: str | None = None, links: list | None = None, tags: list | None = None) -> str:
+        ref = _bs_ref(kind.lower(), name)
+        location = f"url:https://github.com/{repo}/blob/main/catalog-info.yaml" if repo else f"url:{web}/catalog/org.yaml"
+        annotations = {"backstage.io/managed-by-location": location, "backstage.io/managed-by-origin-location": location}
+        if repo:
+            annotations["backstage.io/source-location"] = f"url:https://github.com/{repo}/"
+            annotations["github.com/project-slug"] = repo
+        meta: dict = {"namespace": "default", "annotations": annotations, "name": name,
+                      "uid": str(uuid.uuid5(BS_UID, ref)), "etag": _hex("etag", ref, n=32)}
+        if title:
+            meta["title"] = title
+        if description:
+            meta["description"] = description
+        if tags:
+            meta["tags"] = tags
+        if links:
+            meta["links"] = links
+        entities[ref] = {"apiVersion": BS_API, "kind": kind, "metadata": meta, "spec": spec}
+        return ref
+
+    def link(src: str, rel: str, dst: str) -> None:
+        edges.append((src, rel, dst))
+
+    # domains from the lines of business, systems from the business applications
+    lob_owner = {}
+    for lob in c["lines_of_business"]:
+        if not lob.get("backstage"):
+            continue
+        head = next(p for p in c["people"] if p["key"] == lob["head"])
+        lob_owner[lob["backstage"]] = group_of(head["team"])
+        ref = add("Domain", lob["backstage"], {"owner": _bs_ref("group", lob_owner[lob["backstage"]]), "type": "product-area"},
+                  title=lob["name"])
+        link(ref, "ownedBy", _bs_ref("group", lob_owner[lob["backstage"]]))
+    system_of: dict[str, str] = {}
+    for a in c["business_applications"]:
+        f = _feed(a, "backstage")
+        if not f.get("name"):
+            continue
+        owner = next(p for p in c["people"] if p["key"] == a["owner"])
+        spec = {"owner": _bs_ref("group", group_of(owner["team"])), "domain": _bs_ref("domain", f["domain"]), "type": "product"}
+        ref = add("System", f["name"], spec, title=a["name"])
+        link(ref, "ownedBy", spec["owner"])
+        link(ref, "partOf", spec["domain"])
+        for s in a["serves"]:
+            system_of[s] = f["name"]
+
+    # the APIs, owned by the component that provides them
+    apis = {a["name"]: a for a in c.get("apis", [])}
+    provider = {api: s for s in c["services"] for api in s.get("provides_apis", [])}
+    for api in apis.values():
+        s = provider[api["name"]]
+        owner = _feed(s, "backstage").get("owner", s["team"])
+        spec = {"type": api["type"], "lifecycle": "production", "owner": _bs_ref("group", group_of(owner)),
+                "definition": _bs_definition(api)}
+        system = _feed(s, "backstage").get("system", system_of.get(s["name"]))
+        if system:
+            spec["system"] = _bs_ref("system", system)
+        ref = add("API", api["name"], spec, description=api.get("description"),
+                  links=[{"url": api["endpoint"] if "://" in api["endpoint"] else f"https://{api['endpoint']}",
+                          "title": "Endpoint", "type": "endpoint"}])
+        link(ref, "ownedBy", spec["owner"])
+        if system:
+            link(ref, "partOf", spec["system"])
+
+    # resources from the platforms, and the catalog's own
+    platform_names = {p["name"] for p in c["platforms"] if not _feed(p, "backstage").get("skip")}
+    for p in c["platforms"]:
+        f = _feed(p, "backstage")
+        if f.get("skip"):
+            continue
+        spec = {"type": f.get("type", BS_RESOURCE_TYPE[p["product"]]), "owner": _bs_ref("group", group_of(p["team"]))}
+        ref = add("Resource", p["name"], spec, description=p["description"])
+        link(ref, "ownedBy", spec["owner"])
+    for r in bs.get("resources", []):
+        spec = {"type": r["type"], "owner": _bs_ref("group", r["owner"])}
+        if r.get("system"):
+            spec["system"] = _bs_ref("system", r["system"])
+        ref = add("Resource", r["name"], spec, description=r.get("description"))
+        link(ref, "ownedBy", spec["owner"])
+        if r.get("system"):
+            link(ref, "partOf", spec["system"])
+        platform_names.add(r["name"])
+
+    # components from the services, and the catalog's own
+    def component(name: str, spec: dict, description: str, repo: str) -> None:
+        ref = add("Component", name, spec, description=description, repo=repo)
+        link(ref, "ownedBy", spec["owner"])
+        if "system" in spec:
+            link(ref, "partOf", spec["system"])
+        for d in spec.get("dependsOn", []):
+            link(ref, "dependsOn", d)
+        for a in spec.get("providesApis", []):
+            link(ref, "providesApi", a)
+        for a in spec.get("consumesApis", []):
+            link(ref, "consumesApi", a)
+
+    service_name = {s["name"]: bs_name(s) for s in c["services"] if not _feed(s, "backstage").get("skip")}
+    for s in c["services"]:
+        f = _feed(s, "backstage")
+        if f.get("skip"):
+            continue
+        depends = [_bs_ref("resource", d) for d in s["depends_on"] if d in platform_names]
+        depends += [_bs_ref("component", service_name[d]) for d in s["depends_on"] if d in service_name]
+        spec = {"type": "cronjob" if s.get("kind") == "job" else "service", "lifecycle": f.get("lifecycle", "production"),
+                "owner": _bs_ref("group", group_of(f.get("owner", s["team"])))}
+        system = f.get("system", system_of.get(s["name"]))
+        if system:
+            spec["system"] = _bs_ref("system", system)
+        if depends:
+            spec["dependsOn"] = depends
+        if s.get("provides_apis"):
+            spec["providesApis"] = [_bs_ref("api", a) for a in s["provides_apis"]]
+        consumes = f.get("consumes_apis", s.get("consumes_apis"))
+        if consumes:
+            spec["consumesApis"] = [_bs_ref("api", a) for a in consumes]
+        component(bs_name(s), spec, s["description"], s.get("repo", f"{org}/{s['name']}"))
+    for x in bs.get("components", []):
+        spec = {"type": x["type"], "lifecycle": x.get("lifecycle", "production"), "owner": _bs_ref("group", x["owner"])}
+        if x.get("system"):
+            spec["system"] = _bs_ref("system", x["system"])
+        if x.get("depends_on"):
+            spec["dependsOn"] = [_bs_ref("resource" if d in platform_names else "component", d) for d in x["depends_on"]]
+        if x.get("consumes_apis"):
+            spec["consumesApis"] = [_bs_ref("api", a) for a in x["consumes_apis"]]
+        component(x["name"], spec, x["description"], x.get("repo", f"{org}/{x['name']}"))
+
+    # groups from the teams and the catalog's own parents, users from the people
+    children: dict[str, list[str]] = {}
+    parents = {g["name"]: g for g in bs.get("groups", [])}
+    for t in c["teams"]:
+        if t.get("backstage") and t.get("parent"):
+            children.setdefault(t["parent"], []).append(t["backstage"])
+    for g in parents.values():
+        if g.get("parent"):
+            children.setdefault(g["parent"], []).append(g["name"])
+    members: dict[str, list[str]] = {}
+    for p in c["people"]:   # synced from single sign-on and never pruned: people who have left are still here
+        grp = teams[p["team"]].get("backstage")
+        uname = _email(c, p).split("@")[0]
+        spec = {"profile": {"displayName": _display(p), "email": _email(c, p)},
+                "memberOf": [_bs_ref("group", grp)] if grp else []}
+        ref = add("User", uname, spec)
+        if grp:
+            link(ref, "memberOf", _bs_ref("group", grp))
+            members.setdefault(grp, []).append(_bs_ref("user", uname))
+    for t in c["teams"]:
+        g = t.get("backstage")
+        if not g:
+            continue
+        spec = {"type": "team", "profile": {"displayName": t["cmdb"], "email": f"{t['key']}@{c['company']['domain']}"},
+                "children": [_bs_ref("group", x) for x in children.get(g, [])], "members": members.get(g, [])}
+        if t.get("parent"):
+            spec["parent"] = _bs_ref("group", t["parent"])
+        ref = add("Group", g, spec)
+        if t.get("parent"):
+            link(ref, "childOf", spec["parent"])
+    for g in parents.values():
+        spec = {"type": "business-unit" if g.get("parent") else "root", "profile": {"displayName": g["display"]},
+                "children": [_bs_ref("group", x) for x in children.get(g["name"], [])]}
+        if g.get("parent"):
+            spec["parent"] = _bs_ref("group", g["parent"])
+        ref = add("Group", g["name"], spec)
+        if g.get("parent"):
+            link(ref, "childOf", spec["parent"])
+
+    # relations, both ways, sorted as the catalog sorts them
+    rels: dict[str, list[dict]] = {ref: [] for ref in entities}
+    for src, rel, dst in edges:
+        rels[src].append({"type": rel, "targetRef": dst})
+        if dst in rels:
+            rels[dst].append({"type": REVERSE[rel], "targetRef": src})
+    for ref, e in entities.items():
+        e["relations"] = sorted(rels[ref], key=lambda r: (r["type"], r["targetRef"]))
+    out: dict[str, list] = {}
+    for kind in ("Component", "API", "System", "Domain", "Resource", "Group", "User"):
+        out[f"{kind.lower()}s"] = [e for e in entities.values() if e["kind"] == kind]
+    return out
+
+
+# --- Terraform state -----------------------------------------------------------------------------------------------
+# terraform show -json of the production workspace: format_version, terraform_version and values, whose root_module
+# holds every resource with its address, type, name, provider, schema_version, values and depends_on (the state
+# encoder writes depends_on as a list of addresses relative to the module). Every host of the archetype that is not a
+# node of the cluster is an aws_instance whose id is the one the CMDB's discovery recorded as object_id.
+
+TF_PROVIDER = "registry.terraform.io/hashicorp/aws"
+
+
+def _tf_addr(rtype: str, name: str) -> str:
+    return f"{rtype}.{name.replace('-', '_')}"
+
+
+def terraform(c: dict) -> dict[str, dict]:
+    tf = c["terraform"]
+    acct, region = c["company"]["aws_account"], c["company"]["aws_region"]
+    runs = {h: p for p in c["platforms"] for h in p["runs_on"]}      # host -> the platform on it
+    cluster = next(p for p in c["platforms"] if p["product"] == "kubernetes")
+    nodes = set(cluster["runs_on"])
+    resources: list[dict] = []
+
+    def tags(name: str, service: str | None, team: str | None, extra: dict | None = None) -> dict:
+        t = {"Name": name, "environment": tf["workspace"], "managed-by": "terraform", "cost_center": tf["cost_center"]}
+        if service:
+            t["service"] = service
+        if team:
+            t["team"] = team
+        for k, v in (extra or {}).items():
+            if v is None:
+                t.pop(k, None)
+            else:
+                t[k] = v
+        return dict(sorted(t.items()))
+
+    def res(rtype: str, name: str, values: dict, depends: list[str] | None = None, schema: int = 0) -> dict:
+        r = {"address": _tf_addr(rtype, name), "mode": "managed", "type": rtype, "name": name.replace("-", "_"),
+             "provider_name": TF_PROVIDER, "schema_version": schema, "values": values,
+             "sensitive_values": {k: {} if isinstance(v, dict) else [] if isinstance(v, list) else False
+                                  for k, v in values.items() if isinstance(v, (dict, list))}}
+        if depends:
+            r["depends_on"] = sorted(depends)
+        resources.append(r)
+        return r
+
+    arn = lambda svc, rest: f"arn:aws:{svc}:{region}:{acct}:{rest}"   # noqa: E731
+
+    # the network
+    net = tf["network"]
+    vpc_id = f"vpc-0{_hex('vpc', net['vpc']['name'], n=16)}"
+    res("aws_vpc", net["vpc"]["name"], {"id": vpc_id, "arn": arn("ec2", f"vpc/{vpc_id}"), "cidr_block": net["vpc"]["cidr"],
+                                        "enable_dns_hostnames": True, "enable_dns_support": True, "instance_tenancy": "default",
+                                        "tags": tags(net["vpc"]["name"], None, "platform-infra"),
+                                        "tags_all": tags(net["vpc"]["name"], None, "platform-infra")}, schema=1)
+    subnet_ids, subnet_of, az_of = {}, {}, {}
+    for s in net["subnets"]:
+        sid = f"subnet-0{_hex('subnet', s['name'], n=16)}"
+        subnet_ids[s["name"]] = sid
+        prefix = ".".join(s["cidr"].split(".")[:3])
+        subnet_of[prefix], az_of[s["name"]] = s["name"], s["az"]
+        res("aws_subnet", s["name"], {"id": sid, "arn": arn("ec2", f"subnet/{sid}"), "vpc_id": vpc_id, "cidr_block": s["cidr"],
+                                      "availability_zone": s["az"], "map_public_ip_on_launch": False,
+                                      "tags": tags(s["name"], None, "platform-infra"), "tags_all": tags(s["name"], None, "platform-infra")},
+            depends=[_tf_addr("aws_vpc", net["vpc"]["name"])], schema=1)
+    sg_ids = {}
+    for g in net["security_groups"]:
+        gid = f"sg-0{_hex('sg', g, n=16)}"
+        sg_ids[g] = gid
+        res("aws_security_group", g, {"id": gid, "arn": arn("ec2", f"security-group/{gid}"), "name": f"pay-prod-{g}", "vpc_id": vpc_id,
+                                      "description": f"{g} tier", "tags": tags(f"pay-prod-{g}", None, "platform-infra"),
+                                      "tags_all": tags(f"pay-prod-{g}", None, "platform-infra")},
+            depends=[_tf_addr("aws_vpc", net["vpc"]["name"])], schema=1)
+
+    def sg_for(name: str) -> str:
+        for g in net["security_groups"]:
+            if name.startswith(g) or (g == "pgsql" and name.startswith("ledger-pg")):
+                return g
+        return "edge"
+
+    def instance(name: str, ip: str, os_name: str, itype: str, service: str | None, team: str | None, extra: dict | None) -> None:
+        subnet = subnet_of[".".join(ip.split(".")[:3])]
+        iid = f"i-0{_hex('instance', name, n=16)}"                   # the id the CMDB's discovery recorded
+        ami = f"ami-0{_hex('ami', os_name, n=16)}"
+        values = {"id": iid, "arn": arn("ec2", f"instance/{iid}"), "ami": ami, "instance_type": itype,
+                  "availability_zone": az_of[subnet], "subnet_id": subnet_ids[subnet],
+                  "vpc_security_group_ids": [sg_ids[sg_for(name)]], "private_ip": ip,
+                  "private_dns": f"ip-{ip.replace('.', '-')}.ec2.internal", "public_ip": "", "public_dns": "",
+                  "instance_state": "running", "ebs_optimized": True, "monitoring": True,
+                  "tags": tags(name, service, team, extra), "tags_all": tags(name, service, team, extra)}
+        res("aws_instance", name, values, depends=[_tf_addr("aws_subnet", subnet), _tf_addr("aws_security_group", sg_for(name))], schema=1)
+
+    for h in c["hosts"]:
+        if h.get("retired") or h["name"] in nodes:
+            continue          # destroyed, or a node the managed node group owns
+        p = runs.get(h["name"])
+        kind = "ledger" if h["name"].startswith("ledger") else h["name"].split("-")[0]
+        instance(h["name"], h["ip"], h["os"], tf["instance_types"].get(kind, "m6i.xlarge"), p["name"] if p else None,
+                 p["team"] if p else None, _feed(h, "terraform").get("tags"))
+
+    # the cluster and its node group
+    cl_name = cluster["name"]
+    cl_subnets = [subnet_ids[s["name"]] for s in net["subnets"] if "-app-" in s["name"]]
+    res("aws_eks_cluster", cl_name, {
+        "id": cl_name, "arn": arn("eks", f"cluster/{cl_name}"), "name": cl_name, "version": cluster["version"],
+        "platform_version": "eks.12", "status": "ACTIVE", "endpoint": f"https://{_hex('eks', cl_name, n=32).upper()}.gr7.{region}.eks.amazonaws.com",
+        "created_at": _ago(c, 900).isoformat().replace("+00:00", "Z"), "role_arn": f"arn:aws:iam::{acct}:role/{cl_name}-cluster",
+        "vpc_config": [{"subnet_ids": cl_subnets, "security_group_ids": [sg_ids["eks-nodes"]], "vpc_id": vpc_id,
+                        "endpoint_private_access": True, "endpoint_public_access": False, "public_access_cidrs": []}],
+        "tags": tags(cl_name, cl_name, cluster["team"]), "tags_all": tags(cl_name, cl_name, cluster["team"])},
+        depends=[_tf_addr("aws_subnet", s["name"]) for s in net["subnets"] if "-app-" in s["name"]] + [_tf_addr("aws_security_group", "eks-nodes")])
+    ng = tf["node_group"]
+    res("aws_eks_node_group", ng["name"], {
+        "id": f"{cl_name}:{ng['name']}", "arn": arn("eks", f"nodegroup/{cl_name}/{ng['name']}/{_hex('ng', cl_name, n=8)}-{_hex('ng2', cl_name, n=12)}"),
+        "cluster_name": cl_name, "node_group_name": ng["name"], "instance_types": ng["instance_types"],
+        "scaling_config": [{"desired_size": ng["desired"], "max_size": ng["max"], "min_size": ng["min"]}],
+        "capacity_type": "ON_DEMAND", "ami_type": "AL2023_x86_64_STANDARD", "status": "ACTIVE", "subnet_ids": cl_subnets,
+        "node_role_arn": f"arn:aws:iam::{acct}:role/{cl_name}-node", "version": cluster["version"],
+        "tags": tags(f"{cl_name}-{ng['name']}", cl_name, cluster["team"]), "tags_all": tags(f"{cl_name}-{ng['name']}", cl_name, cluster["team"])},
+        depends=[_tf_addr("aws_eks_cluster", cl_name)])
+
+    # what only Terraform manages
+    for r in tf["resources"]:
+        name, team, service = r["name"], r.get("team"), r.get("for") or (r.get("tags") or {}).get("service")
+        if r["type"] == "aws_instance":
+            instance(name, r["ip"], r["os"], r["instance_type"], None, None, r.get("tags"))
+        elif r["type"] == "aws_lb":
+            suffix = f"app/{name}/{_hex('lb', name, n=16)}"
+            edge_subnets = [subnet_ids[s["name"]] for s in net["subnets"] if "-app-" in s["name"]]
+            res("aws_lb", name, {"id": arn("elasticloadbalancing", f"loadbalancer/{suffix}"), "arn": arn("elasticloadbalancing", f"loadbalancer/{suffix}"),
+                                 "arn_suffix": suffix, "name": name, "load_balancer_type": r["load_balancer_type"], "internal": False,
+                                 "dns_name": f"{name}-{_hex('dns', name, n=9)}.{region}.elb.amazonaws.com", "zone_id": "Z35SXDOTRQ7X7K",
+                                 "vpc_id": vpc_id, "subnets": edge_subnets, "security_groups": [sg_ids["edge"]], "ip_address_type": "ipv4",
+                                 "tags": tags(name, service, team), "tags_all": tags(name, service, team)},
+                depends=[_tf_addr("aws_subnet", s["name"]) for s in net["subnets"] if "-app-" in s["name"]] + [_tf_addr("aws_security_group", "edge")])
+        elif r["type"] == "aws_api_gateway_rest_api":
+            api_id = _hex("apigw", name, n=10)
+            res("aws_api_gateway_rest_api", name, {
+                "id": api_id, "arn": f"arn:aws:apigateway:{region}::/restapis/{api_id}", "name": name,
+                "description": f"Edge for {service}", "root_resource_id": _hex("root", name, n=10),
+                "execution_arn": arn("execute-api", api_id), "created_date": _ago(c, 400).isoformat().replace("+00:00", "Z"),
+                "endpoint_configuration": [{"types": ["REGIONAL"], "vpc_endpoint_ids": []}], "api_key_source": "HEADER",
+                "tags": tags(name, service, team), "tags_all": tags(name, service, team)})
+        elif r["type"] == "aws_sqs_queue":
+            url = f"https://sqs.{region}.amazonaws.com/{acct}/{name}"
+            res("aws_sqs_queue", name, {"id": url, "url": url, "arn": arn("sqs", name), "name": name, "fifo_queue": False,
+                                        "visibility_timeout_seconds": 30, "message_retention_seconds": 345600,
+                                        "tags": tags(name, service, team), "tags_all": tags(name, service, team)})
+        else:
+            raise ValueError(f"terraform resource type {r['type']} is not rendered")
+
+    lb = next((x for x in resources if x["type"] == "aws_lb"), None)
+    outputs = {"eks_cluster_name": {"value": cl_name, "type": "string", "sensitive": False}}
+    if lb:
+        outputs["payments_edge_dns_name"] = {"value": lb["values"]["dns_name"], "type": "string", "sensitive": False}
+    state = {"format_version": "1.0", "terraform_version": tf["version"],
+             "values": {"outputs": outputs, "root_module": {"resources": resources}}}
+    return {"state": state}
+
+
 def feeds(name: str = "payments") -> dict[str, dict[str, object]]:
     """Every feed's API responses, by feed and file name."""
     c = load(name)
-    return {"cmdb": cmdb(c), "itsi": {"service": itsi(c)}, "workday": workday(c), "pagerduty": pagerduty(c)}
+    return {"cmdb": cmdb(c), "itsi": {"service": itsi(c)}, "workday": workday(c), "pagerduty": pagerduty(c),
+            "backstage": backstage(c), "terraform": terraform(c)}
 
 
 def seed(name: str = "payments", only: list[str] | None = None) -> dict:

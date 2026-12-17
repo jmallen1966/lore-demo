@@ -1,5 +1,5 @@
 # Estate archetype: a mid-sized card payments processor for merchants.
-# The truth about the company. The estate feeds (ServiceNow CMDB, ITSI, Workday, PagerDuty) are rendered from it by
+# The truth about the company. The estate feeds (ServiceNow CMDB, ITSI, Workday, PagerDuty, Backstage, Terraform) are rendered from it by
 # engine/lore/collection/estate.py, each in its own API's shape. What a feed gets wrong on purpose (other names,
 # duplicates, gaps, conflicts, stale records) is written here next to the thing it gets wrong, under the feed's name.
 # Built so the incidents in data/records/incidents/ sit on this estate.
@@ -10,14 +10,20 @@ company:
   servicenow_instance: kestrelpay
   workday_tenant: kestrelpay
   pagerduty_subdomain: kestrelpay
+  github_org: kestrelpay
+  backstage_url: https://backstage.kestrelpay.com
+  aws_account: "482913546710"
+  aws_region: us-east-1
   time_zone: America/New_York
   as_of: "2026-12-03T06:00:00Z"
 
 lines_of_business:
   - name: Merchant Services
     head: tomas
+    backstage: merchant-services
   - name: Finance and Treasury
     head: grace
+    backstage: finance-treasury
 
 business_services:
   - name: Card Acceptance
@@ -49,47 +55,61 @@ business_services:
       - name: Merchant Statements and Dashboards
         depends_on: [reporting-job, merchant-portal]
 
-# Application services (CSDM application service), each with what it depends on and where it runs.
+# Application services (CSDM application service), each with what it depends on and where it runs. Its code is
+# github.com/<github_org>/<name> unless repo says otherwise; provides_apis and consumes_apis name entries of apis below.
 services:
   - name: payments-api
     description: Authorizes card payments. Holds the connection pool to payments-db and ledger-db-2.
     team: payments-sre
+    provides_apis: [payments-authorization-api, payment-events]
+    consumes_apis: [tokenization-grpc, fraud-score-api, auth-api, ledger-api]
+    backstage: {consumes_apis: [tokenization-grpc, auth-api, ledger-api]}   # stale: catalog-info never got fraud-score-api
     owner: lena
     depends_on: [payments-db, payments-db-ro-1, ledger-db-2, fraud-scoring, tokenization-service, auth-service, redis-sessions, kafka-payments]
     runs_on: [pay-prod-eks]
   - name: checkout-gateway
     description: Hosted checkout pages and the merchant API edge.
     team: payments-platform
+    repo: kestrelpay/checkout
+    provides_apis: [merchant-checkout-api]
+    consumes_apis: [payments-authorization-api, auth-api]
+    backstage: {name: checkout-edge}      # other name: the component is registered under the repo's old name
     owner: tomas
     depends_on: [payments-api, auth-service]
     runs_on: [pay-prod-eks]
   - name: tokenization-service
     description: Swaps card numbers for tokens; the only service in PCI scope for raw card data.
     team: payments-platform
+    provides_apis: [tokenization-grpc]
     owner: tomas
     depends_on: [redis-sessions]
     runs_on: [pay-prod-eks]
   - name: fraud-scoring
     description: Scores payments for fraud before authorization. Calls payments-db.
     team: fraud-eng
+    provides_apis: [fraud-score-api]
+    consumes_apis: [payment-events]
     owner: hana
     depends_on: [payments-db, kafka-payments]
     runs_on: [pay-prod-eks]
   - name: auth-service
     description: Merchant and staff sign-in, API keys.
     team: platform-infra
+    provides_apis: [auth-api]
     owner: noah
     depends_on: [redis-sessions]
     runs_on: [pay-prod-eks]
   - name: settlement-service
     description: Builds the daily settlement files and sends them to the banks.
     team: finance-tech
+    consumes_apis: [payment-events, ledger-api]
     owner: grace
     depends_on: [ledger-db-1, kafka-payments]
     runs_on: [pay-prod-eks]
   - name: ledger-service
     description: Double-entry ledger of every payment and payout.
     team: finance-tech
+    provides_apis: [ledger-api]
     owner: grace
     depends_on: [ledger-db-1, ledger-db-2]
     runs_on: [pay-prod-eks]
@@ -97,6 +117,9 @@ services:
     kind: job
     description: Nightly reconciliation batch. Scheduled at 02:00 US Eastern.
     team: payments-platform
+    repo: kestrelpay/batch-jobs            # a monorepo shared with reporting-job: the repo does not name one service
+    consumes_apis: [ledger-api]
+    backstage: {skip: true}               # gap: never registered in the catalog
     owner: tomas
     depends_on: [payments-db, ledger-db-2]
     runs_on: [pay-prod-eks]
@@ -104,6 +127,7 @@ services:
     kind: job
     description: Scheduled reporting extracts. Runs as database user reporting_job.
     team: data-eng
+    repo: kestrelpay/batch-jobs
     owner: dan
     depends_on: [payments-db]          # meant to read from payments-db-ro-1; points at the primary
     runs_on: [pay-prod-eks]
@@ -112,6 +136,8 @@ services:
   - name: merchant-portal
     description: Merchant web portal for statements, disputes and settings.
     team: data-eng
+    consumes_apis: [auth-api, ledger-api]
+    backstage: {owner: payments-platform}   # conflict: the catalog says Payments Engineering own it, the CMDB says Data & Reporting
     owner: dan
     depends_on: [payments-db-ro-1, auth-service, reporting-job]
     runs_on: [pay-prod-eks]
@@ -119,12 +145,25 @@ services:
   - name: notification-service
     description: Sends merchant emails and webhooks.
     team: payments-platform
+    consumes_apis: [payment-events]
+    backstage: {system: payments-gateway, lifecycle: experimental}   # the catalog knows its owner and system, which the CMDB lacks
     owner: tomas
     depends_on: [kafka-payments]
     runs_on: [pay-prod-eks]
     cmdb: {support_group: null, owned_by: null}   # gap: no owner, and no business service links to it
 
-# Platforms: databases, caches, brokers, the container platform.
+# The APIs the services expose, as the catalog registers them: type is the Backstage API type.
+apis:
+  - {name: payments-authorization-api, type: openapi, description: "Authorize, capture and refund card payments.", endpoint: https://api.kestrelpay.com/v2/payments}
+  - {name: merchant-checkout-api, type: openapi, description: "Hosted checkout sessions for merchants.", endpoint: https://checkout.kestrelpay.com/api/v1}
+  - {name: tokenization-grpc, type: grpc, description: "Tokenize and detokenize card numbers.", endpoint: tokenization.pay.svc.cluster.local:7443}
+  - {name: fraud-score-api, type: grpc, description: "Score a payment for fraud.", endpoint: fraud-scoring.pay.svc.cluster.local:7443}
+  - {name: auth-api, type: openapi, description: "Merchant and staff sign-in, API keys.", endpoint: https://auth.kestrelpay.com/v1}
+  - {name: ledger-api, type: openapi, description: "Read and post ledger entries.", endpoint: http://ledger-service.ledger.svc.cluster.local:8080}
+  - {name: payment-events, type: asyncapi, description: "Payment lifecycle events on kafka-payments.", endpoint: kafka-payments:9092/payments.events.v1}
+
+# Platforms: databases, caches, brokers, the container platform. Backstage registers each as a Resource whose type
+# follows the product (database, cache, message-queue, kubernetes-cluster) unless backstage says otherwise.
 platforms:
   - name: payments-db
     type: database
@@ -149,6 +188,7 @@ platforms:
     replica_of: payments-db
     description: Synchronous standby of payments-db; the failover target.
     team: dba
+    backstage: {skip: true}            # gap: the catalog has the primary and the replica, not the standby
     owner: marco
     runs_on: [pgsql-prod-02]
     port: 5432
@@ -229,52 +269,70 @@ technical_services:
 business_applications:
   - name: Kestrel Payments Gateway
     owner: tomas
+    backstage: {name: payments-gateway, domain: merchant-services}
     serves: [payments-api, checkout-gateway, tokenization-service, fraud-scoring]
   - name: Kestrel Ledger
     owner: grace
+    backstage: {name: ledger, domain: finance-treasury}
     serves: [ledger-service, settlement-service, recon-batch]
   - name: Merchant Portal
     owner: dan
+    backstage: {name: merchant-portal, domain: merchant-services}
     serves: [merchant-portal, reporting-job]
 
 hosts:
   - {name: pgsql-prod-01, os: Red Hat Enterprise Linux 9.3, ip: 10.20.4.11, cpus: 16, ram_mb: 131072, location: AWS us-east-1}
   - {name: pgsql-prod-02, os: Red Hat Enterprise Linux 9.3, ip: 10.20.5.11, cpus: 16, ram_mb: 131072, location: AWS us-east-1}
-  - {name: pgsql-prod-03, os: Red Hat Enterprise Linux 9.3, ip: 10.20.4.12, cpus: 8, ram_mb: 65536, location: AWS us-east-1}
+  - {name: pgsql-prod-03, os: Red Hat Enterprise Linux 9.3, ip: 10.20.4.12, cpus: 8, ram_mb: 65536, location: AWS us-east-1,
+     terraform: {tags: {team: Payments SRE}}}   # conflict: tagged with the CMDB group's display name, and the wrong team
   - {name: pgsql-prod-00, os: Red Hat Enterprise Linux 8.6, ip: 10.20.4.10, cpus: 8, ram_mb: 65536, location: AWS us-east-1, retired: "2026-03-14"}
   - {name: ledger-pg-01, os: Red Hat Enterprise Linux 9.3, ip: 10.20.6.11, cpus: 8, ram_mb: 65536, location: AWS us-east-1}
-  - {name: ledger-pg-02, os: Red Hat Enterprise Linux 9.3, ip: 10.20.7.11, cpus: 8, ram_mb: 65536, location: AWS us-east-1}
+  - {name: ledger-pg-02, os: Red Hat Enterprise Linux 9.3, ip: 10.20.7.11, cpus: 8, ram_mb: 65536, location: AWS us-east-1,
+     terraform: {tags: {service: ledger-db-1}}}   # wrong: tagged with the primary it replicates, not the replica it hosts
   - {name: kafka-prod-01, os: Amazon Linux 2023, ip: 10.20.8.11, cpus: 8, ram_mb: 32768, location: AWS us-east-1}
-  - {name: kafka-prod-02, os: Amazon Linux 2023, ip: 10.20.8.12, cpus: 8, ram_mb: 32768, location: AWS us-east-1}
+  - {name: kafka-prod-02, os: Amazon Linux 2023, ip: 10.20.8.12, cpus: 8, ram_mb: 32768, location: AWS us-east-1,
+     terraform: {tags: {team: platform_infra}}}   # misspelled team tag
   - {name: kafka-prod-03, os: Amazon Linux 2023, ip: 10.20.8.13, cpus: 8, ram_mb: 32768, location: AWS us-east-1}
-  - {name: redis-prod-01, os: Amazon Linux 2023, ip: 10.20.9.11, cpus: 4, ram_mb: 32768, location: AWS us-east-1}
+  - {name: redis-prod-01, os: Amazon Linux 2023, ip: 10.20.9.11, cpus: 4, ram_mb: 32768, location: AWS us-east-1,
+     terraform: {tags: {service: null}}}   # gap: no service tag
   - {name: eks-node-a, os: Amazon Linux 2023, ip: 10.20.1.11, cpus: 16, ram_mb: 65536, location: AWS us-east-1, fqdn: ip-10-20-1-11.ec2.internal}
   - {name: eks-node-b, os: Amazon Linux 2023, ip: 10.20.2.11, cpus: 16, ram_mb: 65536, location: AWS us-east-1, fqdn: ip-10-20-2-11.ec2.internal}
   - {name: eks-node-c, os: Amazon Linux 2023, ip: 10.20.3.11, cpus: 16, ram_mb: 65536, location: AWS us-east-1, fqdn: ip-10-20-3-11.ec2.internal}
 
-# Teams, with each feed's own name for them. A missing name means that feed has no such team.
+# Teams, with each feed's own name for them. A missing name means that feed has no such team. backstage is the
+# catalog group's name and parent is the group above it (the parents are in the backstage section).
 teams:
   - key: payments-sre
+    backstage: payments-sre
+    parent: engineering
     cmdb: Payments SRE
     workday: Site Reliability Engineering - Payments
     pagerduty: Payments SRE
     manager: jordan
   - key: dba
+    backstage: dba
+    parent: engineering
     cmdb: DBA
     workday: Database Engineering
     pagerduty: Database Engineering
     manager: marco
   - key: payments-platform
+    backstage: payments-platform
+    parent: engineering
     cmdb: Payments Platform
     workday: Payments Engineering
     pagerduty: Payments Platform
     manager: tomas
   - key: fraud-eng
+    backstage: fraud-eng
+    parent: engineering
     cmdb: Fraud & Risk Engineering
     workday: Fraud and Risk Engineering
     pagerduty: Fraud Eng
     manager: hana
   - key: finance-tech
+    backstage: finance-tech
+    parent: finance
     cmdb: Finance Technology
     workday: Finance Technology
     pagerduty: Finance Tech
@@ -284,10 +342,14 @@ teams:
     workday: Treasury Operations
     manager: sam
   - key: data-eng
+    backstage: data-platform
+    parent: engineering   # other name: the catalog group is not called data-eng anywhere else
     cmdb: Data & Reporting
     workday: Data Engineering
     manager: dan
   - key: platform-infra
+    backstage: platform-infra
+    parent: engineering
     cmdb: Platform Infrastructure
     workday: Cloud Platform
     pagerduty: Platform Infra
@@ -483,3 +545,55 @@ pagerduty:
            daily: {from: "08:00:00", hours: 12}}
         - {name: After hours, start: "2026-01-05T20:00:00-05:00", turn_hours: 168, users: [priya, dana],
            daily: {from: "20:00:00", hours: 12}}
+
+# Backstage: the software catalog, as engineering keeps it. Components come from the services (and their repos and
+# APIs), Resources from the platforms, Systems from the business applications, Domains from the lines of business,
+# Groups from the teams and Users from the people, all above. The catalog is synced from single sign-on and never
+# pruned, so people who have left are still in it. What only the catalog knows is here.
+backstage:
+  groups:                              # the parent groups, which no other feed has
+    - {name: engineering, display: Engineering, parent: kestrel-payments}
+    - {name: finance, display: Finance Technology and Treasury, parent: kestrel-payments}
+    - {name: kestrel-payments, display: Kestrel Payments}
+  components:                          # registered in the catalog and nowhere else
+    - name: webhook-relay
+      type: service
+      description: Retries merchant webhooks from the notification queue with backoff.
+      owner: payments-platform
+      system: payments-gateway
+      lifecycle: production
+      consumes_apis: [payment-events]
+      depends_on: [notification-webhooks]
+  resources:                           # registered as Resources and in no other feed but Terraform
+    - {name: notification-webhooks, type: queue, owner: payments-platform, system: payments-gateway, description: Webhook delivery queue (SQS).}
+
+# Terraform: the production workspace's state, as terraform show -json prints it. Every host above that is not a
+# node of the Kubernetes cluster is an aws_instance (the cluster's nodes are a managed node group, so they are not
+# resources of their own); the cluster is an aws_eks_cluster with its node group; the retired host was destroyed
+# and is not in state. Instances are tagged Name, service (the platform they run), team, environment, managed-by
+# and cost_center unless a host's terraform block says otherwise. What only Terraform knows is here.
+terraform:
+  workspace: prod
+  version: "1.9.8"
+  cost_center: CC-4410
+  network:
+    vpc: {name: pay-prod, cidr: 10.20.0.0/16}
+    subnets:                           # a host sits in the subnet its address falls in
+      - {name: pay-prod-app-a, cidr: 10.20.1.0/24, az: us-east-1a}
+      - {name: pay-prod-app-b, cidr: 10.20.2.0/24, az: us-east-1b}
+      - {name: pay-prod-app-c, cidr: 10.20.3.0/24, az: us-east-1c}
+      - {name: pay-prod-data-a, cidr: 10.20.4.0/24, az: us-east-1a}
+      - {name: pay-prod-data-b, cidr: 10.20.5.0/24, az: us-east-1b}
+      - {name: pay-prod-ledger-a, cidr: 10.20.6.0/24, az: us-east-1a}
+      - {name: pay-prod-ledger-b, cidr: 10.20.7.0/24, az: us-east-1b}
+      - {name: pay-prod-msg-a, cidr: 10.20.8.0/24, az: us-east-1a}
+      - {name: pay-prod-cache-a, cidr: 10.20.9.0/24, az: us-east-1a}
+    security_groups: [pgsql, kafka, redis, eks-nodes, edge]
+  instance_types: {pgsql: r6i.4xlarge, ledger: r6i.2xlarge, kafka: m6i.2xlarge, redis: r6g.xlarge}
+  node_group: {name: general, instance_types: [m6i.4xlarge], desired: 3, min: 3, max: 6}
+  resources:                           # managed by Terraform and in no other feed
+    - {type: aws_instance, name: pgsql-prod-04, ip: 10.20.5.12, instance_type: r6i.2xlarge, os: Red Hat Enterprise Linux 9.3,
+       tags: {service: payments-db-ro-2, team: dba}}   # provisioned for a second read replica last month; not yet in the CMDB
+    - {type: aws_lb, name: payments-edge, load_balancer_type: application, for: checkout-gateway, team: platform-infra}
+    - {type: aws_api_gateway_rest_api, name: merchant-api, for: checkout-gateway, team: payments-platform}
+    - {type: aws_sqs_queue, name: notification-webhooks, for: notification-service, team: payments-platform}

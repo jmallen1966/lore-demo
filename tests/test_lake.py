@@ -8,7 +8,8 @@ ENTRY = '[servicenow.cmdb]\nkind = "inventory"\npath = "servicenow/cmdb"\npulls 
 
 def test_the_example_names_the_demo_lake_with_every_field():
     lake = load_lake("lake.toml.example")
-    assert [e.name for e in lake.inventory()] == ["servicenow cmdb", "itsi services", "pagerduty oncall", "workday workers"]
+    assert [e.name for e in lake.inventory()] == ["servicenow cmdb", "itsi services", "pagerduty oncall", "workday workers",
+                                                  "backstage catalog", "terraform state"]
     assert [e.name for e in lake.incidents()] == ["servicenow incidents", "itsi episodes", "pagerduty incidents",
                                                "slack channels", "confluence pages"]
     assert all(e.pulls for e in lake.inventory()) and not any(e.pulls for e in lake.incidents())
