@@ -441,7 +441,8 @@ button.inline { margin-left: 8px; font-size: inherit; }
 
 /* sources: the bar with Load selected above the table; cells that open the mapping or the last load; the tick and the
    Map / Remap button kept narrow. */
-.sources-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.sources-bar { display: flex; align-items: center; gap: 12px; }
+.panel-head .head-tools .hint.small { font-weight: 500; }
 .sources td.pick { cursor: pointer; }
 .sources td.pick:hover { text-decoration: underline; }
 .sources td.act { width: 1%; white-space: nowrap; }

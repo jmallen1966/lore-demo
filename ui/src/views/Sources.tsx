@@ -6,7 +6,9 @@
 // the dry run made) and opens on its mapping page for the person to read and talk over; on its preview they approve
 // it, and the approval loads the pull the preview was run over. A row opens to its last ten pulls, each with the load
 // that took it, the load's whole record a click away.
-import { Fragment, useState } from "react";
+import { Fragment, useContext, useState } from "react";
+import { createPortal } from "react-dom";
+import { CanvasTools } from "../slot";
 import { MappingJob } from "../api";
 import { OnView } from "../Canvas";
 import { Map, STAGE } from "./Preview";
@@ -101,6 +103,7 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const slot = useContext(CanvasTools);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState<RunData | null>(null);     // one load's record, opened from a row or a pull
   const [job, setJob] = useState<{ name: string; stage: string; n: number; of: number } | null>(null);   // the mapping job running
@@ -159,15 +162,23 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
 
   return (
     <div className="sources">
-      {(act || map) && (
-        <div className="sources-bar action">
-          <button type="button" className="small" onClick={loadSelected} disabled={busy || chosen.length === 0}>
-            {busy ? (job ? "Mapping…" : "Loading…") : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
-          </button>
-          {job && <span className="hint small">mapping the {job.name}{job.of > 1 && ` (${job.n} of ${job.of})`}: {STAGE[job.stage] ?? job.stage}… a minute or two</span>}
-          {problem && <span className="error"> {problem}</span>}
-        </div>
-      )}
+      {(act || map) && (() => {
+        // Load selected sits in the canvas header beside Clear, above the scrolling list; a failure reads here, above the rows
+        const bar = (
+          <div className="sources-bar action">
+            <button type="button" className="small" onClick={loadSelected} disabled={busy || chosen.length === 0}>
+              {busy ? (job ? "Mapping…" : "Loading…") : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
+            </button>
+            {job && <span className="hint small">mapping the {job.name}{job.of > 1 && ` (${job.n} of ${job.of})`}: {STAGE[job.stage] ?? job.stage}… a minute or two</span>}
+          </div>
+        );
+        return (
+          <>
+            {slot ? createPortal(bar, slot) : bar}
+            {problem && <p className="hint error">{problem}</p>}
+          </>
+        );
+      })()}
       <table className="grid">
         <thead>
           <tr><th></th><th>Source</th><th>Dataset</th><th>Template</th><th>Mapping</th><th>Loads</th><th>Last load</th><th>Pulls</th></tr>
