@@ -170,6 +170,12 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
               {busy ? (job ? "Mapping…" : "Loading…") : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
             </button>
             {job && <span className="hint small">mapping the {job.name}{job.of > 1 && ` (${job.n} of ${job.of})`}: {STAGE[job.stage] ?? job.stage}… a minute or two</span>}
+            {onView && (
+              <button type="button" className="quiet" title="Which source wins a field, per type"
+                      onClick={() => onView({ kind: "trust", operation: "admin_get_trust", arguments: {} }, "I opened the trust table on the canvas.")}>
+                Trust
+              </button>
+            )}
           </div>
         );
         return (
