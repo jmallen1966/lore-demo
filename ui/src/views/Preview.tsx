@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { CanvasTools } from "../slot";
 import { MappingAsk, MappingJob } from "../api";
 import { OnView } from "../Canvas";
 
@@ -65,6 +67,7 @@ function Approve({ data, act, onView, firstFor }: { data: { source: string; data
   onView?: OnView; firstFor: string[] }) {
   const [busy, setBusy] = useState<"" | "approving" | "loading">("");
   const [problem, setProblem] = useState<string | null>(null);
+  const slot = useContext(CanvasTools);
   if (data.status !== "tested") return null;
   const approve = async () => {
     setProblem(null);
@@ -81,13 +84,19 @@ function Approve({ data, act, onView, firstFor }: { data: { source: string; data
     catch (e) { setProblem(String((e as Error).message ?? e)); }
     finally { setBusy(""); }
   };
-  return (
+  // the button sits in the canvas header beside the tabs, above the scrolling preview; a failure reads here, by the counts
+  const button = (
     <span className="action">
       <button type="button" onClick={approve} disabled={busy !== ""}>
         {busy === "approving" ? "Approving…" : busy === "loading" ? "Loading…" : "Approve and load"}
       </button>
-      {problem && <span className="error"> {problem}</span>}
     </span>
+  );
+  return (
+    <>
+      {slot ? createPortal(button, slot) : button}
+      {problem && <span className="action"><span className="error">{problem}</span></span>}
+    </>
   );
 }
 
@@ -157,9 +166,9 @@ export function Pair({ on, source, dataset, onView, approvable }: { on: "mapping
                                   `I opened the mapping of ${source} ${dataset} on the canvas.`)
     : onView?.({ kind: "preview", operation: "mapping_preview_draft", arguments: { source, dataset } },
                `I opened the preview of the ${source} ${dataset} mapping on the canvas.`);
+  const slot = useContext(CanvasTools);
   if (!onView) return null;
-  return (
-    <div className="pair-bar">
+  const row = (
     <div className="pair" role="tablist" aria-label="Mapping or preview">
       <button type="button" role="tab" aria-selected={on === "mapping"} className={on === "mapping" ? "on" : ""} onClick={() => go("mapping")}>Mapping</button>
       <button type="button" role="tab" aria-selected={on === "preview"} className={on === "preview" ? "on" : ""} onClick={() => go("preview")}
@@ -167,8 +176,8 @@ export function Pair({ on, source, dataset, onView, approvable }: { on: "mapping
         Preview{approvable ? " · approve and load" : ""}
       </button>
     </div>
-    </div>
   );
+  return slot ? createPortal(row, slot) : row;
 }
 
 /** The dry run of the mapping over the pull: what a load would produce, the evidence on which the mapping is

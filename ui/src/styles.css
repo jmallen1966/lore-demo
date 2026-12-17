@@ -79,6 +79,9 @@ body.dragging { user-select: none; cursor: col-resize; }
 }
 .folded .strip:hover { color: var(--text); }
 .panel-head .head-actions { display: flex; gap: 8px; align-items: center; }
+/* the slot a view's controls render into, above the scrolling body: the Mapping and Preview tabs, Approve and load */
+.panel-head .head-tools { flex: 1; display: flex; gap: 12px; align-items: center; margin-left: 18px; font-weight: 500; letter-spacing: 0; }
+.panel-head .head-tools .action button { padding: 5px 12px; font-size: 14px; }
 .panel-head .fold {
   background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer; font: inherit;
   padding: 2px 8px; border-radius: 6px;
@@ -117,9 +120,6 @@ body.dragging { user-select: none; cursor: col-resize; }
 .panel-head .voice button:hover { color: var(--text); border-color: var(--line); }
 .panel-head .voice button.on { color: var(--text); border-color: var(--line); background: var(--raised); }
 /* the mapping and its preview: the same two tabs at the top of both pages */
-/* the Mapping and Preview tabs stay at the top of the canvas while the mapping scrolls under them: the bar covers
-   the body's padding and has its background, so scrolled rows pass beneath it cleanly */
-.pair-bar { position: sticky; top: 0; z-index: 1; margin: -16px -16px 10px; padding: 16px 16px 8px; background: var(--navy); }
 .pair { display: inline-flex; gap: 2px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 2px; }
 .pair button {
   font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); background: none;

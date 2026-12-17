@@ -1,3 +1,4 @@
+import { CanvasTools } from "./slot";
 import { Component, ReactNode, useEffect, useState } from "react";
 import { Judge, judgePairs, runOperation, writeMapping, writeReplays, ViewRef } from "./api";
 import { Map } from "./views/Preview";
@@ -41,6 +42,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
   onBack?: () => void; onForward?: () => void }) {
   const [state, setState] = useState<State>({ status: "empty" });
   const [fetched, setFetched] = useState(0);         // bumped after a panel action, to fetch the view again
+  const [tools, setTools] = useState<HTMLElement | null>(null);   // the header slot views portal their controls into
 
   useEffect(() => {
     if (!view) { setState({ status: "empty" }); return; }
@@ -83,6 +85,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
           </span>
           {view ? title(view, state.status === "ready" ? state.data : undefined) : "Canvas"}
         </span>
+        <span className="head-tools" ref={setTools} />
         <span className="head-actions">
           {view && <button type="button" className="clear" onClick={onClear}>Clear</button>}
         </span>
@@ -91,7 +94,9 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
         {state.status === "empty" && <p className="hint">Views the assistant brings back appear here.</p>}
         {state.status === "loading" && <p className="hint">…</p>}
         {state.status === "error" && <p className="hint error">{state.message}</p>}
-        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>{render(state.view.kind, state.data, act, onView, load, token, write, map, judge)}</Guard>}
+        {state.status === "ready" && <Guard key={state.view.operation + JSON.stringify(state.view.arguments)}>
+          <CanvasTools.Provider value={tools}>{render(state.view.kind, state.data, act, onView, load, token, write, map, judge)}</CanvasTools.Provider>
+        </Guard>}
       </div>
     </main>
   );

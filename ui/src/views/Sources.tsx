@@ -164,8 +164,7 @@ export function Sources({ data, onView, act, map }: { data: SourcesData; onView?
           <button type="button" className="small" onClick={loadSelected} disabled={busy || chosen.length === 0}>
             {busy ? (job ? "Mapping…" : "Loading…") : chosen.length ? `Load selected (${chosen.length})` : "Load selected"}
           </button>
-          {job ? <span className="hint small">mapping the {job.name}{job.of > 1 && ` (${job.n} of ${job.of})`}: {STAGE[job.stage] ?? job.stage}… a minute or two</span>
-               : <span className="hint small">tick a dataset for its newest pull, or open it and tick a pull; a dataset with no approved mapping is mapped first, by Lore, for you to approve on its preview, which loads it</span>}
+          {job && <span className="hint small">mapping the {job.name}{job.of > 1 && ` (${job.n} of ${job.of})`}: {STAGE[job.stage] ?? job.stage}… a minute or two</span>}
           {problem && <span className="error"> {problem}</span>}
         </div>
       )}
