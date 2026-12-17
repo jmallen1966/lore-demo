@@ -1,0 +1,1339 @@
+{
+ "format_version": "1.0",
+ "terraform_version": "1.9.8",
+ "values": {
+  "outputs": {
+   "eks_cluster_name": {
+    "value": "pay-prod-eks",
+    "type": "string",
+    "sensitive": false
+   },
+   "payments_edge_dns_name": {
+    "value": "payments-edge-12f3978e5.us-east-1.elb.amazonaws.com",
+    "type": "string",
+    "sensitive": false
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_vpc.pay_prod",
+     "mode": "managed",
+     "type": "aws_vpc",
+     "name": "pay_prod",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "vpc-08f53272e330612f1",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:vpc/vpc-08f53272e330612f1",
+      "cidr_block": "10.20.0.0/16",
+      "enable_dns_hostnames": true,
+      "enable_dns_support": true,
+      "instance_tenancy": "default",
+      "tags": {
+       "Name": "pay-prod",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_subnet.pay_prod_app_a",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_app_a",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-076e33cead50e6cf7",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-076e33cead50e6cf7",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.1.0/24",
+      "availability_zone": "us-east-1a",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-app-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-app-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_subnet.pay_prod_app_b",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_app_b",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-0257f7abfa976cc5b",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-0257f7abfa976cc5b",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.2.0/24",
+      "availability_zone": "us-east-1b",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-app-b",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-app-b",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_subnet.pay_prod_app_c",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_app_c",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-053c1fa7d227592ba",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-053c1fa7d227592ba",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.3.0/24",
+      "availability_zone": "us-east-1c",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-app-c",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-app-c",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_subnet.pay_prod_data_a",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_data_a",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-0f5743a7437b7d14c",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-0f5743a7437b7d14c",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.4.0/24",
+      "availability_zone": "us-east-1a",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-data-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-data-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_subnet.pay_prod_data_b",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_data_b",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-0a43a142e42245bf7",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-0a43a142e42245bf7",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.5.0/24",
+      "availability_zone": "us-east-1b",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-data-b",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-data-b",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_subnet.pay_prod_ledger_a",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_ledger_a",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-06ec0cc8ccf973d4a",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-06ec0cc8ccf973d4a",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.6.0/24",
+      "availability_zone": "us-east-1a",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-ledger-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-ledger-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_subnet.pay_prod_ledger_b",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_ledger_b",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-07c696cf1a4db0874",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-07c696cf1a4db0874",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.7.0/24",
+      "availability_zone": "us-east-1b",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-ledger-b",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-ledger-b",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_subnet.pay_prod_msg_a",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_msg_a",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-01e4244113eee54e8",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-01e4244113eee54e8",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.8.0/24",
+      "availability_zone": "us-east-1a",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-msg-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-msg-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_subnet.pay_prod_cache_a",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "pay_prod_cache_a",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "subnet-0a75b821fb7753856",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:subnet/subnet-0a75b821fb7753856",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "cidr_block": "10.20.9.0/24",
+      "availability_zone": "us-east-1a",
+      "map_public_ip_on_launch": false,
+      "tags": {
+       "Name": "pay-prod-cache-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-cache-a",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_security_group.pgsql",
+     "mode": "managed",
+     "type": "aws_security_group",
+     "name": "pgsql",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "sg-0f19027dbf15e335a",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:security-group/sg-0f19027dbf15e335a",
+      "name": "pay-prod-pgsql",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "description": "pgsql tier",
+      "tags": {
+       "Name": "pay-prod-pgsql",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-pgsql",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_security_group.kafka",
+     "mode": "managed",
+     "type": "aws_security_group",
+     "name": "kafka",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "sg-028608c7fbc463937",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:security-group/sg-028608c7fbc463937",
+      "name": "pay-prod-kafka",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "description": "kafka tier",
+      "tags": {
+       "Name": "pay-prod-kafka",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-kafka",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_security_group.redis",
+     "mode": "managed",
+     "type": "aws_security_group",
+     "name": "redis",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "sg-0d86a6c0d54f4db4a",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:security-group/sg-0d86a6c0d54f4db4a",
+      "name": "pay-prod-redis",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "description": "redis tier",
+      "tags": {
+       "Name": "pay-prod-redis",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-redis",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_security_group.eks_nodes",
+     "mode": "managed",
+     "type": "aws_security_group",
+     "name": "eks_nodes",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "sg-065237a73667421c4",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:security-group/sg-065237a73667421c4",
+      "name": "pay-prod-eks-nodes",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "description": "eks-nodes tier",
+      "tags": {
+       "Name": "pay-prod-eks-nodes",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-eks-nodes",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_security_group.edge",
+     "mode": "managed",
+     "type": "aws_security_group",
+     "name": "edge",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "sg-0ad9ae766b4556173",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:security-group/sg-0ad9ae766b4556173",
+      "name": "pay-prod-edge",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "description": "edge tier",
+      "tags": {
+       "Name": "pay-prod-edge",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-edge",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_vpc.pay_prod"
+     ]
+    },
+    {
+     "address": "aws_instance.pgsql_prod_01",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "pgsql_prod_01",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-0dca15299ef9a4d80",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-0dca15299ef9a4d80",
+      "ami": "ami-068acb3bda4c41e98",
+      "instance_type": "r6i.4xlarge",
+      "availability_zone": "us-east-1a",
+      "subnet_id": "subnet-0f5743a7437b7d14c",
+      "vpc_security_group_ids": [
+       "sg-0f19027dbf15e335a"
+      ],
+      "private_ip": "10.20.4.11",
+      "private_dns": "ip-10-20-4-11.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "pgsql-prod-01",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "payments-db",
+       "team": "dba"
+      },
+      "tags_all": {
+       "Name": "pgsql-prod-01",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "payments-db",
+       "team": "dba"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.pgsql",
+      "aws_subnet.pay_prod_data_a"
+     ]
+    },
+    {
+     "address": "aws_instance.pgsql_prod_02",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "pgsql_prod_02",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-0670c43aad06e23af",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-0670c43aad06e23af",
+      "ami": "ami-068acb3bda4c41e98",
+      "instance_type": "r6i.4xlarge",
+      "availability_zone": "us-east-1b",
+      "subnet_id": "subnet-0a43a142e42245bf7",
+      "vpc_security_group_ids": [
+       "sg-0f19027dbf15e335a"
+      ],
+      "private_ip": "10.20.5.11",
+      "private_dns": "ip-10-20-5-11.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "pgsql-prod-02",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "payments-db-standby",
+       "team": "dba"
+      },
+      "tags_all": {
+       "Name": "pgsql-prod-02",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "payments-db-standby",
+       "team": "dba"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.pgsql",
+      "aws_subnet.pay_prod_data_b"
+     ]
+    },
+    {
+     "address": "aws_instance.pgsql_prod_03",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "pgsql_prod_03",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-002ff3189034c8277",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-002ff3189034c8277",
+      "ami": "ami-068acb3bda4c41e98",
+      "instance_type": "r6i.4xlarge",
+      "availability_zone": "us-east-1a",
+      "subnet_id": "subnet-0f5743a7437b7d14c",
+      "vpc_security_group_ids": [
+       "sg-0f19027dbf15e335a"
+      ],
+      "private_ip": "10.20.4.12",
+      "private_dns": "ip-10-20-4-12.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "pgsql-prod-03",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "payments-db-ro-1",
+       "team": "Payments SRE"
+      },
+      "tags_all": {
+       "Name": "pgsql-prod-03",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "payments-db-ro-1",
+       "team": "Payments SRE"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.pgsql",
+      "aws_subnet.pay_prod_data_a"
+     ]
+    },
+    {
+     "address": "aws_instance.ledger_pg_01",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "ledger_pg_01",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-061c04e1a9820b614",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-061c04e1a9820b614",
+      "ami": "ami-068acb3bda4c41e98",
+      "instance_type": "r6i.2xlarge",
+      "availability_zone": "us-east-1a",
+      "subnet_id": "subnet-06ec0cc8ccf973d4a",
+      "vpc_security_group_ids": [
+       "sg-0f19027dbf15e335a"
+      ],
+      "private_ip": "10.20.6.11",
+      "private_dns": "ip-10-20-6-11.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "ledger-pg-01",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "ledger-db-1",
+       "team": "dba"
+      },
+      "tags_all": {
+       "Name": "ledger-pg-01",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "ledger-db-1",
+       "team": "dba"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.pgsql",
+      "aws_subnet.pay_prod_ledger_a"
+     ]
+    },
+    {
+     "address": "aws_instance.ledger_pg_02",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "ledger_pg_02",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-03c67321b4da50974",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-03c67321b4da50974",
+      "ami": "ami-068acb3bda4c41e98",
+      "instance_type": "r6i.2xlarge",
+      "availability_zone": "us-east-1b",
+      "subnet_id": "subnet-07c696cf1a4db0874",
+      "vpc_security_group_ids": [
+       "sg-0f19027dbf15e335a"
+      ],
+      "private_ip": "10.20.7.11",
+      "private_dns": "ip-10-20-7-11.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "ledger-pg-02",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "ledger-db-1",
+       "team": "dba"
+      },
+      "tags_all": {
+       "Name": "ledger-pg-02",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "ledger-db-1",
+       "team": "dba"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.pgsql",
+      "aws_subnet.pay_prod_ledger_b"
+     ]
+    },
+    {
+     "address": "aws_instance.kafka_prod_01",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "kafka_prod_01",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-0d7093ff5d9af4fd9",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-0d7093ff5d9af4fd9",
+      "ami": "ami-0721fb5fc1ea3aab2",
+      "instance_type": "m6i.2xlarge",
+      "availability_zone": "us-east-1a",
+      "subnet_id": "subnet-01e4244113eee54e8",
+      "vpc_security_group_ids": [
+       "sg-028608c7fbc463937"
+      ],
+      "private_ip": "10.20.8.11",
+      "private_dns": "ip-10-20-8-11.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "kafka-prod-01",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "kafka-payments",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "kafka-prod-01",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "kafka-payments",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.kafka",
+      "aws_subnet.pay_prod_msg_a"
+     ]
+    },
+    {
+     "address": "aws_instance.kafka_prod_02",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "kafka_prod_02",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-0a281603941230d45",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-0a281603941230d45",
+      "ami": "ami-0721fb5fc1ea3aab2",
+      "instance_type": "m6i.2xlarge",
+      "availability_zone": "us-east-1a",
+      "subnet_id": "subnet-01e4244113eee54e8",
+      "vpc_security_group_ids": [
+       "sg-028608c7fbc463937"
+      ],
+      "private_ip": "10.20.8.12",
+      "private_dns": "ip-10-20-8-12.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "kafka-prod-02",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "kafka-payments",
+       "team": "platform_infra"
+      },
+      "tags_all": {
+       "Name": "kafka-prod-02",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "kafka-payments",
+       "team": "platform_infra"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.kafka",
+      "aws_subnet.pay_prod_msg_a"
+     ]
+    },
+    {
+     "address": "aws_instance.kafka_prod_03",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "kafka_prod_03",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-0925f4b07d32d258c",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-0925f4b07d32d258c",
+      "ami": "ami-0721fb5fc1ea3aab2",
+      "instance_type": "m6i.2xlarge",
+      "availability_zone": "us-east-1a",
+      "subnet_id": "subnet-01e4244113eee54e8",
+      "vpc_security_group_ids": [
+       "sg-028608c7fbc463937"
+      ],
+      "private_ip": "10.20.8.13",
+      "private_dns": "ip-10-20-8-13.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "kafka-prod-03",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "kafka-payments",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "kafka-prod-03",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "kafka-payments",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.kafka",
+      "aws_subnet.pay_prod_msg_a"
+     ]
+    },
+    {
+     "address": "aws_instance.redis_prod_01",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "redis_prod_01",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-0f358be290cb465dc",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-0f358be290cb465dc",
+      "ami": "ami-0721fb5fc1ea3aab2",
+      "instance_type": "r6g.xlarge",
+      "availability_zone": "us-east-1a",
+      "subnet_id": "subnet-0a75b821fb7753856",
+      "vpc_security_group_ids": [
+       "sg-0d86a6c0d54f4db4a"
+      ],
+      "private_ip": "10.20.9.11",
+      "private_dns": "ip-10-20-9-11.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "redis-prod-01",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "redis-prod-01",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.redis",
+      "aws_subnet.pay_prod_cache_a"
+     ]
+    },
+    {
+     "address": "aws_eks_cluster.pay_prod_eks",
+     "mode": "managed",
+     "type": "aws_eks_cluster",
+     "name": "pay_prod_eks",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "id": "pay-prod-eks",
+      "arn": "arn:aws:eks:us-east-1:482913546710:cluster/pay-prod-eks",
+      "name": "pay-prod-eks",
+      "version": "1.29",
+      "platform_version": "eks.12",
+      "status": "ACTIVE",
+      "endpoint": "https://035E9757C477EEA64B35F6C90565F93A.gr7.us-east-1.eks.amazonaws.com",
+      "created_at": "2024-06-16T02:00:00Z",
+      "role_arn": "arn:aws:iam::482913546710:role/pay-prod-eks-cluster",
+      "vpc_config": [
+       {
+        "subnet_ids": [
+         "subnet-076e33cead50e6cf7",
+         "subnet-0257f7abfa976cc5b",
+         "subnet-053c1fa7d227592ba"
+        ],
+        "security_group_ids": [
+         "sg-065237a73667421c4"
+        ],
+        "vpc_id": "vpc-08f53272e330612f1",
+        "endpoint_private_access": true,
+        "endpoint_public_access": false,
+        "public_access_cidrs": []
+       }
+      ],
+      "tags": {
+       "Name": "pay-prod-eks",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "pay-prod-eks",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-eks",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "pay-prod-eks",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "vpc_config": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.eks_nodes",
+      "aws_subnet.pay_prod_app_a",
+      "aws_subnet.pay_prod_app_b",
+      "aws_subnet.pay_prod_app_c"
+     ]
+    },
+    {
+     "address": "aws_eks_node_group.general",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "general",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "id": "pay-prod-eks:general",
+      "arn": "arn:aws:eks:us-east-1:482913546710:nodegroup/pay-prod-eks/general/d05f4a66-bfa24811793d",
+      "cluster_name": "pay-prod-eks",
+      "node_group_name": "general",
+      "instance_types": [
+       "m6i.4xlarge"
+      ],
+      "scaling_config": [
+       {
+        "desired_size": 3,
+        "max_size": 6,
+        "min_size": 3
+       }
+      ],
+      "capacity_type": "ON_DEMAND",
+      "ami_type": "AL2023_x86_64_STANDARD",
+      "status": "ACTIVE",
+      "subnet_ids": [
+       "subnet-076e33cead50e6cf7",
+       "subnet-0257f7abfa976cc5b",
+       "subnet-053c1fa7d227592ba"
+      ],
+      "node_role_arn": "arn:aws:iam::482913546710:role/pay-prod-eks-node",
+      "version": "1.29",
+      "tags": {
+       "Name": "pay-prod-eks-general",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "pay-prod-eks",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "pay-prod-eks-general",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "pay-prod-eks",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "instance_types": [],
+      "scaling_config": [],
+      "subnet_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_eks_cluster.pay_prod_eks"
+     ]
+    },
+    {
+     "address": "aws_instance.pgsql_prod_04",
+     "mode": "managed",
+     "type": "aws_instance",
+     "name": "pgsql_prod_04",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "id": "i-02055c0619ec8520c",
+      "arn": "arn:aws:ec2:us-east-1:482913546710:instance/i-02055c0619ec8520c",
+      "ami": "ami-068acb3bda4c41e98",
+      "instance_type": "r6i.2xlarge",
+      "availability_zone": "us-east-1b",
+      "subnet_id": "subnet-0a43a142e42245bf7",
+      "vpc_security_group_ids": [
+       "sg-0f19027dbf15e335a"
+      ],
+      "private_ip": "10.20.5.12",
+      "private_dns": "ip-10-20-5-12.ec2.internal",
+      "public_ip": "",
+      "public_dns": "",
+      "instance_state": "running",
+      "ebs_optimized": true,
+      "monitoring": true,
+      "tags": {
+       "Name": "pgsql-prod-04",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "payments-db-ro-2",
+       "team": "dba"
+      },
+      "tags_all": {
+       "Name": "pgsql-prod-04",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "payments-db-ro-2",
+       "team": "dba"
+      }
+     },
+     "sensitive_values": {
+      "vpc_security_group_ids": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.pgsql",
+      "aws_subnet.pay_prod_data_b"
+     ]
+    },
+    {
+     "address": "aws_lb.payments_edge",
+     "mode": "managed",
+     "type": "aws_lb",
+     "name": "payments_edge",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "id": "arn:aws:elasticloadbalancing:us-east-1:482913546710:loadbalancer/app/payments-edge/671cb2e56ae15851",
+      "arn": "arn:aws:elasticloadbalancing:us-east-1:482913546710:loadbalancer/app/payments-edge/671cb2e56ae15851",
+      "arn_suffix": "app/payments-edge/671cb2e56ae15851",
+      "name": "payments-edge",
+      "load_balancer_type": "application",
+      "internal": false,
+      "dns_name": "payments-edge-12f3978e5.us-east-1.elb.amazonaws.com",
+      "zone_id": "Z35SXDOTRQ7X7K",
+      "vpc_id": "vpc-08f53272e330612f1",
+      "subnets": [
+       "subnet-076e33cead50e6cf7",
+       "subnet-0257f7abfa976cc5b",
+       "subnet-053c1fa7d227592ba"
+      ],
+      "security_groups": [
+       "sg-0ad9ae766b4556173"
+      ],
+      "ip_address_type": "ipv4",
+      "tags": {
+       "Name": "payments-edge",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "checkout-gateway",
+       "team": "platform-infra"
+      },
+      "tags_all": {
+       "Name": "payments-edge",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "checkout-gateway",
+       "team": "platform-infra"
+      }
+     },
+     "sensitive_values": {
+      "subnets": [],
+      "security_groups": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "depends_on": [
+      "aws_security_group.edge",
+      "aws_subnet.pay_prod_app_a",
+      "aws_subnet.pay_prod_app_b",
+      "aws_subnet.pay_prod_app_c"
+     ]
+    },
+    {
+     "address": "aws_api_gateway_rest_api.merchant_api",
+     "mode": "managed",
+     "type": "aws_api_gateway_rest_api",
+     "name": "merchant_api",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "id": "f4c73f86ce",
+      "arn": "arn:aws:apigateway:us-east-1::/restapis/f4c73f86ce",
+      "name": "merchant-api",
+      "description": "Edge for checkout-gateway",
+      "root_resource_id": "802291aaf8",
+      "execution_arn": "arn:aws:execute-api:us-east-1:482913546710:f4c73f86ce",
+      "created_date": "2025-10-29T04:19:20Z",
+      "endpoint_configuration": [
+       {
+        "types": [
+         "REGIONAL"
+        ],
+        "vpc_endpoint_ids": []
+       }
+      ],
+      "api_key_source": "HEADER",
+      "tags": {
+       "Name": "merchant-api",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "checkout-gateway",
+       "team": "payments-platform"
+      },
+      "tags_all": {
+       "Name": "merchant-api",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "checkout-gateway",
+       "team": "payments-platform"
+      }
+     },
+     "sensitive_values": {
+      "endpoint_configuration": [],
+      "tags": {},
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_sqs_queue.notification_webhooks",
+     "mode": "managed",
+     "type": "aws_sqs_queue",
+     "name": "notification_webhooks",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "id": "https://sqs.us-east-1.amazonaws.com/482913546710/notification-webhooks",
+      "url": "https://sqs.us-east-1.amazonaws.com/482913546710/notification-webhooks",
+      "arn": "arn:aws:sqs:us-east-1:482913546710:notification-webhooks",
+      "name": "notification-webhooks",
+      "fifo_queue": false,
+      "visibility_timeout_seconds": 30,
+      "message_retention_seconds": 345600,
+      "tags": {
+       "Name": "notification-webhooks",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "notification-service",
+       "team": "payments-platform"
+      },
+      "tags_all": {
+       "Name": "notification-webhooks",
+       "cost_center": "CC-4410",
+       "environment": "prod",
+       "managed-by": "terraform",
+       "service": "notification-service",
+       "team": "payments-platform"
+      }
+     },
+     "sensitive_values": {
+      "tags": {},
+      "tags_all": {}
+     }
+    }
+   ]
+  }
+ }
+}

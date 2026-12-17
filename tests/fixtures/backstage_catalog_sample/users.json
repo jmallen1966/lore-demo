@@ -1,0 +1,786 @@
+[
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "jordan.ellis",
+   "uid": "4ac0c757-7cc1-520a-a83f-4c2c2fed0d03",
+   "etag": "0f52c8debc6299ab0caeb89009c9ea9b"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Jordan Ellis",
+    "email": "jordan.ellis@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "lena.okafor",
+   "uid": "ef534469-0956-5d45-ba83-f8706fd049c5",
+   "etag": "292c71333780867764c574c41a7dc2af"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Lena Okafor",
+    "email": "lena.okafor@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "ravi.menon",
+   "uid": "29981542-2d71-5fb5-96b2-a7f4dc1ec81a",
+   "etag": "653d4cf8d3deba36a2dcc6b50bb966b2"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Ravi Menon",
+    "email": "ravi.menon@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "mei.chen",
+   "uid": "82c92460-76b5-5589-b4e1-9ff685cdb5ef",
+   "etag": "22beeb594f38c50b4c9659581addf2d1"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Mei Chen",
+    "email": "mei.chen@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "dana.whitfield",
+   "uid": "fa09f30e-90de-5595-8667-0fcbf25838e4",
+   "etag": "61c78335d0f53c88bb9be0f292d77587"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Dana Whitfield",
+    "email": "dana.whitfield@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "priya.raman",
+   "uid": "55fd1ba1-a55d-50fb-b135-a0c965d2cff6",
+   "etag": "f3bb70d376b0b0cdd7ebb42e2db7444f"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Priya Raman",
+    "email": "priya.raman@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "ana.souza",
+   "uid": "151f902b-2630-544c-9b49-e708e8d26f8d",
+   "etag": "3e23c8a9d723155483cbd3340b57c0fd"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Ana Souza",
+    "email": "ana.souza@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "tom.becker",
+   "uid": "04d83622-7cb7-5385-88b3-1e5942e32b91",
+   "etag": "0815235cb7d7e6fd5d25976f23cdb45b"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Tom Becker",
+    "email": "tom.becker@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "greg.hall",
+   "uid": "5560a743-32d8-529b-8929-8a297c46cc32",
+   "etag": "39d7fdca7290e8ac50ecb58e54b89908"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Greg Hall",
+    "email": "greg.hall@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-sre"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-sre"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "marco.rossi",
+   "uid": "a5f62b13-0835-5ab9-a48c-d1b2669d405c",
+   "etag": "6141f1ad848d5380b4164eafec4c10fb"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Marco Rossi",
+    "email": "marco.rossi@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/dba"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/dba"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "dmitri.volkov",
+   "uid": "1cb19785-8dc3-59f9-a66b-4b1f14d6699e",
+   "etag": "ef16f75827daef18bdba7a05bf3b7338"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Dmitri Volkov",
+    "email": "dmitri.volkov@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/dba"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/dba"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "arjun.nair",
+   "uid": "25d3eadd-7686-5026-849e-993d23aabf22",
+   "etag": "e0bf4808ee699b669f16be9af2f6a2a5"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Arjun Nair",
+    "email": "arjun.nair@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/dba"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/dba"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "tomas.novak",
+   "uid": "01f06156-0ee9-534b-9e83-6f74cec632d0",
+   "etag": "e58391c6bfdfcafaf7e10c8855cf43ad"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Tomas Novak",
+    "email": "tomas.novak@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-platform"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-platform"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "marcus.lee",
+   "uid": "bc0b0de5-2a7e-5d34-b8be-a0c70f85d461",
+   "etag": "06a7b52e7d1389c03e41532e8be441f5"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Marcus Lee",
+    "email": "marcus.lee@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-platform"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-platform"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "kofi.mensah",
+   "uid": "c95abeab-47fa-50b4-b0c2-a877bfdcf145",
+   "etag": "e7da21b8c118af2fe904349ee5a88f4c"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Kofi Mensah",
+    "email": "kofi.mensah@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-platform"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-platform"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "elena.petrova",
+   "uid": "6fdf20c3-bbea-57dc-8dc9-18953921c0bd",
+   "etag": "8c19384afed12b3ee0c0dba957055aee"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Elena Petrova",
+    "email": "elena.petrova@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/payments-platform"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/payments-platform"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "hana.sato",
+   "uid": "a9e17e61-89c7-576b-b94b-9b882229ab2d",
+   "etag": "81cca36b173db3591943a638e754f1eb"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Hana Sato",
+    "email": "hana.sato@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/fraud-eng"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/fraud-eng"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "luis.ortega",
+   "uid": "8e44e9d5-c208-5655-8a0d-77b629c5d3b8",
+   "etag": "bf8acd6140a2ad7e07a174cccd6d9517"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Luis Ortega",
+    "email": "luis.ortega@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/fraud-eng"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/fraud-eng"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "grace.kim",
+   "uid": "a9b09980-3093-5f30-8c4a-49537546ecae",
+   "etag": "ddcd2c4caca840da3ee292e743d5b60a"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Grace Kim",
+    "email": "grace.kim@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/finance-tech"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/finance-tech"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "olu.adeyemi",
+   "uid": "75880c35-4166-5f61-95bc-2e532ce4b4f1",
+   "etag": "bc7182783525de843548c49ca4bf5432"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Olu Adeyemi",
+    "email": "olu.adeyemi@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/finance-tech"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/finance-tech"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "sam.patel",
+   "uid": "8924bba9-877e-5c78-9998-53b72a4220a5",
+   "etag": "87ca406839384c14db04213e1d6be81d"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Sam Patel",
+    "email": "sam.patel@kestrelpay.com"
+   },
+   "memberOf": []
+  },
+  "relations": []
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "rachel.stein",
+   "uid": "9a89ebd2-0e82-5448-a72c-0ff18ca5eaaf",
+   "etag": "ad4ace6a93f4105a1a2a37fdf799c5d8"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Rachel Stein",
+    "email": "rachel.stein@kestrelpay.com"
+   },
+   "memberOf": []
+  },
+  "relations": []
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "dan.murphy",
+   "uid": "0439be9a-3371-5020-bd6a-5a1a063a026f",
+   "etag": "1e2db3aa4e6066abc015a1d0a7d5da0a"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Dan Murphy",
+    "email": "dan.murphy@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/data-platform"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/data-platform"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "ines.duarte",
+   "uid": "f7185ab0-460b-54df-8702-f8c7ac71b762",
+   "etag": "70402a8ff06d27936b49eab0bbd3f70f"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Ines Duarte",
+    "email": "ines.duarte@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/data-platform"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/data-platform"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "noah.fischer",
+   "uid": "9db7d39f-eada-557c-a260-47036948b38a",
+   "etag": "92b7a7bfb36706c7af711264f5439315"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Noah Fischer",
+    "email": "noah.fischer@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/platform-infra"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/platform-infra"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "yusuf.demir",
+   "uid": "f527f077-d4a8-5110-9aee-91c86df689e4",
+   "etag": "3f582ffd9375dd3ee06c19e610af57fa"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Yusuf Demir",
+    "email": "yusuf.demir@kestrelpay.com"
+   },
+   "memberOf": [
+    "group:default/platform-infra"
+   ]
+  },
+  "relations": [
+   {
+    "type": "memberOf",
+    "targetRef": "group:default/platform-infra"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "jun.park",
+   "uid": "bafb72d1-089f-5269-8fa2-a7855db62d9a",
+   "etag": "c817b3af2efcd6569b870b7d0aaef5fb"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Jun Park",
+    "email": "jun.park@kestrelpay.com"
+   },
+   "memberOf": []
+  },
+  "relations": []
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "User",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "aisha.bello",
+   "uid": "854f4857-5f19-5e9d-944c-2f9613c77200",
+   "etag": "da599ce6552f877c84ca5b6f7741fabf"
+  },
+  "spec": {
+   "profile": {
+    "displayName": "Aisha Bello",
+    "email": "aisha.bello@kestrelpay.com"
+   },
+   "memberOf": []
+  },
+  "relations": []
+ }
+]

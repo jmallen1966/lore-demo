@@ -1,0 +1,368 @@
+# The Terraform state source template: a starter mapping of a workspace's state onto the standard schema, written at
+# build time from HashiCorp's JSON output format (developer.hashicorp.com/terraform/internals/json-format, the state
+# and values representations; the resource object's keys as internal/command/jsonstate/state.go defines them) and
+# from the AWS provider's resource documentation (registry.terraform.io/providers/hashicorp/aws, the resources named
+# below), for the pull format `terraform show -json` prints: one document, state.json, holding format_version,
+# terraform_version and values, whose root_module lists the resources and the child_modules, each module with its
+# own resources and child_modules in turn. A resource row carries address ("the absolute resource address"), mode
+# ("managed" for resources, "data" for data resources), type, name, provider_name, schema_version, values ("the
+# attribute values of the resource, whose structure depends on the resource type schema"), sensitive_values and
+# depends_on ("a list of the resource's dependencies" by address, present when it has any).
+#
+# The document is one row, so the resources are nested tables: state.values.root_module.resources for the root
+# module and state.values.root_module.child_modules.resources for the first level of modules, where most estates keep
+# their clusters and databases. A resource's key is its address, and its entity is chosen by its type, one entry per
+# resource type, since each type names and describes its thing in its own attribute. The things the graph holds:
+#   aws_instance                       -> Service/infrastructure (vm); the Name tag is the name, since an instance
+#                                         has no name attribute and the console shows that tag; the ARN is the
+#                                         resource id, the region the region, instance_state the lifecycle state
+#   aws_eks_node_group                 -> Service/infrastructure (cluster): the nodes of a Kubernetes cluster, which
+#                                         the schema puts in infrastructure under the control plane; the state has
+#                                         no row per node, so the group stands for them
+#   aws_eks_cluster, aws_ecs_cluster   -> Service/platform (orchestrator); the EKS cluster's version is its
+#                                         Kubernetes version, its status the lifecycle state
+#   aws_db_instance, aws_rds_cluster   -> Service/platform (database); the identifier is the name, the running
+#                                         engine version (engine_version_actual) the version
+#   aws_elasticache_cluster, aws_elasticache_replication_group -> Service/platform (cache)
+#   aws_mq_broker, aws_msk_cluster     -> Service/platform (broker); the engine or Kafka version is the version
+#   aws_sqs_queue                      -> Service/platform (queue)
+#   aws_lb                             -> Service/platform (load_balancer)
+#   aws_api_gateway_rest_api, aws_apigatewayv2_api -> Service/platform (api_gateway)
+#   depends_on                         -> DEPENDS_ON, the resource to each address it depends on: Terraform's own
+#                                         record of what a thing needs, implicit references included
+# Every provider is aws, since every type mapped is the AWS provider's; the region attribute every resource carries
+# ("Region where this resource is managed") came with provider 6.0, so a state written by an older provider has no
+# values.region, which the checker reports as a note and the load leaves blank.
+#
+# Left out on purpose:
+#   every other resource type: the network (aws_vpc, aws_subnet, aws_security_group, aws_route_table), identity
+#     (aws_iam_role, aws_iam_policy), storage (aws_s3_bucket, aws_ebs_volume), DNS, keys and logging are what the
+#     things above are built of, not things that run and can break on their own; a dependency on one is an
+#     unresolved end and is dropped. aws_autoscaling_group and aws_launch_template describe how instances are made,
+#     and the instances they make are not resources of the state. An installation adds the types it treats as
+#     services by copying an entry and naming the type's own name attribute
+#   data resources (mode = data): reads of things managed elsewhere. A mapping entry takes one where, and the type
+#     already fills it, so a data resource of a mapped type (data.aws_db_instance.shared) is loaded like a managed
+#     one; it is a real database the workspace uses, so this errs on the side of the graph
+#   the ARN of a platform: the schema carries a resource id on infrastructure only
+#   availability_zone, subnet_id, vpc_security_group_ids, instance_type, instance_class, node_type, engine: where
+#     and how big a thing is, on no field of the schema; an installation that wants the size puts it in description
+#   tags other than Name (Environment, Team, CostCenter): free text; an installation that tags owners maps the tag
+#     to Contact/team and OWNED_BY itself, since the standard tags name no owner
+#   tags_all: the tags plus the provider's default_tags; the Name tag is written on the resource itself
+#   aws_eks_node_group.cluster_name, aws_elasticache_cluster.replication_group_id, aws_db_instance.replicate_source_db:
+#     a thing's parent named by its name or identifier, not by its address, so no key reaches it; the link comes
+#     through depends_on when the configuration references the parent, which it does when it is in the same state
+#   endpoint, dns_name, api_endpoint, url: where a platform is reached; the schema's endpoint is on an api, and a
+#     database or a queue is not one
+#   name (the resource's configuration label), index, provider_name, schema_version, sensitive_values, tainted,
+#     deposed_key, identity: Terraform's own bookkeeping; the address carries the label and index
+#   outputs, format_version, terraform_version: about the document, not the estate
+#   modules below the first level (module.eks.module.node_groups): a mapping names a table, and each module level is a
+#     table of its own (child_modules.child_modules.resources, and so on); an installation that nests modules copies
+#     the entries with the deeper table name
+#
+# What the format cannot say:
+#   a depends_on entry names the resource as configured, without the instance index, so a dependency on a resource
+#   with count or for_each (aws_instance.web, while the rows are aws_instance.web[0] and [1]) does not resolve
+#
+# The checker reports a table or value a snapshot lacks (a workspace with no modules, no node groups, no region
+# column) as a note, not a problem.
+source: terraform
+dataset: state
+schema_version: 1
+
+entities:
+  # --- the root module ---------------------------------------------------------------------------------------------
+
+  # EC2 instances: the machines
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/infrastructure
+    where: {column: type, equals: aws_instance}
+    fields:
+      - {target: name, source: values.tags.Name}             # "Map of tags to assign to the resource": the Name tag
+      - {target: category, value: vm}
+      - {target: provider, value: aws}
+      - {target: region, source: values.region}              # "Region where this resource is managed"
+      - {target: resource_id, source: values.arn}            # "ARN of the instance."
+      - {target: lifecycle_state, source: values.instance_state}   # "State of the instance. One of: pending, running, ..."
+
+  # EKS managed node groups: the nodes of a cluster, as a group
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/infrastructure
+    where: {column: type, equals: aws_eks_node_group}
+    fields:
+      - {target: name, source: values.node_group_name}       # "Name of the EKS Node Group."
+      - {target: category, value: cluster}
+      - {target: provider, value: aws}
+      - {target: region, source: values.region}
+      - {target: resource_id, source: values.arn}            # "ARN of the EKS Node Group."
+      - {target: lifecycle_state, source: values.status}     # "Status of the EKS Node Group."
+
+  # EKS clusters: the Kubernetes control plane
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_eks_cluster}
+    fields:
+      - {target: name, source: values.name}                  # "Name of the cluster."
+      - {target: category, value: orchestrator}
+      - {target: provider, value: aws}
+      - {target: version, source: values.version}            # "Desired Kubernetes master version."
+      - {target: lifecycle_state, source: values.status}     # "Status of the EKS cluster. One of CREATING, ACTIVE, DELETING, FAILED."
+
+  # ECS clusters
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_ecs_cluster}
+    fields:
+      - {target: name, source: values.name}                  # "Name of the cluster"
+      - {target: category, value: orchestrator}
+      - {target: provider, value: aws}
+
+  # RDS instances
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_db_instance}
+    fields:
+      - {target: name, source: values.identifier}            # "Name of the RDS instance"
+      - {target: category, value: database}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version_actual}    # "Running version of the database."
+      - {target: lifecycle_state, source: values.status}     # "RDS instance status."
+
+  # RDS and Aurora clusters
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_rds_cluster}
+    fields:
+      - {target: name, source: values.cluster_identifier}    # "Cluster identifier."
+      - {target: category, value: database}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version_actual}    # "Running version of the database."
+
+  # ElastiCache clusters and replication groups
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_elasticache_cluster}
+    fields:
+      - {target: name, source: values.cluster_id}            # "Group identifier. ElastiCache converts this name to lowercase."
+      - {target: category, value: cache}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version_actual}    # "the running version of the cache engine"
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_elasticache_replication_group}
+    fields:
+      - {target: name, source: values.replication_group_id}  # "Replication group identifier."
+      - {target: description, source: values.description}    # "User-created description for the replication group."
+      - {target: category, value: cache}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version_actual}
+
+  # Amazon MQ brokers and MSK (Kafka) clusters
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_mq_broker}
+    fields:
+      - {target: name, source: values.broker_name}           # "Name of the broker."
+      - {target: category, value: broker}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version}     # "Version of the broker engine."
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_msk_cluster}
+    fields:
+      - {target: name, source: values.cluster_name}          # "Name of the MSK cluster."
+      - {target: category, value: broker}
+      - {target: provider, value: aws}
+      - {target: version, source: values.kafka_version}      # "Desired Kafka software version."
+
+  # SQS queues
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_sqs_queue}
+    fields:
+      - {target: name, source: values.name}                  # "Name of the queue."
+      - {target: category, value: queue}
+      - {target: provider, value: aws}
+
+  # load balancers (application, network and gateway)
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_lb}
+    fields:
+      - {target: name, source: values.name}                  # "Name of the LB."
+      - {target: category, value: load_balancer}
+      - {target: provider, value: aws}
+
+  # API Gateway REST APIs and HTTP/WebSocket APIs
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_api_gateway_rest_api}
+    fields:
+      - {target: name, source: values.name}                  # "Name of the REST API."
+      - {target: description, source: values.description}    # "Description of the REST API."
+      - {target: category, value: api_gateway}
+      - {target: provider, value: aws}
+  - table: state.values.root_module.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_apigatewayv2_api}
+    fields:
+      - {target: name, source: values.name}                  # "Name of the API."
+      - {target: description, source: values.description}    # "Description of the API."
+      - {target: category, value: api_gateway}
+      - {target: provider, value: aws}
+      - {target: version, source: values.version}            # "Version identifier for the API."
+
+  # --- the first level of modules: the same entries on the modules' resources table -------------------------------
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/infrastructure
+    where: {column: type, equals: aws_instance}
+    fields:
+      - {target: name, source: values.tags.Name}
+      - {target: category, value: vm}
+      - {target: provider, value: aws}
+      - {target: region, source: values.region}
+      - {target: resource_id, source: values.arn}
+      - {target: lifecycle_state, source: values.instance_state}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/infrastructure
+    where: {column: type, equals: aws_eks_node_group}
+    fields:
+      - {target: name, source: values.node_group_name}
+      - {target: category, value: cluster}
+      - {target: provider, value: aws}
+      - {target: region, source: values.region}
+      - {target: resource_id, source: values.arn}
+      - {target: lifecycle_state, source: values.status}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_eks_cluster}
+    fields:
+      - {target: name, source: values.name}
+      - {target: category, value: orchestrator}
+      - {target: provider, value: aws}
+      - {target: version, source: values.version}
+      - {target: lifecycle_state, source: values.status}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_ecs_cluster}
+    fields:
+      - {target: name, source: values.name}
+      - {target: category, value: orchestrator}
+      - {target: provider, value: aws}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_db_instance}
+    fields:
+      - {target: name, source: values.identifier}
+      - {target: category, value: database}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version_actual}
+      - {target: lifecycle_state, source: values.status}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_rds_cluster}
+    fields:
+      - {target: name, source: values.cluster_identifier}
+      - {target: category, value: database}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version_actual}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_elasticache_cluster}
+    fields:
+      - {target: name, source: values.cluster_id}
+      - {target: category, value: cache}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version_actual}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_elasticache_replication_group}
+    fields:
+      - {target: name, source: values.replication_group_id}
+      - {target: description, source: values.description}
+      - {target: category, value: cache}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version_actual}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_mq_broker}
+    fields:
+      - {target: name, source: values.broker_name}
+      - {target: category, value: broker}
+      - {target: provider, value: aws}
+      - {target: version, source: values.engine_version}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_msk_cluster}
+    fields:
+      - {target: name, source: values.cluster_name}
+      - {target: category, value: broker}
+      - {target: provider, value: aws}
+      - {target: version, source: values.kafka_version}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_sqs_queue}
+    fields:
+      - {target: name, source: values.name}
+      - {target: category, value: queue}
+      - {target: provider, value: aws}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_lb}
+    fields:
+      - {target: name, source: values.name}
+      - {target: category, value: load_balancer}
+      - {target: provider, value: aws}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_api_gateway_rest_api}
+    fields:
+      - {target: name, source: values.name}
+      - {target: description, source: values.description}
+      - {target: category, value: api_gateway}
+      - {target: provider, value: aws}
+  - table: state.values.root_module.child_modules.resources
+    key: address
+    target: Service/platform
+    where: {column: type, equals: aws_apigatewayv2_api}
+    fields:
+      - {target: name, source: values.name}
+      - {target: description, source: values.description}
+      - {target: category, value: api_gateway}
+      - {target: provider, value: aws}
+      - {target: version, source: values.version}
+
+relationships:
+  # what a resource needs: depends_on holds the addresses of its dependencies, one link per item; an address that
+  # names a resource this mapping does not load (a subnet, a role) is an unresolved end and is dropped
+  - {table: state.values.root_module.resources, type: DEPENDS_ON, from: address, to: depends_on}
+  - {table: state.values.root_module.child_modules.resources, type: DEPENDS_ON, from: address, to: depends_on}

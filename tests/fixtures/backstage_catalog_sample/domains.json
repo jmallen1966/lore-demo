@@ -1,0 +1,64 @@
+[
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Domain",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "merchant-services",
+   "uid": "48d0c80b-de79-53a9-a91c-c8175df545b2",
+   "etag": "c3565d018afdfd17f4cc41d7373cd0c8",
+   "title": "Merchant Services"
+  },
+  "spec": {
+   "owner": "group:default/payments-platform",
+   "type": "product-area"
+  },
+  "relations": [
+   {
+    "type": "hasPart",
+    "targetRef": "system:default/merchant-portal"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "system:default/payments-gateway"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Domain",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "finance-treasury",
+   "uid": "fabc9c29-9257-5976-8a7d-13b7ea4e594f",
+   "etag": "b335bad45b88528062b54c06ffa5591a",
+   "title": "Finance and Treasury"
+  },
+  "spec": {
+   "owner": "group:default/finance-tech",
+   "type": "product-area"
+  },
+  "relations": [
+   {
+    "type": "hasPart",
+    "targetRef": "system:default/ledger"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/finance-tech"
+   }
+  ]
+ }
+]

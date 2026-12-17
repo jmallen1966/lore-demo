@@ -1,6 +1,8 @@
 """Every shipped source template parses, is consistent with the standard schema on its own, and is clean against
 its synthetic sample apart from notes: the nested CMDB sample for ServiceNow, the services pull for ITSI, the on-call
-pull for PagerDuty (one file per API call, as the collector wrote it) and the workers pull for Workday."""
+pull for PagerDuty (one file per API call, as the collector wrote it), the workers pull for Workday, the state of the
+production workspace for Terraform, and the catalog pull for Backstage, where the sample registers types of its own that
+the template, written for the standard product, leaves as the route gaps the mapping job closes."""
 from collections import Counter
 from pathlib import Path
 
@@ -30,7 +32,8 @@ def produced(source: str, dataset: str, files: list[tuple[str, bytes]]):
 
 
 def test_templates_are_listed_and_loaded_by_name_only():
-    assert available() == [("itsi", "services"), ("pagerduty", "oncall"), ("servicenow", "cmdb"), ("workday", "workers")]
+    assert available() == [("backstage", "catalog"), ("itsi", "services"), ("pagerduty", "oncall"), ("servicenow", "cmdb"),
+                           ("terraform", "state"), ("workday", "workers")]
     assert load_template("servicenow", "cmdb") is not None
     assert load_template("servicenow", "../cmdb") is None and load_template("nope", "cmdb") is None
 
@@ -74,3 +77,34 @@ def test_the_workday_workers_template_fits_the_sample_and_produces_people_in_the
     assert Counter(e.target for e in result.entities) == {"Contact/team": 9, "Contact/person": 28}
     assert Counter(r.type for r in result.relationships) == {"BELONGS_TO": 28, "OWNED_BY": 9}
     assert all(r.from_target and r.to_target for r in result.relationships) and result.rejects == []
+
+
+def test_the_terraform_state_template_fits_the_sample_and_produces_the_cloud_resources_that_run():
+    report, result = produced("terraform", "state", pull("terraform_state_sample"))
+    assert report.problems == []
+    assert any("type = aws_db_instance" in n for n in report.notes)       # resource types the sample lacks: notes
+    assert Counter(e.target for e in result.entities) == {"Service/infrastructure": 11, "Service/platform": 4}
+    assert Counter(r.type for r in result.relationships) == {"DEPENDS_ON": 43} and result.rejects == []
+    resolved = [r for r in result.relationships if r.from_target and r.to_target]
+    assert [(r.from_key, r.to_key) for r in resolved] == [("aws_eks_node_group.general", "aws_eks_cluster.pay_prod_eks")]
+
+
+def test_the_backstage_catalog_template_keys_by_entity_reference_and_leaves_the_instances_own_types_as_gaps():
+    """The catalog registers resource and component types the product's documentation does not name (cache,
+    message-queue, queue, cronjob): the template reports them as route gaps, the rows they route are rejected until the
+    mapping job closes the gaps, and everything else loads with its links resolved by entity reference."""
+    report, result = produced("backstage", "catalog", pull("backstage_catalog_sample"))
+    assert sorted((g.table, g.value) for g in report.gaps if g.gap == "route_value") == [
+        ("components", "cronjob"), ("resources", "cache"), ("resources", "message-queue"), ("resources", "queue")]
+    assert len(report.problems) == 2 and all("route leaves" in p for p in report.problems)
+    assert Counter(e.target for e in result.entities) == {"Service/technical": 10, "Service/api": 7, "Service/business": 3,
+                                                          "LineOfBusiness": 2, "Service/platform": 5, "Contact/team": 10,
+                                                          "Contact/person": 28}
+    assert all(e.key == e.key.lower() and ":default/" in e.key for e in result.entities)
+    assert Counter(r.type for r in result.relationships) == {"OWNED_BY": 31, "DEPENDS_ON": 36, "BELONGS_TO": 37, "EXPOSES": 7}
+    assert sorted(r.key for r in result.rejects) == ["component:default/reporting-job", "resource:default/kafka-payments",
+                                                     "resource:default/notification-webhooks", "resource:default/redis-sessions"]
+    dangling = [r for r in result.relationships if not (r.from_target and r.to_target)]
+    assert len(dangling) == 15 and all(r.from_key in {x.key for x in result.rejects} or r.to_key in {x.key for x in result.rejects}
+                                       for r in dangling)                                   # every loose end is a rejected row
+

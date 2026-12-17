@@ -1,0 +1,160 @@
+[
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "System",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "payments-gateway",
+   "uid": "1ca5369e-728e-5739-a19f-5de17df3118e",
+   "etag": "446e1f04a0afa0650b8faa39b1e6b9e8",
+   "title": "Kestrel Payments Gateway"
+  },
+  "spec": {
+   "owner": "group:default/payments-platform",
+   "domain": "domain:default/merchant-services",
+   "type": "product"
+  },
+  "relations": [
+   {
+    "type": "hasPart",
+    "targetRef": "api:default/fraud-score-api"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "api:default/merchant-checkout-api"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "api:default/payment-events"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "api:default/payments-authorization-api"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "api:default/tokenization-grpc"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/checkout-edge"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/fraud-scoring"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/notification-service"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/tokenization-service"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/webhook-relay"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "resource:default/notification-webhooks"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "domain:default/merchant-services"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "System",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "ledger",
+   "uid": "6175a8ab-dffd-521b-9ee0-e79e7154042d",
+   "etag": "bd844b2aa87470e5d296fba9a560659f",
+   "title": "Kestrel Ledger"
+  },
+  "spec": {
+   "owner": "group:default/finance-tech",
+   "domain": "domain:default/finance-treasury",
+   "type": "product"
+  },
+  "relations": [
+   {
+    "type": "hasPart",
+    "targetRef": "api:default/ledger-api"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/ledger-service"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/settlement-service"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/finance-tech"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "domain:default/finance-treasury"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "System",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "merchant-portal",
+   "uid": "8083b823-7703-5c09-b80c-c0f58b96b980",
+   "etag": "1ae09517812b91b0dfea533a76bb9c5f",
+   "title": "Merchant Portal"
+  },
+  "spec": {
+   "owner": "group:default/data-platform",
+   "domain": "domain:default/merchant-services",
+   "type": "product"
+  },
+  "relations": [
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/merchant-portal"
+   },
+   {
+    "type": "hasPart",
+    "targetRef": "component:default/reporting-job"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/data-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "domain:default/merchant-services"
+   }
+  ]
+ }
+]

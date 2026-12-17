@@ -1,0 +1,219 @@
+# The Backstage software catalog source template: a starter mapping of the catalog's components, APIs, systems,
+# domains, resources, groups and users onto the standard schema, written at build time from Backstage's own
+# documentation (backstage.io/docs/features/software-catalog: the descriptor format, the well-known relations, the
+# well-known annotations, the entity references page and the catalog REST API), for the pull format of one file per
+# kind as GET /api/catalog/entities?filter=kind=<kind> returns it: a bare JSON array of final entities, "the output of
+# all processing and the stitching process", each with its metadata, its spec and the relations the catalog attached;
+# components.json, apis.json, systems.json, domains.json, resources.json, groups.json and users.json.
+#
+# What Backstage holds and where it goes:
+#   components (spec.type service, website) -> Service/technical ("a software component ... usually with a distinct
+#                                 deployable or linkable artifact"); metadata.name is the name, metadata.description
+#                                 the description, spec.lifecycle the lifecycle state and the backstage.io/source-location
+#                                 annotation ("a Location reference that points to the source code of the entity") the repo
+#   apis                       -> Service/api ("an interface that can be exposed by a component"); spec.type, the format
+#                                 of the definition (openapi, asyncapi, graphql, grpc), gives the category
+#   systems                    -> Service/business ("a collection of resources and components" that "may expose or
+#                                 consume one or several APIs")
+#   domains                    -> LineOfBusiness (a domain "groups a collection of systems that share terminology, domain
+#                                 models, business purpose, or documentation, i.e. form a bounded context")
+#   resources (spec.type database, kubernetes-cluster) -> Service/platform ("the infrastructure a system needs to
+#                                 operate"), with the category from the type
+#   groups                     -> Contact/team ("an organizational entity, such as for example a team, a business unit,
+#                                 or a loose collection of people"); spec.profile.email is the email
+#   users                      -> Contact/person ("a person, such as an employee, a contractor, or similar");
+#                                 spec.profile.email is the email
+#   relations, on every entity -> the links, by the relation's type: ownedBy -> OWNED_BY as accountable, since the owner
+#                                 is "the singular entity (commonly a team) that bears ultimate responsibility for the
+#                                 entity"; partOf -> BELONGS_TO, a component to its system or to the component it is a
+#                                 subcomponent of, a system to its domain; dependsOn -> DEPENDS_ON ("being in need of
+#                                 that other entity for an entity to function"); consumesApi -> DEPENDS_ON ("depends on
+#                                 endpoints of the API"); providesApi -> EXPOSES ("hosts callable endpoints");
+#                                 memberOf -> BELONGS_TO as member, a user to a group
+#
+# The key of every entity is its entity reference as the catalog writes one, kind:namespace/name with all three
+# parts lower-cased (component:default/artist-web), made from the row's kind, metadata.namespace and metadata.name
+# since no column holds it. The catalog's default entity policies fill in the namespace ("default") when the
+# descriptor left it out, and every relation's targetRef is "a full entity reference" written the same way, so the
+# links resolve by it. The links come from the relations rather than from the spec fields that generate them
+# (spec.owner, spec.system, spec.dependsOn, ...): the documentation says the relations "are to be considered the
+# authoritative source", and a spec field "is on a shortened form", kind and namespace left out when the context
+# implies them, while the relation holds the reference complete. The catalog attaches each relation at both ends,
+# so each pair is mapped once, from the end that holds it in the descriptor: ownedBy rather than ownerOf, partOf
+# rather than hasPart, dependsOn rather than dependencyOf (a dependencyOf one descriptor declares lands as dependsOn
+# on the other entity), providesApi and consumesApi rather than apiProvidedBy and apiConsumedBy, memberOf rather
+# than hasMember (a group's spec.members lands as memberOf on the user).
+#
+# Left out on purpose:
+#   components of spec.type library ("a software library, such as an npm module or a Java library"): code other
+#     components are built from, not something that runs and can break; routed to skip. The catalog "accepts any type
+#     value", so an instance adds its own types to the route
+#   resources of spec.type s3-bucket: storage, which neither the schema's platform categories (software other things
+#     run on) nor its infrastructure categories (machines and places) name; routed to skip. An instance that wants its
+#     buckets in the graph routes them itself, and adds its own resource types ("no enforced set of values") the same way
+#   metadata.title and spec.profile.displayName: optional display names, and the format has no fallback, so the name
+#     is metadata.name, the identifier every entity has and every reference uses; an instance whose users and groups
+#     always carry displayName swaps the source of name
+#   the url: prefix of backstage.io/source-location: the annotation is a location reference, url:<URL>, and the format
+#     has no operation to strip it, so repo carries the reference as the catalog writes it
+#   spec.definition of an API: the definition document itself; where the API is reached is inside it, in the
+#     definition's own format (servers in OpenAPI), where no column reaches, so endpoint and version stay blank
+#   partOf of an API or a resource to its system: BELONGS_TO does not connect an api or a platform to a business
+#     service; the component that provides the API links it, and the components that depend on a resource link that
+#   partOf of a domain to a larger domain, childOf and parentOf of groups: the schema links no line of business to a
+#     line of business and no team to a team, so a group's place in the organisation is not carried
+#   spec.type of a group (team, business-unit, product-area, root), of a system and of a domain: categories the schema
+#     has no field for; every group is a Contact/team, since "members of these groups are modeled in the catalog as
+#     kind User" whatever its type
+#   spec.profile.picture, metadata.tags, metadata.labels, metadata.links, metadata.uid ("not to be seen as stable, and
+#     should not be used as external references"), metadata.etag, the status object, and the backstage.io/managed-by-
+#     location, managed-by-origin-location, view-url, edit-url and techdocs-ref annotations: how Backstage shows, finds
+#     and keeps an entity, not what it is; the schema has no field for a tag, a label or a page URL
+#   Template and Location entities: the scaffolder's templates and the pointers to descriptor files, not parts of the
+#     estate, so not pulled
+#
+# A domain owned by a user is rejected on load, since the schema gives a line of business a team as its owner. The
+# checker reports a table or value a snapshot lacks (a catalog with no domains, no resources, or no relation of some
+# type, say) as a note, not a problem.
+source: backstage
+dataset: catalog
+schema_version: 1
+
+entities:
+  - table: components
+    key: "{kind|lower}:{metadata.namespace|lower}/{metadata.name|lower}"
+    route:
+      column: spec.type                                   # "The type of component as a string, e.g. website"
+      values:
+        service: Service/technical                        # "a backend service, typically exposing an API"
+        website: Service/technical                        # "a website"
+        library: skip                                     # see above
+    fields:
+      - {target: name, source: metadata.name}
+      - {target: description, source: metadata.description}
+      - {target: lifecycle_state, source: spec.lifecycle}  # "The lifecycle state of the component, e.g. production"
+      - {target: repo, source: metadata.annotations.backstage.io/source-location}
+
+  - table: apis
+    key: "{kind|lower}:{metadata.namespace|lower}/{metadata.name|lower}"
+    target: Service/api
+    fields:
+      - {target: name, source: metadata.name}
+      - {target: description, source: metadata.description}
+      - {target: lifecycle_state, source: spec.lifecycle}  # "The lifecycle state of the API, e.g. production"
+      # "The type of the API definition as a string": the style of the interface follows from the format it is
+      # defined in; an instance with its own types adds them here
+      - {target: category, source: spec.type, lookup: {openapi: rest, asyncapi: event, graphql: graphql, grpc: grpc}}
+
+  - table: systems
+    key: "{kind|lower}:{metadata.namespace|lower}/{metadata.name|lower}"
+    target: Service/business
+    fields:
+      - {target: name, source: metadata.name}
+      - {target: description, source: metadata.description}
+
+  - table: domains
+    key: "{kind|lower}:{metadata.namespace|lower}/{metadata.name|lower}"
+    target: LineOfBusiness
+    fields:
+      - {target: name, source: metadata.name}
+      - {target: description, source: metadata.description}
+
+  - table: resources
+    key: "{kind|lower}:{metadata.namespace|lower}/{metadata.name|lower}"
+    route:
+      column: spec.type                                   # "The type of resource as a string, e.g. database"
+      values:
+        database: Service/platform
+        kubernetes-cluster: Service/platform              # the control plane is a platform; its nodes are infrastructure
+        s3-bucket: skip                                   # see above
+    fields:
+      - {target: name, source: metadata.name}
+      - {target: description, source: metadata.description}
+      - {target: category, source: spec.type, only: Service/platform,
+         lookup: {database: database, kubernetes-cluster: orchestrator}}
+
+  - table: groups
+    key: "{kind|lower}:{metadata.namespace|lower}/{metadata.name|lower}"
+    target: Contact/team
+    fields:
+      - {target: name, source: metadata.name}
+      - {target: description, source: metadata.description}
+      - {target: email, source: spec.profile.email}       # "An email the group may wish to be used for contacting them."
+
+  - table: users
+    key: "{kind|lower}:{metadata.namespace|lower}/{metadata.name|lower}"
+    target: Contact/person
+    fields:
+      - {target: name, source: metadata.name}
+      - {target: description, source: metadata.description}
+      - {target: email, source: spec.profile.email}       # "An email the user may wish to be used for contacting them."
+
+relationships:
+  # Each entity's relations are a nested table, <kind>.relations, one row per relation with its type and targetRef;
+  # the row carries its entity as parent.kind, parent.metadata.namespace and parent.metadata.name, from which the
+  # entity's reference is made the same way as its key.
+
+  # who owns it: "the singular entity (commonly a team) that bears ultimate responsibility for the entity"
+  - table: components.relations
+    type: OWNED_BY
+    where: {column: type, equals: ownedBy}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+    properties: {role: accountable}
+  - table: apis.relations
+    type: OWNED_BY
+    where: {column: type, equals: ownedBy}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+    properties: {role: accountable}
+  - table: systems.relations
+    type: OWNED_BY
+    where: {column: type, equals: ownedBy}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+    properties: {role: accountable}
+  - table: domains.relations
+    type: OWNED_BY
+    where: {column: type, equals: ownedBy}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+    properties: {role: accountable}
+  - table: resources.relations
+    type: OWNED_BY
+    where: {column: type, equals: ownedBy}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+    properties: {role: accountable}
+
+  # a component's place and needs: partOf, to its system (spec.system) or to the component it is a subcomponent of
+  # (spec.subcomponentOf); dependsOn, to a component or a resource; consumesApi, to an API it "depends on endpoints
+  # of"; providesApi, to an API it "hosts callable endpoints" for
+  - table: components.relations
+    type_column: type
+    type_lookup: {partOf: BELONGS_TO, dependsOn: DEPENDS_ON, consumesApi: DEPENDS_ON, providesApi: EXPOSES}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+
+  # a system is "grouped under a domain": partOf, from spec.domain
+  - table: systems.relations
+    type: BELONGS_TO
+    where: {column: type, equals: partOf}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+
+  # a resource's needs: dependsOn, to a component or a resource
+  - table: resources.relations
+    type: DEPENDS_ON
+    where: {column: type, equals: dependsOn}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+
+  # "A membership relation, typically for Users in Groups": the person to each team, as member; the group's own
+  # role for its members is not in the catalog
+  - table: users.relations
+    type: BELONGS_TO
+    where: {column: type, equals: memberOf}
+    from: "{parent.kind|lower}:{parent.metadata.namespace|lower}/{parent.metadata.name|lower}"
+    to: targetRef
+    properties: {role: member}

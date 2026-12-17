@@ -1,0 +1,275 @@
+[
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Resource",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "payments-db",
+   "uid": "8e67d82c-a53e-5c86-bb54-e335833c569c",
+   "etag": "75386dab2a02b92592351c55451910e1",
+   "description": "Payments primary database, with a synchronous standby."
+  },
+  "spec": {
+   "type": "database",
+   "owner": "group:default/dba"
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/fraud-scoring"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/reporting-job"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/dba"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Resource",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "payments-db-ro-1",
+   "uid": "692b7bfe-80f3-5220-bb93-ecb527f14d37",
+   "etag": "92f7f2eb9d1d4539024203893187c3ed",
+   "description": "Read replica of payments-db for analytics and read-only queries."
+  },
+  "spec": {
+   "type": "database",
+   "owner": "group:default/dba"
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/merchant-portal"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/dba"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Resource",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "ledger-db-1",
+   "uid": "c8e72b69-8f9d-501f-922b-00afe50465aa",
+   "etag": "9796d63d08d42d01ec1c61a260e16683",
+   "description": "Ledger primary database."
+  },
+  "spec": {
+   "type": "database",
+   "owner": "group:default/dba"
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/ledger-service"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/settlement-service"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/dba"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Resource",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "ledger-db-2",
+   "uid": "d4cdb598-7b80-5998-8c13-eef383c261bd",
+   "etag": "b123778fea9bdd88f90142dcd40dd11f",
+   "description": "Ledger database read replica."
+  },
+  "spec": {
+   "type": "database",
+   "owner": "group:default/dba"
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/ledger-service"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/dba"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Resource",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "kafka-payments",
+   "uid": "26940fd0-5ff8-51ff-9505-75fda78bb0dd",
+   "etag": "12b0e3d416bc214f57021176cd76506c",
+   "description": "Payment events bus."
+  },
+  "spec": {
+   "type": "message-queue",
+   "owner": "group:default/platform-infra"
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/fraud-scoring"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/notification-service"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/settlement-service"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/platform-infra"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Resource",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "redis-sessions",
+   "uid": "d3987ccb-a0f6-5c70-b2d8-77d6cc0f722b",
+   "etag": "1d0019a1c29d96408508a872c079cd98",
+   "description": "Session and token cache."
+  },
+  "spec": {
+   "type": "cache",
+   "owner": "group:default/platform-infra"
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/auth-service"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/tokenization-service"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/platform-infra"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Resource",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "pay-prod-eks",
+   "uid": "827e2c23-cb1b-5cf6-85bb-e0e64d587c2c",
+   "etag": "e32cf668890979a751874e80e4159f52",
+   "description": "Production Kubernetes cluster (EKS) for the payments applications."
+  },
+  "spec": {
+   "type": "kubernetes-cluster",
+   "owner": "group:default/platform-infra"
+  },
+  "relations": [
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/platform-infra"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Resource",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "notification-webhooks",
+   "uid": "64a9a4d2-2411-5927-9755-690dcdee92e9",
+   "etag": "4201090cb716050c7f19bebe8e960c56",
+   "description": "Webhook delivery queue (SQS)."
+  },
+  "spec": {
+   "type": "queue",
+   "owner": "group:default/payments-platform",
+   "system": "system:default/payments-gateway"
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/webhook-relay"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ }
+]

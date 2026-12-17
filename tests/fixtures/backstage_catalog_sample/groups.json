@@ -1,0 +1,590 @@
+[
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "payments-sre",
+   "uid": "e44f8e33-a973-502b-8653-ed9ac2b80eb7",
+   "etag": "7cbfb6f8a1cf297333faa2e029f4f49e"
+  },
+  "spec": {
+   "type": "team",
+   "profile": {
+    "displayName": "Payments SRE",
+    "email": "payments-sre@kestrelpay.com"
+   },
+   "children": [],
+   "members": [
+    "user:default/jordan.ellis",
+    "user:default/lena.okafor",
+    "user:default/ravi.menon",
+    "user:default/mei.chen",
+    "user:default/dana.whitfield",
+    "user:default/priya.raman",
+    "user:default/ana.souza",
+    "user:default/tom.becker",
+    "user:default/greg.hall"
+   ],
+   "parent": "group:default/engineering"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/engineering"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/ana.souza"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/dana.whitfield"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/greg.hall"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/jordan.ellis"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/lena.okafor"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/mei.chen"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/priya.raman"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/ravi.menon"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/tom.becker"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "api:default/payment-events"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "api:default/payments-authorization-api"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/payments-api"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "dba",
+   "uid": "52276510-59f1-5b5d-8994-65383121d7fa",
+   "etag": "0e69780acef28b84f2f215f454039354"
+  },
+  "spec": {
+   "type": "team",
+   "profile": {
+    "displayName": "DBA",
+    "email": "dba@kestrelpay.com"
+   },
+   "children": [],
+   "members": [
+    "user:default/marco.rossi",
+    "user:default/dmitri.volkov",
+    "user:default/arjun.nair"
+   ],
+   "parent": "group:default/engineering"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/engineering"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/arjun.nair"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/dmitri.volkov"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/marco.rossi"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "resource:default/ledger-db-1"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "resource:default/ledger-db-2"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "resource:default/payments-db"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "resource:default/payments-db-ro-1"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "payments-platform",
+   "uid": "10846042-869c-5943-9cc1-f287c056020d",
+   "etag": "d22a6814d044687253158cfaf59fe86f"
+  },
+  "spec": {
+   "type": "team",
+   "profile": {
+    "displayName": "Payments Platform",
+    "email": "payments-platform@kestrelpay.com"
+   },
+   "children": [],
+   "members": [
+    "user:default/tomas.novak",
+    "user:default/marcus.lee",
+    "user:default/kofi.mensah",
+    "user:default/elena.petrova"
+   ],
+   "parent": "group:default/engineering"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/engineering"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/elena.petrova"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/kofi.mensah"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/marcus.lee"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/tomas.novak"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "api:default/merchant-checkout-api"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "api:default/tokenization-grpc"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/checkout-edge"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/merchant-portal"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/notification-service"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/tokenization-service"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/webhook-relay"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "domain:default/merchant-services"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "resource:default/notification-webhooks"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "fraud-eng",
+   "uid": "46f5eaaf-04ad-5bbc-90f9-3d20ac8d143b",
+   "etag": "23da035a40815ce5067f27a3799c4de3"
+  },
+  "spec": {
+   "type": "team",
+   "profile": {
+    "displayName": "Fraud & Risk Engineering",
+    "email": "fraud-eng@kestrelpay.com"
+   },
+   "children": [],
+   "members": [
+    "user:default/hana.sato",
+    "user:default/luis.ortega"
+   ],
+   "parent": "group:default/engineering"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/engineering"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/hana.sato"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/luis.ortega"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "api:default/fraud-score-api"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/fraud-scoring"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "finance-tech",
+   "uid": "d2dcfb63-2f70-59bb-93f6-7913bd5b161e",
+   "etag": "fecbf559fe724bb1f4d913d303383dfc"
+  },
+  "spec": {
+   "type": "team",
+   "profile": {
+    "displayName": "Finance Technology",
+    "email": "finance-tech@kestrelpay.com"
+   },
+   "children": [],
+   "members": [
+    "user:default/grace.kim",
+    "user:default/olu.adeyemi"
+   ],
+   "parent": "group:default/finance"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/finance"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/grace.kim"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/olu.adeyemi"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "api:default/ledger-api"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/ledger-service"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/settlement-service"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "domain:default/finance-treasury"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "system:default/ledger"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "data-platform",
+   "uid": "5f42dc78-29d5-5b5c-95f0-fb07f191a42e",
+   "etag": "9f50e43613673e18e7987668147e0807"
+  },
+  "spec": {
+   "type": "team",
+   "profile": {
+    "displayName": "Data & Reporting",
+    "email": "data-eng@kestrelpay.com"
+   },
+   "children": [],
+   "members": [
+    "user:default/dan.murphy",
+    "user:default/ines.duarte"
+   ],
+   "parent": "group:default/engineering"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/engineering"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/dan.murphy"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/ines.duarte"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/reporting-job"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "system:default/merchant-portal"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "platform-infra",
+   "uid": "f9168342-c72d-5007-b7ce-f66620c4d3a4",
+   "etag": "b86a99b2f23a43c2001f4baa5ee0ac4f"
+  },
+  "spec": {
+   "type": "team",
+   "profile": {
+    "displayName": "Platform Infrastructure",
+    "email": "platform-infra@kestrelpay.com"
+   },
+   "children": [],
+   "members": [
+    "user:default/noah.fischer",
+    "user:default/yusuf.demir"
+   ],
+   "parent": "group:default/engineering"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/engineering"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/noah.fischer"
+   },
+   {
+    "type": "hasMember",
+    "targetRef": "user:default/yusuf.demir"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "api:default/auth-api"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "component:default/auth-service"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "resource:default/kafka-payments"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "resource:default/pay-prod-eks"
+   },
+   {
+    "type": "ownerOf",
+    "targetRef": "resource:default/redis-sessions"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "engineering",
+   "uid": "32ecd3d0-2cd7-59fc-8d6e-55e115d0a44a",
+   "etag": "b308ff36196dc5a9aab14b4625123255"
+  },
+  "spec": {
+   "type": "business-unit",
+   "profile": {
+    "displayName": "Engineering"
+   },
+   "children": [
+    "group:default/payments-sre",
+    "group:default/dba",
+    "group:default/payments-platform",
+    "group:default/fraud-eng",
+    "group:default/data-platform",
+    "group:default/platform-infra"
+   ],
+   "parent": "group:default/kestrel-payments"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/kestrel-payments"
+   },
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/data-platform"
+   },
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/dba"
+   },
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/fraud-eng"
+   },
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/payments-sre"
+   },
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/platform-infra"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "finance",
+   "uid": "16794a0e-8dfe-5b4a-8ac3-bcd3308fa885",
+   "etag": "0ac0786eaac29eda631a74b9c4523a24"
+  },
+  "spec": {
+   "type": "business-unit",
+   "profile": {
+    "displayName": "Finance Technology and Treasury"
+   },
+   "children": [
+    "group:default/finance-tech"
+   ],
+   "parent": "group:default/kestrel-payments"
+  },
+  "relations": [
+   {
+    "type": "childOf",
+    "targetRef": "group:default/kestrel-payments"
+   },
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/finance-tech"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Group",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "kestrel-payments",
+   "uid": "3107c1c9-9437-598e-b215-a2ca9c4d2e24",
+   "etag": "0a0f912607311cd93d93302035564069"
+  },
+  "spec": {
+   "type": "root",
+   "profile": {
+    "displayName": "Kestrel Payments"
+   },
+   "children": [
+    "group:default/engineering",
+    "group:default/finance"
+   ]
+  },
+  "relations": [
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/engineering"
+   },
+   {
+    "type": "parentOf",
+    "targetRef": "group:default/finance"
+   }
+  ]
+ }
+]

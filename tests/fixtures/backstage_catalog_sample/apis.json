@@ -1,0 +1,346 @@
+[
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "API",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "payments-authorization-api",
+   "uid": "7a2a5f17-a861-5777-a7dd-42ed3d965029",
+   "etag": "5707a6e811e2fd67d4b65d2ab817221a",
+   "description": "Authorize, capture and refund card payments.",
+   "links": [
+    {
+     "url": "https://api.kestrelpay.com/v2/payments",
+     "title": "Endpoint",
+     "type": "endpoint"
+    }
+   ]
+  },
+  "spec": {
+   "type": "openapi",
+   "lifecycle": "production",
+   "owner": "group:default/payments-sre",
+   "definition": "openapi: 3.0.3\ninfo:\n  title: payments-authorization-api\n  description: Authorize, capture and refund card payments.\n  version: 1.0.0\nservers:\n  - url: https://api.kestrelpay.com/v2/payments\npaths: {}\n",
+   "system": "system:default/payments-gateway"
+  },
+  "relations": [
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/checkout-edge"
+   },
+   {
+    "type": "apiProvidedBy",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-sre"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "API",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "merchant-checkout-api",
+   "uid": "a1fe211c-3ad7-5854-a34a-3de0f0efd3ca",
+   "etag": "29049ea2bcdf78b9d1fbd4d284226c9d",
+   "description": "Hosted checkout sessions for merchants.",
+   "links": [
+    {
+     "url": "https://checkout.kestrelpay.com/api/v1",
+     "title": "Endpoint",
+     "type": "endpoint"
+    }
+   ]
+  },
+  "spec": {
+   "type": "openapi",
+   "lifecycle": "production",
+   "owner": "group:default/payments-platform",
+   "definition": "openapi: 3.0.3\ninfo:\n  title: merchant-checkout-api\n  description: Hosted checkout sessions for merchants.\n  version: 1.0.0\nservers:\n  - url: https://checkout.kestrelpay.com/api/v1\npaths: {}\n",
+   "system": "system:default/payments-gateway"
+  },
+  "relations": [
+   {
+    "type": "apiProvidedBy",
+    "targetRef": "component:default/checkout-edge"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "API",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "tokenization-grpc",
+   "uid": "bd0cd0a1-0738-5540-a7d4-dbbd9acd3e9d",
+   "etag": "fdb262c175dd2de66d34bf7ac98b79e7",
+   "description": "Tokenize and detokenize card numbers.",
+   "links": [
+    {
+     "url": "https://tokenization.pay.svc.cluster.local:7443",
+     "title": "Endpoint",
+     "type": "endpoint"
+    }
+   ]
+  },
+  "spec": {
+   "type": "grpc",
+   "lifecycle": "production",
+   "owner": "group:default/payments-platform",
+   "definition": "syntax = \"proto3\";\n\n// Tokenize and detokenize card numbers.\n// Served at tokenization.pay.svc.cluster.local:7443\npackage kestrel.tokenization.grpc;\n",
+   "system": "system:default/payments-gateway"
+  },
+  "relations": [
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "apiProvidedBy",
+    "targetRef": "component:default/tokenization-service"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "API",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "fraud-score-api",
+   "uid": "f4c4ac24-5f7e-5881-9dc7-f5b93968103f",
+   "etag": "cd455589ead287dc9ac81c155d920818",
+   "description": "Score a payment for fraud.",
+   "links": [
+    {
+     "url": "https://fraud-scoring.pay.svc.cluster.local:7443",
+     "title": "Endpoint",
+     "type": "endpoint"
+    }
+   ]
+  },
+  "spec": {
+   "type": "grpc",
+   "lifecycle": "production",
+   "owner": "group:default/fraud-eng",
+   "definition": "syntax = \"proto3\";\n\n// Score a payment for fraud.\n// Served at fraud-scoring.pay.svc.cluster.local:7443\npackage kestrel.fraud.score.api;\n",
+   "system": "system:default/payments-gateway"
+  },
+  "relations": [
+   {
+    "type": "apiProvidedBy",
+    "targetRef": "component:default/fraud-scoring"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/fraud-eng"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "API",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "auth-api",
+   "uid": "fc67703f-2491-55b0-9ced-49ffec848c17",
+   "etag": "5fb3d3d009f5ce691ea04cd809cd0954",
+   "description": "Merchant and staff sign-in, API keys.",
+   "links": [
+    {
+     "url": "https://auth.kestrelpay.com/v1",
+     "title": "Endpoint",
+     "type": "endpoint"
+    }
+   ]
+  },
+  "spec": {
+   "type": "openapi",
+   "lifecycle": "production",
+   "owner": "group:default/platform-infra",
+   "definition": "openapi: 3.0.3\ninfo:\n  title: auth-api\n  description: Merchant and staff sign-in, API keys.\n  version: 1.0.0\nservers:\n  - url: https://auth.kestrelpay.com/v1\npaths: {}\n"
+  },
+  "relations": [
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/checkout-edge"
+   },
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/merchant-portal"
+   },
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "apiProvidedBy",
+    "targetRef": "component:default/auth-service"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/platform-infra"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "API",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "ledger-api",
+   "uid": "baca3f18-3832-5a67-a962-27bde66d6fbf",
+   "etag": "f9268dd4b093993922ce88496e415762",
+   "description": "Read and post ledger entries.",
+   "links": [
+    {
+     "url": "http://ledger-service.ledger.svc.cluster.local:8080",
+     "title": "Endpoint",
+     "type": "endpoint"
+    }
+   ]
+  },
+  "spec": {
+   "type": "openapi",
+   "lifecycle": "production",
+   "owner": "group:default/finance-tech",
+   "definition": "openapi: 3.0.3\ninfo:\n  title: ledger-api\n  description: Read and post ledger entries.\n  version: 1.0.0\nservers:\n  - url: http://ledger-service.ledger.svc.cluster.local:8080\npaths: {}\n",
+   "system": "system:default/ledger"
+  },
+  "relations": [
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/merchant-portal"
+   },
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/settlement-service"
+   },
+   {
+    "type": "apiProvidedBy",
+    "targetRef": "component:default/ledger-service"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/finance-tech"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/ledger"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "API",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://backstage.kestrelpay.com/catalog/org.yaml"
+   },
+   "name": "payment-events",
+   "uid": "426d987c-adc0-57d5-ae86-c388d65f133b",
+   "etag": "72ee57a848ac1f7229803ec2a6833891",
+   "description": "Payment lifecycle events on kafka-payments.",
+   "links": [
+    {
+     "url": "https://kafka-payments:9092/payments.events.v1",
+     "title": "Endpoint",
+     "type": "endpoint"
+    }
+   ]
+  },
+  "spec": {
+   "type": "asyncapi",
+   "lifecycle": "production",
+   "owner": "group:default/payments-sre",
+   "definition": "asyncapi: 2.6.0\ninfo:\n  title: payment-events\n  description: Payment lifecycle events on kafka-payments.\n  version: 1.0.0\nservers:\n  production:\n    url: kafka-payments:9092\n    protocol: kafka\nchannels:\n  payments.events.v1:\n    description: Payment lifecycle events on kafka-payments.\n",
+   "system": "system:default/payments-gateway"
+  },
+  "relations": [
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/fraud-scoring"
+   },
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/notification-service"
+   },
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/settlement-service"
+   },
+   {
+    "type": "apiConsumedBy",
+    "targetRef": "component:default/webhook-relay"
+   },
+   {
+    "type": "apiProvidedBy",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-sre"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ }
+]

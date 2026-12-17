@@ -1,0 +1,651 @@
+[
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/payments-api/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/payments-api/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/payments-api/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/payments-api"
+   },
+   "name": "payments-api",
+   "uid": "9db00849-d247-5e8a-8a6d-9d5825365c93",
+   "etag": "922017247e9ac82751f2a507144b4cd4",
+   "description": "Authorizes card payments. Holds the connection pool to payments-db and ledger-db-2."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/payments-sre",
+   "system": "system:default/payments-gateway",
+   "dependsOn": [
+    "resource:default/payments-db",
+    "resource:default/payments-db-ro-1",
+    "resource:default/ledger-db-2",
+    "resource:default/redis-sessions",
+    "resource:default/kafka-payments",
+    "component:default/fraud-scoring",
+    "component:default/tokenization-service",
+    "component:default/auth-service"
+   ],
+   "providesApis": [
+    "api:default/payments-authorization-api",
+    "api:default/payment-events"
+   ],
+   "consumesApis": [
+    "api:default/tokenization-grpc",
+    "api:default/auth-api",
+    "api:default/ledger-api"
+   ]
+  },
+  "relations": [
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/auth-api"
+   },
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/ledger-api"
+   },
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/tokenization-grpc"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/checkout-edge"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "component:default/auth-service"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "component:default/fraud-scoring"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "component:default/tokenization-service"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/kafka-payments"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/ledger-db-2"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/payments-db"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/payments-db-ro-1"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/redis-sessions"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-sre"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   },
+   {
+    "type": "providesApi",
+    "targetRef": "api:default/payment-events"
+   },
+   {
+    "type": "providesApi",
+    "targetRef": "api:default/payments-authorization-api"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/checkout/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/checkout/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/checkout/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/checkout"
+   },
+   "name": "checkout-edge",
+   "uid": "da45057b-ae6f-5b27-bbd7-f590aae44b19",
+   "etag": "2d5856931afb8058d02e7a9ffc8578b1",
+   "description": "Hosted checkout pages and the merchant API edge."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/payments-platform",
+   "system": "system:default/payments-gateway",
+   "dependsOn": [
+    "component:default/payments-api",
+    "component:default/auth-service"
+   ],
+   "providesApis": [
+    "api:default/merchant-checkout-api"
+   ],
+   "consumesApis": [
+    "api:default/payments-authorization-api",
+    "api:default/auth-api"
+   ]
+  },
+  "relations": [
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/auth-api"
+   },
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/payments-authorization-api"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "component:default/auth-service"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   },
+   {
+    "type": "providesApi",
+    "targetRef": "api:default/merchant-checkout-api"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/tokenization-service/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/tokenization-service/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/tokenization-service/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/tokenization-service"
+   },
+   "name": "tokenization-service",
+   "uid": "8eaf13d1-b51a-5509-8f81-34581548176d",
+   "etag": "c42cdbc0f200873d5c2ef852c47e7bca",
+   "description": "Swaps card numbers for tokens; the only service in PCI scope for raw card data."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/payments-platform",
+   "system": "system:default/payments-gateway",
+   "dependsOn": [
+    "resource:default/redis-sessions"
+   ],
+   "providesApis": [
+    "api:default/tokenization-grpc"
+   ]
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/redis-sessions"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   },
+   {
+    "type": "providesApi",
+    "targetRef": "api:default/tokenization-grpc"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/fraud-scoring/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/fraud-scoring/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/fraud-scoring/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/fraud-scoring"
+   },
+   "name": "fraud-scoring",
+   "uid": "6c6bebcc-0063-5f7b-9694-aa5283974718",
+   "etag": "85e2a281207bb526a84dd0009e6d27b0",
+   "description": "Scores payments for fraud before authorization. Calls payments-db."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/fraud-eng",
+   "system": "system:default/payments-gateway",
+   "dependsOn": [
+    "resource:default/payments-db",
+    "resource:default/kafka-payments"
+   ],
+   "providesApis": [
+    "api:default/fraud-score-api"
+   ],
+   "consumesApis": [
+    "api:default/payment-events"
+   ]
+  },
+  "relations": [
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/payment-events"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/kafka-payments"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/payments-db"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/fraud-eng"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   },
+   {
+    "type": "providesApi",
+    "targetRef": "api:default/fraud-score-api"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/auth-service/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/auth-service/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/auth-service/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/auth-service"
+   },
+   "name": "auth-service",
+   "uid": "5a1d5a5a-fa3d-504d-a9e5-3c4d01c08a83",
+   "etag": "e783f1508bababc30d9c1488675e9e22",
+   "description": "Merchant and staff sign-in, API keys."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/platform-infra",
+   "dependsOn": [
+    "resource:default/redis-sessions"
+   ],
+   "providesApis": [
+    "api:default/auth-api"
+   ]
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/checkout-edge"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/merchant-portal"
+   },
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/payments-api"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/redis-sessions"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/platform-infra"
+   },
+   {
+    "type": "providesApi",
+    "targetRef": "api:default/auth-api"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/settlement-service/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/settlement-service/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/settlement-service/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/settlement-service"
+   },
+   "name": "settlement-service",
+   "uid": "00f64bf9-b998-54dd-99ae-582b64026133",
+   "etag": "71f6865087c0e07b741191ad9b0abf31",
+   "description": "Builds the daily settlement files and sends them to the banks."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/finance-tech",
+   "system": "system:default/ledger",
+   "dependsOn": [
+    "resource:default/ledger-db-1",
+    "resource:default/kafka-payments"
+   ],
+   "consumesApis": [
+    "api:default/payment-events",
+    "api:default/ledger-api"
+   ]
+  },
+  "relations": [
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/ledger-api"
+   },
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/payment-events"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/kafka-payments"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/ledger-db-1"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/finance-tech"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/ledger"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/ledger-service/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/ledger-service/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/ledger-service/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/ledger-service"
+   },
+   "name": "ledger-service",
+   "uid": "d33cd91f-9c7d-5cdd-9213-d0508322d792",
+   "etag": "7037b39be64ae7fadf62dfc1807e5bc6",
+   "description": "Double-entry ledger of every payment and payout."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/finance-tech",
+   "system": "system:default/ledger",
+   "dependsOn": [
+    "resource:default/ledger-db-1",
+    "resource:default/ledger-db-2"
+   ],
+   "providesApis": [
+    "api:default/ledger-api"
+   ]
+  },
+  "relations": [
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/ledger-db-1"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/ledger-db-2"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/finance-tech"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/ledger"
+   },
+   {
+    "type": "providesApi",
+    "targetRef": "api:default/ledger-api"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/batch-jobs/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/batch-jobs/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/batch-jobs/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/batch-jobs"
+   },
+   "name": "reporting-job",
+   "uid": "393926be-408b-5253-830e-4a82503f3fd5",
+   "etag": "3128d4e5dbf6febc9c8c045f1adcad04",
+   "description": "Scheduled reporting extracts. Runs as database user reporting_job."
+  },
+  "spec": {
+   "type": "cronjob",
+   "lifecycle": "production",
+   "owner": "group:default/data-platform",
+   "system": "system:default/merchant-portal",
+   "dependsOn": [
+    "resource:default/payments-db"
+   ]
+  },
+  "relations": [
+   {
+    "type": "dependencyOf",
+    "targetRef": "component:default/merchant-portal"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/payments-db"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/data-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/merchant-portal"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/merchant-portal/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/merchant-portal/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/merchant-portal/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/merchant-portal"
+   },
+   "name": "merchant-portal",
+   "uid": "3b88dcd9-4d3a-5241-9b14-09978b8844d2",
+   "etag": "6250edeccb210c7fa4672bf59b748ef8",
+   "description": "Merchant web portal for statements, disputes and settings."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/payments-platform",
+   "system": "system:default/merchant-portal",
+   "dependsOn": [
+    "resource:default/payments-db-ro-1",
+    "component:default/auth-service",
+    "component:default/reporting-job"
+   ],
+   "consumesApis": [
+    "api:default/auth-api",
+    "api:default/ledger-api"
+   ]
+  },
+  "relations": [
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/auth-api"
+   },
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/ledger-api"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "component:default/auth-service"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "component:default/reporting-job"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/payments-db-ro-1"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/merchant-portal"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/notification-service/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/notification-service/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/notification-service/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/notification-service"
+   },
+   "name": "notification-service",
+   "uid": "d029be16-c82a-503a-8310-8c232774fd56",
+   "etag": "f831e6d392bf348c734f4557a4862c62",
+   "description": "Sends merchant emails and webhooks."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "experimental",
+   "owner": "group:default/payments-platform",
+   "system": "system:default/payments-gateway",
+   "dependsOn": [
+    "resource:default/kafka-payments"
+   ],
+   "consumesApis": [
+    "api:default/payment-events"
+   ]
+  },
+  "relations": [
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/payment-events"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/kafka-payments"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ },
+ {
+  "apiVersion": "backstage.io/v1alpha1",
+  "kind": "Component",
+  "metadata": {
+   "namespace": "default",
+   "annotations": {
+    "backstage.io/managed-by-location": "url:https://github.com/kestrelpay/kestrelpay/webhook-relay/blob/main/catalog-info.yaml",
+    "backstage.io/managed-by-origin-location": "url:https://github.com/kestrelpay/kestrelpay/webhook-relay/blob/main/catalog-info.yaml",
+    "backstage.io/source-location": "url:https://github.com/kestrelpay/kestrelpay/webhook-relay/",
+    "github.com/project-slug": "kestrelpay/kestrelpay/webhook-relay"
+   },
+   "name": "webhook-relay",
+   "uid": "2dc30157-6452-5d57-9ca4-b0b4807ed640",
+   "etag": "1a8a94b3743230bd9f5aaad19e45d19d",
+   "description": "Retries merchant webhooks from the notification queue with backoff."
+  },
+  "spec": {
+   "type": "service",
+   "lifecycle": "production",
+   "owner": "group:default/payments-platform",
+   "system": "system:default/payments-gateway",
+   "dependsOn": [
+    "resource:default/notification-webhooks"
+   ],
+   "consumesApis": [
+    "api:default/payment-events"
+   ]
+  },
+  "relations": [
+   {
+    "type": "consumesApi",
+    "targetRef": "api:default/payment-events"
+   },
+   {
+    "type": "dependsOn",
+    "targetRef": "resource:default/notification-webhooks"
+   },
+   {
+    "type": "ownedBy",
+    "targetRef": "group:default/payments-platform"
+   },
+   {
+    "type": "partOf",
+    "targetRef": "system:default/payments-gateway"
+   }
+  ]
+ }
+]
