@@ -26,21 +26,22 @@ Markdown only, in four sections:
      - Call: someone brought in or told: a page, a responder asked for, a status update.
      - Result: what came of a step: what a check showed, that an action was done, what it did, an approval given.
      Automatic bookkeeping (the ticket opening, an acknowledgement) is a Result under the alert or call it came from.
-   - A monitor's later threshold crossings (medium, then high, then critical) are Results under its first Alert, not new
-     steps.
+   - A monitor's later threshold crossings (medium, then high, then critical) are Results under its first Alert, since
+     they are the one alert worsening, not a new thing seen.
    - Step numbers show threads. Each top-level row is a number (1, 2, 3). What belongs to a step sits under it, side
      by side: 7.1, 7.2, 7.3 (the rule that held it, the approval, that it was done, what it did). A result of a result
      is the next row beside it, not under it. Go a level deeper (7.2.1) only where a thread really branches: two
-     things tried under one step. No trailing zeros. A row under a step keeps its own time even when it is much
-     later, so the top level stays in time order and each thread reads to its end.
+     things tried under one step. A step number is written bare, as 1, 7.1, 7.2.1. A row under a step keeps its own
+     time even when it is much later, so the top level stays in time order and each thread reads to its end.
    - The step is the thing tried or seen, never what held it: an action held by a rule or set aside for a caveat is
      the step, the rule or caveat sits under it.
    - Things done side by side (two people checking two things) are separate top-level steps, even at the same time.
    - A check's result says what it showed and whether it ruled the cause in or out.
    - An action says who did it, and whether it was done, held or set aside; the reason it was held or set aside is
      the Caveat or Rule under it.
-   - What happened, in a short plain line: the thing's name (the service, the measure, the action), the value when
-     it matters, who. No source tags, ids or field codes in the line.
+   - What happened, in a short plain line for a person reading it: the thing's name (the service, the measure, the
+     action), the value when it matters, who. Ids, source tags and field codes go in Referenced, where they are looked
+     up.
    - Leave out what changes nothing: a record's routine updates, ids, automatic closes days later, repeated pages.
 
 3. `## Still open`: what the records leave unfixed (a provider's ticket, a problem record, a workaround in place of
@@ -63,8 +64,8 @@ Markdown only, in four sections:
      was paged, the incident commander, a responder asked for, someone who must approve), Action, Rule (a rule or
      approval), Outside (a party outside the teams: a provider, a vendor, a customer group).
    - Steps: the step numbers of the rows that name it.
-   - Order the rows by type, in the order above. Leave out values, times and records themselves (the ticket, the
-     channel).
+   - Order the rows by type, in the order above. Values, times and the records themselves (the ticket, the channel)
+     have no row, since the estate holds things, not what was said about them.
 
 <example>
 The example shows the shape; take nothing from its content.
@@ -79,11 +80,11 @@ The example shows the shape; take nothing from its content.
 </example>
 
 ## Rules
-1. Everything comes from the records of what happened. Don't explain causes or motives they don't give, and don't
-   take the post-mortem's causes as what happened.
+1. Everything comes from the records of what happened. A cause or a motive appears only where such a record gives
+   it; the post-mortem's causes are conclusions drawn later, not what happened.
 2. People by name, with their team or role the first time they appear.
 3. Times as the records give them, in one time zone. When records give different times for one thing, the row takes
-   the earliest.
+   the earliest, since a record can only lag what it records.
 4. Plain words. Quote people only where their words are the reason (a caveat, what a rule says).
 5. Before you finish, read the replay back against the records: every Kind is one of the seven words; every top-level
    step is in time order; every action says who did it and whether it was done, held or set aside; every name in the
