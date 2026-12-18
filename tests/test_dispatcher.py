@@ -101,7 +101,8 @@ def test_status_lists_an_administrators_onboarding_tools_too():
     assert by["Incidents"] == ["incident_list_tickets", "incident_get_records", "incident_get_texts", "incident_create_replay",
                                "incident_get_replay", "incident_list_replays", "incident_run_replay", "incident_approve_replay",
                                "incident_reject_replay", "incident_create_load", "incident_get_load", "incident_propose_load_part",
-                               "incident_update_load_line", "incident_approve_load"]
+                               "incident_update_load_line", "incident_approve_load",
+                               "incident_propose_trigger", "incident_propose_signal", "incident_propose_action", "incident_propose_result", "incident_propose_lesson", "incident_propose_reference"]
     assert all(t["description"] and not t["description"].endswith(".") for g in out["tools"] for t in g["tools"])
 
 

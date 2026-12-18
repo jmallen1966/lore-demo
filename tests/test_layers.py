@@ -42,6 +42,12 @@ DIRECT_WRITES_A_MODEL_MAY_RUN = {
     "quality_propose_fix",          # a proposal on a finding that is not a pair (2026-12-17)
     "incident_run_replay",          # records who asked; the job runs in the assistant service
     "incident_propose_load_part",   # a proposal on a line of a replay's load; the person decides it (2026-12-18)
+    "incident_propose_trigger",    # a kind tool's proposal on a line of a replay's load; the person decides it (2026-12-18)
+    "incident_propose_signal",     # a kind tool's proposal on a line of a replay's load; the person decides it (2026-12-18)
+    "incident_propose_action",     # a kind tool's proposal on a line of a replay's load; the person decides it (2026-12-18)
+    "incident_propose_result",     # a kind tool's proposal on a line of a replay's load; the person decides it (2026-12-18)
+    "incident_propose_lesson",     # a kind tool's proposal on a line of a replay's load; the person decides it (2026-12-18)
+    "incident_propose_reference",  # a kind tool's proposal on a line of a replay's load; the person decides it (2026-12-18)
 }
 
 

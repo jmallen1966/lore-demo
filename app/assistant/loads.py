@@ -18,6 +18,8 @@ from .provider import ModelProvider, ToolCall, ToolDef, ToolResult
 
 PROMPT = Path(__file__).with_name("prompts") / "load.md"
 LOAD_TOOLS = ("incident_get_load", "incident_get_replay", "incident_propose_load_part",
+              "incident_propose_trigger", "incident_propose_signal", "incident_propose_action", "incident_propose_result",
+              "incident_propose_lesson", "incident_propose_reference",
               "explore_search_entities", "explore_get_entity", "explore_get_schema")
 NUMBER = re.compile(r"INC\d{7}")
 

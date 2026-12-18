@@ -381,7 +381,7 @@ def approve_load(workspace: ObjectStore, graph: GraphStore, schema: Schema, vect
                     raise OperationError("no_such_entity", f"A {p.part} on line {ln.line_id} points at {ref}, which is not on the graph.")
         ids: dict[tuple[str, str], str] = {}        # (line, key) -> entity id; the line's own entity under key ""
         new: list[str] = []
-        written = {"entities": 0, "kept": 0, "links": 0, "lessons": 0}
+        written = {"entities": 0, "kept": 0, "links": 0, "lessons": 0, "replays": 0}
         for ln, p in parts:
             if p.part != "entity" or (ln.line_id, p.key) in ids:
                 continue
@@ -425,6 +425,20 @@ def approve_load(workspace: ObjectStore, graph: GraphStore, schema: Schema, vect
                     if node is None:
                         graph.link(scope, "ABOUT", kid, about, {}, run_id, source=HUMAN)
                     written["lessons"] += 1
+        # the replay itself hangs off each trigger as Knowledge of kind link (2026-12-18): a fact, so the code writes it
+        for ln, p in parts:
+            if p.part == "entity" and not p.key and p.type == "Trigger" and (ln.line_id, "") in ids:
+                tid = ids[(ln.line_id, "")]
+                have = graph.find_by_fields(scope, "Knowledge", {"about": tid, "kind": "link"})
+                node = graph.get_entity(scope, have[0]) if have else None
+                replays = list(node.fields.get("replays") or []) if node else []
+                if d.number not in replays:
+                    replays.append(d.number)
+                kid = node.id if node else uuid.uuid4().hex
+                graph.upsert_entity(scope, kid, "Knowledge", {"about": tid, "kind": "link", "replays": replays}, HUMAN, f"replay/{d.number}/{ln.line_id}/link", run_id)
+                if node is None:
+                    graph.link(scope, "ABOUT", kid, tid, {}, run_id, source=HUMAN)
+                written["replays"] = written.get("replays", 0) + 1
         if vectors is not None and embedder is not None and new:
             index_entities(vectors, embedder, schema, scope, list(graph.get_entities(scope, new).values()))
         return _save(workspace, d.model_copy(update={"status": "approved", "decided_by": ctx.user_id, "decided_at": now(), "written": written}))

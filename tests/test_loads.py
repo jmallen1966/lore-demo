@@ -176,13 +176,14 @@ def test_approving_the_load_writes_what_every_decided_line_names_and_needs_every
     assert graph.count(SCOPE).get("Trigger", 0) == 0
     out = d.run(who("reviewer"), "incident_approve_load", n)
     assert (out["status"], out["decided_by"]) == ("approved", "r") and out["decided_at"]
-    assert out["written"] == {"entities": 4, "kept": 2, "links": 5, "lessons": 2}
+    assert out["written"] == {"entities": 4, "kept": 2, "links": 5, "lessons": 2, "replays": 1}
     # the trigger is on the graph under the source human with the line as its key, and the procedure hangs from it
     [tid] = graph.find_by_fields(SCOPE, "Trigger", {"name": "Connection pool exhaustion"})
     trigger = d.run(who("reviewer"), "explore_get_entity", {"entity_id": tid})
     assert trigger["fields"]["problem"] == "Connections climb until none are free." and trigger["source_keys"] == ["human:replay/INC0010001/trigger"]
     rels = {(r["type"], r["direction"], r["other_type"]) for r in trigger["relationships"]}
     assert rels == {("FIRES", "in", "Signal"), ("STARTS", "out", "Action"), ("ABOUT", "in", "Knowledge")}
+    assert graph.get_entity(SCOPE, graph.find_by_fields(SCOPE, "Knowledge", {"about": tid, "kind": "link"})[0]).fields["replays"] == ["INC0010001"]
     [aid] = graph.find_by_fields(SCOPE, "Action", {"name": "Roll back the last change"})
     action = d.run(who("reviewer"), "explore_get_entity", {"entity_id": aid})
     nxt = next(r for r in action["relationships"] if r["type"] == "NEXT")
@@ -266,7 +267,7 @@ def test_a_link_ends_on_a_line_a_keyed_extra_node_or_an_entity_on_the_graph():
     for line in ("step:1", "step:1.1", "step:3.1", "open:0", "ref:0", "ref:1"):
         decide(line, "skipped")
     out = d.run(who("reviewer"), "incident_approve_load", n)
-    assert out["written"] == {"entities": 4, "kept": 0, "links": 5, "lessons": 0}   # the trigger, two actions, the rule
+    assert out["written"] == {"entities": 4, "kept": 0, "links": 5, "lessons": 0, "replays": 1}   # the trigger, two actions, the rule
     [rid] = graph.find_by_fields(SCOPE, "Rule", {"name": "No failover in the window"})
     rule = d.run(who("reviewer"), "explore_get_entity", {"entity_id": rid})
     assert rule["source_keys"] == ["human:replay/INC0010001/step:3/window"]

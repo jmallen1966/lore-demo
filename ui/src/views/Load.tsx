@@ -99,7 +99,7 @@ function LoadApproval({ data, act }: { data: LoadData; act?: Act }) {
 }
 
 const written = (w: Record<string, number>) =>
-  [["entities", "new"], ["kept", "kept"], ["links", "links"], ["lessons", "lessons"]].map(([k, l]) => `${w[k] ?? 0} ${l}`).join(", ");
+  [["entities", "new"], ["kept", "kept"], ["links", "links"], ["lessons", "lessons"], ["replays", "replay links"]].map(([k, l]) => `${w[k] ?? 0} ${l}`).join(", ");
 
 export function LoadView({ data, act }: { data: LoadData; act?: Act }) {
   return (
