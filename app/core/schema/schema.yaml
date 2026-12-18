@@ -304,12 +304,13 @@ entity_types:
         description: Otherwise the name.
 
   Trigger:
-    description: The entry to a procedure. One problem, generic and shared by every client, fired by one or more
-      signals and starting a chain of actions. Not a client's document; the client's own pages hang off it as
-      Knowledge.
+    description: The entry to a procedure. One problem on one service, at the grain the next incident of it would be
+      recognised by, fired by one or more signals and starting a chain of actions. The client's own pages and replays
+      hang off it as Knowledge.
     fields:
       name:
-        description: The problem in a few words, as a post-mortem would name it. Connection pool exhaustion.
+        description: The service and its symptom in a few words, as a post-mortem would name it, so the next incident of
+          the problem finds this trigger. orders-api connection pool exhausted.
         required: true
       problem:
         description: What is going wrong when this fires, in a paragraph.
