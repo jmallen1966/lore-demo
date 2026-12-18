@@ -15,3 +15,6 @@ ui/node_modules/
 ui/dist/
 deploy/box/lore.env
 deploy/box/lake.toml
+docs/eval/*
+!docs/eval/eval-20261215T205720Z/
+!docs/eval/eval-20261216T163919Z/
