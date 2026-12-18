@@ -1,8 +1,11 @@
-// What waits on a person: tags across the top, one per kind with its count, in two runs, what the judge can take and
-// what waits on the person; one tag lit at a time and the list below is that kind alone, fetched when the tag is lit
-// (2026-12-17, after ten stacked sections tried to do too much: the opener pulls the counts and one row, the list comes
-// when a kind is opened). Judge sits in the canvas header while a judgeable tag is lit. Each row opens where the
-// decision is made; a fix row is approved or dismissed, any other row dismissed until its cause changes.
+// What waits on a person, as one queue of proposals (2026-12-18, after the owner found ten tags in two rows and a
+// Judge per kind clunky): one Judge in the canvas header runs the judging pass over every kind of finding nobody has
+// judged, pairs then orphans, conflicts and loose ends, and the unjudged are one count beside it, not rows. The rows
+// are what waits on the person, in the list's order: changes, merges, fixes, confirmations, rejects; a row of filter
+// tags above them with counts, All lit by default. Each row says its kind, asks its question, gives the judge's reason
+// under it, and has approve where the row is a merge or a fix and dismiss always. A checkbox on every row and one in
+// the header over the rows shown pick several; Approve selected and Dismiss selected run the row's own operation one
+// after another, each recorded under the person, so no new core tool. Each row opens where the decision is made.
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Judge, ViewRef } from "../api";
@@ -13,47 +16,47 @@ export type WorkItem = { item_id: string; kind: string; subject_id: string; subj
 export type WorkData = { kind: string; total: number; counts: Record<string, number>; items: WorkItem[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
-const PAGE = 100;
+const PAGE = 200;
 
-const HEADING: Record<string, string> = { pending: "Changes waiting on you", merge: "Merges to decide", fix: "Fixes to decide",
-  duplicates: "Possible duplicates", orphans: "Entities with no relationship", conflicts: "Fields the sources disagree on",
-  loose_ends: "Links a load could not write", confirm: "Entities to confirm", reconfirm: "Confirmations to give again",
-  rejects: "Rows a load keeps rejecting" };
-const JUDGED: Record<string, string> = { duplicates: "Judge them", orphans: "Judge them", conflicts: "Judge them", loose_ends: "Judge them" };
-const TO_JUDGE = ["duplicates", "orphans", "conflicts", "loose_ends"];
+const TO_JUDGE = ["duplicates", "orphans", "conflicts", "loose_ends"];      // findings nobody has judged: one count, not rows
 const TO_DECIDE = ["pending", "merge", "fix", "confirm", "reconfirm", "rejects"];
-const TAG: Record<string, string> = { pending: "Changes", merge: "Merges", fix: "Fixes", duplicates: "Duplicates", orphans: "Orphans",
-  conflicts: "Conflicts", loose_ends: "Loose ends", confirm: "Confirm", reconfirm: "Confirm again", rejects: "Rejects" };
+const TAG: Record<string, string> = { pending: "Changes", merge: "Merges", fix: "Fixes", confirm: "Confirm", reconfirm: "Confirm again",
+  rejects: "Rejects" };
+const WORD: Record<string, string> = { pending: "change", merge: "merge", fix: "fix", confirm: "confirm", reconfirm: "confirm again",
+  rejects: "rejects" };
+const APPROVABLE = new Set(["merge", "fix"]);
 
-/** The view a row opens: the decisions for a pending action, the candidates of its type for a duplicate pair, the
- *  rejected rows for rejects, the entity card for the rest. */
+/** The view a row opens: the decisions for a pending action, the rejected rows for rejects, the entity card for the rest. */
 function target(i: WorkItem): ViewRef {
   if (i.kind === "pending") return { kind: "pending", operation: "review_list_actions", arguments: {} };
-  if (i.kind === "duplicates") return { kind: "candidates", operation: "review_list_candidates", arguments: { type: i.type } };
   if (i.kind === "rejects") {
     return { kind: "rejects", operation: "ingest_list_rejects", arguments: { source: i.source, dataset: i.dataset, reason: i.reason } };
   }
   return { kind: "entity", operation: "explore_get_entity", arguments: { entity_id: i.subject_id } };
 }
 
-function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRef, said: string) => void }) {
+/** The operation a row's approval runs: a fix makes the write the judge named; a merge joins every record of the thing. */
+function approval(i: WorkItem): readonly [string, Record<string, unknown>] | null {
+  if (i.kind === "fix") return ["quality_approve_fix", { proposal_id: i.item_id.slice("fix:".length) }];
+  if (i.kind === "merge") return ["review_approve_group", { proposal_ids: i.item_id.slice("merge:".length).split("+") }];
+  return null;
+}
+
+function Row({ i, act, onView, picked, toggle }: { i: WorkItem; act: Act; onView?: (view: ViewRef, said: string) => void;
+  picked: boolean; toggle: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dismiss = async () => {
+  const run = async (call: readonly [string, Record<string, unknown>], said: string) => {
     setBusy(true); setError(null);
-    try { await act("review_delete_work", { item_id: i.item_id }, `I dismissed "${i.title}" from the work list in the panel.`); }
+    try { await act(call[0], call[1], said); }
     catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
-  const approve = async () => {                      // a fix: the write it names is made; a merge: every record of the thing joins one
-    setBusy(true); setError(null);
-    const call = i.kind === "fix" ? ["quality_approve_fix", { proposal_id: i.item_id.slice("fix:".length) }] as const
-                                  : ["review_approve_group", { proposal_ids: i.item_id.slice("merge:".length).split("+") }] as const;
-    try { await act(call[0], call[1], `I approved "${i.title}" on the work list in the panel.`); }
-    catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
-  };
+  const approve = approval(i);
   return (
     <div className="work-row">
+      <input type="checkbox" className="work-pick" checked={picked} onChange={toggle} aria-label={`pick ${i.title}`} />
       <div className="work-main">
+        <span className={`incident-tag tag-${i.kind}`}>{WORD[i.kind] ?? i.kind}</span>
         <span className="card-link-inline" role="button" tabIndex={0}
           onClick={() => onView?.(target(i), `I opened ${i.subject_name} from the work list.`)}
           onKeyDown={(e) => e.key === "Enter" && onView?.(target(i), `I opened ${i.subject_name} from the work list.`)}>{i.title}</span>
@@ -61,16 +64,18 @@ function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRe
         {error && <div className="error">{error}</div>}
       </div>
       <span className="action">
-        {(i.kind === "fix" || i.kind === "merge") && <button className="quiet" disabled={busy} onClick={approve}
-          title={i.kind === "fix" ? "make the write the judge proposed" : "every source's record joins one entity"}>{i.kind === "merge" ? "merge" : "approve"}</button>}
-        <button className="quiet" disabled={busy} onClick={dismiss}
-        title={i.kind === "fix" ? "turn the judgement down; the finding comes back for the next pass" : "leave the list until this changes"}>dismiss</button></span>
+        {approve && <button className="quiet" disabled={busy} onClick={() => run(approve, `I approved "${i.title}" on the work list in the panel.`)}
+          title={i.kind === "fix" ? "make the write the judge proposed" : "every source's record joins one entity"}>approve</button>}
+        <button className="quiet" disabled={busy}
+          onClick={() => run(["review_delete_work", { item_id: i.item_id }], `I dismissed "${i.title}" from the work list in the panel.`)}
+          title={i.kind === "fix" ? "turn the judgement down; the finding comes back for the next pass" : "leave the list until this changes"}>dismiss</button>
+      </span>
     </div>
   );
 }
 
-/** Asks for the judging pass over every unjudged pair, or every unjudged finding of one kind: each judgement comes
- *  back as a merge or a fix to decide. */
+/** Asks for the judging pass: over every unjudged finding of every kind (the Work page), or the unjudged pairs of
+ *  one type (the candidates); each judgement comes back as a merge or a fix to decide. */
 export function JudgeButton({ judge, type, kind, label }: { judge: Judge; type?: string; kind?: string; label: string }) {
   const [stage, setStage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -94,60 +99,103 @@ export function JudgeButton({ judge, type, kind, label }: { judge: Judge; type?:
   );
 }
 
-/** The lit kind's own first page, fetched when the tag is lit and again when its count moves. */
-function List({ kind, count, act, onView, load }: { kind: string; count: number; act: Act; onView?: (view: ViewRef, said: string) => void; load?: Load }) {
-  const [rows, setRows] = useState<WorkItem[] | null>(null);
+/** Every kind that waits on the person, each fetched when its count is first seen and again when it moves, so an
+ *  approval or a dismissal updates the queue without refetching the rest. */
+function useQueue(counts: Record<string, number>, load?: Load) {
+  const [rows, setRows] = useState<Record<string, WorkItem[]>>({});
   const [error, setError] = useState<string | null>(null);
   const fetch = useRef(load); fetch.current = load;       // the canvas remakes load each render; a refetch follows the count, not the render
+  const key = TO_DECIDE.map((k) => counts[k] ?? 0).join(",");
+  const seen = useRef<Record<string, number>>({});
   useEffect(() => {
-    setRows(null); setError(null);
-    if (!fetch.current || count === 0) { setRows([]); return; }
     let live = true;
-    fetch.current("review_list_work", { kind, limit: PAGE })
-      .then((out) => { if (live) setRows((out as WorkData).items); })
-      .catch((e) => { if (live) setError(String((e as Error).message ?? e)); });
+    for (const k of TO_DECIDE) {
+      const n = counts[k] ?? 0;
+      if (seen.current[k] === n) continue;
+      seen.current[k] = n;
+      if (n === 0 || !fetch.current) { setRows((r) => ({ ...r, [k]: [] })); continue; }
+      fetch.current("review_list_work", { kind: k, limit: PAGE })
+        .then((out) => { if (live) setRows((r) => ({ ...r, [k]: (out as WorkData).items })); })
+        .catch((e) => { if (live) setError(String((e as Error).message ?? e)); });
+    }
     return () => { live = false; };
-  }, [kind, count]);
-  if (error) return <p className="hint error">{error}</p>;
-  if (rows === null) return <p className="hint">Loading…</p>;
-  return (
-    <div className="work-list">
-      <p className="hint">{HEADING[kind]}{rows.length < count ? ` · first ${rows.length} of ${count}` : ""}</p>
-      {rows.map((i) => <Row key={i.item_id} i={i} act={act} onView={onView} />)}
-      {rows.length === 0 && <div className="card-why">Nothing here.</div>}
-    </div>
-  );
-}
-
-function Tags({ kinds, counts, lit, pick }: { kinds: string[]; counts: Record<string, number>; lit: string | null; pick: (k: string) => void }) {
-  return (
-    <span className="tags">
-      {kinds.map((k) => (
-        <button key={k} type="button" className={"tag" + (lit === k ? " on" : "") + ((counts[k] ?? 0) === 0 ? " off" : "")} onClick={() => pick(k)}>
-          {TAG[k]} <span className="count">{counts[k] ?? 0}</span>
-        </button>
-      ))}
-    </span>
-  );
+  }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const loaded = TO_DECIDE.every((k) => (counts[k] ?? 0) === 0 || rows[k] !== undefined);
+  return { rows, error, loaded };
 }
 
 export function Work({ data, act, onView, judge, load }: { data: WorkData; act: Act; onView?: (view: ViewRef, said: string) => void;
   judge?: Judge; load?: Load }) {
   const slot = useContext(CanvasTools);
-  const [lit, setLit] = useState<string | null>(data.kind || null);
-  const total = Object.values(data.counts).reduce((a, b) => a + b, 0);
-  const tools = lit && JUDGED[lit] && judge && (data.counts[lit] ?? 0) > 0
-    ? <JudgeButton judge={judge} kind={lit} label={JUDGED[lit]} /> : null;
+  const [lit, setLit] = useState<string>(TAG[data.kind] ? data.kind : "all");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<string | null>(null);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const { rows, error, loaded } = useQueue(data.counts, load);
+  const unjudged = TO_JUDGE.reduce((n, k) => n + (data.counts[k] ?? 0), 0);
+  const waiting = TO_DECIDE.reduce((n, k) => n + (data.counts[k] ?? 0), 0);
+  const all = TO_DECIDE.flatMap((k) => rows[k] ?? []);
+  const shown = lit === "all" ? all : all.filter((i) => i.kind === lit);
+  const selected = all.filter((i) => picked.has(i.item_id));
+  const approvable = selected.filter((i) => APPROVABLE.has(i.kind));
+  const allShown = shown.length > 0 && shown.every((i) => picked.has(i.item_id));
+  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleShown = () => setPicked((p) => {
+    const n = new Set(p);
+    if (allShown) shown.forEach((i) => n.delete(i.item_id)); else shown.forEach((i) => n.add(i.item_id));
+    return n;
+  });
+  /** The picked rows' own operations, one after another, each the person's; the conversation hears of it once. */
+  const decideSelected = async (what: "approve" | "dismiss") => {
+    const items = what === "approve" ? approvable : selected;
+    if (items.length === 0) return;
+    setBulk(`${what === "approve" ? "approving" : "dismissing"} 0 of ${items.length}`); setBulkError(null);
+    let done = 0; const failed: string[] = [];
+    for (const i of items) {
+      const call = what === "approve" ? approval(i)! : ["review_delete_work", { item_id: i.item_id }] as const;
+      const last = done + failed.length === items.length - 1;
+      const said = last ? `I ${what === "approve" ? "approved" : "dismissed"} ${items.length} items on the work list in the panel.` : undefined;
+      try { await act(call[0], call[1], said); done += 1; }
+      catch (e) { failed.push(`${i.title}: ${String((e as Error).message ?? e)}`); }
+      setBulk(`${what === "approve" ? "approving" : "dismissing"} ${done + failed.length} of ${items.length}`);
+    }
+    if (failed.length) setBulkError(`${failed.length} failed: ${failed.join("; ")}`);
+    setPicked(new Set()); setBulk(null);
+  };
+  const tools = judge && unjudged > 0 ? <JudgeButton judge={judge} kind="all" label={`Judge ${unjudged} findings`} /> : null;
   return (
     <div className="profile work">
       {tools && (slot ? createPortal(tools, slot) : tools)}
-      <p className="hint">{total} waiting</p>
-      <div className="tag-runs">
-        <span className="tag-run"><span className="muted small">to judge</span><Tags kinds={TO_JUDGE} counts={data.counts} lit={lit} pick={setLit} /></span>
-        <span className="tag-run"><span className="muted small">to decide</span><Tags kinds={TO_DECIDE} counts={data.counts} lit={lit} pick={setLit} /></span>
+      <p className="hint">
+        {waiting} to decide{unjudged > 0 ? ` · ${unjudged} findings not yet judged` : ""}
+        {bulk ? <span className="muted"> · {bulk}</span> : selected.length > 0 && <>
+          <button type="button" className="clear inline" disabled={approvable.length === 0} onClick={() => decideSelected("approve")}
+                  title="merges and fixes among the picked; the rest have no approval">Approve selected ({approvable.length})</button>
+          <button type="button" className="clear inline" onClick={() => decideSelected("dismiss")}>Dismiss selected ({selected.length})</button>
+        </>}
+      </p>
+      {bulkError && <p className="error">{bulkError}</p>}
+      <div className="tags work-filter">
+        <button type="button" className={"tag" + (lit === "all" ? " on" : "")} onClick={() => setLit("all")}>All <span className="count">{waiting}</span></button>
+        {TO_DECIDE.map((k) => (
+          <button key={k} type="button" className={"tag" + (lit === k ? " on" : "") + ((data.counts[k] ?? 0) === 0 ? " off" : "")} onClick={() => setLit(k)}>
+            {TAG[k]} <span className="count">{data.counts[k] ?? 0}</span>
+          </button>
+        ))}
+        {shown.length > 0 && <label className="work-pick-all muted small">
+          <input type="checkbox" checked={allShown} onChange={toggleShown} /> every row shown</label>}
       </div>
-      {lit ? <List kind={lit} count={data.counts[lit] ?? 0} act={act} onView={onView} load={load} />
-           : <p className="hint">{total === 0 ? "Nothing is waiting on you." : "Open a kind."}</p>}
+      {error && <p className="hint error">{error}</p>}
+      {!loaded && !error && <p className="hint">Loading…</p>}
+      {loaded && shown.length === 0 && (
+        <p className="hint">{waiting === 0 ? (unjudged > 0 ? "Nothing waits on you until the findings are judged." : "Nothing is waiting on you.")
+                                           : "Nothing of that kind."}</p>
+      )}
+      {loaded && shown.length > 0 && (
+        <div className="work-list">
+          {shown.map((i) => <Row key={i.item_id} i={i} act={act} onView={onView} picked={picked.has(i.item_id)} toggle={() => toggle(i.item_id)} />)}
+        </div>
+      )}
     </div>
   );
 }

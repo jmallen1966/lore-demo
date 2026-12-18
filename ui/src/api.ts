@@ -140,8 +140,8 @@ export async function writeMapping(ask: MappingAsk, token: string, onProgress?: 
   return job;
 }
 
-export type JudgeResult = { type: string; kind: string; pairs?: number; findings?: number; judged: Record<string, number>; unanswered: number;
-  refused: Record<string, number>; model_calls: number };
+export type JudgeResult = { type: string; kind: string; pairs?: number; findings?: number; judged?: Record<string, number>; unanswered?: number;
+  refused?: Record<string, number>; model_calls: number; passes?: JudgeResult[] };
 export type JudgeJob = { job: string; type: string; stage: string; running: boolean; failed: string; result: JudgeResult | null };
 export type JudgeAsk = { type?: string; kind?: string };
 export type Judge = (ask: JudgeAsk, onProgress?: (job: JudgeJob) => void) => Promise<JudgeJob>;

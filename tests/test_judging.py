@@ -49,6 +49,18 @@ def test_the_pass_packs_each_unjudged_pair_in_full_and_records_the_models_judgem
     assert d.run(person(), "review_list_candidates", {})["candidates"][0]["proposal"]["proposal_id"] == p["proposal_id"]
 
 
+def test_all_runs_every_kind_in_turn_and_names_the_kind_in_each_stage():
+    d, graph, work = two_payments()
+    provider = FakeProvider([reply(lines(1, "same", "servicenow 1 and itsi 9 name one api, and nothing conflicts"))])
+    stages: list[str] = []
+    result = judging.Judging(DispatcherCore(d, assistant()), provider).run("", stages.append, kind="all")
+    assert result["kind"] == "all" and result["model_calls"] == 2          # the pair, then the estate's two orphans in one batch
+    assert [p["kind"] for p in result["passes"]] == ["duplicates", "orphans", "conflicts", "loose_ends"]
+    assert result["passes"][0]["judged"]["same"] == 1 and result["passes"][1]["findings"] == 2
+    assert all(p["model_calls"] == 0 for p in result["passes"][2:])        # nothing to judge, no call
+    assert stages[0] == "duplicates: finding" and "orphans: judging" in stages and stages[-1] == "loose_ends: finding"
+
+
 def test_a_judgement_outside_the_three_words_or_without_a_reason_is_left_out_and_a_cut_off_reply_fails():
     assert judging.parse_reply(lines(1, "probably", "looks alike") + "\n" + lines(2, "unsure", "  no shared key;\n the owners differ ")
                                + '\n<judgement pair="3">different</judgement>\n<reason pair="3"></reason>') == {

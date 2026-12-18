@@ -273,6 +273,15 @@ class Judging:
         return result
 
     def run(self, type_name: str = "", progress: Progress | None = None, kind: str = "") -> dict[str, Any]:
+        """The pass over one kind: the pairs when kind is blank or duplicates, one kind of finding when named, or
+        every kind in turn when kind is all (the Work page's one Judge, and what follows a load), each pass's
+        result kept under passes and the stage prefixed with the kind it is on."""
+        if kind == "all":
+            passes = []
+            for k in KINDS:
+                named = (lambda s, k=k: progress(f"{k}: {s}")) if progress else None
+                passes.append(self.run(type_name, named, k))
+            return {"type": type_name, "kind": "all", "passes": passes, "model_calls": sum(r["model_calls"] for r in passes)}
         if kind and kind != "duplicates":
             if kind not in KINDS:
                 raise ValueError(f"the kind is one of {', '.join(KINDS)}")

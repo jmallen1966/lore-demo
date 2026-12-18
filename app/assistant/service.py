@@ -175,7 +175,7 @@ class StartMapping(BaseModel):
 
 class StartJudging(BaseModel):
     type: str = ""          # one entity type; blank for every type with match rules
-    kind: str = ""          # one kind of finding; blank or duplicates for the pairs
+    kind: str = ""          # one kind of finding; blank or duplicates for the pairs; all for every kind in turn
 
 
 app = FastAPI(title="Lore assistant")

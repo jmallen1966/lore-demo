@@ -327,7 +327,13 @@ button.link:hover { color: var(--text); }
 .work-list { padding: 4px 16px 10px; }
 
 /* the work list: one row per thing waiting on a person */
-.work-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.work-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.work-row .work-main { flex: 1; }
+.work-pick { margin-top: 5px; flex: none; }
+.work-filter { display: flex; align-items: center; padding: 0 16px 10px; }
+.work-pick-all { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.tag-pending { color: #4a4a8a; } .tag-merge { color: #1f6b3a; } .tag-fix { color: #2a5a8a; } .tag-confirm { color: #8a6a1f; }
+.tag-reconfirm { color: #8a4a1f; } .tag-rejects { color: #a33a2a; }
 .work-row:last-child { border-bottom: none; }
 .work-main { min-width: 0; }
 .work-row .card-why { margin-bottom: 0; }

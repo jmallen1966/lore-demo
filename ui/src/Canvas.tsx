@@ -65,7 +65,7 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
     await runOperation({ kind: "", operation, arguments: args }, token);
     setFetched((n) => n + 1);
     if (said) onSaid?.(said, from);
-    if (operation === "ingest_run_loads") void judge({}).catch(() => undefined);   // the judging pass follows a load
+    if (operation === "ingest_run_loads") void judge({ kind: "all" }).catch(() => undefined);   // the judging pass over every kind follows a load
   };
   // The judging pass, run by the assistant service as the signed-in user via the assistant: after a load, or asked
   // for on the decisions list or the candidates. The view is fetched again when it ends, so the proposals show.
