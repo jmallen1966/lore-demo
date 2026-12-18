@@ -26,8 +26,29 @@ function part(p: LoadPart, line: string): string {
   return `lesson: ${p.text}`;
 }
 
-function Row({ ln, act, number, data_status }: { ln: LoadLine; act?: Act; number: string; data_status: string }) {
+/** The edges other rows point at this one (2026-12-18): a link is proposed on the later of its two lines, so a node and
+ *  all its edges read together whichever row carried them. Each is "RELATIONSHIP from <line>" or "to <line>". */
+function pointedAt(lines: LoadLine[], line_id: string): string[] {
+  const out: string[] = [];
+  for (const other of lines) {
+    if (other.line_id === line_id) continue;
+    const parts = other.decision ? other.decision.parts : other.proposal?.parts ?? [];
+    for (const p of parts) {
+      if (p.part === "link") {
+        const from = p.from_line || other.line_id;
+        if (p.to_line === line_id) out.push(`${p.relationship} from ${from === other.line_id ? `line ${other.line_id}` : from}`);
+        else if (from === line_id) out.push(`${p.relationship} to ${p.to_line}`);
+      } else if (p.part === "lesson" && (p.to_line || other.line_id) === line_id) {
+        out.push(`lesson from line ${other.line_id}`);
+      }
+    }
+  }
+  return out;
+}
+
+function Row({ ln, act, number, data_status, lines }: { ln: LoadLine; act?: Act; number: string; data_status: string; lines: LoadLine[] }) {
   const parts = ln.decision ? ln.decision.parts : ln.proposal?.parts ?? null;
+  const incoming = pointedAt(lines, ln.line_id);
   const decide = (decision: string) =>
     act?.("incident_update_load_line", { number, line_id: ln.line_id, decision }, `I ${decision} line ${ln.line_id} of the load of ${number} in the panel.`);
   return (
@@ -38,6 +59,7 @@ function Row({ ln, act, number, data_status }: { ln: LoadLine; act?: Act; number
         {parts === null ? <span className="muted">not yet proposed</span>
           : parts.length === 0 ? <span className="muted">nothing on the graph</span>
           : parts.map((p, i) => <div key={i}>{part(p, ln.line_id)}</div>)}
+        {incoming.map((e, i) => <div key={`in${i}`} className="muted small">{e}</div>)}
         {ln.proposal && !ln.decision && <div className="card-why">{ln.proposal.reason}</div>}
       </td>
       <td className="work-side">
@@ -89,7 +111,7 @@ export function LoadView({ data, act }: { data: LoadData; act?: Act }) {
           · ask the replay assistant in the chat to propose the next line, or to change one; Approve when every line is decided</p>}
       <table className="grid load-lines">
         <thead><tr><th>Line</th><th>The replay says</th><th>Becomes</th><th></th></tr></thead>
-        <tbody>{data.lines.map((ln) => <Row key={ln.line_id} ln={ln} act={act} number={data.number} data_status={data.status} />)}</tbody>
+        <tbody>{data.lines.map((ln) => <Row key={ln.line_id} ln={ln} act={act} number={data.number} data_status={data.status} lines={data.lines} />)}</tbody>
       </table>
     </div>
   );
