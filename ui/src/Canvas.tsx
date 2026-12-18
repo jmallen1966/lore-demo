@@ -135,7 +135,7 @@ const OPENERS: { label: string; kind: string; operation: string; arguments: Reco
   { label: "Inventory", kind: "sources", operation: "explore_list_inventory", arguments: {}, said: "inventory" },
   { label: "Trust", kind: "trust", operation: "admin_get_trust", arguments: {}, said: "trust table" },
   { label: "Schema", kind: "schema", operation: "explore_get_schema", arguments: {}, said: "schema" },
-  { label: "Work", kind: "work", operation: "review_list_work", arguments: { limit: 1 }, said: "work list" },   // the counts; a kind's list comes when its tag is lit
+  { label: "Work", kind: "work", operation: "review_list_work", arguments: { limit: 1000 }, said: "work list" },   // the whole queue in one read
   { label: "Graph", kind: "graph", operation: "explore_get_graph", arguments: { entity_id: "" }, said: "graph of the estate" },
   { label: "Incidents", kind: "tickets", operation: "incident_list_tickets", arguments: { limit: 200 }, said: "incident tickets" },
 ];

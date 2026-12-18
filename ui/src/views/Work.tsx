@@ -2,7 +2,7 @@
 // Judge per kind clunky): one Judge in the canvas header runs the judging pass over every kind of finding nobody has
 // judged, pairs then orphans, conflicts and loose ends, and the unjudged are one count beside it, not rows. The rows
 // are what waits on the person, in the list's order: changes, merges, fixes, confirmations, rejects; a row of filter
-// tags above them with counts, All lit by default. Each row says its kind, asks its question, gives the judge's reason
+// tags above them with counts, All lit by default, the whole list in one read. Each row says its kind, asks its question, gives the judge's reason
 // under it, and has approve where the row is a merge or a fix and dismiss always. A checkbox on every row and one in
 // the header over the rows shown pick several; Approve selected and Dismiss selected run the row's own operation one
 // after another, each recorded under the person, so no new core tool. Each row opens where the decision is made.
@@ -16,7 +16,6 @@ export type WorkItem = { item_id: string; kind: string; subject_id: string; subj
 export type WorkData = { kind: string; total: number; counts: Record<string, number>; items: WorkItem[] };
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
-const PAGE = 200;
 
 const TO_JUDGE = ["duplicates", "orphans", "conflicts", "loose_ends"];      // findings nobody has judged: one count, not rows
 const TO_DECIDE = ["pending", "merge", "fix", "confirm", "reconfirm", "rejects"];
@@ -99,31 +98,28 @@ export function JudgeButton({ judge, type, kind, label }: { judge: Judge; type?:
   );
 }
 
-/** Every kind that waits on the person, each fetched when its count is first seen and again when it moves, so an
- *  approval or a dismissal updates the queue without refetching the rest. A kind's newest request is the one that
- *  lands (a counter, not an effect cleanup: development mounts an effect twice, and a cleanup that dropped the first
- *  run's results left the page loading for good). */
-function useQueue(counts: Record<string, number>, load?: Load) {
-  const [rows, setRows] = useState<Record<string, WorkItem[]>>({});
+const WHOLE = 1000;   // the listing's budget; the demo's queue is far under it
+
+/** The queue's rows: the view's own items when the view is the whole list (the opener asks for it in one read,
+ *  and the canvas fetches the view again after every act, so the rows follow each decision), else one read of the
+ *  whole list, when the assistant opened the view on one kind or a short page. The list is computed afresh on
+ *  every read, about four seconds on the box, so the page makes one read, not one per kind. */
+function useQueue(data: WorkData, load?: Load) {
+  const whole = !data.kind && data.items.length >= data.total;
+  const [fetched, setFetched] = useState<{ of: WorkData; items: WorkItem[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const fetch = useRef(load); fetch.current = load;       // the canvas remakes load each render; a refetch follows the count, not the render
-  const key = TO_DECIDE.map((k) => counts[k] ?? 0).join(",");
-  const seen = useRef<Record<string, number>>({});
-  const asked = useRef<Record<string, number>>({});
+  const fetch = useRef(load); fetch.current = load;       // the canvas remakes load each render
+  const asked = useRef(0);
   useEffect(() => {
-    for (const k of TO_DECIDE) {
-      const n = counts[k] ?? 0;
-      if (seen.current[k] === n) continue;
-      seen.current[k] = n;
-      const mine = (asked.current[k] = (asked.current[k] ?? 0) + 1);
-      if (n === 0 || !fetch.current) { setRows((r) => ({ ...r, [k]: [] })); continue; }
-      fetch.current("review_list_work", { kind: k, limit: PAGE })
-        .then((out) => { if (asked.current[k] === mine) setRows((r) => ({ ...r, [k]: (out as WorkData).items })); })
-        .catch((e) => { if (asked.current[k] === mine) setError(String((e as Error).message ?? e)); });
-    }
-  }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const loaded = TO_DECIDE.every((k) => (counts[k] ?? 0) === 0 || rows[k] !== undefined);
-  return { rows, error, loaded };
+    if (whole || !fetch.current) return;
+    const mine = ++asked.current;
+    fetch.current("review_list_work", { limit: WHOLE })
+      .then((out) => { if (asked.current === mine) setFetched({ of: data, items: (out as WorkData).items }); })
+      .catch((e) => { if (asked.current === mine) setError(String((e as Error).message ?? e)); });
+  }, [data, whole]);
+  if (whole) return { rows: data.items, error: null, loaded: true };
+  if (fetched && fetched.of === data) return { rows: fetched.items, error, loaded: true };
+  return { rows: [] as WorkItem[], error, loaded: !!error };
 }
 
 export function Work({ data, act, onView, judge, load }: { data: WorkData; act: Act; onView?: (view: ViewRef, said: string) => void;
@@ -133,10 +129,10 @@ export function Work({ data, act, onView, judge, load }: { data: WorkData; act: 
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<string | null>(null);
   const [bulkError, setBulkError] = useState<string | null>(null);
-  const { rows, error, loaded } = useQueue(data.counts, load);
+  const { rows, error, loaded } = useQueue(data, load);
   const unjudged = TO_JUDGE.reduce((n, k) => n + (data.counts[k] ?? 0), 0);
   const waiting = TO_DECIDE.reduce((n, k) => n + (data.counts[k] ?? 0), 0);
-  const all = TO_DECIDE.flatMap((k) => rows[k] ?? []);
+  const all = rows.filter((i) => TO_DECIDE.includes(i.kind));
   const shown = lit === "all" ? all : all.filter((i) => i.kind === lit);
   const selected = all.filter((i) => picked.has(i.item_id));
   const approvable = selected.filter((i) => APPROVABLE.has(i.kind));
