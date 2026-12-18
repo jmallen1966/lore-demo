@@ -27,7 +27,9 @@ CLIENTS = {"falkordb", "boto3", "botocore", "sqlite3", "psycopg", "psycopg2", "r
            "httpx2", "jwt", "slack_sdk"}
 CLIENTS_ALLOWED = {"assistant": {"anthropic", "mcp", "httpx2", "httpx"},   # its own model and MCP client adapters
                    "mcp_server": {"mcp"},                                  # the server SDK it is generated onto
-                   "channels": {"slack_sdk", "httpx"}}                     # the Slack SDK, and the conversation service's client (2026-12-18)
+                   "channels": {"slack_sdk", "httpx", "boto3", "botocore"}}   # the Slack SDK, the conversation service's client, and
+# the bucket client of the Slack listener's lake writer (app/channels/slack/lake.py): the core treats the lake's source area as
+# read-only, so the pull that fills slack/channels cannot go through it; the writer is a source system's pull, beside the channel (2026-12-18)
 
 # tools whose input is nested on purpose, each with its reason; everything else is flat
 NESTED_ALLOWED = {
