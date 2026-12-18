@@ -1,6 +1,7 @@
-// The incident tickets in the lake, newest first; a row opens the incident with its records from every source.
-// The Replay column says which have a replay and where it stands; "Replay all" writes one for every ticket that
-// has none yet, a few at a time, and the column fills in as they land.
+// The incident tickets in the lake, newest opened first; a row opens the incident with its records from every source.
+// Tags above the table filter by where the replay stands: all, replayed (approved), proposed, rejected when any are,
+// and none; each carries its count and one is lit at a time. The Replay column says the same per row; "Replay all"
+// writes one for every ticket that has none yet, a few at a time, and the column fills in as they land.
 import { useEffect, useState } from "react";
 import type { Write } from "./Incident";
 
@@ -11,11 +12,19 @@ type ReplayRow = { number: string; status: string; created: string; steps: numbe
 type Load = (operation: string, args: Record<string, unknown>) => Promise<unknown>;
 
 const day = (iso: string) => (iso ? iso.slice(0, 10) : "");
+/** Sources write times in their own offsets, so order as instants, newest first; an unreadable time sorts last. */
+const instant = (iso: string) => { const t = Date.parse(iso); return Number.isNaN(t) ? -Infinity : t; };
+
+// The filter's tags in order, each the status word the list uses; "" is a ticket with no replay.
+const FILTERS: { key: string; label: string }[] = [
+  { key: "all", label: "All" }, { key: "approved", label: "Replayed" }, { key: "proposed", label: "Proposed" },
+  { key: "rejected", label: "Rejected" }, { key: "", label: "None" }];
 
 export function Tickets({ data, pick, load, write }: { data: TicketsData; pick?: (number: string) => void; load?: Load; write?: Write }) {
   const [replays, setReplays] = useState<Record<string, ReplayRow>>({});
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState("all");
   const refresh = () => {
     if (!load) return;
     load("incident_list_replays", { limit: 200 })
@@ -25,6 +34,10 @@ export function Tickets({ data, pick, load, write }: { data: TicketsData; pick?:
   useEffect(refresh, [data.total]);   // eslint-disable-line react-hooks/exhaustive-deps
   const status = (t: Ticket) => replays[t.number]?.status ?? t.replay;     // the list's own column, then the job's progress
   const missing = data.tickets.filter((t) => !status(t)).map((t) => t.number);
+  const ordered = [...data.tickets].sort((a, b) => instant(b.opened_at) - instant(a.opened_at));
+  const counts: Record<string, number> = { all: ordered.length };
+  for (const t of ordered) counts[status(t)] = (counts[status(t)] ?? 0) + 1;
+  const shown = filter === "all" ? ordered : ordered.filter((t) => status(t) === filter);
   const all = async () => {
     if (!write || missing.length === 0) return;
     setError(null); setProgress(`0 of ${missing.length}`);
@@ -45,10 +58,21 @@ export function Tickets({ data, pick, load, write }: { data: TicketsData; pick?:
       {error && <p className="error">{error}</p>}
       {data.tickets.length === 0 && <p className="hint">The lake holds no incident tickets.</p>}
       {data.tickets.length > 0 && (
+        <span className="tags tickets-filter">
+          {FILTERS.filter((f) => f.key !== "rejected" || (counts.rejected ?? 0) > 0).map((f) => (
+            <button key={f.key} type="button" className={"tag" + (filter === f.key ? " on" : "") + ((counts[f.key] ?? 0) === 0 ? " off" : "")}
+                    onClick={() => setFilter(f.key)}>
+              {f.label} <span className="count">{counts[f.key] ?? 0}</span>
+            </button>
+          ))}
+        </span>
+      )}
+      {data.tickets.length > 0 && shown.length === 0 && <p className="hint">No incident has a replay in that state.</p>}
+      {shown.length > 0 && (
         <table className="grid">
           <thead><tr><th>Number</th><th>Opened</th><th>Incident</th><th>Service</th><th>Priority</th><th>State</th><th>Replay</th></tr></thead>
           <tbody>
-            {data.tickets.map((t) => (
+            {shown.map((t) => (
               <tr key={t.number} className={pick ? "pick-row" : ""} tabIndex={pick ? 0 : undefined}
                   onClick={() => pick?.(t.number)} onKeyDown={(e) => e.key === "Enter" && pick?.(t.number)}>
                 <td className="nowrap">{t.number}</td>
