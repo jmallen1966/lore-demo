@@ -43,7 +43,7 @@ Ask for what is missing before writing; a guess here costs a round of rework lat
 
 ## Step 1. Place the text
 
-Read "What goes where" in `docs/architecture.md` (section 14) before writing a word. The system prompt is read on every call, so a sentence belongs there only when no tool owns it and the code cannot decide it; a sentence that names a tool goes on that tool, a mechanism goes in the result, a sequence is a guide, and anything the dispatcher enforces is not written at all.
+Place the text before writing a word. The system prompt is read on every call, so a sentence belongs there only when no tool owns it and the code cannot decide it; a sentence that names a tool goes on that tool, a mechanism goes in the result, a sequence is a guide, and anything the dispatcher enforces is not written at all.
 
 Apply the test to the intent, and to each sentence of a pasted text. When part of it belongs elsewhere, say which sentences and where in a line, and ask whether to split before going on. A text in the wrong place fails before its wording is read, so this comes first.
 

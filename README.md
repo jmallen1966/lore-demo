@@ -13,7 +13,6 @@ problem is read off it. An AI assistant is the interface; every operation it run
 | Read | For |
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | The rules of the codebase and the commands. |
-| [docs/architecture.md](docs/architecture.md) | The design. Every structural change is made to it. |
 | [docs/running.md](docs/running.md) | The three services and the panel, run from this checkout. |
 | [deploy/box/README.md](deploy/box/README.md) | Lore in a box: the two images, FalkorDB and one `lore.env`, as a client runs it. |
 | [docs/prompt-checklist.md](docs/prompt-checklist.md) | What every text a model reads is checked against. |
@@ -42,7 +41,7 @@ app/        the Python core: core/ (schema, ports, services, dispatcher), adapte
             and wiring.py, the one module that imports adapters
 ui/         the panel: Vite, React, TypeScript
 deploy/box/ the box: images, compose, lore.env.example
-docs/       the architecture, the prompt checklist, the review packs, the evaluation runs
+docs/       the prompt checklist, the review packs, the evaluation runs
 data/       records/ the synthetic incident records (committed; make upload-lake copies them to the lake);
             holdout.yaml the incidents held back from tuning
 engine/ web/  the prototype Lore grew out of, read but not extended; its design is DESIGN.md, its own

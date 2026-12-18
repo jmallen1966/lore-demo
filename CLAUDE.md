@@ -2,7 +2,7 @@
 
 Enterprise context app: an organization graph plus a vector index, with an AI assistant as the main interface. Python core (`app/`), TypeScript UI (`ui/`). The prototype it grew out of is in `engine/` and is read, not extended.
 
-The design is `docs/architecture.md`. Read it before any structural change. Design to the architecture doc.
+There is no design document: the code is the source of truth. Read it before any structural change.
 
 # Commands
 
@@ -42,16 +42,16 @@ The design is `docs/architecture.md`. Read it before any structural change. Desi
 
 # Conventions
 
-* One definition per operation in the registry. See "Operation registry" in the architecture doc for the fields.
+* One definition per operation in the registry; `app/core/registry/operation.py` holds the fields.
 * Tool names are permanent once released; the group is a separate label; a new area is deferred. The name shape and verbs, flat schemas, list budgets, declared errors and the list of writes a model may run alone are tests (`tests/test_registry.py`, `tests/test_layers.py`): add to the list deliberately, never loosen the test.
 * A tool is done when it meets the seven-part tool contract and the evaluation gate passes.
-* The system prompt holds only what no tool owns and the code cannot decide. Routing and judging criteria go on the tool's description, moment-of-call facts go in the tool result, a sequence of tools is a guide, and nothing the dispatcher enforces is restated. See "What goes where" under the assistant in the architecture doc.
+* The system prompt holds only what no tool owns and the code cannot decide. Routing and judging criteria go on the tool's description, moment-of-call facts go in the tool result, a sequence of tools is a guide, and nothing the dispatcher enforces is restated.
 * Every text a model reads that we write is checked against `docs/prompt-checklist.md` before it lands; the commit message says which checks changed it.
 * Where a query cannot be expressed with existing port operations, add a named port method with a conformance test. Do not loop over single reads.
 
 # Working rules
 
-* One slice per session. Record it in the architecture doc's section for the area and in the commit message.
+* One slice per session. Record it in the commit message.
 * Stay inside the slice. Name unrelated problems in the reply; do not fix them.
 * When you say something is done, show the command you ran and its output.
 * Ask before changing a port interface, the registry format, the dispatcher, or adding a dependency.

@@ -4,7 +4,7 @@ Every text a model reads that we write is checked against this list before it la
 
 The check is a reading, not a test. The reviewer goes down the ten, and the commit message says which checks changed the text. A sentence that fails a check and stays needs its reason there.
 
-Where each kind of text lives is a separate rule, "What goes where" in architecture section 14. This list is about how the text is written once it is in the right place.
+Where each kind of text lives is a separate rule, in CLAUDE.md under Conventions. This list is about how the text is written once it is in the right place.
 
 ## The ten checks
 
