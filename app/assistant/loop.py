@@ -222,7 +222,10 @@ def _count(total: dict[str, int], usage: dict[str, int]) -> None:
         total[key] += int(usage.get(key, 0))
 
 
-CANVAS_NOTE = "This result is shown on the canvas beside the chat. Say what it shows in a sentence or two."
+CANVAS_NOTE = ("This result is open on the canvas beside the chat, where the user reads what it shows. When they asked "
+               "for nothing but the page, the page is the answer and the reply is empty; only where the page leaves them "
+               "a step to take, ask in a line what they would like to do with it. When they asked a question, answer the "
+               "question and leave the canvas to them, since they are reading it.")
 PENDING_NOTE = ("This action is pending: nothing has changed yet. Tell the user in a line that it waits for their "
                 "decision{where}, then carry on with anything else they asked.")
 

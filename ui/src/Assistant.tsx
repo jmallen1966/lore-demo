@@ -159,8 +159,11 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
       <button type="button" className="strip" onClick={onFold} title="Expand the assistant">Assistant ▸</button>
       <div className="turns">
         {turns.length === 0 && <p className="hint">{mapping ? "Ask about this mapping, or ask for a change." : "Ask about the organisation."}</p>}
-        {turns.map((t, i) => (
-          <div key={i} className={`turn ${t.role}${t.error ? " error" : ""}${t.who === "mapping" ? " mapping" : ""}`}>
+        {turns.map((t, i) => t.role === "assistant" && !t.text && !t.steps?.length ? null : (
+          // an empty reply is the assistant saying nothing on purpose (2026-12-18, the page is the answer): its
+          // tool steps show as a quiet trace and no bubble is drawn
+          <div key={i} className={t.role === "assistant" && !t.text ? "turn assistant hint"
+                                : `turn ${t.role}${t.error ? " error" : ""}${t.who === "mapping" ? " mapping" : ""}`}>
             {t.who === "mapping" && <span className="who">mapping model</span>}
             {t.text}
             {t.steps && t.steps.length > 0 && <Steps steps={t.steps} />}

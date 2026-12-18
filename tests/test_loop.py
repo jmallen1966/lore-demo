@@ -306,3 +306,14 @@ def test_a_result_leads_to_its_next_tools_which_are_put_in_hand_by_reference_onc
     reply = Assistant(provider, store, Runner()).run("c", "once more")
     assert not [t for t in reply.trace if t.get("event") == "led"] and reply.usage["led"] == 0
     assert [t["how"] for t in reply.trace if "tool" in t] == ["led"]
+
+
+def test_an_empty_reply_after_a_shown_result_passes_through_as_the_assistants_silence():
+    """The page is the answer (2026-12-18): a model that ends its turn with no text after a shown read is passed
+    through as an empty reply, and the panel draws no bubble for it; nothing is put in its mouth."""
+    script = [ModelReply(text="", stop_reason="tool_use", blocks=[],
+                         tool_calls=[ToolCall("c1", "explore_get_entity", {"entity_id": "e1"})]),
+              text_reply("")]
+    provider = FakeProvider(script)
+    reply = Assistant(provider, InMemoryConversationStore(), ReadAndDelete()).run("c", "list my inventory")
+    assert reply.text == "" and [v["operation"] for v in reply.views] == ["explore_get_entity"]
