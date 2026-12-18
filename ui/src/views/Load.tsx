@@ -2,6 +2,10 @@
 // what the replay-load assistant proposes it becomes and the person's decision. The person accepts or skips a row
 // here and asks for a change in the chat, where the assistant proposes it again; nothing is on the graph until the
 // load is approved, which a later slice brings.
+import { useContext, useState } from "react";
+import { createPortal } from "react-dom";
+import { CanvasTools } from "../slot";
+
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
 export type LoadPart = { part: string; type: string; kind: string; name: string; entity_id: string; fields: Record<string, string>;
@@ -10,7 +14,7 @@ export type LoadLine = { line_id: string; source: string; text: string; step: st
   proposal: { parts: LoadPart[]; reason: string; proposed_by: string; proposed_at: string } | null;
   decision: { status: string; parts: LoadPart[]; decided_by: string; decided_at: string } | null };
 export type LoadData = { load_id: string; number: string; replay_id: string; status: string; created: string; created_by: string;
-  lines: LoadLine[]; decided: number; proposed: number };
+  lines: LoadLine[]; decided: number; proposed: number; decided_by: string; decided_at: string; written: Record<string, number> };
 
 const stamp = (s: string) => (s ? `${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(9, 11)}:${s.slice(11, 13)}` : "");
 
@@ -21,7 +25,7 @@ function part(p: LoadPart, line: string): string {
   return `lesson: ${p.text}`;
 }
 
-function Row({ ln, act, number }: { ln: LoadLine; act?: Act; number: string }) {
+function Row({ ln, act, number, data_status }: { ln: LoadLine; act?: Act; number: string; data_status: string }) {
   const parts = ln.decision ? ln.decision.parts : ln.proposal?.parts ?? null;
   const decide = (decision: string) =>
     act?.("incident_update_load_line", { number, line_id: ln.line_id, decision }, `I ${decision} line ${ln.line_id} of the load of ${number} in the panel.`);
@@ -37,7 +41,7 @@ function Row({ ln, act, number }: { ln: LoadLine; act?: Act; number: string }) {
       </td>
       <td className="work-side">
         {ln.decision ? <span className="muted small">{ln.decision.status} by {ln.decision.decided_by} {stamp(ln.decision.decided_at)}</span>
-          : act && (
+          : act && data_status === "drafting" && (
             <span className="action">
               {ln.proposal && <button type="button" className="quiet" onClick={() => decide("accepted")} title="take the proposal as it is">accept</button>}
               <button type="button" className="quiet" onClick={() => decide("skipped")} title="this line puts nothing on the graph">skip</button>
@@ -48,14 +52,43 @@ function Row({ ln, act, number }: { ln: LoadLine; act?: Act; number: string }) {
   );
 }
 
+/** Approve, in the canvas header while the load is drafting and every line is decided (2026-12-18): the one
+ *  decision that puts the lines' entities, links and lessons on the graph. */
+function LoadApproval({ data, act }: { data: LoadData; act?: Act }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const slot = useContext(CanvasTools);
+  if (!act || data.status !== "drafting") return null;
+  const left = data.lines.length - data.decided;
+  const approve = async () => {
+    setBusy(true); setError(null);
+    try { await act("incident_approve_load", { number: data.number }, `I approved the load of ${data.number} onto the graph in the panel.`); }
+    catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
+  };
+  const el = (
+    <span className="action replay-decision">
+      <button type="button" disabled={busy || left > 0} onClick={approve}
+              title={left > 0 ? `${left} line${left === 1 ? "" : "s"} still to decide` : "Write every decided line to the graph"}>Approve</button>
+      {error && <span className="error">{error}</span>}
+    </span>
+  );
+  return slot ? createPortal(el, slot) : el;
+}
+
+const written = (w: Record<string, number>) =>
+  [["entities", "new"], ["kept", "kept"], ["links", "links"], ["lessons", "lessons"]].map(([k, l]) => `${w[k] ?? 0} ${l}`).join(", ");
+
 export function LoadView({ data, act }: { data: LoadData; act?: Act }) {
   return (
     <div className="profile load">
-      <p className="hint">Load of the replay of {data.number} · {data.status} · {data.proposed} of {data.lines.length} proposed, {data.decided} decided
-        · ask the replay assistant in the chat to propose the next line, or to change one</p>
+      <LoadApproval data={data} act={act} />
+      {data.status === "approved"
+        ? <p className="hint">Load of the replay of {data.number} · approved by {data.decided_by} {stamp(data.decided_at)} · on the graph: {written(data.written)}</p>
+        : <p className="hint">Load of the replay of {data.number} · {data.status} · {data.proposed} of {data.lines.length} proposed, {data.decided} decided
+          · ask the replay assistant in the chat to propose the next line, or to change one; Approve when every line is decided</p>}
       <table className="grid load-lines">
         <thead><tr><th>Line</th><th>The replay says</th><th>Becomes</th><th></th></tr></thead>
-        <tbody>{data.lines.map((ln) => <Row key={ln.line_id} ln={ln} act={act} number={data.number} />)}</tbody>
+        <tbody>{data.lines.map((ln) => <Row key={ln.line_id} ln={ln} act={act} number={data.number} data_status={data.status} />)}</tbody>
       </table>
     </div>
   );

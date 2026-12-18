@@ -123,7 +123,7 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
         r.register(op)
     for op in replays.operations(sources, workspace, lake):
         r.register(op)
-    for op in loads.operations(workspace, graph, load_schema()):
+    for op in loads.operations(workspace, graph, load_schema(), vectors, embedder):
         r.register(op)
     return r
 

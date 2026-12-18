@@ -4,12 +4,13 @@ and every Referenced name, is one line of a load draft. A model proposes what a 
 an entity, new or one already there; a link between two lines' entities; a lesson about one. The person accepts the
 proposal, changes it or skips the line, and the draft keeps both the proposal and the decision. The core checks
 every part against the schema and the graph before it is stored, and nothing lands on the graph until the draft is
-approved, in a later slice, as the mapping's approval loads. The draft is a proposal in the workspace, under
+approved, as the mapping's approval loads. The draft is a proposal in the workspace, under
 loads/<number>/<replay id>.json, one per replay; creating it again before approval starts it afresh.
 """
 from __future__ import annotations
 
 import json
+import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,9 +19,12 @@ from ...shared.errors import OperationError
 from ...shared.stamps import now
 from ..ports.graph import GraphStore, Scope
 from ..ports.objectstore import ObjectStore
+from ..ports.vector import Embedder, VectorStore
 from ..registry import NamedError, Operation
 from ..schema import Schema
 from .descriptions import description
+from .embedding import index_entities
+from .trust import HUMAN
 from . import incidents
 from .replays import NumberIn, Replay, _latest
 
@@ -78,12 +82,15 @@ class LoadDraft(BaseModel):
     load_id: str
     number: str
     replay_id: str
-    status: str                 # drafting, then approved in a later slice
+    status: str                 # drafting, then approved
     created: str
     created_by: str
     lines: list[Line]
     decided: int
     proposed: int
+    decided_by: str = ""        # who approved the load, and when
+    decided_at: str = ""
+    written: dict[str, int] = {}    # what the approval put on the graph: entities, kept, links, lessons
 
 
 class LineIn(BaseModel):
@@ -305,7 +312,81 @@ def decide_line(workspace: ObjectStore, graph: GraphStore, schema: Schema):
     return run
 
 
-def operations(workspace: ObjectStore, graph: GraphStore, schema: Schema) -> list[Operation]:
+def approve_load(workspace: ObjectStore, graph: GraphStore, schema: Schema, vectors: VectorStore | None = None,
+                 embedder: Embedder | None = None):
+    """The person's approval of the whole load, which makes the writes every decided line names, in draft order:
+    first the entities (a new node under the source human with the line as its key, so approving the same line
+    again updates it; an existing one looked up and kept), then the links between the lines' entities and the
+    lessons, each lesson a sentence added to the one Knowledge node of kind lesson about its trigger or action,
+    made with its ABOUT link when there is none. Every line must be decided first, since an undecided line may be
+    the end of a link; a skipped line puts nothing on the graph, and a link to it is refused."""
+    def run(ctx: RequestContext, inp: NumberIn) -> LoadDraft:
+        d = _open_draft(workspace, inp.number)
+        undecided = [ln.line_id for ln in d.lines if ln.decision is None]
+        if undecided:
+            raise OperationError("lines_undecided", f"{len(undecided)} lines are not decided yet, {undecided[0]} first.")
+        scope, run_id = Scope(ctx.client_id, ctx.scope), now()
+        parts = [(ln, p) for ln in d.lines for p in (ln.decision.parts if ln.decision else [])]
+        # every check before any write, so a refused approval leaves the graph as it was
+        with_entity = {ln.line_id for ln, p in parts if p.part == "entity"}
+        for ln, p in parts:
+            if p.part == "entity" and p.entity_id:
+                e = graph.get_entity(scope, p.entity_id)
+                if e is None or e.fields.get("status", "active") != "active":
+                    raise OperationError("no_such_entity", f"Line {ln.line_id} names {p.entity_id}, which is no longer active on the graph.")
+            ends = ((p.from_line or ln.line_id, p.to_line) if p.part == "link" else (p.to_line or ln.line_id,) if p.part == "lesson" else ())
+            for line_id in ends:
+                if line_id not in with_entity:
+                    raise OperationError("line_has_no_entity", f"A {p.part} on line {ln.line_id} points at line {line_id}, which puts no entity on the graph.")
+        ids: dict[str, str] = {}
+        new: list[str] = []
+        written = {"entities": 0, "kept": 0, "links": 0, "lessons": 0}
+        for ln, p in parts:
+            if p.part != "entity" or ln.line_id in ids:
+                continue
+            if p.entity_id:
+                ids[ln.line_id] = p.entity_id
+                written["kept"] += 1
+            else:
+                key = f"replay/{d.number}/{ln.line_id}"
+                eid = graph.find_by_source_key(scope, HUMAN, key) or uuid.uuid4().hex
+                fields = {"name": p.name, **({"kind": p.kind} if p.kind else {}), **p.fields}
+                graph.upsert_entity(scope, eid, p.type, fields, HUMAN, key, run_id)
+                ids[ln.line_id] = eid
+                new.append(eid)
+                written["entities"] += 1
+
+        def end(line_id: str, what: str) -> str:
+            return ids[line_id]
+
+        for ln in d.lines:
+            for p in ln.decision.parts if ln.decision else []:
+                if p.part == "link":
+                    a, b = end(p.from_line or ln.line_id, f"A {p.relationship} link on line {ln.line_id}"), end(p.to_line, f"A {p.relationship} link on line {ln.line_id}")
+                    props = {k: v for k, v in (("when", p.when), ("confirms", p.confirms)) if v}
+                    graph.link(scope, p.relationship, a, b, props, run_id, source=HUMAN)
+                    written["links"] += 1
+                elif p.part == "lesson":
+                    about = end(p.to_line or ln.line_id, f"The lesson on line {ln.line_id}")
+                    have = graph.find_by_fields(scope, "Knowledge", {"about": about, "kind": "lesson"})
+                    node = graph.get_entity(scope, have[0]) if have else None
+                    lessons = list(node.fields.get("lessons") or []) if node else []
+                    if p.text not in lessons:
+                        lessons.append(p.text)
+                    kid = node.id if node else uuid.uuid4().hex
+                    key = f"replay/{d.number}/{ln.line_id}/lesson"
+                    graph.upsert_entity(scope, kid, "Knowledge", {"about": about, "kind": "lesson", "lessons": lessons}, HUMAN, key, run_id)
+                    if node is None:
+                        graph.link(scope, "ABOUT", kid, about, {}, run_id, source=HUMAN)
+                    written["lessons"] += 1
+        if vectors is not None and embedder is not None and new:
+            index_entities(vectors, embedder, schema, scope, list(graph.get_entities(scope, new).values()))
+        return _save(workspace, d.model_copy(update={"status": "approved", "decided_by": ctx.user_id, "decided_at": now(), "written": written}))
+    return run
+
+
+def operations(workspace: ObjectStore, graph: GraphStore, schema: Schema, vectors: VectorStore | None = None,
+               embedder: Embedder | None = None) -> list[Operation]:
     number_errors = (NamedError("bad_number", "Not a ServiceNow incident number."),)
     line_errors = (NamedError("no_load", "No load has been started for the incident."),
                    NamedError("already_loaded", "The replay is already loaded."),
@@ -375,5 +456,25 @@ def operations(workspace: ObjectStore, graph: GraphStore, schema: Schema) -> lis
             exposure="panel",
             errors=number_errors + line_errors + (NamedError("nothing_proposed", "The line has no proposal to accept."),),
             handler=decide_line(workspace, graph, schema),
+        ),
+        Operation(
+            name="incident_approve_load",
+            version=1,
+            group="Incidents",
+            loading="deferred",
+            description="A reviewer approves the load in the panel, once every line is decided: the entities, links and lessons the lines name are written to the graph.",
+            input_model=NumberIn,
+            output_model=LoadDraft,
+            kind="write",
+            risk_tier="direct",
+            audit_event="load_approved",
+            display_hint="load",
+            exposure="panel",
+            errors=number_errors + (NamedError("no_load", "No load has been started for the incident."),
+                                    NamedError("already_loaded", "The replay is already loaded."),
+                                    NamedError("lines_undecided", "A line is not decided yet."),
+                                    NamedError("line_has_no_entity", "A link or lesson points at a line that puts no entity on the graph."),
+                                    NamedError("no_such_entity", "An existing entity a line names is no longer active.")),
+            handler=approve_load(workspace, graph, schema, vectors, embedder),
         ),
     ]

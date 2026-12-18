@@ -145,3 +145,88 @@ def test_what_the_core_refuses_on_a_line():
     with pytest.raises(OperationError) as e:
         d.run(who("reviewer"), "incident_get_load", {"number": "INC0010002"})
     assert e.value.code in ("no_load", "no_such_ticket", "bad_number")
+
+
+def test_approving_the_load_writes_what_every_decided_line_names_and_needs_every_line_decided():
+    d, graph, work = estate()
+    n = {"number": "INC0010001"}
+    d.run(who("reviewer"), "incident_create_load", n)
+    decide = lambda line_id, decision, parts=None: d.run(who("reviewer"), "incident_update_load_line",
+                                                          {**n, "line_id": line_id, "decision": decision, **({"parts": parts} if parts else {})})
+    propose(d, "trigger", [{"part": "entity", "type": "Trigger", "name": "Connection pool exhaustion", "fields": {"problem": "Connections climb until none are free."}}])
+    propose(d, "ref:1", [{"part": "entity", "type": "Role", "entity_id": "oncall"}])
+    propose(d, "ref:0", [{"part": "entity", "type": "Service", "entity_id": "svc"}])
+    propose(d, "step:1", [{"part": "entity", "type": "Signal", "kind": "kpi", "name": "thing-db connections high"},
+                          {"part": "link", "relationship": "FIRES", "to_line": "trigger"}])
+    propose(d, "step:2", [{"part": "entity", "type": "Action", "name": "Declare a severity"},
+                          {"part": "link", "relationship": "STARTS", "from_line": "trigger", "to_line": "step:2"},
+                          {"part": "link", "relationship": "BY", "to_line": "ref:1"}])
+    propose(d, "step:3", [{"part": "entity", "type": "Action", "name": "Roll back the last change"},
+                          {"part": "link", "relationship": "NEXT", "from_line": "step:2", "to_line": "step:3", "confirms": "Connections back to normal."},
+                          {"part": "link", "relationship": "BY", "to_line": "ref:1"},
+                          {"part": "lesson", "text": "Check the change calendar before anything else."}])
+    propose(d, "open:0", [{"part": "lesson", "to_line": "trigger", "text": "A problem record stays open until the pool is resized."}])
+    for line in ("trigger", "ref:1", "ref:0", "step:1", "step:2", "step:3", "open:0"):
+        decide(line, "accepted")
+    with pytest.raises(OperationError) as e:
+        d.run(who("reviewer"), "incident_approve_load", n)
+    assert e.value.code == "lines_undecided" and "2 lines" in str(e.value) and "step:1.1" in str(e.value)
+    decide("step:1.1", "skipped")
+    decide("step:3.1", "skipped")
+    assert graph.count(SCOPE).get("Trigger", 0) == 0
+    out = d.run(who("reviewer"), "incident_approve_load", n)
+    assert (out["status"], out["decided_by"]) == ("approved", "r") and out["decided_at"]
+    assert out["written"] == {"entities": 4, "kept": 2, "links": 5, "lessons": 2}
+    # the trigger is on the graph under the source human with the line as its key, and the procedure hangs from it
+    [tid] = graph.find_by_fields(SCOPE, "Trigger", {"name": "Connection pool exhaustion"})
+    trigger = d.run(who("reviewer"), "explore_get_entity", {"entity_id": tid})
+    assert trigger["fields"]["problem"] == "Connections climb until none are free." and trigger["source_keys"] == ["human:replay/INC0010001/trigger"]
+    rels = {(r["type"], r["direction"], r["other_type"]) for r in trigger["relationships"]}
+    assert rels == {("FIRES", "in", "Signal"), ("STARTS", "out", "Action"), ("ABOUT", "in", "Knowledge")}
+    [aid] = graph.find_by_fields(SCOPE, "Action", {"name": "Roll back the last change"})
+    action = d.run(who("reviewer"), "explore_get_entity", {"entity_id": aid})
+    nxt = next(r for r in action["relationships"] if r["type"] == "NEXT")
+    assert nxt["direction"] == "in" and nxt["other_name"] == "Declare a severity" and nxt["properties"]["confirms"] == "Connections back to normal."
+    assert any(r["type"] == "BY" and r["other_id"] == "oncall" for r in action["relationships"])
+    # one lesson node per thing, its sentences a list, linked ABOUT
+    [kid] = graph.find_by_fields(SCOPE, "Knowledge", {"about": aid, "kind": "lesson"})
+    assert graph.get_entity(SCOPE, kid).fields["lessons"] == ["Check the change calendar before anything else."]
+    [kt] = graph.find_by_fields(SCOPE, "Knowledge", {"about": tid, "kind": "lesson"})
+    assert graph.get_entity(SCOPE, kt).fields["lessons"] == ["A problem record stays open until the pool is resized."]
+    # the index holds the new nodes; the load is closed to proposals and decisions and to a second approval
+    assert d.run(who("reviewer"), "explore_search_entities", {"query": "Connection pool exhaustion", "type": "Trigger"})["entities"][0]["id"] == tid
+    for call in (lambda: propose(d, "trigger", []), lambda: decide("trigger", "skipped"), lambda: d.run(who("reviewer"), "incident_approve_load", n),
+                 lambda: d.run(who("reviewer"), "incident_create_load", n)):
+        with pytest.raises(OperationError) as e:
+            call()
+        assert e.value.code == "already_loaded"
+    with pytest.raises(NotAuthorized):
+        d.run(model(), "incident_approve_load", n)
+
+
+def test_an_approval_refuses_a_link_to_a_skipped_line_and_an_entity_gone_from_the_graph():
+    d, graph, work = estate()
+    n = {"number": "INC0010001"}
+    d.run(who("reviewer"), "incident_create_load", n)
+    decide = lambda line_id, decision: d.run(who("reviewer"), "incident_update_load_line", {**n, "line_id": line_id, "decision": decision})
+    propose(d, "trigger", [{"part": "entity", "type": "Trigger", "name": "t"}])
+    propose(d, "ref:0", [{"part": "entity", "type": "Service", "entity_id": "svc"}])
+    propose(d, "step:2", [{"part": "entity", "type": "Action", "name": "a"}, {"part": "link", "relationship": "STARTS", "from_line": "trigger", "to_line": "step:2"}])
+    decide("trigger", "skipped")                 # the trigger line skipped after the link was proposed
+    for line in ("ref:0", "step:2"):
+        decide(line, "accepted")
+    for line in ("step:1", "step:1.1", "step:3", "step:3.1", "open:0", "ref:1"):
+        decide(line, "skipped")
+    with pytest.raises(OperationError) as e:
+        d.run(who("reviewer"), "incident_approve_load", n)
+    assert e.value.code == "line_has_no_entity" and graph.count(SCOPE).get("Action", 0) == 0
+    d2, graph2, work2 = estate()
+    d2.run(who("reviewer"), "incident_create_load", n)
+    propose(d2, "ref:0", [{"part": "entity", "type": "Service", "entity_id": "svc"}])
+    d2.run(who("reviewer"), "incident_update_load_line", {**n, "line_id": "ref:0", "decision": "accepted"})
+    for line in ("trigger", "step:1", "step:1.1", "step:2", "step:3", "step:3.1", "open:0", "ref:1"):
+        d2.run(who("reviewer"), "incident_update_load_line", {**n, "line_id": line, "decision": "skipped"})
+    graph2.set_status(SCOPE, "svc", "retired")
+    with pytest.raises(OperationError) as e:
+        d2.run(who("reviewer"), "incident_approve_load", n)
+    assert e.value.code == "no_such_entity"
