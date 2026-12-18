@@ -8,7 +8,7 @@ import { CanvasTools } from "../slot";
 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
 
-export type LoadPart = { part: string; type: string; kind: string; name: string; entity_id: string; fields: Record<string, string>;
+export type LoadPart = { part: string; type: string; kind: string; name: string; entity_id: string; key: string; fields: Record<string, string>;
   relationship: string; from_line: string; to_line: string; when: string; confirms: string; text: string };
 export type LoadLine = { line_id: string; source: string; text: string; step: string; time: string; kind: string; ref_id: string; steps: string;
   proposal: { parts: LoadPart[]; reason: string; proposed_by: string; proposed_at: string } | null;
@@ -20,7 +20,8 @@ const stamp = (s: string) => (s ? `${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(9
 
 /** One part in a line: what it puts on the graph. */
 function part(p: LoadPart, line: string): string {
-  if (p.part === "entity") return `${p.type}${p.kind ? `/${p.kind}` : ""} ${p.entity_id ? `${p.name} (on the graph)` : `new: ${p.name}`}`;
+  // an extra node the line adds for a link's end, named by its key, after the line's own entity
+  if (p.part === "entity") return `${p.key ? `${p.key} = ` : ""}${p.type}${p.kind ? `/${p.kind}` : ""} ${p.entity_id ? `${p.name} (on the graph)` : `new: ${p.name}`}`;
   if (p.part === "link") return `${p.relationship} ${p.from_line || line} → ${p.to_line}${p.when ? ` when ${p.when}` : ""}${p.confirms ? ` confirms ${p.confirms}` : ""}`;
   return `lesson: ${p.text}`;
 }

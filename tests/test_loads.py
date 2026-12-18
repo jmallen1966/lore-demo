@@ -230,3 +230,46 @@ def test_an_approval_refuses_a_link_to_a_skipped_line_and_an_entity_gone_from_th
     with pytest.raises(OperationError) as e:
         d2.run(who("reviewer"), "incident_approve_load", n)
     assert e.value.code == "no_such_entity"
+
+
+def test_a_link_ends_on_a_line_a_keyed_extra_node_or_an_entity_on_the_graph():
+    """2026-12-18: an end a link needs that no line stands for is an entity on the graph named by its id, or an extra
+    node proposed on the same line under a key; the approval writes the extra under the line and key."""
+    d, graph, work = estate()
+    n = {"number": "INC0010001"}
+    d.run(who("reviewer"), "incident_create_load", n)
+    decide = lambda line_id, decision: d.run(who("reviewer"), "incident_update_load_line", {**n, "line_id": line_id, "decision": decision})
+    propose(d, "trigger", [{"part": "entity", "type": "Trigger", "name": "t"}])
+    # a link straight to the graph: the action acts on the service by its id, no line needed
+    ln = propose(d, "step:2", [{"part": "entity", "type": "Action", "name": "Restart it"},
+                               {"part": "link", "relationship": "STARTS", "from_line": "trigger", "to_line": "step:2"},
+                               {"part": "link", "relationship": "ACTS_ON", "to_line": "svc"}])
+    assert [p["relationship"] for p in ln["proposal"]["parts"] if p["part"] == "link"] == ["STARTS", "ACTS_ON"]
+    # an extra node under a key: the rule that limits the step, which no line stands for and the graph lacks
+    ln = propose(d, "step:3", [{"part": "entity", "type": "Action", "name": "Fail over"},
+                               {"part": "link", "relationship": "NEXT", "from_line": "step:2", "to_line": "step:3"},
+                               {"part": "entity", "type": "Rule", "kind": "limit", "name": "No failover in the window", "key": "window"},
+                               {"part": "link", "relationship": "LIMITS", "from_line": "window", "to_line": "step:3"},
+                               {"part": "link", "relationship": "APPROVED_BY", "from_line": "window", "to_line": "oncall"}])
+    assert [(p["part"], p.get("key", "")) for p in ln["proposal"]["parts"]] == [("entity", ""), ("link", ""), ("entity", "window"), ("link", ""), ("link", "")]
+    # refusals: a key on a link; a key already on the line; an end that is nothing; a key that is a line id
+    for bad, code in (({"part": "link", "relationship": "BY", "to_line": "oncall", "key": "k"}, "invalid_input"),
+                      ({"part": "entity", "type": "Rule", "kind": "limit", "name": "again", "key": "window"}, "invalid_input"),
+                      ({"part": "link", "relationship": "BY", "to_line": "nowhere"}, "no_such_entity"),
+                      ({"part": "entity", "type": "Rule", "kind": "limit", "name": "x", "key": "trigger"}, "invalid_input"),
+                      ({"part": "link", "relationship": "BY"}, "invalid_input")):
+        with pytest.raises(OperationError) as e:
+            d.run(model(), "incident_propose_load_part", {**n, "line_id": "step:3", "reason": "x", **bad})
+        assert e.value.code == code, bad
+    for line in ("trigger", "step:2", "step:3"):
+        decide(line, "accepted")
+    for line in ("step:1", "step:1.1", "step:3.1", "open:0", "ref:0", "ref:1"):
+        decide(line, "skipped")
+    out = d.run(who("reviewer"), "incident_approve_load", n)
+    assert out["written"] == {"entities": 4, "kept": 0, "links": 5, "lessons": 0}   # the trigger, two actions, the rule
+    [rid] = graph.find_by_fields(SCOPE, "Rule", {"name": "No failover in the window"})
+    rule = d.run(who("reviewer"), "explore_get_entity", {"entity_id": rid})
+    assert rule["source_keys"] == ["human:replay/INC0010001/step:3/window"]
+    assert {(r["type"], r["other_id"]) for r in rule["relationships"]} == {("LIMITS", graph.find_by_fields(SCOPE, "Action", {"name": "Fail over"})[0]), ("APPROVED_BY", "oncall")}
+    [aid] = graph.find_by_fields(SCOPE, "Action", {"name": "Restart it"})
+    assert any(r["type"] == "ACTS_ON" and r["other_id"] == "svc" for r in d.run(who("reviewer"), "explore_get_entity", {"entity_id": aid})["relationships"])

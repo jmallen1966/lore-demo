@@ -42,10 +42,11 @@ class Part(BaseModel):
     kind: str = Field(default="", description="For an entity whose type has kinds, the kind.")
     name: str = Field(default="", description="For a new entity, its name as it goes on the graph.")
     entity_id: str = Field(default="", description="For an entity already on the graph, its id; the name is then its own.")
+    key: str = Field(default="", description="For an entity, a key that makes it an extra node on the line, an end a link needs that no line stands for; the line's own entity has none.")
     fields: dict[str, str] = Field(default_factory=dict, description="For a new entity, other schema fields with their values.")
     relationship: str = Field(default="", description="For a link, the relationship type: STARTS, NEXT, BY, FIRES.")
-    from_line: str = Field(default="", description="For a link, the line whose entity the link goes from.")
-    to_line: str = Field(default="", description="For a link or a lesson, the line whose entity it goes to or is about.")
+    from_line: str = Field(default="", description="For a link, the end it goes from: a line id, a key on this line, or an entity id on the graph.")
+    to_line: str = Field(default="", description="For a link or a lesson, the end it goes to or is about: a line id, a key on this line, or an entity id on the graph.")
     when: str = Field(default="", description="For a NEXT link, the condition for taking this path; blank when it is the only one.")
     confirms: str = Field(default="", description="For a NEXT link, what shows the action before it worked.")
     text: str = Field(default="", description="For a lesson, the sentence people know and nobody wrote down.")
@@ -108,10 +109,16 @@ class ProposePartIn(LineIn):
                       "schema spells it; blank for the others.")
     name: str = Field(default="", description="For a new entity, its name as it goes on the graph.")
     entity_id: str = Field(default="", description="For an entity already on the graph, its id; the core fills name and kind from the graph, so leave them blank.")
+    key: str = Field(default="", description="For an entity the line needs besides its own, a short key of your choice, a word naming the entity, that a link on this line "
+                     "then names as its end; blank for the line's own entity. Use it when a link's end is on no line of the draft and the search finds it nowhere "
+                     "on the graph.")
     fields: str = Field(default="", description="For a new entity, other schema fields, one per line as field: value.")
-    relationship: str = Field(default="", description="For a link, a relationship type the schema has, as it spells it; in a procedure STARTS, NEXT, BY or FIRES.")
-    from_line: str = Field(default="", description="For a link, the line whose entity the link goes from; this line when blank.")
-    to_line: str = Field(default="", description="For a link or a lesson, the line whose entity it goes to or is about; for a lesson, this line when blank.")
+    relationship: str = Field(default="", description="For a link, a relationship type the schema has, as it spells it; in a procedure STARTS, NEXT, BY or FIRES, and "
+                              "ACTS_ON or LIMITS for the service a step acted on or the rule that held it.")
+    from_line: str = Field(default="", description="For a link, the end it goes from: a line id of this draft, a key proposed on this line, or the id of an entity "
+                           "on the graph; this line's own entity when blank.")
+    to_line: str = Field(default="", description="For a link or a lesson, the end it goes to or is about: a line id of this draft, a key proposed on this line, "
+                         "or the id of an entity on the graph; for a lesson, this line's own entity when blank.")
     when: str = Field(default="", description="For a NEXT link, the condition for taking this path; blank when it is the only one.")
     confirms: str = Field(default="", description="For a NEXT link, what shows that the action before it worked.")
     text: str = Field(default="", description="For a lesson, the sentence people know and nobody wrote down.")
@@ -175,25 +182,50 @@ def _line(d: LoadDraft, line_id: str) -> Line:
     raise OperationError("no_such_line", f"The draft has no line {line_id}.")
 
 
-def _entity_of(d: LoadDraft, line_id: str) -> Part:
-    """The entity a line puts on the graph: its decision's, else its proposal's. A link or a lesson that points at a
-    line with no entity yet cannot be checked, and is refused until that line has one."""
-    ln = _line(d, line_id)
-    parts = ln.decision.parts if ln.decision else ln.proposal.parts if ln.proposal else []
-    for p in parts:
-        if p.part == "entity":
-            return p
-    raise OperationError("line_has_no_entity", f"Line {line_id} puts no entity on the graph yet.")
+def _own(parts: list[Part]) -> Part | None:
+    """A line's own entity: the first entity part without a key."""
+    return next((p for p in parts if p.part == "entity" and not p.key), None)
 
 
-def check_parts(graph: GraphStore, schema: Schema, scope: Scope, d: LoadDraft, line_id: str, parts: list[Part]) -> list[Part]:
+def _is_line(d: LoadDraft, ref: str) -> bool:
+    return any(ln.line_id == ref for ln in d.lines)
+
+
+def _end(graph: GraphStore, scope: Scope, d: LoadDraft, line_id: str, here: list[Part], ref: str) -> Part:
+    """What an end of a link or lesson is, as a part with type and kind: a line of the draft (its decision's own entity,
+    else its proposal's), a keyed extra node proposed on this line, or an entity active on the graph. A line with no
+    entity yet cannot be an end, and is refused until it has one."""
+    if _is_line(d, ref):
+        ln = _line(d, ref)
+        parts = ln.decision.parts if ln.decision else ln.proposal.parts if ln.proposal else []
+        own = _own(here if ref == line_id else parts) or (_own(parts) if ref == line_id else None)
+        if own is None:
+            raise OperationError("line_has_no_entity", f"Line {ref} puts no entity on the graph yet.")
+        return own
+    keyed = next((p for p in here if p.part == "entity" and p.key == ref), None)
+    if keyed is not None:
+        return keyed
+    e = graph.get_entity(scope, ref)
+    if e is None or e.fields.get("status", "active") != "active":
+        raise OperationError("no_such_entity", f"{ref} is not a line of this draft, a key on line {line_id}, or an active entity on the graph.")
+    return Part(part="entity", type=e.type, kind=str(e.fields.get("kind", "") or ""), name=str(e.fields.get("name", "")), entity_id=e.id)
+
+
+def check_parts(graph: GraphStore, schema: Schema, scope: Scope, d: LoadDraft, line_id: str, parts: list[Part],
+                have: list[Part] | None = None) -> list[Part]:
     """Every part against the schema and the graph: a type, kind and relationship the schema has; an existing entity
-    that is on the graph, active and of the type; a link whose ends the schema lets connect; a lesson about a trigger
-    or an action. Returns the parts with an existing entity's name and kind filled from the graph."""
+    that is on the graph, active and of the type; a link whose ends (a line, a key on this line, or an entity on the
+    graph) the schema lets connect; a lesson about a trigger or an action. `have` is what the line already carries,
+    so a key proposed earlier resolves. Returns the parts with an existing entity's name and kind filled from the graph."""
     out = []
     for p in parts:
+        here = list(have or []) + out + [p]
         if p.part not in PARTS:
             raise OperationError("invalid_input", f"A part is one of {', '.join(PARTS)}, not {p.part!r}.")
+        if p.key and (p.part != "entity" or _is_line(d, p.key)):
+            raise OperationError("invalid_input", "A key names an extra entity on the line, and is not a line id.")
+        if p.key and sum(1 for q in here if q.part == "entity" and q.key == p.key) > 1:
+            raise OperationError("invalid_input", f"Line {line_id} already has an entity with the key {p.key}.")
         if p.part == "entity":
             t = schema.entity_types.get(p.type)
             if t is None:
@@ -218,7 +250,9 @@ def check_parts(graph: GraphStore, schema: Schema, scope: Scope, d: LoadDraft, l
             r = schema.relationship_types.get(p.relationship)
             if r is None:
                 raise OperationError("invalid_input", f"{p.relationship!r} is not a relationship in the schema.")
-            a, b = _entity_of(d, p.from_line or line_id), _entity_of(d, p.to_line)
+            if not p.to_line:
+                raise OperationError("invalid_input", "A link needs to_line, the end it goes to.")
+            a, b = _end(graph, scope, d, line_id, here, p.from_line or line_id), _end(graph, scope, d, line_id, here, p.to_line)
             if not any(c.from_type == a.type and c.to == b.type and c.from_kind in (None, a.kind or None)
                        and c.to_kind in (None, b.kind or None) for c in r.connects):
                 raise OperationError("invalid_input", f"{p.relationship} does not connect a {a.type} to a {b.type}.")
@@ -227,7 +261,7 @@ def check_parts(graph: GraphStore, schema: Schema, scope: Scope, d: LoadDraft, l
         else:
             if not p.text.strip():
                 raise OperationError("invalid_input", "A lesson needs its sentence.")
-            about = _entity_of(d, p.to_line or line_id)
+            about = _end(graph, scope, d, line_id, here, p.to_line or line_id)
             if about.type not in KNOWLEDGE_ABOUT:
                 raise OperationError("invalid_input", f"A lesson is about a trigger or an action, not a {about.type}.")
         out.append(p)
@@ -282,10 +316,10 @@ def propose_part(workspace: ObjectStore, graph: GraphStore, schema: Schema):
             raise OperationError("already_decided", f"Line {inp.line_id} is {ln.decision.status}.")
         have = ln.proposal.parts if ln.proposal and inp.part != "none" else []
         if inp.part != "none":
-            part = Part(part=inp.part, type=inp.type, kind=inp.kind, name=inp.name, entity_id=inp.entity_id, fields=_fields(inp.fields),
-                        relationship=inp.relationship, from_line=inp.from_line, to_line=inp.to_line, when=inp.when,
-                        confirms=inp.confirms, text=inp.text)
-            have = have + check_parts(graph, schema, Scope(ctx.client_id, ctx.scope), d, inp.line_id, [part])
+            part = Part(part=inp.part, type=inp.type, kind=inp.kind, name=inp.name, entity_id=inp.entity_id, key=inp.key,
+                        fields=_fields(inp.fields), relationship=inp.relationship, from_line=inp.from_line, to_line=inp.to_line,
+                        when=inp.when, confirms=inp.confirms, text=inp.text)
+            have = have + check_parts(graph, schema, Scope(ctx.client_id, ctx.scope), d, inp.line_id, [part], have)
         ln.proposal = Proposal(parts=have, reason=inp.reason, proposed_by=ctx.user_id, proposed_at=now())
         _save(workspace, d)
         return ln
@@ -327,47 +361,59 @@ def approve_load(workspace: ObjectStore, graph: GraphStore, schema: Schema, vect
             raise OperationError("lines_undecided", f"{len(undecided)} lines are not decided yet, {undecided[0]} first.")
         scope, run_id = Scope(ctx.client_id, ctx.scope), now()
         parts = [(ln, p) for ln in d.lines for p in (ln.decision.parts if ln.decision else [])]
-        # every check before any write, so a refused approval leaves the graph as it was
-        with_entity = {ln.line_id for ln, p in parts if p.part == "entity"}
+        # every check before any write, so a refused approval leaves the graph as it was: an end is a line with an
+        # entity, a key on its own line, or an entity still active on the graph
+        with_entity = {ln.line_id for ln, p in parts if p.part == "entity" and not p.key}
+        keys = {(ln.line_id, p.key) for ln, p in parts if p.part == "entity" and p.key}
         for ln, p in parts:
             if p.part == "entity" and p.entity_id:
                 e = graph.get_entity(scope, p.entity_id)
                 if e is None or e.fields.get("status", "active") != "active":
                     raise OperationError("no_such_entity", f"Line {ln.line_id} names {p.entity_id}, which is no longer active on the graph.")
             ends = ((p.from_line or ln.line_id, p.to_line) if p.part == "link" else (p.to_line or ln.line_id,) if p.part == "lesson" else ())
-            for line_id in ends:
-                if line_id not in with_entity:
-                    raise OperationError("line_has_no_entity", f"A {p.part} on line {ln.line_id} points at line {line_id}, which puts no entity on the graph.")
-        ids: dict[str, str] = {}
+            for ref in ends:
+                if ref in with_entity or (ln.line_id, ref) in keys:
+                    continue
+                if any(l.line_id == ref for l in d.lines):
+                    raise OperationError("line_has_no_entity", f"A {p.part} on line {ln.line_id} points at line {ref}, which puts no entity on the graph.")
+                e = graph.get_entity(scope, ref)
+                if e is None or e.fields.get("status", "active") != "active":
+                    raise OperationError("no_such_entity", f"A {p.part} on line {ln.line_id} points at {ref}, which is not on the graph.")
+        ids: dict[tuple[str, str], str] = {}        # (line, key) -> entity id; the line's own entity under key ""
         new: list[str] = []
         written = {"entities": 0, "kept": 0, "links": 0, "lessons": 0}
         for ln, p in parts:
-            if p.part != "entity" or ln.line_id in ids:
+            if p.part != "entity" or (ln.line_id, p.key) in ids:
                 continue
             if p.entity_id:
-                ids[ln.line_id] = p.entity_id
+                ids[(ln.line_id, p.key)] = p.entity_id
                 written["kept"] += 1
             else:
-                key = f"replay/{d.number}/{ln.line_id}"
+                key = f"replay/{d.number}/{ln.line_id}" + (f"/{p.key}" if p.key else "")
                 eid = graph.find_by_source_key(scope, HUMAN, key) or uuid.uuid4().hex
                 fields = {"name": p.name, **({"kind": p.kind} if p.kind else {}), **p.fields}
                 graph.upsert_entity(scope, eid, p.type, fields, HUMAN, key, run_id)
-                ids[ln.line_id] = eid
+                ids[(ln.line_id, p.key)] = eid
                 new.append(eid)
                 written["entities"] += 1
 
-        def end(line_id: str, what: str) -> str:
-            return ids[line_id]
+        def end(line_id: str, ref: str) -> str:
+            """The entity id an end names: its own line or another line's entity, a key on its line, or the graph id itself."""
+            if (ref, "") in ids:
+                return ids[(ref, "")]
+            if (line_id, ref) in ids:
+                return ids[(line_id, ref)]
+            return ref
 
         for ln in d.lines:
             for p in ln.decision.parts if ln.decision else []:
                 if p.part == "link":
-                    a, b = end(p.from_line or ln.line_id, f"A {p.relationship} link on line {ln.line_id}"), end(p.to_line, f"A {p.relationship} link on line {ln.line_id}")
+                    a, b = end(ln.line_id, p.from_line or ln.line_id), end(ln.line_id, p.to_line)
                     props = {k: v for k, v in (("when", p.when), ("confirms", p.confirms)) if v}
                     graph.link(scope, p.relationship, a, b, props, run_id, source=HUMAN)
                     written["links"] += 1
                 elif p.part == "lesson":
-                    about = end(p.to_line or ln.line_id, f"The lesson on line {ln.line_id}")
+                    about = end(ln.line_id, p.to_line or ln.line_id)
                     have = graph.find_by_fields(scope, "Knowledge", {"about": about, "kind": "lesson"})
                     node = graph.get_entity(scope, have[0]) if have else None
                     lessons = list(node.fields.get("lessons") or []) if node else []
@@ -392,7 +438,7 @@ def operations(workspace: ObjectStore, graph: GraphStore, schema: Schema, vector
                    NamedError("already_loaded", "The replay is already loaded."),
                    NamedError("no_such_line", "The draft has no such line."),
                    NamedError("line_has_no_entity", "A link or lesson points at a line that puts no entity on the graph yet."),
-                   NamedError("no_such_entity", "An existing entity named is not active on the graph."))
+                   NamedError("no_such_entity", "An entity named, or an end of a link, is not active on the graph."))
     return [
         Operation(
             name="incident_create_load",
