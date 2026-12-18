@@ -85,7 +85,7 @@ function One({ r }: { r: Record }) {
 
 type Load = (operation: string, args: { [name: string]: unknown }) => Promise<unknown>;
 type Act = (operation: string, args: { [name: string]: unknown }, said?: string) => Promise<void>;
-export type Write = (ask: { number?: string; all?: boolean; rerun?: boolean }, onProgress?: (job: { done: number; total: number }) => void)
+export type Write = (ask: { number?: string; numbers?: string[]; all?: boolean; rerun?: boolean }, onProgress?: (job: { done: number; total: number }) => void)
   => Promise<{ failed: { number: string; why: string }[] }>;
 type ReplayState = { status: "loading" } | { status: "none" } | { status: "writing" } | { status: "error"; message: string }
   | { status: "ready"; data: ReplayData };

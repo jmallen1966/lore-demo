@@ -153,6 +153,7 @@ class SendMessage(BaseModel):
 
 class StartReplays(BaseModel):
     number: str = ""
+    numbers: list[str] = []  # several named together, as the tickets table's selection sends them
     all: bool = False       # every incident ticket in the lake without a replay; with rerun, every one
     rerun: bool = False
 
@@ -189,7 +190,7 @@ def start_replays(body: StartReplays, x_lore_token: str = Header(default="")) ->
     owner = _person(token)
     core = ApiCore(config.api_url(), token)
     try:
-        asked = core.run("incident_run_replay", {"number": body.number, "all": body.all, "rerun": body.rerun})
+        asked = core.run("incident_run_replay", {"number": body.number, "numbers": body.numbers, "all": body.all, "rerun": body.rerun})
     except RuntimeError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
     try:

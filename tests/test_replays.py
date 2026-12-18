@@ -231,6 +231,23 @@ def test_a_run_request_names_one_incident_a_rerun_or_all_without_a_replay():
     assert every["request_id"] > rest["request_id"] > one["request_id"]                       # each request is recorded
 
 
+def test_a_run_request_names_several_incidents_together():
+    d = stack(lake(), InMemoryObjectStore())
+    some = d.run(who("reviewer"), "incident_run_replay", {"numbers": ["INC0010003", "INC0010001", "INC0010003"]})
+    assert some["numbers"] == ["INC0010003", "INC0010001"] and some["count"] == 2 and some["skipped"] == 0   # as named, once each
+    d.run(admin(), "incident_create_replay", {"number": "INC0010001", "text": REPLAY, "manifest": [], "model": "m", "prompt_sha256": "x"})
+    part = d.run(who("reviewer"), "incident_run_replay", {"numbers": ["INC0010003", "INC0010001"]})
+    assert part["numbers"] == ["INC0010003"] and part["skipped"] == 1                     # the replayed one is skipped, not refused
+    again = d.run(who("reviewer"), "incident_run_replay", {"numbers": ["INC0010003", "INC0010001"], "rerun": True})
+    assert again["numbers"] == ["INC0010003", "INC0010001"] and again["skipped"] == 0
+    for args, code in [({"numbers": ["INC0010001"]}, "already_replayed"), ({"numbers": ["INC0010001"], "all": True}, "invalid_input"),
+                       ({"number": "INC0010001", "numbers": ["INC0010003"]}, "invalid_input"),
+                       ({"numbers": ["INC0010003", "INC0019999"]}, "no_such_ticket"), ({"numbers": ["nope"]}, "bad_number")]:
+        with pytest.raises(OperationError) as e:
+            d.run(who("reviewer"), "incident_run_replay", args)
+        assert e.value.code == code
+
+
 def test_the_starter_runs_the_job_for_the_incidents_the_core_named():
     import json
     from app.assistant.provider import ToolCall, ToolResult

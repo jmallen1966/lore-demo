@@ -308,6 +308,10 @@ button.link:hover { color: var(--text); }
 .tag-run { display: inline-flex; align-items: center; gap: 8px; }
 .tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .tickets-filter { display: flex; margin: 0 0 10px; }
+.grid th.pick, .grid td.pick { width: 1%; padding-right: 0; cursor: default; }
+.profile .clear { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.profile .clear:hover:not(:disabled) { color: var(--text); border-color: var(--line-strong); }
+.profile .clear:disabled { opacity: 0.45; cursor: default; }
 .tag { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 .tag:hover { color: var(--text); border-color: var(--line-strong); }
 .tag.on { color: var(--text); border-color: var(--line-strong); background: var(--raised); }

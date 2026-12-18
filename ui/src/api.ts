@@ -84,7 +84,7 @@ export type ReplayJob = { job: string; total: number; done: number; failed: { nu
 
 /** Asks the assistant service to write the replays of these incidents as the signed-in user, and follows the job
  * until it ends; one replay is a single model call of a minute or two. */
-export type ReplayAsk = { number?: string; all?: boolean; rerun?: boolean };
+export type ReplayAsk = { number?: string; numbers?: string[]; all?: boolean; rerun?: boolean };
 export async function writeReplays(ask: ReplayAsk, token: string, onProgress?: (job: ReplayJob) => void): Promise<ReplayJob> {
   const r = await fetch(`${assistant}/replays`, { method: "POST", headers: headers(token), body: JSON.stringify(ask) });
   if (!r.ok) {

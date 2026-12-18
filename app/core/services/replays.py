@@ -108,13 +108,15 @@ class Replay(BaseModel):
 class RunIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     number: str = Field(default="", description="One incident's ServiceNow number, like INC0010005; blank with all.")
+    numbers: list[str] = Field(default_factory=list, description="Several incidents' ServiceNow numbers, like INC0010005, to replay "
+                               "together; one that already has a replay is skipped unless rerun is said.")
     all: bool = Field(default=False, description="Every incident ticket in the lake that has no replay yet; with rerun, every ticket.")
     rerun: bool = Field(default=False, description="Write a new replay even where one exists; the latest wins, the old stays in the history.")
 
 
 class RunOut(BaseModel):
     request_id: str
-    numbers: list[str]          # the incidents the job will replay, newest first
+    numbers: list[str]          # the incidents the job will replay, newest first (as named, when named)
     count: int
     skipped: int                # tickets left out: already replayed and no rerun said, or past the cap
     note: str
@@ -280,8 +282,8 @@ def list_replays(workspace: ObjectStore):
 def run_replay(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
     """Records who asked for which replays; the assistant service, where the model lives, runs them."""
     def run(ctx: RequestContext, inp: RunIn) -> RunOut:
-        if bool(inp.number) == inp.all:
-            raise OperationError("invalid_input", "Name one incident number, or say all.")
+        if (bool(inp.number) + bool(inp.numbers) + inp.all) != 1:
+            raise OperationError("invalid_input", "Name one incident number, several numbers, or say all.")
         have = {i.key[len(REPLAYS):].split("/", 1)[0] for i in workspace.list(REPLAYS)}
         skipped = 0
         if inp.number:
@@ -291,6 +293,19 @@ def run_replay(sources: ObjectStore, workspace: ObjectStore, lake: Lake):
             if inp.number in have and not inp.rerun:
                 raise OperationError("already_replayed", f"{inp.number} already has a replay. Say rerun to write a new one.")
             numbers = [inp.number]
+        elif inp.numbers:
+            named = list(dict.fromkeys(inp.numbers))              # as named, once each
+            for n in named:
+                _check_number(n)
+                if not _has_ticket(sources, lake, n):
+                    raise OperationError("no_such_ticket", f"{n} is not in the lake's incident tickets.")
+            numbers = [n for n in named if inp.rerun or n not in have]
+            skipped = len(named) - len(numbers)
+            if not numbers:
+                raise OperationError("already_replayed", "Every incident named already has a replay. Say rerun to write them again.")
+            if len(numbers) > RUN_CAP:
+                skipped += len(numbers) - RUN_CAP
+                numbers = numbers[:RUN_CAP]
         else:
             tickets = incidents.list_tickets(sources, lake)(ctx, incidents.ListIn(limit=200)).tickets
             numbers = [t.number for t in tickets if inp.rerun or t.number not in have]
