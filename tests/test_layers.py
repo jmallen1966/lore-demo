@@ -33,6 +33,7 @@ NESTED_ALLOWED = {
     "mapping_create_draft": "a mapping is a document with a fixed shape; no unions in it; the mapping job's write, never a model's",
     "mapping_update_draft": "the same document",
     "ingest_run_loads": "the datasets ticked on the inventory listing, each with its pull; the panel's one call, never a model's",
+    "incident_update_load_line": "the person's change on a line of a replay's load, its parts as the draft holds them; the panel's, never a model's (2026-12-18)",
 }
 
 # every write a model may run at direct tier, with no person deciding it first; adding one is a deliberate act here
@@ -40,6 +41,7 @@ DIRECT_WRITES_A_MODEL_MAY_RUN = {
     "review_propose_match",         # a proposal
     "quality_propose_fix",          # a proposal on a finding that is not a pair (2026-12-17)
     "incident_run_replay",          # records who asked; the job runs in the assistant service
+    "incident_propose_load_part",   # a proposal on a line of a replay's load; the person decides it (2026-12-18)
 }
 
 

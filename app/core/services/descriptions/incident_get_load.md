@@ -1,0 +1,5 @@
+Returns where the load of one incident's approved replay onto the graph stands: the lines, one per thing in the replay, with what each is proposed to become and what the person decided. Read it before proposing a line, and to find the line ids a link or a lesson points at. Takes the incident number.
+
+The lines come in reading order: the trigger, the problem the replay is a replay of, which every action hangs from; then each timeline row with its step, time and kind; then each Still open item; then each Referenced name with its type and the ids the records gave it. A line carries the replay's own words, the proposal (parts, a reason, who made it) when one has been made, and the decision (accepted, changed or skipped, with the parts that stand) when the person has made one. The counts say how many lines are proposed and decided.
+
+A link's ends and a lesson's subject are lines of this draft, not entities, so a line that is to be linked must already have an entity part, proposed or decided. Nothing in the draft is on the graph until the person approves the load.

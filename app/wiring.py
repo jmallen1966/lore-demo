@@ -13,7 +13,7 @@ from app.core.dispatcher import Dispatcher
 from app.core.ports.objectstore import ObjectStore
 from app.core.registry import Registry
 from app.core.dispatcher.pending import PendingActions
-from app.core.services import admin, findings, incidents, maintain, onboarding, quality, replays, review, trust, work
+from app.core.services import admin, findings, incidents, loads, maintain, onboarding, quality, replays, review, trust, work
 from app.core.services.explore import explore_get_entity, explore_search_entities
 from app.core.services.schema import explore_get_schema
 from app.adapters.fakes.graph import InMemoryGraphStore
@@ -122,6 +122,8 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     for op in incidents.operations(sources, lake, workspace):
         r.register(op)
     for op in replays.operations(sources, workspace, lake):
+        r.register(op)
+    for op in loads.operations(workspace, graph, load_schema()):
         r.register(op)
     return r
 
