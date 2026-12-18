@@ -100,25 +100,27 @@ export function JudgeButton({ judge, type, kind, label }: { judge: Judge; type?:
 }
 
 /** Every kind that waits on the person, each fetched when its count is first seen and again when it moves, so an
- *  approval or a dismissal updates the queue without refetching the rest. */
+ *  approval or a dismissal updates the queue without refetching the rest. A kind's newest request is the one that
+ *  lands (a counter, not an effect cleanup: development mounts an effect twice, and a cleanup that dropped the first
+ *  run's results left the page loading for good). */
 function useQueue(counts: Record<string, number>, load?: Load) {
   const [rows, setRows] = useState<Record<string, WorkItem[]>>({});
   const [error, setError] = useState<string | null>(null);
   const fetch = useRef(load); fetch.current = load;       // the canvas remakes load each render; a refetch follows the count, not the render
   const key = TO_DECIDE.map((k) => counts[k] ?? 0).join(",");
   const seen = useRef<Record<string, number>>({});
+  const asked = useRef<Record<string, number>>({});
   useEffect(() => {
-    let live = true;
     for (const k of TO_DECIDE) {
       const n = counts[k] ?? 0;
       if (seen.current[k] === n) continue;
       seen.current[k] = n;
+      const mine = (asked.current[k] = (asked.current[k] ?? 0) + 1);
       if (n === 0 || !fetch.current) { setRows((r) => ({ ...r, [k]: [] })); continue; }
       fetch.current("review_list_work", { kind: k, limit: PAGE })
-        .then((out) => { if (live) setRows((r) => ({ ...r, [k]: (out as WorkData).items })); })
-        .catch((e) => { if (live) setError(String((e as Error).message ?? e)); });
+        .then((out) => { if (asked.current[k] === mine) setRows((r) => ({ ...r, [k]: (out as WorkData).items })); })
+        .catch((e) => { if (asked.current[k] === mine) setError(String((e as Error).message ?? e)); });
     }
-    return () => { live = false; };
   }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
   const loaded = TO_DECIDE.every((k) => (counts[k] ?? 0) === 0 || rows[k] !== undefined);
   return { rows, error, loaded };
