@@ -54,7 +54,9 @@ body.dragging { user-select: none; cursor: col-resize; }
   border-bottom: 1px solid var(--line);
   background: var(--navy);
 }
-.brand img { height: 44px; }
+.brand img { height: 44px; display: block; }
+.brand .home { background: none; border: none; padding: 0; cursor: pointer; border-radius: 6px; }
+.brand .home:hover { background: var(--raised); }
 .who { margin-left: auto; color: var(--muted); font-size: 14px; display: flex; gap: 8px; align-items: center; }
 .who select {
   background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px;

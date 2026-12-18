@@ -2,7 +2,8 @@
 // timeline with each row's kind, what the records leave still open, every name the records use, and the manifest
 // of the records it was written from. Proposed until approved or rejected in the panel: Approve and Reject sit in
 // the canvas header beside Clear while the replay is proposed, so the decision is at hand wherever the page is
-// scrolled; Write again stays on the status line. Everything is untrusted text, shown as is.
+// scrolled and whichever of the incident's tabs is open (the incident view renders the same pair on its other
+// tabs); Write again stays on the status line. Everything is untrusted text, shown as is.
 import { useContext, useState } from "react";
 import { createPortal } from "react-dom";
 import { CanvasTools } from "../slot";
@@ -17,33 +18,41 @@ export type ReplayData = { replay_id: string; number: string; status: string; cr
 const stamp = (s: string) => (s ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(9, 11)}:${s.slice(11, 13)}` : "");
 const depth = (step: string) => Math.min(step.split(".").length - 1, 3);
 
-export function Replay({ data, act, again }: { data: ReplayData;
-  act?: (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>; again?: () => void }) {
+type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+
+/** Approve and Reject for a proposed replay, in the canvas header when there is one, else in place; an error
+ *  from the decision shows where the pair is. */
+export function ReplayDecision({ number, status, act }: { number: string; status: string; act?: Act }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const slot = useContext(CanvasTools);
+  if (!act || status !== "proposed") return null;
   const decide = async (op: string, verb: string) => {
     setBusy(true); setError(null);
-    try { await act?.(op, { number: data.number }, `I ${verb} the replay of ${data.number} in the panel.`); }
+    try { await act(op, { number }, `I ${verb} the replay of ${number} in the panel.`); }
     catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
-  const decision = act && data.status === "proposed" ? (
+  const pair = (
     <span className="action replay-decision">
       <button type="button" disabled={busy} onClick={() => decide("incident_approve_replay", "approved")}>Approve</button>
       <button type="button" className="quiet" disabled={busy} onClick={() => decide("incident_reject_replay", "rejected")}>Reject</button>
+      {error && <span className="error">{error}</span>}
     </span>
-  ) : null;
+  );
+  return slot ? createPortal(pair, slot) : pair;
+}
+
+export function Replay({ data, act, again, decision = true }: { data: ReplayData; act?: Act; again?: () => void; decision?: boolean }) {
   return (
     <div className="replay">
-      {decision && (slot ? createPortal(decision, slot) : decision)}
+      {decision && <ReplayDecision number={data.number} status={data.status} act={act} />}
       <div className="incident-head">{data.title}</div>
       <div className="card-why replay-status">
         <span className={`incident-tag tag-${data.status}`}>{data.status}</span>
         {" "}written {stamp(data.created)} by {data.model} for {data.created_by}
         {data.decided_by && ` · ${data.status} by ${data.decided_by} ${stamp(data.decided_at)}`}
-        {again && <span className="replay-actions"><button type="button" className="clear" disabled={busy} onClick={again} title="A new replay from the records; this one stays in the history">Write again</button></span>}
+        {again && <span className="replay-actions"><button type="button" className="clear" onClick={again} title="A new replay from the records; this one stays in the history">Write again</button></span>}
       </div>
-      {error && <p className="error">{error}</p>}
       {data.summary.split("\n").filter((p) => p.trim()).map((p, i) => <p key={i} className="plain">{p}</p>)}
       <h4 className="card-slot">Timeline · {data.timeline.length}</h4>
       <table className="grid replay-steps">

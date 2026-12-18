@@ -136,6 +136,7 @@ const OPENERS: { label: string; kind: string; operation: string; arguments: Reco
   { label: "Schema", kind: "schema", operation: "explore_get_schema", arguments: {}, said: "schema" },
   { label: "Work", kind: "work", operation: "review_list_work", arguments: { limit: 1 }, said: "work list" },   // the counts; a kind's list comes when its tag is lit
   { label: "Graph", kind: "graph", operation: "explore_get_graph", arguments: { entity_id: "" }, said: "graph of the estate" },
+  { label: "Incidents", kind: "tickets", operation: "incident_list_tickets", arguments: { limit: 200 }, said: "incident tickets" },
 ];
 
 /** A view that throws shows a message in the canvas instead of taking the whole page down. */

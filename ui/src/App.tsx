@@ -102,7 +102,10 @@ export function App() {
   return (
     <div className="app" style={{ gridTemplateColumns: columns }}>
       <header className="brand">
-        <img src={import.meta.env.BASE_URL + "lore-dark.png"} alt="Lore" />
+        <button type="button" className="home" title="What Lore is: the page the panel opens on"
+                onClick={() => open(ABOUT, "I opened the page on what Lore is on the canvas.")}>
+          <img src={import.meta.env.BASE_URL + "lore-dark.png"} alt="Lore" />
+        </button>
         <Openers view={view} onView={open} />
         {auth.mode === "entra" ? (
           <span className="who">{auth.session.name}<button type="button" onClick={auth.session.signOut}>Sign out</button></span>
