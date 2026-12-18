@@ -86,6 +86,20 @@ def mapping_max_tokens() -> int:
     return int(get("LORE_MAPPING_MAX_TOKENS", "64000"))   # thinking counts toward the cap; a whole mapping is a few thousand tokens
 
 
+def load_model() -> str:
+    """The replay-load assistant's model: the chat that walks an approved replay onto the graph with the expert,
+    line by line, through the tool loop. A setting; the user picks it."""
+    return get("LORE_LOAD_MODEL", "claude-sonnet-5-5")
+
+
+def load_effort() -> str:
+    return get("LORE_LOAD_EFFORT", "medium")
+
+
+def load_max_tokens() -> int:
+    return int(get("LORE_LOAD_MAX_TOKENS", "16000"))
+
+
 def judge_model() -> str:
     """The model the judging pass calls, one call per batch of pairs the match rules put together that nobody has
     judged. A setting; the user picks it."""

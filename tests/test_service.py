@@ -120,3 +120,18 @@ def test_the_chat_about_a_mapping_goes_to_the_mapping_model_with_the_mappings_st
     client.post("/mappings/servicenow/cmdb/messages", json={"text": "and for me?"}, headers={"X-Lore-Token": "dev-reviewer"})
     assert service.assistants.mappings._talks[(other, "servicenow", "cmdb")].transcript[0] == ("person", "and for me?")   # a talk of their own
     assert talk.transcript[-1] == ("you", "It maps the cmdb table onto services, people and teams.")                      # this one untouched
+
+
+def test_the_load_route_talks_to_the_replay_load_assistant_as_the_person_about_one_incident():
+    """The chat's turn while a load is on the canvas: the replay-load assistant's loop, its own prompt with the
+    incident named at the end, one conversation per person and incident; a bad number is no route."""
+    from app.assistant.service import assistants
+    r = client.post("/loads/INC0010001/messages", json={"text": "go"}, headers={"X-Lore-Token": "dev-admin"})
+    assert r.status_code == 200
+    got = events(r)
+    assert got[-1]["event"] == "reply" and got[-1]["text"] == "Fake model. You said: go"
+    system = assistants.loads.provider.calls[-1][2]
+    assert system.startswith("You load one incident's replay onto Lore's graph") and system.rstrip().endswith("of incident INC0010001.")
+    client.post("/loads/INC0010001/messages", json={"text": "next"}, headers={"X-Lore-Token": "dev-admin"})
+    assert [m.text for m in assistants.loads.provider.calls[-1][0] if m.role == "user"] == ["go", "next"]
+    assert client.post("/loads/nope/messages", json={"text": "go"}, headers={"X-Lore-Token": "dev-admin"}).status_code == 404

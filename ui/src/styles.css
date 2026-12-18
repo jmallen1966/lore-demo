@@ -150,6 +150,9 @@ body.dragging { user-select: none; cursor: col-resize; }
 .turn.user { align-self: flex-end; background: var(--user-turn); }
 .turn.assistant { align-self: flex-start; background: var(--navy); border-left: 3px solid var(--accent); }
 .turn.mapping { border-left-color: var(--accent-deep); }
+.turn.load { border-left-color: var(--accent-deep); }
+.load-lines tr.decided td { color: var(--muted); }
+.load-lines tr.skipped td { opacity: 0.6; }
 .turn .who { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.02em; }
 .turn.error { background: var(--error-bg); color: var(--error-text); border-left-color: var(--accent-deep); }
 

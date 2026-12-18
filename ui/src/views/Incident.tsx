@@ -5,6 +5,7 @@
 // The replay is read when the incident opens, so while it is proposed Approve and Reject sit in the canvas header
 // beside Clear on every tab, and the Replay tab shows it.
 import { useEffect, useState } from "react";
+import { ViewRef } from "../api";
 import { Replay, ReplayData, ReplayDecision } from "./Replay";
 
 type Fact = { name: string; value: string };
@@ -130,14 +131,15 @@ function ReplayTab({ number, replay }: { number: string; replay: ReturnType<type
   return <Replay data={state.data} act={decide} again={writeIt ? () => writeIt(true) : undefined} decision={false} />;
 }
 
-export function Incident({ data, load, act, write }: { data: IncidentData; load?: Load; act?: Act; write?: Write }) {
+export function Incident({ data, load, act, write, onView }: { data: IncidentData; load?: Load; act?: Act; write?: Write;
+  onView?: (view: ViewRef, said: string) => void }) {
   const [tab, setTab] = useState("all");
   const replay = useReplay(data.number, load, act, write);
   const ticket = data.records.find((r) => r.source === "servicenow");
   const current = data.records.find((r) => r.source === tab);
   return (
     <div className="profile">
-      {replay.state.status === "ready" && <ReplayDecision number={data.number} status={replay.state.data.status} act={replay.decide} />}
+      {replay.state.status === "ready" && <ReplayDecision number={data.number} status={replay.state.data.status} act={replay.decide} onView={onView} />}
       <p className="hint">{data.number}{ticket?.title && ` · ${ticket.title}`}</p>
       <div className="tabs" role="tablist">
         <button role="tab" className={`tab${tab === "all" ? " on" : ""}`} aria-selected={tab === "all"} onClick={() => setTab("all")}>All</button>

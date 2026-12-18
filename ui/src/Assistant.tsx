@@ -1,12 +1,14 @@
 import { FormEvent, MutableRefObject, useEffect, useRef, useState } from "react";
-import { sendMappingMessage, sendMessage, Step, ViewRef } from "./api";
+import { sendLoadMessage, sendMappingMessage, sendMessage, Step, ViewRef } from "./api";
 
 type Turn = { role: "user" | "assistant"; text: string; error?: boolean; steps?: Step[]; who?: Voice };
 
 /** A dataset whose mapping the chat talks to the mapping model about. */
 export type MappingOnCanvas = { source: string; dataset: string };
 /** Who answers in the chat: the assistant, or the mapping model about one mapping. */
-export type Voice = "assistant" | "mapping";
+export type Voice = "assistant" | "mapping" | "load";
+/** An incident whose replay's load the chat talks to the replay-load assistant about. */
+export type LoadOnCanvas = { number: string };
 
 /** The stages of the mapping model's turn, as a line. */
 const STAGE: Record<string, string> = { reading: "reading the mapping and its preview", thinking: "the mapping model is thinking",
@@ -45,8 +47,8 @@ function Steps({ steps }: { steps: Step[] }) {
  *  that mapping's whole state; otherwise to the assistant. The header shows who answers and, once a mapping has
  *  been talked to (`last`), lets the person switch either way with `onSwitch`; the page decides what the canvas
  *  does on a switch. The mapping model's turns are labelled, so two conversations read apart. */
-export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
-  say?: MutableRefObject<((text: string, from?: "assistant") => void) | null>; mapping?: MappingOnCanvas | null;
+export function Assistant({ token, onViews, say, mapping, load, last, lastLoad, onSwitch, folded, onFold }: { token: string; onViews: (views: ViewRef[]) => void;
+  say?: MutableRefObject<((text: string, from?: "assistant") => void) | null>; mapping?: MappingOnCanvas | null; load?: LoadOnCanvas | null; lastLoad?: LoadOnCanvas | null;
   last?: MappingOnCanvas | null; onSwitch?: (to: Voice) => void; folded?: boolean; onFold?: () => void }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
@@ -59,6 +61,8 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
   const running = useRef(false);
   const current = useRef<MappingOnCanvas | null>(null);
   current.current = mapping ?? null;
+  const currentLoad = useRef<LoadOnCanvas | null>(null);   // the load the chat talks about, read when the turn is sent
+  currentLoad.current = load ?? null;
   // What the person did in the panel since they last typed, opening a page, clicking an entity on the graph, approving
   // a mapping: kept silently and sent with their next message as facts beside their words, never as a message of its
   // own and never shown, since the canvas shows it (2026-12-17, after the owner found a reply, then a line, per click
@@ -129,12 +133,16 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
       setSteps([...seen]);
     };
     try {
-      const reply = await sendMessage(conversationId.current, text, token, onStep);
-      setTurns((t) => [...t, { role: "assistant", text: reply.text, steps: [...seen] }]);
+      // the replay-load assistant answers about one load, in the assistant's own shape; the load page shows again
+      // after its turn, since a proposal changes it
+      const loadTo = currentLoad.current;
+      const reply = loadTo ? await sendLoadMessage(loadTo.number, text, token, onStep) : await sendMessage(conversationId.current, text, token, onStep);
+      setTurns((t) => [...t, { role: "assistant", text: reply.text, steps: [...seen], who: loadTo ? "load" : undefined }]);
+      if (loadTo) onViews([{ kind: "load", operation: "incident_get_load", arguments: { number: loadTo.number } }]);
       // a decision the assistant could not take: the canvas shows it, with the person's buttons
-      onViews(reply.actions?.length ? [...reply.views, { kind: "pending", operation: "review_list_actions", arguments: {} }] : reply.views);
+      else onViews(reply.actions?.length ? [...reply.views, { kind: "pending", operation: "review_list_actions", arguments: {} }] : reply.views);
     } catch (err) {
-      setTurns((t) => [...t, { role: "assistant", text: String(err), error: true, steps: [...seen] }]);
+      setTurns((t) => [...t, { role: "assistant", text: String(err), error: true, steps: [...seen], who: currentLoad.current ? "load" : undefined }]);
     } finally {
       setBusy(false);
       setSteps([]);
@@ -147,24 +155,27 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
   return (
     <aside className={`assistant${folded ? " folded" : ""}`}>
       <header className="panel-head">
-        {last && onSwitch ? (
+        {(last || lastLoad) && onSwitch ? (
           <span className="voice" role="tablist" aria-label="Who answers">
-            <button type="button" role="tab" aria-selected={!mapping} className={mapping ? "" : "on"} onClick={() => onSwitch("assistant")}>Assistant</button>
-            <button type="button" role="tab" aria-selected={!!mapping} className={mapping ? "on" : ""} onClick={() => onSwitch("mapping")}
-                    title={`Talk to the mapping model about ${last.source}/${last.dataset}`}>Mapping · {last.source}/{last.dataset}</button>
+            <button type="button" role="tab" aria-selected={!mapping && !load} className={mapping || load ? "" : "on"} onClick={() => onSwitch("assistant")}>Assistant</button>
+            {last && <button type="button" role="tab" aria-selected={!!mapping} className={mapping ? "on" : ""} onClick={() => onSwitch("mapping")}
+                    title={`Talk to the mapping model about ${last.source}/${last.dataset}`}>Mapping · {last.source}/{last.dataset}</button>}
+            {lastLoad && <button type="button" role="tab" aria-selected={!!load} className={load ? "on" : ""} onClick={() => onSwitch("load")}
+                    title={`Talk to the replay assistant about loading ${lastLoad.number}`}>Load · {lastLoad.number}</button>}
           </span>
-        ) : <span>{mapping ? `Mapping · ${mapping.source}/${mapping.dataset}` : "Assistant"}</span>}
+        ) : <span>{mapping ? `Mapping · ${mapping.source}/${mapping.dataset}` : load ? `Load · ${load.number}` : "Assistant"}</span>}
         {onFold && <button type="button" className="fold" onClick={onFold} title="Collapse the assistant">◂</button>}
       </header>
       <button type="button" className="strip" onClick={onFold} title="Expand the assistant">Assistant ▸</button>
       <div className="turns">
-        {turns.length === 0 && <p className="hint">{mapping ? "Ask about this mapping, or ask for a change." : "Ask about the organisation."}</p>}
+        {turns.length === 0 && <p className="hint">{mapping ? "Ask about this mapping, or ask for a change." : load ? "Say go: the replay assistant proposes the next line, and you accept or skip it on the canvas, or ask for a change." : "Ask about the organisation."}</p>}
         {turns.map((t, i) => t.role === "assistant" && !t.text && !t.steps?.length ? null : (
           // an empty reply is the assistant saying nothing on purpose (2026-12-18, the page is the answer): its
           // tool steps show as a quiet trace and no bubble is drawn
           <div key={i} className={t.role === "assistant" && !t.text ? "turn assistant hint"
-                                : `turn ${t.role}${t.error ? " error" : ""}${t.who === "mapping" ? " mapping" : ""}`}>
+                                : `turn ${t.role}${t.error ? " error" : ""}${t.who === "mapping" ? " mapping" : t.who === "load" ? " load" : ""}`}>
             {t.who === "mapping" && <span className="who">mapping model</span>}
+            {t.who === "load" && <span className="who">replay assistant</span>}
             {t.text}
             {t.steps && t.steps.length > 0 && <Steps steps={t.steps} />}
           </div>
@@ -186,7 +197,7 @@ export function Assistant({ token, onViews, say, mapping, last, onSwitch, folded
           onChange={(e) => setDraft(e.target.value)}
           onInput={grow}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-          placeholder={mapping ? "Ask about this mapping, or ask for a change" : "Message"}
+          placeholder={mapping ? "Ask about this mapping, or ask for a change" : load ? "Go, or ask for a change" : "Message"}
           autoFocus
         />
         <button type="submit" disabled={!draft.trim() || busy}>{busy ? "Sending…" : "Send"}</button>

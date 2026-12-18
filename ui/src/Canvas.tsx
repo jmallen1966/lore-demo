@@ -27,6 +27,7 @@ import { Replay, ReplayData } from "./views/Replay";
 import { Graph, GraphData } from "./views/Graph";
 import { GraphView, GraphViewData, GraphArgs } from "./views/GraphView";
 import { Generic } from "./views/Generic";
+import { LoadView, LoadData } from "./views/Load";
 
 /** A view to open, and what to say in the chat about it: the person's words, or from "assistant" the mapping
  *  model's own words when its job ended. Empty says nothing. */
@@ -186,8 +187,9 @@ function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: L
         { kind: "incident", operation: "incident_get_records", arguments: { number } }, `I opened ${number} on the canvas.`);
       return <Tickets data={data as TicketsData} pick={onView ? pick : undefined} load={load} write={write} />;
     }
-    case "incident": return <Incident data={data as IncidentData} load={load} act={act} write={write} />;
-    case "replay": return <Replay data={data as ReplayData} act={act} />;
+    case "incident": return <Incident data={data as IncidentData} load={load} act={act} write={write} onView={onView} />;
+    case "replay": return <Replay data={data as ReplayData} act={act} onView={onView} />;
+    case "load": return <LoadView data={data as LoadData} act={act} />;
     case "counts": {
       const list = (type: string) => onView?.(
         { kind: "entities", operation: "explore_search_entities", arguments: { query: "", type, limit: 200 } },

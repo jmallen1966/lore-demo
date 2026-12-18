@@ -31,6 +31,7 @@ from .fake import FakeProvider
 from .loop import Assistant, NoTools
 from .mcp_tools import MCPTools, http_connect
 from .judging import JudgeJobs, McpCore
+from .loads import LoadTalks
 from .mappings import MappingJobs
 from .replays import ApiCore, Busy, Jobs, ReplayStarter
 
@@ -61,6 +62,13 @@ def build_mapping_provider():
         return FakeProvider()
     return ClaudeProvider(model=config.mapping_model(), max_tokens=config.mapping_max_tokens(), effort=config.mapping_effort(),
                           cache=False)
+
+
+def build_load_provider():
+    """The replay-load assistant's model: a tool loop over one draft, turn by turn with the expert."""
+    if config.assistant_provider() == "fake":
+        return FakeProvider()
+    return ClaudeProvider(model=config.load_model(), max_tokens=config.load_max_tokens(), effort=config.load_effort())
 
 
 def build_judge_provider():
@@ -96,6 +104,7 @@ class Assistants:
         self.jobs = Jobs(build_replay_provider())
         self.mappings = MappingJobs(build_mapping_provider())
         self.judging = JudgeJobs(build_judge_provider())
+        self.loads = LoadTalks(build_load_provider(), max_iterations=config.assistant_max_iterations())
 
     def for_token(self, token: str) -> tuple[str, Assistant]:
         """The person and their assistant. Raises Unknown when the core names nobody for the token. With no MCP
@@ -290,6 +299,23 @@ def talk_mapping(source: str, dataset: str, body: SendMessage, x_lore_token: str
     owner = _person(token)
     talk = assistants.mappings.talk(ApiCore(config.api_url(), token), source, dataset, owner=owner)
     return StreamingResponse(_talk_events(talk, body.text), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/loads/{number}/messages")
+def talk_load(number: str, body: SendMessage, x_lore_token: str = Header(default="")) -> StreamingResponse:
+    """The chat panel's turn while the load of an incident's replay is on the canvas: the person's words go to the
+    replay-load assistant, a tool loop of its own over the person's tools, so every call is theirs. One conversation
+    per person and incident."""
+    try:
+        user, assistant = assistants.for_token(x_lore_token.strip())
+    except Unknown:
+        raise HTTPException(status_code=401, detail="sign in first") from None
+    try:
+        talk, conversation = assistants.loads.talk(assistant.tools, number, owner=user)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="not an incident number") from None
+    return StreamingResponse(_events(talk, conversation, body.text), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 

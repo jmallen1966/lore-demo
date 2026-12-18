@@ -6,6 +6,7 @@
 // tabs); Write again stays on the status line. Everything is untrusted text, shown as is.
 import { useContext, useState } from "react";
 import { createPortal } from "react-dom";
+import { ViewRef } from "../api";
 import { CanvasTools } from "../slot";
 
 type Step = { step: string; time: string; kind: string; what: string };
@@ -19,33 +20,49 @@ const stamp = (s: string) => (s ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6
 const depth = (step: string) => Math.min(step.split(".").length - 1, 3);
 
 type Act = (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>;
+type OnView = (view: ViewRef, said: string) => void;
 
 /** Approve and Reject for a proposed replay, in the canvas header when there is one, else in place; an error
  *  from the decision shows where the pair is. */
-export function ReplayDecision({ number, status, act }: { number: string; status: string; act?: Act }) {
+export function ReplayDecision({ number, status, act, onView }: { number: string; status: string; act?: Act; onView?: OnView }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const slot = useContext(CanvasTools);
-  if (!act || status !== "proposed") return null;
+  if (!act || (status !== "proposed" && !(status === "approved" && onView))) return null;
   const decide = async (op: string, verb: string) => {
     setBusy(true); setError(null);
     try { await act(op, { number }, `I ${verb} the replay of ${number} in the panel.`); }
     catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
-  const pair = (
+  // an approved replay is loaded onto the graph line by line (2026-12-18): the load is started once and opened
+  // after that, since starting it again would throw the lines already decided away
+  const start = async () => {
+    setBusy(true); setError(null);
+    try {
+      try { await act("incident_get_load", { number }); }
+      catch { await act("incident_create_load", { number }, `I started loading the replay of ${number} onto the graph in the panel.`); }
+      onView?.({ kind: "load", operation: "incident_get_load", arguments: { number } }, `I opened the load of ${number} on the canvas.`);
+    } catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
+  };
+  const pair = status === "proposed" ? (
     <span className="action replay-decision">
       <button type="button" disabled={busy} onClick={() => decide("incident_approve_replay", "approved")}>Approve</button>
       <button type="button" className="quiet" disabled={busy} onClick={() => decide("incident_reject_replay", "rejected")}>Reject</button>
+      {error && <span className="error">{error}</span>}
+    </span>
+  ) : (
+    <span className="action replay-decision">
+      <button type="button" disabled={busy} onClick={start} title="Walk the replay onto the graph line by line with the replay assistant">Load onto the graph</button>
       {error && <span className="error">{error}</span>}
     </span>
   );
   return slot ? createPortal(pair, slot) : pair;
 }
 
-export function Replay({ data, act, again, decision = true }: { data: ReplayData; act?: Act; again?: () => void; decision?: boolean }) {
+export function Replay({ data, act, again, decision = true, onView }: { data: ReplayData; act?: Act; again?: () => void; decision?: boolean; onView?: OnView }) {
   return (
     <div className="replay">
-      {decision && <ReplayDecision number={data.number} status={data.status} act={act} />}
+      {decision && <ReplayDecision number={data.number} status={data.status} act={act} onView={onView} />}
       <div className="incident-head">{data.title}</div>
       <div className="card-why replay-status">
         <span className={`incident-tag tag-${data.status}`}>{data.status}</span>

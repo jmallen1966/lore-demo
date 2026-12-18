@@ -63,6 +63,17 @@ export async function sendMessage(conversationId: string, text: string, token: s
   return streamed<Reply>(r, "assistant", (e) => { if (e.event === "step") onStep(e as unknown as Step); });
 }
 
+/** Sends the person's words to the replay-load assistant about one incident's load, as the signed-in user: the
+ *  assistant's own tool loop with its own prompt, so the reply has the same shape as the assistant's. */
+export async function sendLoadMessage(number: string, text: string, token: string, onStep: (step: Step) => void): Promise<Reply> {
+  const r = await fetch(`${assistant}/loads/${encodeURIComponent(number)}/messages`, {
+    method: "POST",
+    headers: headers(token),
+    body: JSON.stringify({ text }),
+  });
+  return streamed<Reply>(r, "replay assistant", (e) => { if (e.event === "step") onStep(e as unknown as Step); });
+}
+
 /** The mapping model's answer to a turn in the chat while a mapping is on the canvas: its words, and when it
  *  changed the rules, the new version's state. */
 export type MappingReply = { text: string; version: string; problems: number; open_questions: number; previewed: boolean;

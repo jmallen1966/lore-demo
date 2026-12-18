@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DEV_USERS, DevUser, ViewRef } from "./api";
 
 const ABOUT: ViewRef = { kind: "about", operation: "explore_get_about", arguments: {} };
-import { Assistant, MappingOnCanvas, Voice } from "./Assistant";
+import { Assistant, MappingOnCanvas, Voice, LoadOnCanvas } from "./Assistant";
 import { Canvas, Openers, OnView } from "./Canvas";
 import { Session, renew, signIn } from "./signin";
 
@@ -51,18 +51,27 @@ export function App() {
   // mapping talked to is kept so that switching back to it brings its page up again.
   const onCanvas: MappingOnCanvas | null = view && (view.kind === "mapping" || view.kind === "preview")
     ? { source: String(view.arguments.source ?? ""), dataset: String(view.arguments.dataset ?? "") } : null;
+  // the load of a replay on the canvas switches the chat to the replay-load assistant the same way (2026-12-18)
+  const loadOnCanvas: LoadOnCanvas | null = view && view.kind === "load" ? { number: String(view.arguments.number ?? "") } : null;
   const [voice, setVoice] = useState<Voice>("assistant");
   const [last, setLast] = useState<MappingOnCanvas | null>(null);
+  const [lastLoad, setLastLoad] = useState<LoadOnCanvas | null>(null);
   useEffect(() => {
-    if (onCanvas) { setLast(onCanvas); setVoice("mapping"); } else setVoice("assistant");
-  }, [onCanvas?.source, onCanvas?.dataset]);
+    if (onCanvas) { setLast(onCanvas); setVoice("mapping"); }
+    else if (loadOnCanvas) { setLastLoad(loadOnCanvas); setVoice("load"); }
+    else setVoice("assistant");
+  }, [onCanvas?.source, onCanvas?.dataset, loadOnCanvas?.number]);
   const switchTo = (to: Voice) => {
     setVoice(to);
     if (to === "mapping" && last && (last.source !== onCanvas?.source || last.dataset !== onCanvas?.dataset)) {
       setView({ kind: "mapping", operation: "mapping_get_draft", arguments: { source: last.source, dataset: last.dataset } });
     }
+    if (to === "load" && lastLoad && lastLoad.number !== loadOnCanvas?.number) {
+      setView({ kind: "load", operation: "incident_get_load", arguments: { number: lastLoad.number } });
+    }
   };
   const mapping = voice === "mapping" ? last : null;
+  const load = voice === "load" ? lastLoad : null;
   const [split, setSplit] = useState<number>(() => remembered("lore.split", 380));
   const [folded, setFolded] = useState<boolean>(() => remembered("lore.chat_folded", false));
   useEffect(() => remember("lore.split", split), [split]);
@@ -118,8 +127,8 @@ export function App() {
           </label>
         )}
       </header>
-      <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say} mapping={mapping}
-        last={last} onSwitch={switchTo} folded={folded} onFold={fold} />
+      <Assistant token={user} onViews={(views) => views.length && setView(views[views.length - 1])} say={say} mapping={mapping} load={load}
+        last={last} lastLoad={lastLoad} onSwitch={switchTo} folded={folded} onFold={fold} />
       <div className={`handle${folded ? " idle" : ""}`} onMouseDown={drag}
         role="separator" aria-orientation="vertical" title="Drag to resize" />
       <Canvas view={view} token={user} onSaid={(text, from) => say.current?.(text, from)} onClear={() => { setView(null); say.current?.("I cleared the canvas; nothing is showing now."); }}
