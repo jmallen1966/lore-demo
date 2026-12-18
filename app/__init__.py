@@ -1,1 +1,1 @@
-"""The assistant-based application. Layout and rules: docs/architecture.md, section 18 and CLAUDE.md."""
+"""The assistant-based application. Rules: CLAUDE.md."""

@@ -1,4 +1,4 @@
-"""The Ingest group (architecture.md, section 13): the load, and the rows a load rejected.
+"""The Ingest group: the load, and the rows a load rejected.
 
 A load is the person's Load selected on the inventory listing, one run per dataset ticked; a schedule or a script
 with an administrator's token may run it too, a model never. A run executes the dataset's active mapping over the

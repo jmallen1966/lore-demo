@@ -1,4 +1,4 @@
-"""The dispatcher (architecture.md, section 5.4): the single path every operation runs through.
+"""The dispatcher: the single path every operation runs through.
 
 Verify the context, authorize (deny by default), validate, enforce the risk tier, execute, audit. If the audit
 record cannot be written, the operation fails. Denied and invalid attempts are audited too.

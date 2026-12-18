@@ -1,5 +1,5 @@
 """What sits in the model's context before the first message is a rule and a budget, not a judgement per tool
-(architecture section 12, loading; slice 3 of the tool-routing review, 2026-12-15). Every new tool is deferred unless
+(slice 3 of the tool-routing review, 2026-12-15). Every new tool is deferred unless
 a deliberate edit here says otherwise, so the forty to eighty tools to come cost the prompt nothing by default."""
 import json
 from pathlib import Path

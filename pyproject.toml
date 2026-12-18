@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lore-app"
 version = "0.1.0"
-description = "The assistant-based application (docs/architecture.md). Separate from engine/; nothing here imports it."
+description = "The assistant-based application. Separate from engine/; nothing here imports it."
 requires-python = ">=3.10"
 dependencies = [
   "anthropic>=1.0",

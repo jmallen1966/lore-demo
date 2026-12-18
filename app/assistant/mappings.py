@@ -1,4 +1,4 @@
-"""The mapping job and the conversation about a mapping (architecture, section 13). One dataset's mapping is written
+"""The mapping job and the conversation about a mapping. One dataset's mapping is written
 as far as code can take it and by the model only where a judgement is needed: code copies the shipped template, runs
 the checker, merges what the model adds, saves each version and previews the result; the model is called for the gaps
 the checker found between the template and this instance's pull, for the whole mapping when no template ships, and

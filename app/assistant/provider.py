@@ -1,4 +1,4 @@
-"""The ModelProvider port (docs/architecture.md, section 7, "assistant side"): messages and tool definitions in;
+"""The ModelProvider port: messages and tool definitions in;
 text and tool calls out, with a stop reason.
 
 The assistant owns this port because app.assistant may not import app.core. Every adapter and the fake pass the

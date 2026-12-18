@@ -2,7 +2,7 @@
 
 What is true of a tool result at the moment the model reads it, and nowhere else, is said in a note in front of it:
 that the person is looking at it on the canvas, that a pending action waits on them. The loop writes the notes
-because it knows the door (architecture, "What goes where"); a channel without a canvas is built with canvas=False
+because it knows the door; a channel without a canvas is built with canvas=False
 and the model, seeing no note, answers with the facts."""
 from __future__ import annotations
 
@@ -198,7 +198,7 @@ def to_load(names: list[str], by_name: dict[str, ToolDef], *, in_hand: set[str])
 
 def tool_map(tools: list[ToolDef]) -> str:
     """One line per group the caller's model has a tool in, in the registry's order, so the model knows which
-    deferred groups exist and searches for them (architecture, "What goes where"). Blank when the tools carry no
+    deferred groups exist and searches for them. Blank when the tools carry no
     groups, as a bare runner's do."""
     groups: dict[str, tuple[int, str]] = {}
     for t in tools:

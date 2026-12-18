@@ -1,4 +1,4 @@
-"""The standard schema (docs/architecture.md, "Standard schema"), loaded from schema.yaml beside this file.
+"""The standard schema, loaded from schema.yaml beside this file.
 
 `load()` reads and checks the file once: every relationship rule names an entity type and kind that exist, every
 match identifier names a field of its type, and a `kind` field's allowed values are exactly the type's kinds.

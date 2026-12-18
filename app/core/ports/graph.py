@@ -1,4 +1,4 @@
-"""The GraphStore port: the approved state of the organisation graph, by behaviour (architecture.md, section 6).
+"""The GraphStore port: the approved state of the organisation graph, by behaviour.
 
 Every node carries the scope it belongs to, client and domain, and every operation is bound to one scope: a
 store never answers across scopes. Entities are identified by the core's own ids; the ids a database keeps for

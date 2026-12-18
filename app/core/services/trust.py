@@ -1,4 +1,4 @@
-"""Trust order per entity type: which source wins a field when several give it (architecture.md, section 13).
+"""Trust order per entity type: which source wins a field when several give it.
 
 An administrator sets, per type, the sources in order of trust. The order applies at every load and at every
 approved match: a field, the name included, comes from the most trusted source that gave it; a less trusted source

@@ -6,7 +6,7 @@ each with the condition on taking it and where to stop because a person decides.
 Written in the style of a technical manual: short declarative sentences, the person as the actor, no fluff. Any name
 in the person's text is an example of what they would type, not a thing in Lore.
 
-The assistant's steps are the procedure schema of architecture section 23 in miniature (a trigger, actions in order,
+The assistant's steps are the runbook schema in miniature (a trigger, actions in order,
 NEXT with its when and confirms, BY a role), held as data here so a page can be loaded into the graph as a procedure
 when the schema carries Lore's own, with nothing rewritten."""
 from __future__ import annotations

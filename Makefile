@@ -9,7 +9,7 @@ setup:
 	.venv/bin/pip install -q -e 'engine[dev,lake]'
 	cd web && npm install --no-audit --no-fund
 
-# The assistant-based app (docs/architecture.md) lives in app/ with its own pyproject at the repo root.
+# The assistant-based app lives in app/ with its own pyproject at the repo root.
 # It shares the venv with the engine; it must never import it.
 setup-app:
 	test -d .venv || python3 -m venv .venv

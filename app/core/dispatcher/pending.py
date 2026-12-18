@@ -1,4 +1,4 @@
-"""Pending actions (architecture.md, section 9, risk tiers). A confirm-tier call does not run: the dispatcher writes
+"""Pending actions, the confirm risk tier. A confirm-tier call does not run: the dispatcher writes
 a pending action and returns its preview, and the person who asked commits it in their own session in the panel, or
 cancels it. An action is single-use, expires after fifteen minutes, and is bound to the person, the operation, the
 arguments and the versions of the things it touches: the entities its arguments name, and the active mapping of a

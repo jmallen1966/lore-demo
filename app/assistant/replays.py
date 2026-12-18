@@ -1,4 +1,4 @@
-"""The replay job (architecture, section 23): one model call per incident over its records, the result filed as a
+"""The replay job: one model call per incident over its records, the result filed as a
 proposal. The job runs in the assistant service because the model provider lives here; it reaches the core as the
 person who asked does from the panel, through the API with their token, since the two operations it uses are
 panel-exposed and never a model's. Nothing here reads the lake or the workspace directly.

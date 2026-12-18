@@ -1,4 +1,4 @@
-"""What the onboarding modules share (architecture.md, section 13): where a dataset's pulls lie in the lake and
+"""What the onboarding modules share: where a dataset's pulls lie in the lake and
 how their files are read, and the one way rejects are counted for a preview and a load alike. No operation is
 defined here."""
 from __future__ import annotations

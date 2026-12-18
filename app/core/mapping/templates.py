@@ -1,5 +1,5 @@
 """Source templates: starter mappings for common source systems, researched at build time and shipped with the
-code under app/source_templates/<source>/<dataset>.yaml (architecture.md, "Mapping operations"). An instance's
+code under app/source_templates/<source>/<dataset>.yaml. An instance's
 mapping starts from its template and adds what the instance has of its own."""
 from __future__ import annotations
 

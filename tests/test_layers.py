@@ -1,4 +1,4 @@
-"""The rules of CLAUDE.md and architecture section 6 and 11 that were sentences until 2026-12-15, as tests: the import
+"""The rules of CLAUDE.md that were sentences until 2026-12-15, as tests: the import
 direction, flat tool schemas, the list budget, and the writes a model may run with no person in front of them.
 Rulings of 2026-12-15: adapters may import app.core.schema; the assistant holds its own model and MCP client adapters;
 the assistant reaches the core over MCP, and over the HTTP API for the two panel-exposed replay operations."""

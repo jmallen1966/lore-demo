@@ -65,7 +65,7 @@ def run_task(task: Task, provider: ModelProvider, *, max_iterations: int | None 
             "searches": searches, "reply": reply.text, "sentences": sentences(reply.text), "usage": reply.usage}
 
 
-# The gate (architecture section 16): one number, the share of all trials that pass, read against one bar; every miss is
+# The gate: one number, the share of all trials that pass, read against one bar; every miss is
 # listed by task and reason, which is what a reader acts on. The owner set the bar on 2026-12-16 when the seven group bars
 # went: a group bar failed on one task's shape and said nothing about which.
 BAR = 0.90

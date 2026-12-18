@@ -1,4 +1,4 @@
-"""The Mapping group (architecture.md, section 13): the profile of a pull, a dataset's mapping as versioned drafts
+"""The Mapping group: the profile of a pull, a dataset's mapping as versioned drafts
 checked by code against the standard schema and the pull, the preview that dry-runs a version, and the approval a
 person gives in the panel. Every operation here is panel-exposed: the mapping job's, run as the person, never a
 model's (ruling of 2026-12-16).
@@ -104,7 +104,7 @@ class DatasetIn(BaseModel):
 class Draft(BaseModel):
     source: str
     dataset: str
-    status: str                 # draft, tested, active, superseded (architecture.md, section 13); derived on read
+    status: str                 # draft, tested, active, superseded; derived on read
     version: str                # the UTC time this version was saved
     created_by: str             # who saved this version
     approved_by: str = ""

@@ -1,4 +1,4 @@
-"""Roles, capability groups, and which groups each role is granted (architecture.md, sections 9 and 12).
+"""Roles, capability groups, and which groups each role is granted.
 
 A group is the label a role is granted and the heading a person sees; a tool's name prefix is permanent and names
 the family the tool was born in. The two are kept apart so a tool can change group without changing name."""

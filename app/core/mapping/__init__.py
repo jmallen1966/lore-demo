@@ -1,5 +1,5 @@
-"""A mapping: how one source dataset becomes entities and relationships of the standard schema (docs/architecture.md,
-"Mapping operations, first version"). Every entry is a flat object with a fixed set of keys.
+"""A mapping: how one source dataset becomes entities and relationships of the standard schema.
+Every entry is a flat object with a fixed set of keys.
 
 The closed set of operations and where each lives:
   route               EntityMap.route: entity type and kind from one column's value; unlisted values are dropped

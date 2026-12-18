@@ -1,4 +1,4 @@
-"""The inventory listing, explore_list_inventory (architecture.md, section 13): what the lake holds to onboard and
+"""The inventory listing, explore_list_inventory: what the lake holds to onboard and
 what Lore has done with each dataset. The lake's source area is laid out as sources/<source>/<dataset>/<pull>/<file>,
 or sources/<source>/<dataset>/<file> for a dataset pulled without snapshots; the listing walks the lake file's
 inventory entries over it and reads nothing inside the files. In Explore, where general questions about the data

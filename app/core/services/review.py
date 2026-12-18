@@ -1,5 +1,5 @@
-"""Review: matching entities across sources, as decisions people and the assistant make and the graph records
-(architecture.md, sections 7 and 13). No load ever joins two sources' records; this is the only way they meet.
+"""Review: matching entities across sources, as decisions people and the assistant make and the graph records.
+No load ever joins two sources' records; this is the only way they meet.
 
 review_list_candidates: pairs of active entities of one type that the schema's match rules find equal (the name
 compared folded), from different sources, not marked "not this", and not already proposed. Found by code; never

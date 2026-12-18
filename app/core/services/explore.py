@@ -1,4 +1,4 @@
-"""Explore: read the organisation graph (architecture.md, section 9).
+"""Explore: read the organisation graph.
 
 explore_search_entities: find entities by name, by the name a source gives them, or by a source's own id, narrowed
 by type and source.

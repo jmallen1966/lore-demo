@@ -1,4 +1,4 @@
-"""One operation definition (architecture.md, section 5.1). Defined once; the API, the MCP server and the
+"""One operation definition. Defined once; the API, the MCP server and the
 assistant's tool list are all generated from it."""
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ class Operation:
     output_budget: OutputBudget = OutputBudget()
     errors: tuple[NamedError, ...] = ()
     excluded_roles: frozenset[str] = field(default_factory=frozenset)
-    exposure: Literal["model", "panel"] = "model"   # panel: never listed to or callable by a model (architecture 5.1)
+    exposure: Literal["model", "panel"] = "model"   # panel: never listed to or callable by a model
     preview: Handler | None = None                  # confirm tier: what the operation would do, without doing it
     loading: Literal["core", "deferred"] = "deferred"   # core: always in the model's list; deferred: found by search
     leads_to: tuple[str, ...] = ()                  # the tools a result of this one leads to next: once the result is in

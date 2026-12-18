@@ -1,4 +1,4 @@
-"""One suite for every ModelProvider adapter (architecture.md, section 7). The fake always runs; Claude runs only
+"""One suite for every ModelProvider adapter. The fake always runs; Claude runs only
 with LORE_LIVE_TESTS=1 and an API key, since it calls the network."""
 import os
 

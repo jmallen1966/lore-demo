@@ -1,4 +1,4 @@
-"""The judging pass (architecture, section 10): the pairs the match rules put together that nobody has judged go to
+"""The judging pass: the pairs the match rules put together that nobody has judged go to
 the model in batches, with everything the graph holds about each side, and each judgement comes back as a match
 proposal for a reviewer to decide. Code finds the pairs, builds each pack and records what the model returns; the
 judgement is the model's, and the decision stays a person's. The pass runs in the assistant service because the model

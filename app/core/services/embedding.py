@@ -6,8 +6,8 @@ field rules already; in the text they would only pull two spellings of one name 
 against payments api svc scored 0.65 under the trigram embedder, the names alone 0.87). Type and kind are not in
 the text either, they are on the entry, so a search narrows by them and two unrelated services do not score alike
 for both being services. Entries are written as a load lands (ingest), rewritten when a merge
-changes an entity's names (review), and cleared with the graph (admin): the change sequence and the worker the
-architecture plans for are not built, so the load does it in line. Each entry records the embedder that made it;
+changes an entity's names (review), and cleared with the graph (admin): the change sequence and the worker that
+would do this are not built, so the load does it in line. Each entry records the embedder that made it;
 a changed embedder means a rebuild, which admin_rebuild_index is not yet, so the index is cleared and the next
 loads fill it.
 """

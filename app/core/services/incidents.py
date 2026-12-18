@@ -1,5 +1,5 @@
 """Incidents: find one in the lake and bring its records together from every source. Two reads, nothing written;
-reviewers and administrators see them. The first step toward replays and runbooks (architecture, section 23).
+reviewers and administrators see them. The first step toward replays and runbooks.
 
 incident_list_tickets lists the ServiceNow incident tickets in the lake, newest first. incident_get_records takes
 one ticket and follows the ids the records themselves carry: the ticket's correlation id names the ITSI episode,

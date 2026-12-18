@@ -1,5 +1,5 @@
 """The VectorStore port: one entry per entity, its text embedded, so entities that read alike are found when their
-fields do not match exactly (architecture.md, the rules under Ports and under Graph and vector consistency).
+fields do not match exactly.
 
 The vector index is a second store to the core, never the graph: a search returns entity ids and scores, and the
 graph is read from there. Every entry carries the scope it belongs to, client and domain, and every operation is

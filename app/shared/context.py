@@ -1,4 +1,4 @@
-"""The request context (architecture.md, section 5.2): carried through every layer on every call.
+"""The request context: carried through every layer on every call.
 
 Built only by an entry point from a verified token. Never from model output, tool arguments or request fields.
 """

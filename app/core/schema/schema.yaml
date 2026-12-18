@@ -1,4 +1,4 @@
-# The standard schema (docs/architecture.md, "Standard schema"). One database-neutral file: the core validates writes
+# The standard schema. One database-neutral file: the core validates writes
 # against it, adapters build their indexes from it, and the assistant reads it through a tool, so every description
 # is data here, not a comment. Its content is the estate schema the prototype grew (engine/lore/prompts/estate/
 # schema.yaml): one entity type per kind of thing, with a `kind` field to tell its variants apart.

@@ -1,5 +1,5 @@
 """Replays: what happened in an incident, step by step, written by a model from the incident's records and decided
-by a person (architecture, section 23). The model call is not here: a job in the assistant service fetches the
+by a person. The model call is not here: a job in the assistant service fetches the
 records as text through incident_get_texts, runs the owner's replay prompt once, and files the result through
 incident_create_replay. Both are panel-exposed: a model never sees them.
 

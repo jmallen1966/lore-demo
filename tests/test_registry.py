@@ -56,7 +56,7 @@ def test_panel_only_operations_are_left_out_of_a_model_tool_list():
 
 
 def test_a_model_facing_description_names_no_plumbing_canvas_or_panel():
-    """Architecture, "What goes where": a description says when to call the tool and what the result holds. Where
+    """A description says when to call the tool and what the result holds. Where
     it reads or writes is plumbing; the canvas and the panel are the door's business, said on the result."""
     from app.adapters.fakes.graph import InMemoryGraphStore
     from app.adapters.fakes.objectstore import InMemoryObjectStore

@@ -1,4 +1,4 @@
-"""Administration: reset the workspace and the graph, whole or in part (architecture.md, section 13).
+"""Administration: reset the workspace and the graph, whole or in part.
 
 Every tool takes the same scope: a source and a dataset, both optional. Nothing named means everything, a source
 alone means all of that source's datasets, source and dataset mean the one dataset. Deletes work on the lake's

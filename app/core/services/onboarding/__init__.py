@@ -1,4 +1,4 @@
-"""Source onboarding (architecture.md, section 13): connect a source, define how it maps to the standard schema, and
+"""Source onboarding: connect a source, define how it maps to the standard schema, and
 load it. One module per capability group, inventory (Explore's listing), mapping and ingest, over what they share
 in common; this module assembles their operations for the composition root."""
 from __future__ import annotations
