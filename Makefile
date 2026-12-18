@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app eval eval-gate ui ui-dev assistant-serve mcp-serve api-serve box-build box-up box-down box-reset box-config
+.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app eval eval-gate ui ui-dev assistant-serve mcp-serve api-serve slack-serve box-build box-up box-down box-reset box-config
 
 setup:
 	test -d .venv || python3 -m venv .venv
@@ -34,6 +34,9 @@ mcp-serve:           # the MCP server, on 127.0.0.1:8020/mcp; the assistant reac
 
 api-serve:           # the HTTP API for the UI, on 127.0.0.1:8030; the panel reaches it through Vite's proxy
 	$(PY) -m app.api
+
+slack-serve:         # Lore in Slack: Socket Mode out to Slack, questions forwarded to the conversation service (LORE_ASSISTANT_URL)
+	$(PY) -m app.channels.slack
 
 ui:
 	cd ui && npm install --no-audit --no-fund && npm run build

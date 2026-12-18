@@ -15,3 +15,11 @@ workspace = "workspace"
 [audit]
 # The audit log file, with LORE_AUDIT_SINK=file: append-only and hash-chained.
 path = "data/state/audit/audit.jsonl"
+
+[slack]
+# Who a Slack user is to Lore, for the Slack channel process (app/channels/slack): the Slack user id on the left,
+# the Lore user on the right, which with the development sign-in is one of its users (dev-viewer, dev-editor,
+# dev-reviewer, dev-admin). Development only: the process refuses the table outside it. Nobody listed means
+# Lore answers nobody in Slack. A Slack user id is shown in a profile's "Copy member ID".
+people = {}
+# people = { U0123ABCDEF = "dev-editor" }

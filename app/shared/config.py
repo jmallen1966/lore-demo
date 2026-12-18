@@ -208,6 +208,17 @@ def api_url() -> str:
     return get("LORE_API_URL", "http://127.0.0.1:8030")
 
 
+def assistant_url() -> str:
+    """Where a channel process finds the conversation service: the assistant's root, as make assistant-serve runs it."""
+    return get("LORE_ASSISTANT_URL", "http://127.0.0.1:8010")
+
+
+def slack() -> dict[str, str]:
+    """For the Slack channel process: the bot token (xoxb-) and the app-level token (xapp-) of the installed Slack app.
+    Empty means the process refuses to start. Never printed or logged."""
+    return {"bot_token": get("LORE_SLACK_BOT_TOKEN", ""), "app_token": get("LORE_SLACK_APP_TOKEN", "")}
+
+
 def ui_dir() -> str:
     """The panel's built page, served by the assistant under /lore-ui/ when the folder exists."""
     return get("LORE_UI_DIR", "ui/dist")

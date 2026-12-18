@@ -13,6 +13,11 @@ def test_the_box_file_moves_only_the_audit_log_onto_its_volume():
     assert load_settings("deploy/box/lore.toml") == Settings(audit_path="/var/lib/lore/audit/audit.jsonl")
 
 
+def test_the_slack_people_table_maps_a_slack_user_id_to_a_lore_user():
+    s = parse_settings('[slack]\npeople = { U0123ABCDEF = "dev-editor", W0ZZZZZZZZZ = "dev-viewer" }\n')
+    assert s.slack_people == {"U0123ABCDEF": "dev-editor", "W0ZZZZZZZZZ": "dev-viewer"} and s.sources == "sources"
+
+
 def test_a_value_set_is_read_and_the_rest_keep_their_defaults():
     s = parse_settings('[lake]\nsources = "client/in"\nworkspace = "lore"\n')
     assert (s.sources, s.workspace, s.audit_path) == ("client/in", "lore", "data/state/audit/audit.jsonl")
@@ -25,6 +30,9 @@ def test_a_value_set_is_read_and_the_rest_keep_their_defaults():
     ('[lake]\nloads = "loads"\n', "[lake] has a key Lore does not read: loads"),
     ('[graph]\nname = "x"\n', "[graph] is not a table Lore reads"),
     ('[audit]\npath = ""\n', "[audit] path must be a file path"),
+    ('[slack]\npeople = "U0123ABCDEF"\n', "[slack] people must be a table"),
+    ('[slack]\npeople = { bob = "dev-editor" }\n', "[slack] people has a key that is not a Slack user id: 'bob'"),
+    ('[slack]\npeople = { U0123ABCDEF = "" }\n', "[slack] people U0123ABCDEF must name a Lore user"),
     ("path = [", "not valid TOML"),
 ])
 def test_a_wrong_file_is_refused_naming_the_table_and_the_key(text, says):

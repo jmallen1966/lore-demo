@@ -24,9 +24,10 @@ ALLOWED = {
 }
 # database, object-store and model client libraries: only adapters import them, and the assistant its own two
 CLIENTS = {"falkordb", "boto3", "botocore", "sqlite3", "psycopg", "psycopg2", "redis", "anthropic", "mcp", "httpx", "fastembed",
-           "httpx2", "jwt"}
+           "httpx2", "jwt", "slack_sdk"}
 CLIENTS_ALLOWED = {"assistant": {"anthropic", "mcp", "httpx2", "httpx"},   # its own model and MCP client adapters
-                   "mcp_server": {"mcp"}}                                  # the server SDK it is generated onto
+                   "mcp_server": {"mcp"},                                  # the server SDK it is generated onto
+                   "channels": {"slack_sdk", "httpx"}}                     # the Slack SDK, and the conversation service's client (2026-12-18)
 
 # tools whose input is nested on purpose, each with its reason; everything else is flat
 NESTED_ALLOWED = {
