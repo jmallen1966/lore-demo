@@ -105,7 +105,7 @@ def test_list_sources_says_what_lore_has_done_with_each_dataset():
 
 def test_only_administrators_see_the_onboarding_tools_and_no_model_sees_approve(mcp_url):
     explore = ["explore_get_status", "explore_get_schema", "explore_search_entities", "explore_get_entity",
-               "explore_count_entities", "explore_get_graph", "explore_get_guide", "explore_get_about"]
+               "explore_count_entities", "explore_get_graph", "explore_get_guide", "explore_get_about", "explore_list_runbooks", "explore_get_runbook"]
     for token, expected in [("dev-admin", explore + ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity",
                                                      "explore_list_inventory",
                                                      "ingest_list_rejects",

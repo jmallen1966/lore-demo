@@ -27,6 +27,7 @@ from app.core.services.summary import explore_count_entities
 from app.core.services.graphview import explore_get_graph
 from app.core.services.guides import explore_get_guide
 from app.core.services.about import explore_get_about
+from app.core.services import runbooks
 from app.shared import config
 from app.shared.lake import Lake, load_lake
 from app.shared.settings import Settings, load_settings
@@ -103,6 +104,8 @@ def build_registry(sources: ObjectStore, workspace: ObjectStore, graph: GraphSto
     r.register(explore_get_graph(graph, workspace))
     r.register(explore_get_guide())
     r.register(explore_get_about())
+    for op in runbooks.operations(graph):
+        r.register(op)
     for op in maintain.operations(graph, workspace, load_schema()):
         r.register(op)
     for op in onboarding.operations(sources, workspace, graph, lake, settings, vectors, embedder):

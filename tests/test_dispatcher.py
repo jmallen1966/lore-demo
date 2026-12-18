@@ -76,6 +76,8 @@ def test_the_dev_user_is_a_viewer_and_can_read_status():
             {"name": "explore_get_graph", "kind": "read", "description": out["tools"][0]["tools"][5]["description"]},
             {"name": "explore_get_guide", "kind": "read", "description": out["tools"][0]["tools"][6]["description"]},
             {"name": "explore_get_about", "kind": "read", "description": out["tools"][0]["tools"][7]["description"]},
+            {"name": "explore_list_runbooks", "kind": "read", "description": out["tools"][0]["tools"][8]["description"]},
+            {"name": "explore_get_runbook", "kind": "read", "description": out["tools"][0]["tools"][9]["description"]},
         ]},
         {"group": "My work", "tools": [
             {"name": "review_list_work", "kind": "read", "description": out["tools"][1]["tools"][0]["description"]},
@@ -90,7 +92,8 @@ def test_status_lists_an_administrators_onboarding_tools_too():
                         "Ingest", "Reset", "Settings", "Audit"]                                           # the registry's group order
     assert by["Maintain"] == ["maintain_update_entity", "maintain_delete_relationship", "maintain_create_entity"]
     assert by["Mapping"][0] == "mapping_get_source_profile" and "mapping_approve_draft" in by["Mapping"]
-    assert by["Explore"][-3:] == ["explore_get_guide", "explore_get_about", "explore_list_inventory"]   # the inventory joined Explore (2026-12-16)
+    assert by["Explore"][-5:] == ["explore_get_guide", "explore_get_about", "explore_list_runbooks", "explore_get_runbook",
+                                  "explore_list_inventory"]   # the inventory joined Explore (2026-12-16), the runbooks (2026-12-18)
     assert by["Ingest"] == ["ingest_run_loads", "ingest_list_rejects"]
     assert by["My work"][0] == "review_list_work"           # the proposals' tools join it when pending actions are wired
     assert by["Match"] == ["review_list_candidates", "review_propose_match", "review_get_matches"]

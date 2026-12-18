@@ -28,6 +28,7 @@ import { Graph, GraphData } from "./views/Graph";
 import { GraphView, GraphViewData, GraphArgs } from "./views/GraphView";
 import { Generic } from "./views/Generic";
 import { LoadView, LoadData } from "./views/Load";
+import { Runbook, RunbookData, Runbooks, RunbooksData } from "./views/Runbooks";
 
 /** A view to open, and what to say in the chat about it: the person's words, or from "assistant" the mapping
  *  model's own words when its job ended. Empty says nothing. */
@@ -108,7 +109,9 @@ export function Canvas({ view, token, onSaid, onClear, onView, onBack, onForward
 function title(view: ViewRef, data?: unknown): string {
   const d = (data && typeof data === "object" ? data : {}) as { name?: unknown; focus_name?: unknown; focus?: unknown };
   const name = typeof d.name === "string" ? d.name : typeof d.focus_name === "string" ? d.focus_name : "";
-  if (view.kind === "graph") return name ? `graph · ${name}` : d.focus === "" ? "graph · estate" : "graph";
+  if (view.kind === "graph") return name ? `estate · ${name}` : d.focus === "" ? "estate" : "estate";
+  if (view.kind === "runbooks") return "runbooks";
+  if (view.kind === "runbook") return name ? `runbook · ${name}` : "runbook";
   if (view.kind === "sources") return "inventory data";
   const named = Object.values(view.arguments).filter((v): v is string => typeof v === "string" && v !== "");
   const of = name || named.join("/");
@@ -136,7 +139,8 @@ const OPENERS: { label: string; kind: string; operation: string; arguments: Reco
   { label: "Trust", kind: "trust", operation: "admin_get_trust", arguments: {}, said: "trust table" },
   { label: "Schema", kind: "schema", operation: "explore_get_schema", arguments: {}, said: "schema" },
   { label: "Work", kind: "work", operation: "review_list_work", arguments: { limit: 1000 }, said: "work list" },   // the whole queue in one read
-  { label: "Graph", kind: "graph", operation: "explore_get_graph", arguments: { entity_id: "" }, said: "graph of the estate" },
+  { label: "Estate", kind: "graph", operation: "explore_get_graph", arguments: { entity_id: "" }, said: "graph of the estate" },
+  { label: "Runbooks", kind: "runbooks", operation: "explore_list_runbooks", arguments: {}, said: "runbooks" },
   { label: "Incidents", kind: "tickets", operation: "incident_list_tickets", arguments: { limit: 200 }, said: "incident tickets" },
 ];
 
@@ -190,6 +194,9 @@ function render(kind: string, data: unknown, act: Act, onView?: OnView, load?: L
     case "incident": return <Incident data={data as IncidentData} load={load} act={act} write={write} onView={onView} />;
     case "replay": return <Replay data={data as ReplayData} act={act} onView={onView} />;
     case "load": return <LoadView data={data as LoadData} act={act} />;
+    case "runbooks": return <Runbooks data={data as RunbooksData} pick={onView ? (id, name) =>
+      onView({ kind: "runbook", operation: "explore_get_runbook", arguments: { trigger_id: id } }, `I opened the runbook for ${name} on the canvas.`) : undefined} />;
+    case "runbook": return <Runbook data={data as RunbookData} open={open} />;
     case "counts": {
       const list = (type: string) => onView?.(
         { kind: "entities", operation: "explore_search_entities", arguments: { query: "", type, limit: 200 } },
