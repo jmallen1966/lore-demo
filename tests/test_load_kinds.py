@@ -152,6 +152,9 @@ def test_result_lesson_and_reference_tools():
     assert (p["type"], p["kind"], p["name"], p["entity_id"]) == ("Contact", "team", "DBA team", "") and [l["id"] for l in out["lookalikes"]] == ["dba"]
     out = run(d, "incident_propose_reference", "ref:3", entity_id="dba")
     assert out["line"]["proposal"]["parts"][0]["entity_id"] == "dba"
+    graph.set_status(SCOPE, "svc", "retired")                       # a service on no entity: new, with the default kind
+    out = run(d, "incident_propose_reference", "ref:0")
+    assert (out["line"]["proposal"]["parts"][0]["type"], out["line"]["proposal"]["parts"][0]["kind"]) == ("Service", "technical")
     out = run(d, "incident_propose_reference", "ref:4")             # a role with no id: new, the lookalike returned
     assert (out["line"]["proposal"]["parts"][0]["type"], out["lookalikes"]) == ("Role", [{"id": "oncall", "type": "Role", "name": "Database on-call", "kind": "", "sources": ["human"]}])
     # a role the action tool already proposed with its step is not proposed a second time by the referenced line

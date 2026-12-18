@@ -26,6 +26,7 @@ from .replays import Reference, Replay, _latest
 ACTION_KINDS = ("Check", "Action", "Call")
 LESSON_KINDS = ("Caveat", "Rule")
 REFERENCE_TYPES = {"Service": "Service", "Measure": "Signal", "Team": "Contact", "Role": "Role"}   # the rest put nothing
+DEFAULT_KIND = {"Signal": "kpi", "Service": "technical", "Contact": "team"}    # a new referenced node's kind when none is given
 TOOL_FOR = {"trigger": "incident_propose_trigger", "Alert": "incident_propose_signal", "Result": "incident_propose_result",
             **{k: "incident_propose_action" for k in ACTION_KINDS}, **{k: "incident_propose_lesson" for k in LESSON_KINDS},
             "open": "incident_propose_lesson", "referenced": "incident_propose_reference"}
@@ -85,7 +86,7 @@ class LessonIn(LineIn):
 class ReferenceIn(LineIn):
     entity_id: str = Field(default="", description="The entity on the graph the name means, by its id, when the tool's lookalikes or a search show it; name and kind then stay blank.")
     name: str = Field(default="", description="For a new node, its name as it goes on the graph; blank takes the replay's name.")
-    kind: str = Field(default="", description="For a new node of a type with kinds: a team is a Contact of kind team; a measure is a Signal of kind kpi, state, change or report; a service's kind is as its sources name it.")
+    kind: str = Field(default="", description="For a new node of a type with kinds: a team is a Contact of kind team; a measure is a Signal of kind kpi, state, change or report, kpi when blank; a service is one of business, offering, technical, platform, infrastructure, network, api, technical when blank.")
     reason: str = Field(min_length=1, description="Why the name becomes this, in a line, for the person deciding it.")
 
 
@@ -356,7 +357,7 @@ def propose_reference(workspace: ObjectStore, graph: GraphStore, schema: Schema)
             else:
                 name = inp.name.strip() or ln.text
                 lookalikes = _lookalikes(graph, scope, name, type)
-                kind = inp.kind.strip() or ("team" if ln.kind == "Team" else "")
+                kind = inp.kind.strip() or DEFAULT_KIND.get(type, "")
                 parts = [Part(part="entity", type=type, kind=kind, name=name)]
                 note = (f"Not on the graph by any id the replay carries; a new {type} is proposed. {len(lookalikes)} named like it are on the graph: "
                         "if one is this thing, propose again with its id." if lookalikes else
