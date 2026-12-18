@@ -1,8 +1,11 @@
 // One incident's replay as the model wrote it and a reviewer decides it: the title and summary, the numbered
 // timeline with each row's kind, what the records leave still open, every name the records use, and the manifest
-// of the records it was written from. Proposed until approved or rejected in the panel. Everything is untrusted
-// text, shown as is.
-import { useState } from "react";
+// of the records it was written from. Proposed until approved or rejected in the panel: Approve and Reject sit in
+// the canvas header beside Clear while the replay is proposed, so the decision is at hand wherever the page is
+// scrolled; Write again stays on the status line. Everything is untrusted text, shown as is.
+import { useContext, useState } from "react";
+import { createPortal } from "react-dom";
+import { CanvasTools } from "../slot";
 
 type Step = { step: string; time: string; kind: string; what: string };
 type Reference = { type: string; name: string; id: string; steps: string };
@@ -18,24 +21,26 @@ export function Replay({ data, act, again }: { data: ReplayData;
   act?: (operation: string, args: Record<string, unknown>, said?: string) => Promise<void>; again?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const slot = useContext(CanvasTools);
   const decide = async (op: string, verb: string) => {
     setBusy(true); setError(null);
     try { await act?.(op, { number: data.number }, `I ${verb} the replay of ${data.number} in the panel.`); }
     catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
+  const decision = act && data.status === "proposed" ? (
+    <span className="action replay-decision">
+      <button type="button" disabled={busy} onClick={() => decide("incident_approve_replay", "approved")}>Approve</button>
+      <button type="button" className="quiet" disabled={busy} onClick={() => decide("incident_reject_replay", "rejected")}>Reject</button>
+    </span>
+  ) : null;
   return (
     <div className="replay">
+      {decision && (slot ? createPortal(decision, slot) : decision)}
       <div className="incident-head">{data.title}</div>
       <div className="card-why replay-status">
         <span className={`incident-tag tag-${data.status}`}>{data.status}</span>
         {" "}written {stamp(data.created)} by {data.model} for {data.created_by}
         {data.decided_by && ` · ${data.status} by ${data.decided_by} ${stamp(data.decided_at)}`}
-        {act && data.status === "proposed" && (
-          <span className="replay-actions">
-            <button type="button" disabled={busy} onClick={() => decide("incident_approve_replay", "approved")}>Approve</button>
-            <button type="button" className="clear" disabled={busy} onClick={() => decide("incident_reject_replay", "rejected")}>Reject</button>
-          </span>
-        )}
         {again && <span className="replay-actions"><button type="button" className="clear" disabled={busy} onClick={again} title="A new replay from the records; this one stays in the history">Write again</button></span>}
       </div>
       {error && <p className="error">{error}</p>}

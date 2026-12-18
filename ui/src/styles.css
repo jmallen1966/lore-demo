@@ -82,6 +82,7 @@ body.dragging { user-select: none; cursor: col-resize; }
 /* the slot a view's controls render into, above the scrolling body: the Mapping and Preview tabs, Approve and load */
 .panel-head .head-tools { flex: 1; display: flex; gap: 12px; align-items: center; margin-left: 18px; font-weight: 500; letter-spacing: 0; }
 .panel-head .head-tools .action button { padding: 5px 12px; font-size: 14px; }
+.replay-decision { display: inline-flex; gap: 8px; }
 .panel-head .fold {
   background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer; font: inherit;
   padding: 2px 8px; border-radius: 6px;
