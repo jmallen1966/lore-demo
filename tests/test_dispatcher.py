@@ -94,7 +94,7 @@ def test_status_lists_an_administrators_onboarding_tools_too():
     assert by["Ingest"] == ["ingest_run_loads", "ingest_list_rejects"]
     assert by["My work"][0] == "review_list_work"           # the proposals' tools join it when pending actions are wired
     assert by["Match"] == ["review_list_candidates", "review_propose_match", "review_get_matches"]
-    assert by["Match decisions"] == ["review_approve_match", "review_reject_match", "review_delete_match", "review_delete_work"]
+    assert by["Match decisions"] == ["review_approve_match", "review_approve_group", "review_reject_match", "review_delete_match", "review_delete_work"]
     assert by["Confirm"] == ["review_update_field", "review_approve_entity", "review_delete_confirmation"]
     assert by["Reset"] == ["admin_delete_mappings", "admin_delete_loads", "admin_delete_graph"]
     assert by["Settings"] == ["admin_get_trust", "admin_update_trust"] and by["Audit"] == ["admin_get_workspace", "admin_list_decisions"]

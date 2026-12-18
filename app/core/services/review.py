@@ -275,7 +275,22 @@ def find_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema, s
                 for i, a_id in enumerate(group):
                     for b_id in group[i + 1:]:
                         keep(type, list(rule.fields), a_id, b_id, entities)
-    return out
+    return unambiguous(out)
+
+
+def unambiguous(found: list[Candidate]) -> list[Candidate]:
+    """A similar pair stands only when it is the one pair between its record and the other side's source (ruling of
+    2026-12-17, after the index paired ITSI's Card Acceptance with ServiceNow's Card Acceptance and its two offerings,
+    and Ledger DB with ledger-db-1 and ledger-db-2): a source holds those as distinct things under distinct ids, and
+    at most one of them is the record, so a near name cannot pick and an exact pair, where there is one, already has.
+    A pair a field rule made is never dropped."""
+    seen: dict[tuple[str, str], int] = {}       # (entity id, a source of the other side) -> pairs between them
+    for c in found:
+        for x, y in ((c.a, c.b), (c.b, c.a)):
+            for source in y.sources:
+                seen[(x.id, source)] = seen.get((x.id, source), 0) + 1
+    return [c for c in found if c.rule != [SIMILAR]
+            or all(seen[(x.id, source)] == 1 for x, y in ((c.a, c.b), (c.b, c.a)) for source in y.sources)]
 
 
 def list_candidates(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None):
@@ -356,6 +371,66 @@ def approve_match(graph: GraphStore, workspace: ObjectStore, schema: Schema, vec
             index_entities(vectors, embedder, schema, scope, [kept] if kept else [])
         return _save(workspace, p.model_copy(update={"status": "approved", "decided_by": ctx.user_id,
                                                      "decided_at": now()}))
+    return run
+
+
+class GroupIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    proposal_ids: list[str] = Field(min_length=1, description="The open proposals that make one thing, as the work list's row names them.")
+
+
+class GroupApproved(BaseModel):
+    kept_id: str
+    kept_name: str
+    merged: list[str]               # the ids that joined the kept entity, in the order they did
+    proposals: list[Proposal]
+
+
+def approve_group(graph: GraphStore, workspace: ObjectStore, schema: Schema, vectors: VectorStore | None = None,
+                  embedder: Embedder | None = None):
+    """A person approves every proposal of one group at once: the records of every source join one entity, the one
+    whose source stands highest in the type's trust order (then the one with more sources, then the lesser id), and
+    each proposal is approved. The proposals must be open and must make one connected thing, or nothing is merged."""
+    def run(ctx: RequestContext, inp: GroupIn) -> GroupApproved:
+        scope = Scope(ctx.client_id, ctx.scope)
+        found = []
+        for pid in dict.fromkeys(inp.proposal_ids):
+            raw = workspace.get(f"matches/{pid}.json")
+            if raw is None:
+                raise OperationError("no_such_proposal", f"No proposal {pid}.")
+            p = Proposal.model_validate_json(raw)
+            if p.status != "proposed":
+                raise OperationError("already_decided", f"Proposal {p.proposal_id} is {p.status}.")
+            found.append(p)
+        ids = sorted({i for p in found for i in (p.a_id, p.b_id)})
+        reach, todo = {ids[0]}, [ids[0]]
+        while todo:
+            x = todo.pop()
+            for p in found:
+                for y in ((p.b_id,) if p.a_id == x else (p.a_id,) if p.b_id == x else ()):
+                    if y not in reach:
+                        reach.add(y)
+                        todo.append(y)
+        if reach != set(ids) or len({p.type for p in found}) != 1:
+            raise OperationError("not_one_group", "The proposals do not make one thing; approve a group as the work list gives it.")
+        entities = graph.get_entities(scope, ids)
+        if len(entities) != len(ids) or any(e.fields.get("status", "active") != "active" for e in entities.values()):
+            raise OperationError("no_such_entity", "An entity of the group is no longer active in the graph.")
+        trust = order(trust_table(workspace), found[0].type)
+        rank = lambda e: (min((trust.index(s) for s in _sources(e) if s in trust), default=len(trust)), -len(_sources(e)), e.id)
+        kept = min(entities.values(), key=rank)
+        merged = []
+        for e in sorted(entities.values(), key=rank):
+            if e.id != kept.id:
+                graph.merge(scope, kept.id, e.id, trust)
+                merged.append(e.id)
+        if vectors is not None and embedder is not None:
+            vectors.delete(scope, merged)
+            now_kept = graph.get_entity(scope, kept.id)
+            index_entities(vectors, embedder, schema, scope, [now_kept] if now_kept else [])
+        at = now()
+        done = [_save(workspace, p.model_copy(update={"status": "approved", "decided_by": ctx.user_id, "decided_at": at})) for p in found]
+        return GroupApproved(kept_id=kept.id, kept_name=str(kept.fields.get("name", "")), merged=merged, proposals=done)
     return run
 
 
@@ -463,6 +538,27 @@ def operations(graph: GraphStore, workspace: ObjectStore, schema: Schema, vector
             errors=pair_errors + (NamedError("no_such_proposal", "No proposal has that id."),
                                   NamedError("already_decided", "The proposal was decided already.")),
             handler=approve_match(graph, workspace, schema, vectors, embedder),
+        ),
+        Operation(
+            name="review_approve_group",
+            version=1,
+            group="Match decisions",
+            loading="deferred",
+            description=("A person approves every proposal of one group at once, as the work list rows them: the "
+                         "records of every source join one entity, the one whose source stands highest in the trust "
+                         "order. Writes the proposals in workspace/matches/ and the graph."),
+            input_model=GroupIn,
+            output_model=GroupApproved,
+            kind="write",
+            risk_tier="direct",
+            audit_event="group_approved",
+            display_hint="work",
+            exposure="panel",
+            errors=(NamedError("no_such_proposal", "No proposal has that id."),
+                    NamedError("already_decided", "A proposal of the group is already decided."),
+                    NamedError("not_one_group", "The proposals do not make one connected thing."),
+                    NamedError("no_such_entity", "An entity of the group is no longer active.")),
+            handler=approve_group(graph, workspace, schema, vectors, embedder),
         ),
         Operation(
             name="review_reject_match",

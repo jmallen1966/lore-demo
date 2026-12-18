@@ -263,3 +263,42 @@ def test_the_findings_and_their_judgements_wait_on_the_list_and_a_turned_down_fi
     with pytest.raises(OperationError) as e:
         d.run(ctx("reviewer"), "review_list_work", {"kind": "conflict"})          # the kind is conflicts, as the findings name it
     assert e.value.code == "invalid_input"
+
+
+def test_the_merges_are_one_row_per_thing_and_one_approval_joins_every_sources_record():
+    d, graph, work = stack()
+    for id, name, source in [("e1", "payments-db", "servicenow"), ("e2", "payments-db (Postgres)", "itsi"), ("e3", "payments-db", "pagerduty"),
+                             ("e4", "ledger-db-1", "servicenow"), ("e5", "Ledger DB", "itsi")]:
+        graph.upsert_entity(SCOPE, id, "Service", {"kind": "technical", "name": name}, source, id, "r1")
+    names = {"e1": "payments-db", "e2": "payments-db (Postgres)", "e3": "payments-db", "e4": "ledger-db-1", "e5": "Ledger DB"}
+    mk = lambda pid, a, b, j: _save(work, Proposal(proposal_id=pid, type="Service", a_id=a, a_name=names[a],
+                                                   a_sources=[a], b_id=b, b_name=names[b], b_sources=[b],
+                                                   rule=["kind", "name"], judgement=j, reason=f"{a} is {b}", judged_by="x", status="proposed",
+                                                   created=f"2026121{pid[-1]}T000000Z"))
+    for pid, a, b, j in [("p1", "e1", "e2", "same"), ("p2", "e2", "e3", "same"), ("p3", "e4", "e5", "different")]:
+        mk(pid, a, b, j)
+    out = d.run(ctx("reviewer"), "review_list_work", {"kind": "merge"})
+    assert out["total"] == 2
+    group, single = out["items"]
+    assert group["item_id"] == "merge:p1+p2" and group["title"] == "Are payments-db and payments-db (Postgres) one service, from e1, e2, e3?"
+    assert group["detail"] == "e1 is e2; e2 is e3" and group["other_id"] == ""
+    assert single["item_id"] == "merge:p3" and single["title"] == "Are ledger-db-1 and Ledger DB the same service?" and single["other_id"] == "e5"
+    # one approval: the records join the entity whose source stands highest in the trust order, and every proposal is approved
+    work.put("trust.json", json.dumps({"Service": ["itsi", "servicenow", "pagerduty"]}).encode())
+    done = d.run(ctx(), "review_approve_group", {"proposal_ids": ["p1", "p2"]})
+    assert (done["kept_id"], done["kept_name"], done["merged"]) == ("e2", "payments-db (Postgres)", ["e1", "e3"])
+    assert [p["status"] for p in done["proposals"]] == ["approved", "approved"]
+    kept = d.run(ctx(), "explore_get_entity", {"entity_id": "e2"})
+    assert sorted(kept["source_keys"]) == ["itsi:e2", "pagerduty:e3", "servicenow:e1"] and graph.get_entity(SCOPE, "e1") is None
+    assert [i["item_id"] for i in d.run(ctx("reviewer"), "review_list_work", {"kind": "merge"})["items"]] == ["merge:p3"]
+    # what is refused: a group that is not one thing, a decided proposal, an agent
+    with pytest.raises(OperationError) as e:
+        d.run(ctx(), "review_approve_group", {"proposal_ids": ["p1"]})
+    assert e.value.code == "already_decided"
+    mk("p4", "e4", "e5", "same")
+    mk("p5", "e2", "e3", "same")       # e3 is gone, so p5 names a merged entity
+    with pytest.raises(OperationError) as e:
+        d.run(ctx(), "review_approve_group", {"proposal_ids": ["p4", "p5"]})
+    assert e.value.code == "not_one_group"
+    with pytest.raises(NotAuthorized):
+        d.run(ctx(agent="assistant"), "review_approve_group", {"proposal_ids": ["p4"]})

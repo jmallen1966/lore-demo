@@ -44,9 +44,11 @@ function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRe
     try { await act("review_delete_work", { item_id: i.item_id }, `I dismissed "${i.title}" from the work list in the panel.`); }
     catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
-  const approve = async () => {                      // a fix: the write it names is made
+  const approve = async () => {                      // a fix: the write it names is made; a merge: every record of the thing joins one
     setBusy(true); setError(null);
-    try { await act("quality_approve_fix", { proposal_id: i.item_id.slice("fix:".length) }, `I approved "${i.title}" on the work list in the panel.`); }
+    const call = i.kind === "fix" ? ["quality_approve_fix", { proposal_id: i.item_id.slice("fix:".length) }] as const
+                                  : ["review_approve_group", { proposal_ids: i.item_id.slice("merge:".length).split("+") }] as const;
+    try { await act(call[0], call[1], `I approved "${i.title}" on the work list in the panel.`); }
     catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
   };
   return (
@@ -59,7 +61,8 @@ function Row({ i, act, onView }: { i: WorkItem; act: Act; onView?: (view: ViewRe
         {error && <div className="error">{error}</div>}
       </div>
       <span className="action">
-        {i.kind === "fix" && <button className="quiet" disabled={busy} onClick={approve} title="make the write the judge proposed">approve</button>}
+        {(i.kind === "fix" || i.kind === "merge") && <button className="quiet" disabled={busy} onClick={approve}
+          title={i.kind === "fix" ? "make the write the judge proposed" : "every source's record joins one entity"}>{i.kind === "merge" ? "merge" : "approve"}</button>}
         <button className="quiet" disabled={busy} onClick={dismiss}
         title={i.kind === "fix" ? "turn the judgement down; the finding comes back for the next pass" : "leave the list until this changes"}>dismiss</button></span>
     </div>

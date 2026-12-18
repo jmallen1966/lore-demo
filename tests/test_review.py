@@ -115,7 +115,7 @@ def test_a_viewer_or_editor_sees_none_of_the_review_tools():
     assert {op.name for op in d.registry.for_roles(("editor",)) if op.name.startswith("review_")} == {      # the pairs, never the judging
         "review_list_work", "review_list_candidates", "review_get_matches"}
     assert {op.name for op in d.registry.for_roles(("reviewer",)) if op.name.startswith("review_")} == {
-        "review_list_candidates", "review_propose_match", "review_get_matches", "review_approve_match",
+        "review_list_candidates", "review_propose_match", "review_get_matches", "review_approve_match", "review_approve_group",
         "review_reject_match", "review_delete_match", "review_list_work", "review_delete_work", "review_update_field", "review_approve_entity",
         "review_delete_confirmation"}
 
@@ -173,3 +173,28 @@ def test_the_vector_index_pairs_names_that_read_alike_and_the_load_and_the_merge
     out = d.run(person(), "admin_delete_graph", {})
     d.run(person(), "review_approve_action", {"action_id": out["pending_action"]})
     assert vectors.count(SCOPE) == 0
+
+
+def test_a_similar_pair_stands_only_when_it_is_the_one_pair_between_its_record_and_the_other_source():
+    """ITSI's Card Acceptance is near ServiceNow's Card Acceptance and its two offerings: the exact pair stands, the
+    near ones go; ITSI's Ledger DB is near two ServiceNow ledger replicas and exact with neither: both go; a near pair
+    that is the only pair between its record and that source stands."""
+    from app.adapters.embed.trigram import TrigramEmbedder
+    from app.adapters.fakes.vector import InMemoryVectorStore
+    from app.core.services.embedding import rebuild
+    from app.core.dispatcher.pending import PendingActions
+    graph, work, vectors, embedder = InMemoryGraphStore(load()), InMemoryObjectStore(), InMemoryVectorStore(), TrigramEmbedder()
+    d = Dispatcher(build_registry(InMemoryObjectStore(read_only=True), work, graph, vectors=vectors, embedder=embedder),
+                   InMemoryAuditSink(), PendingActions(work, graph))
+    rows = [("ca", "Card Acceptance", "business", "itsi"), ("sn-ca", "Card Acceptance", "business", "servicenow"),
+            ("sn-on", "Card Acceptance - Online", "business", "servicenow"), ("sn-in", "Card Acceptance - In-store", "business", "servicenow"),
+            ("ldg", "Ledger DB", "technical", "itsi"), ("l1", "ledger-db-1", "technical", "servicenow"), ("l2", "ledger-db-2", "technical", "servicenow"),
+            ("pg", "payments-db-ro-01", "technical", "itsi"), ("sn-pg", "payments-db-ro-1", "technical", "servicenow")]
+    for id, name, kind, source in rows:
+        graph.upsert_entity(SCOPE, id, "Service", {"kind": kind, "name": name}, source, id, "r1")
+    rebuild(vectors, embedder, load(), graph, SCOPE)
+    found = d.run(assistant(), "review_list_candidates", {})["candidates"]
+    pairs = {(tuple(c["rule"]), tuple(sorted((c["a"]["id"], c["b"]["id"])))) for c in found}
+    assert (("kind", "name"), ("ca", "sn-ca")) in pairs                       # the exact pair stands
+    assert not any(ids & {"sn-on", "sn-in", "l1", "l2", "ldg"} for _, ids in [(r, set(p)) for r, p in pairs])   # the near ones go
+    assert (("similar",), ("pg", "sn-pg")) in pairs                           # the one near pair between its record and the source stands

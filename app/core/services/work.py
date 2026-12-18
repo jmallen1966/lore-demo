@@ -257,6 +257,28 @@ def _tier(fields: dict[str, Any]) -> int:
     return int(t[0]) if t and t[0].isdigit() else 9
 
 
+def merge_groups(proposals: list[Any]) -> list[list[Any]]:
+    """The open proposals as groups: every pair the judge called same that shares an entity with another joins one
+    group, since the person decides one thing, not each pair of its records; a different or unsure judgement is a
+    group of one. Each group is sorted by proposal id, and the groups by their first."""
+    parent: dict[str, str] = {}
+
+    def find(x: str) -> str:
+        while parent.setdefault(x, x) != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for p in proposals:
+        if p.judgement == "same":
+            parent[find(p.a_id)] = find(p.b_id)
+    groups: dict[str, list[Any]] = {}
+    for p in sorted(proposals, key=lambda p: p.proposal_id):
+        key = find(p.a_id) if p.judgement == "same" else f"one:{p.proposal_id}"
+        groups.setdefault(key, []).append(p)
+    return sorted(groups.values(), key=lambda g: g[0].proposal_id)
+
+
 def _fix_title(p: Any) -> str:
     """A fix proposal as a question the person answers, as a merge is."""
     if p.fix == "link":
@@ -283,12 +305,24 @@ def _items(graph: GraphStore, workspace: ObjectStore, schema: Schema, scope: Sco
                               since=a.created_at, tier=0))
     proposals = [p for p in all_proposals(workspace) if p.status == "proposed"]
     confirmed = _confirmations(workspace)
-    by_id = graph.get_entities(scope, [p.a_id for p in proposals] + list(confirmed))
-    for p in proposals:
-        a = by_id.get(p.a_id)
-        items.append(WorkItem(item_id=f"merge:{p.proposal_id}", kind="merge", subject_id=p.a_id, subject_name=p.a_name,
-                              type=p.type, title=f"Are {p.a_name} and {p.b_name} the same {p.type.lower()}?",
-                              detail=p.reason, since=p.created, tier=_tier(a.fields) if a else 9))
+    by_id = graph.get_entities(scope, [p.a_id for p in proposals] + [p.b_id for p in proposals] + list(confirmed))
+    for group in merge_groups(proposals):                            # one row per thing, not per pair (2026-12-17)
+        first = group[0]
+        names, sources = [], []
+        for p in group:
+            for name, srcs in ((p.a_name, p.a_sources), (p.b_name, p.b_sources)):
+                if name not in names:
+                    names.append(name)
+                sources += [x for x in srcs if x not in sources]
+        tier = min((_tier(by_id[i].fields) for p in group for i in (p.a_id, p.b_id) if i in by_id), default=9)
+        if len(group) == 1:
+            title = f"Are {first.a_name} and {first.b_name} the same {first.type.lower()}?"
+        else:
+            title = f"Are {', '.join(names[:-1])} and {names[-1]} one {first.type.lower()}, from {', '.join(sources)}?"
+        items.append(WorkItem(item_id="merge:" + "+".join(p.proposal_id for p in group), kind="merge", subject_id=first.a_id,
+                              subject_name=first.a_name, type=first.type, title=title,
+                              detail="; ".join(dict.fromkeys(p.reason for p in group)), since=min(p.created for p in group),
+                              tier=tier, other_id=first.b_id if len(group) == 1 else ""))
     from .findings import all_fixes, find_findings   # here, not at the top: the findings read this module's conflicts and dismissals
     fixes = [p for p in all_fixes(workspace) if p.status == "proposed"]
     subjects = graph.get_entities(scope, [p.subject_id for p in fixes]) if fixes else {}
