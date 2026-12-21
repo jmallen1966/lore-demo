@@ -27,22 +27,18 @@ Then two readings that are not checks and never fail the text.
 ```
 Text: <kind>, <path>, for <model>
 Intent: <one line>
+Checks passed everywhere: <n, n, n>
 
-Check 1, clear and direct: pass
-Check 2, the why is given: fail
+## <section heading, as in the text>
+Check 2, the why is given
   "<the sentence>"
   The rule has no reason. Positive form: "<a rewrite that carries one>"
-...
-
-Layout: <n> points
-  "<the sentence or block>"
-  <where it would go, and why>
-
-Shorter: <n> cuts, <words now>
+Shorter
   "<the sentence>"
   Says what "<the other sentence>" already says. Cut it.
 
-Commit line: checks 2, 7 changed the text.
+## <next faulted section>
+...
 ```
 
-Nothing before it and nothing after. Quote sentences exactly as written. The commit line names the checks that would change the text if every rewrite were taken.
+Only sections with a finding appear, in the text's order. Under each, the failing checks in order, then layout, then cuts. Quote sentences exactly as written. A text with no section heading is one section. Nothing before the report and nothing after.

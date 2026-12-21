@@ -6,66 +6,74 @@ description: >-
   result, or any other text a model reads. Use it whenever such a text is to be
   written, pasted in, or looked at, even when the request only says "add a tool",
   "describe this argument", "here is the prompt" or "look at this prompt", because
-  every one of those is model-facing text. It agrees the intent with the owner
-  first, proposes a split when it does two jobs, judges it
-  against Anthropic's prompting guidance fetched each run, drafts in the fewest
-  words, has a separate agent given only the text read it for what fails, its
-  layout and its length, and makes changes one at a time with the owner's yes.
+  every one of those is model-facing text. It drafts, agrees the intent with the
+  owner, walks the text with them one section at a time against Anthropic's
+  prompting guidance, sends the agreed text to a separate judge, walks the faulted
+  sections again, and lands it with a commit line.
 ---
 
 # Write prompt
 
-In this file, "you" is the owner: the person who asked for the text and decides every change. The agent reading it is "the skill".
+The agent reading this file is "the skill": it writes, installs or reviews one text a model will read, for "you", the owner, who asked for the text and decides every change.
 
 ## What this skill does
 
-- It works on one text a model will read, written from what you want, installed from words you paste, or reviewed from a file you point it at.
-- Before writing anything, it tells you in plain words what the text will make the model do, and you agree or correct it.
-- If the text is trying to do two things, it proposes splitting it.
-- It judges against Anthropic's prompting guidance, fetched each run, and tells you when the guidance has changed.
-- It writes with as few words as will do the job.
-- A separate agent that did not write the text, and is given only the text, the agreed intent and the guidance, reads it for what fails, its layout and its length.
-- You accept or refuse each change, one at a time, and see the whole text after each. If you only asked for a review, it stops at the report.
+- It works on one text a model will read: a prompt you paste, a file you point it at, or one it drafts from what you want.
+- It drafts, or reads the text you gave, then tells you in bullets what the text will make the model do, and you agree or correct it. If the intent is two jobs, it proposes two texts.
+- You and the skill go through the text top down, one section at a time. You agree the wording, it compares the section with Anthropic's prompting guidance, fetched each run, and proposes changes, and you decide each one.
+- The agreed text goes to a separate agent that did not write it and sees only the text, the intent and the guidance. It reports what fails.
+- Each section the judge faulted goes through the same walk again. Whether to judge again is your call, with the skill's view in a line.
+- It then writes the file and gives you a commit line with the intent, the checks that changed the text and the word count before and after.
 - Anything particular to your project, where the text lives or a rule you chose to depart from the guidance, you give it as input.
 
 ## Inputs
-
-Asked only when the request left one unanswered.
 
 - The text, or what it must make the model do and for whom.
 - Where it lives, as a file path, and what kind of text it is: a system prompt, a job prompt, a tool description, argument descriptions, a note on a result, or another kind in your words.
 - The model that will read it. The guidance is Anthropic's, so for a model outside the Claude family the skill says so and stops.
 - Any rule of yours the text must honor against the guidance, with its reason, so the judge records it as a choice rather than a failure.
 
-## Step 1. Agree the intent
+## Step 1. Refresh the checks, then draft or read
 
-Write back, as bullets, one per line, what the text will make the model do, for whom, in which cases, and what it will not take on. You agree or correct it, and the agreed version goes in the commit message so the next review starts from it. Nothing is drafted before this, because words written to the wrong intent are rework whatever their quality.
+Refresh the checks in `references/guidance.md` and the samples in `references/exemplars.md` from Anthropic's prompting best practices page, named at the top of the guidance file, since the page changes and the checks are Anthropic's only while they match it.
 
-## Step 2. One job
+Read one exemplar of its kind so the draft sounds like a good one, then read the text you gave whole or draft one to the checks, in the fewest words that meet the intent, since every word is read each time the text is used. Count the words.
 
-When the agreed intent has the text serving two readers or two moments, say so and propose two texts, each with its own intent, since one text written for two jobs serves neither well.
+## Step 2. Agree the intent
 
-## Step 3. Refresh the guidance
+Tell you, as bullets, what the text will make the model do, for whom and in which cases. You agree or correct it. If the intent is two jobs, propose two texts, each with its own intent, since a text judged against two intents can fail one by meeting the other. Then bring the draft in line with what you agreed.
 
-Fetch Anthropic's prompting best practices page, named at the top of `references/guidance.md`, and compare it with the checks in that file, reading for a check dropped, added or reversed, not reworded. Unchanged: say so in a line. Changed: show you the page's words beside the check's and ask before the file changes. Fetch failed: say the refresh was skipped and go on. On the same fetch, refresh the sample prompts in `references/exemplars.md`, kept verbatim under the heading each came from so a sample is Anthropic's words and not a paraphrase, and note the date in both files so the next run knows when they were last compared.
+## Step 3. Walk the text
 
-## Step 4. Draft, or read
+Go top down, one section at a time. Show the section and ask whether the wording says what you mean; change it until it does, so the checks are applied to what you mean and not to words about to change. Then compare it with the checks that apply to this kind of text, and for each sentence that falls short show:
 
-A text you gave is read whole and left as it is; every objection waits for the report.
+```
+Check <n>, <its name>
+  As it is: "<the sentence>"
+  As it would be: "<the rewrite>"
+```
 
-A text drafted from intent is written after reading one exemplar of its kind and, when the project has them, two texts of the same kind beside it, so it sounds like its neighbours at the register the guidance asks for. It is written to the checks in `references/guidance.md`, in the fewest words that meet the agreed intent, in plain sentences, each with a verb, one subject per paragraph. Count the words.
+You decide each one. Move on when the section stands.
 
-## Step 5. Judge
+## Step 4. Judge
 
-Start a separate agent with `references/judge-brief.md`, the text in full, the agreed intent, the kind, the model, the checks in `references/guidance.md` and any rule of yours with its reason, and nothing else, so its reading cannot lean on the project or on the writer's defence. The report is written whole to a file beside the text, named `<text>-review-<UTC time>.md`, and you are shown one line per check, pass or fail, with the count of layout points and cuts. In review mode the run ends here unless you ask for the changes.
+Start a separate agent with `references/judge-brief.md`, the agreed text in full, the intent, the kind, the model, the checks in `references/guidance.md` and any rule of yours with its reason, and nothing else, so its reading cannot lean on the project or on the writer's defence. It returns its findings by section. Put each faulted section's findings on that section in the copy you walk in step 5, in this shape:
 
-## Step 6. Remediate
+```
+<section heading>
+[judge: check <n>, <its name>: "<the sentence>". <why, in one line>. Positive form: "<the rewrite>"]
+<the section's text>
+```
 
-Take the report in its order, one item per exchange: failing checks, then layout, then cuts. Show the sentence as it is and as it would be, and wait. After an accepted change, show the whole text again, since you judge the text and not the diff. A refused change is noted in the review file with your reason, so the sentence that stays has its reason beside it.
+Keep the whole report in a file beside the text, named `<the text's file name>-review-<UTC time>.md`, so your decision on each finding outlives the session and the commit can point to it.
 
-## Step 7. Land
+## Step 5. Walk the faulted sections
 
-Before writing the file, read the finished text back to you as in step 1, so you can see it still does what you agreed. Then write the text to its file. Give the commit line in this shape:
+Go through the marked sections top down as in step 3, with the judge's findings beside each. A finding you refuse is noted in the review file with your reason. When the walk is done, say in a line whether the skill would judge again and why; you decide.
+
+## Step 6. Land
+
+Write the text to its file. Give the commit line in this shape:
 
 ```
 <the agreed intent in one sentence>. Checks <n, n> changed the text; <before> to <after> words.
