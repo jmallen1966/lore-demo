@@ -15,7 +15,6 @@ problem is read off it. An AI assistant is the interface; every operation it run
 | [CLAUDE.md](CLAUDE.md) | The rules of the codebase and the commands. |
 | [docs/running.md](docs/running.md) | The three services and the panel, run from this checkout. |
 | [deploy/box/README.md](deploy/box/README.md) | Lore in a box: the two images, FalkorDB and one `lore.env`, as a client runs it. |
-| [docs/prompt-checklist.md](docs/prompt-checklist.md) | What every text a model reads is checked against. |
 
 ## Set up
 

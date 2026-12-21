@@ -1,5 +1,5 @@
 """The words a model reads about a tool: one file per model-facing tool, named by the tool, holding the owner's
-agreed text as it is (docs/prompt-checklist.md), read into the operation's description at import. A panel-only
+agreed text as it is, read into the operation's description at import. A panel-only
 tool has no file here: no model reads its description, so it carries one line of contract in code."""
 from __future__ import annotations
 
