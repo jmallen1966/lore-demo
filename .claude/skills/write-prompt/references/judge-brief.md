@@ -28,6 +28,10 @@ For check 9, capitals, emphasis words and words like "always" and "critical" fai
 
 For check 6, say whether the text is near the length where the order matters; a job prompt's records are counted at run time, so report the threshold rather than a verdict.
 
+## What could go
+
+After the checks, read the text once more for length alone and write one entry headed Shorter. Quote each sentence that says what another sentence already says, each whose rule the code enforces and so needs no words at all, and each that can be said in fewer words with its rule and its reason kept; for the first two say cut it and name the sentence or the mechanism that already covers it, for the third give the shorter form. A reason, an exact value, a role sentence and a sentence the checklist records as a deliberate difference are never proposed for cutting. This entry is a reading of what the text could lose, not a failure, and the owner takes or leaves each cut.
+
 ## What you return
 
-The report in the shape the skill shows, nothing before it and nothing after. One entry per applicable check, in order. Quote sentences exactly as written. End with the commit line naming the checks that would change the text if every suggested rewrite were taken.
+The report in the shape the skill shows, nothing before it and nothing after. One entry per applicable check, in order, then the Shorter entry. Quote sentences exactly as written. End with the commit line naming the checks that would change the text if every suggested rewrite were taken.
