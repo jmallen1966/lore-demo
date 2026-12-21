@@ -20,7 +20,7 @@ The agent reading this file is "the skill": it writes, installs or reviews one t
 
 - It works on one text a model will read: a prompt you paste, a file you point it at, or one it drafts from what you want.
 - It drafts, or reads the text you gave, then tells you in bullets what the text will make the model do, and you agree or correct it. If the intent is two jobs, it proposes two texts.
-- You and the skill go through the text top down, one section at a time. You agree the wording, it compares the section with Anthropic's prompting guidance, fetched each run, and proposes changes, and you decide each one.
+- You and the skill go through the text top down, one section at a time. You agree the wording, it compares the section with Anthropic's prompting guidance, refreshed when it is more than 30 days old, and proposes changes, and you decide each one.
 - The agreed text goes to a separate agent that did not write it and sees only the text, the intent and the guidance. It reports what fails.
 - Each section the judge faulted goes through the same walk again. Whether to judge again is your call, with the skill's view in a line.
 - It then writes the file and gives you a commit line with the intent, the checks that changed the text and the word count before and after.
@@ -35,7 +35,7 @@ The agent reading this file is "the skill": it writes, installs or reviews one t
 
 ## Step 1. Refresh the checks, then draft or read
 
-Refresh the checks in `references/guidance.md` and the samples in `references/exemplars.md` from Anthropic's prompting best practices page, named at the top of the guidance file, since the page changes and the checks are Anthropic's only while they match it.
+When the date at the foot of `references/guidance.md` is more than 30 days old, refresh the checks there and the samples in `references/exemplars.md` from Anthropic's prompting best practices page, named at the top of the guidance file, since the page changes and the checks are Anthropic's only while they match it.
 
 Read one exemplar of its kind so the draft sounds like a good one, then read the text you gave whole or draft one to the checks, in the fewest words that meet the intent, since every word is read each time the text is used. Count the words.
 
