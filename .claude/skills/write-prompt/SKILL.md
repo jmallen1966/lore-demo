@@ -1,129 +1,67 @@
 ---
 name: write-prompt
 description: >-
-  Writes one new text a model will read in this repo and judges it against
-  docs/prompt-checklist.md before it lands: the assistant's system prompt, a job
-  prompt (replay, mapping), a tool's description or its argument descriptions, the
-  assistant's steps on a guide page, a note the loop puts on a tool result, or a
-  group map line. Use it whenever such a text is to be written or a pasted one
-  installed, even when the request only says "add a tool", "describe this
-  argument", "a line for the result", or "here is the prompt", because every one
-  of those produces model-facing text and the repo's rule is that none lands
-  unchecked. It refreshes the checklist against its source page, places the text
-  by the "What goes where" rule, drafts from the owner's intent or installs the
-  owner's words as given, reads the text back as behaviour for the owner to
-  confirm it does what they meant, has an agent that did not write the text judge
-  it check by check and name what could go, and then makes changes one at a time
-  with the owner's yes. It also reviews one text already in the repo when the
-  owner names it; the audit of every text in the repo is a job of its own.
+  Writes, installs or reviews one text a model will read: a system prompt, a job
+  prompt, a tool's description or argument descriptions, a note put on a tool
+  result, or any other text a model reads. Use it whenever such a text is to be
+  written, pasted in, or looked at, even when the request only says "add a tool",
+  "describe this argument", "here is the prompt" or "look at this prompt", because
+  every one of those is model-facing text. It agrees the intent with the owner
+  first, places the text and proposes a split when it does two jobs, judges it
+  against Anthropic's prompting guidance fetched each run, drafts in the fewest
+  words, has a separate agent given only the text read it for what fails, its
+  layout and its length, and makes changes one at a time with the owner's yes.
 ---
 
 # Write prompt
 
-One text per run, from intent, pasted words or a file already in the repo to a judged text ready to land, with the owner deciding every change. The repo's rule (CLAUDE.md, "Conventions") is that every text a model reads is checked against `docs/prompt-checklist.md` before it lands and the commit message names the checks that changed it. This skill is how that happens every time rather than from memory.
+## What this skill does
 
-Prompts are the owner's words. A text the owner pastes is installed as given and critiqued only in the judge's report, never rewritten on the way in. A text drafted from intent is the owner's to accept, change or refuse. Nothing lands on a draft alone.
+- It works on one text a model will read, written from what you want, installed from words you paste, or reviewed from a file you point it at.
+- Before writing anything, it tells you in plain words what the text will make the model do, and you agree or correct it.
+- It puts each sentence where it belongs, and if the text is trying to do two things it proposes splitting it.
+- It judges against Anthropic's prompting guidance, fetched each run, and tells you when the guidance has changed.
+- It writes with as few words as will do the job.
+- A separate agent that did not write the text, and is given only the text, the agreed intent and the guidance, reads it for what fails, its layout and its length.
+- You accept or refuse each change, one at a time, and see the whole text after each. If you only asked for a review, it stops at the report.
+- Anything particular to your project, where the text lives or a rule you chose to depart from the guidance, you give it as input.
+- It does not audit every text in a project, does not repeat rules the code already enforces, and does not edit anything but the one text.
 
 ## Inputs
 
-Ask for what is missing before writing; a guess here costs a round of rework later.
+Asked only when the request left one unanswered.
 
-- **Kind.** One of: system prompt, job prompt, tool description, argument descriptions, guide steps, result note, group map line. The kind decides which checks apply and where the text lives (table below).
-- **Target model.** The model that will read it, from `.env.example`: the assistant runs on `LORE_ASSISTANT_MODEL`, the replay on `LORE_REPLAY_MODEL`, the mapping job on `LORE_MAPPING_MODEL`. The checklist reduces Anthropic's guidance, so it applies to the Claude family. For a model outside it, say the checklist does not cover that model and stop; judging against the wrong page would give a confident report that means nothing.
-- **Source.** One of: the owner's intent, the owner's pasted words, or a text already in the repo to review.
-- **The intent.** What the text has to make the model do, for whom, and in which cases. Asked for with every source, pasted and existing included, because step 4 reads the text back against it; for an existing text the intent is what the owner expects of it today, not what its author meant.
-- **The owner's text.** Pasted words, when the source is a paste.
-- **Where it goes, or is.** The file, or the tool name for a description. For a new tool the description file is named after the tool.
+- The text, or what it must make the model do and for whom.
+- Where it lives, as a file path, and what kind of text it is: a system prompt, a job prompt, a tool description, argument descriptions, a note on a result, or another kind in your words.
+- The model that will read it. The guidance is Anthropic's, so for a model outside the Claude family the skill says so and stops.
+- Any rule of yours the text must honor against the guidance, with its reason, so the judge records it as a choice rather than a failure. Mode, when it is not plain from the request: write, install, or review.
 
-| Kind | Lives in | Checks |
-|---|---|---|
-| System prompt | `app/assistant/prompts/system.md` | all ten |
-| Job prompt | `app/assistant/prompts/<job>.md` | all ten, 6 measured on the eval |
-| Tool description | `app/core/services/descriptions/<tool>.md` | 1, 2, 7, 8, 9 |
-| Argument descriptions | the `description=` of each Field on the tool's arguments model, in its service module under `app/core/services/` | 1, 3 (exact values where few), 7, 9 |
-| Guide steps (the assistant's face) | the job's `steps` in `app/core/guides/__init__.py` | 1, 2, 7, 8 |
-| Result note (`<lore>` tag) | the lines `app/assistant/loop.py` writes into the tag | 1, 2, 7 |
-| Group map line | `GROUPS` in `app/core/registry/roles.py` | 1, 7, 9 |
+## Step 1. Agree the intent
 
-## Step 1. Place the text
+Write back, in plain words, what the text will make the model do, for whom, in which cases, and what it will not take on. From your words when you gave an intent; read out of the text when you gave one, since the text's author and you may want different things. You agree or correct it, and the agreed version goes in the commit message so the next review starts from it. Nothing is drafted before this, because words written to the wrong intent are rework whatever their quality.
 
-Place the text before writing a word. The system prompt is read on every call, so a sentence belongs there only when no tool owns it and the code cannot decide it; a sentence that names a tool goes on that tool, a mechanism goes in the result, a sequence is a guide, and anything the dispatcher enforces is not written at all.
+## Step 2. Place and size
 
-Apply the test to the intent, and to each sentence of a pasted or existing text. When part of it belongs elsewhere, say which sentences and where in a line, and ask whether to split before going on. A text in the wrong place fails before its wording is read, so this comes first.
+Ask of each sentence whether this text is its nearest home. A sentence about one tool belongs on that tool; a fact true only at the moment of a call belongs in that call's result; an order of steps belongs in a guide the model reads when it needs it; a rule the code already enforces is not written. Then ask whether the text does one job, for one reader at one moment. When it does two, propose the split and where each part lives. Say which sentences move and wait; a text in the wrong place or doing two jobs fails before its wording is read.
 
-## Step 2. Refresh the checklist
+## Step 3. Refresh the guidance
 
-The checklist is the judge; the page it cites is where the guidance comes from. Fetch the page named in the first paragraph of `docs/prompt-checklist.md` and compare it to the ten checks, reading for a check the page has dropped, added or reversed, not for rewording.
+Fetch Anthropic's prompting best practices page, named at the top of `references/guidance.md`, and compare it with the checks in that file, reading for a check dropped, added or reversed, not reworded. Unchanged: say so in a line. Changed: show the page's words beside the check's and wait for your yes before the file changes; this run still judges by the file as it stands. Fetch failed: say the refresh was skipped and go on. On the same fetch, refresh the sample prompts in `references/exemplars.md`, kept verbatim under the heading each came from, and note the date in both files.
 
-- **No change.** Say so in a line and go on.
-- **The guidance changed.** Report the difference as a proposed edit to the checklist, with the page's words beside the check's, and wait for the owner's decision. The judgement of this run's text still uses the checklist as it is, so the two decisions stay apart.
-- **The fetch fails.** Say the refresh was skipped and judge against the checklist as it is; nothing in the run depends on the network silently.
+## Step 4. Draft, or read
 
-The checklist's last section records the date it was last checked and the page's heading list, so a run can tell a new difference from one the owner already refused. When that section is missing, propose adding it as part of the refresh. Do not edit the checklist yourself; it is the owner's standard and every change to it goes through them.
+A text you gave is read whole and left as it is; every objection waits for the report.
 
-## Step 3. Build the text
-
-**Pasted words.** Install as given, in the file for the kind. Change nothing, not spelling, not order. Any objection waits for the judge's report, where the owner sees it beside the check it comes from.
-
-**An existing text.** Read it from the file for the kind, whole, and change nothing. The run goes on from here exactly as for a paste: the text is read back, judged and remediated, and lands in the same file.
-
-**From intent.** Read two sibling texts of the same kind first, so the draft sounds like the repo rather than like a generic prompt: for a tool description, two descriptions of tools in the same group; for a job prompt, the other job prompt; for a result note, the notes already in the loop. Then draft one text, writing to the checks for the kind as you go:
-
-- The first sentence says when the tool is the right call, or who the model is, or what the job writes and for whom (checks 1 and 5).
-- Each rule carries its reason in the same sentence, so the model applies it in a case the rule did not foresee (check 2). A rule the code enforces is left out.
-- Instructions say what to do; a prohibition stays only where no positive form exists, and then with its reason (check 7).
-- Requests for action are commands: "propose it", "read it first", "say so in a line" (check 8).
-- Calm prose, no capitals and no emphasis words; they make the model over-use a tool (check 9).
-- For arguments with few values, the exact values are listed (check 3).
-
-Write for the owner's voice, which across this repo is plain sentences, each with a verb, one subject per paragraph, no headings inside a description.
-
-## Step 4. Read it back as behaviour
-
-Before the wording is judged, check that the text does what the owner meant. From the text alone, and in the owner's terms rather than the text's, write what the model will do in each case the intent names, then two further lines: the cases the intent names that the text does not decide, and the behaviour the text produces that the intent did not ask for. Show that and wait; the owner says whether it is the functionality they expect.
-
-A gap in a draft is fixed in the text now, since a report on the wording of a text that does the wrong thing is a report the owner cannot use. A gap in a pasted or existing text is shown and the owner decides whether the words change; they are theirs. The step is repeated after step 7 only when a change there was more than wording.
+A text drafted from intent is written after reading one exemplar of its kind and, when the project has them, two texts of the same kind beside it, so it sounds like its neighbours at the register the guidance asks for. It is written to the checks in `references/guidance.md` and in the fewest words that meet the agreed intent: the first sentence says who the model is, when the tool is the right call, or what the job writes and for whom; each rule carries its reason in the same sentence; instructions say what to do; requests are commands; the prose is calm. Plain sentences, each with a verb, one subject per paragraph. Count the words.
 
 ## Step 5. Judge
 
-The judge is a subagent that did not write the text, so the report is a reading rather than a defence. Start it with the brief in `references/judge-brief.md`, giving it the kind, the target model, the text in full, the path of the checklist and the "Applying it" subset for the kind. It returns the report in the fixed shape below. Read it once for anything that misreads the checklist's recorded differences (a deliberate difference is not a failure), and pass it to the owner otherwise unchanged.
+Start a separate agent with `references/judge-brief.md`, giving it only the text in full, the agreed intent, the kind, the model, the checks in `references/guidance.md` and any rule of yours with its reason. It knows nothing else, so its reading cannot lean on the project or on the writer's defence. It returns one entry per check, then layout, then what could go, then the commit line. The report is written whole to a file beside the text, named `<text>-review-<UTC time>.md`, and you are shown one line per check, pass or fail, with the count of layout points and cuts. In review mode the run ends here unless you ask for the changes.
 
-```
-Text: <kind>, <path or tool name>, for <model>
-Checklist refresh: <unchanged | difference proposed | skipped>
-Placement: <stays | sentences to move, with where>
+## Step 6. Remediate
 
-Check 1, clear and direct: pass
-Check 2, the why is given: fail
-  "<the sentence>"
-  The rule has no reason. Positive form: "<a rewrite that carries one>"
-Check 7, say what to do: pass, with one note
-  "<the sentence>" is a prohibition with its reason; the checklist allows it.
-...
+Take the report in its order, one item per exchange: failing checks, then layout, then cuts. Show the sentence as it is and as it would be, and wait. After an accepted change, show the whole text again, since you judge the text and not the diff. A refused change is noted in the review file with your reason, so the sentence that stays has its reason beside it. A cut never removes a rule's reason, an exact value, the role sentence or a rule of yours; a sentence another place owns moves there. When the changes were more than wording, step 1's read-back is checked once more before landing.
 
-Shorter: <n> cuts proposed
-  "<the sentence>"
-  Says what "<the other sentence>" already says. Cut it.
-  "<the sentence>"
-  Shorter form: "<the same rule and reason in fewer words>"
+## Step 7. Land
 
-Commit line: checks 2, 7 changed the text.
-```
-
-One entry per applicable check, every failing or noted sentence quoted, the suggested rewrite in the positive form. A check the kind does not apply to is not listed. The Shorter entry is not a check and never fails the text: it quotes each sentence that repeats another, restates what the code enforces or can be said in fewer words with its reason kept, and gives the shorter form.
-
-## Step 6. Remediate with the owner
-
-Show the report. Then take the failing checks one at a time: say the check, show the sentence as it is and as it would be, and wait. After each accepted change, show the whole text again, since a change in one sentence shifts the weight of the others and the owner judges the text, not the diff. A change the owner refuses is recorded in the report with their reason, so the sentence that stays has its reason beside it as the checklist asks.
-
-## Step 7. Shorten
-
-Once the checks are settled, take the report's Shorter entry one cut at a time in the same way: the sentence as it is, the cut or the shorter form, wait, then the whole text again. The shortening comes after the checks because a cut is judged against them: a cut never removes a rule's reason, an exact value, the role sentence or a recorded difference, and a sentence another place owns is moved there rather than dropped. The system prompt is read on every call and a tool description on every turn its tool is listed, so a word that carries nothing there costs on every call; a job prompt is read once per job, so its cuts are worth less and a cut that risks the shape the parser reads is left. Read the text once more at the end for anything the judge did not see that two accepted cuts together have made redundant.
-
-When the owner is done, write the final text to its file and give the commit line. The eval gate is the owner's to run and is not part of this skill; `make eval` costs real model calls, so it runs only when they ask.
-
-## What this skill leaves alone
-
-- The repo's texts as a whole. Judging all of them is an audit over thirty-odd files and a job of its own; this skill reviews one named text per run.
-- The dispatcher's rules, roles, tiers and exposure. They are code, and the prompt does not restate them.
-- The threshold of a match rule, a list budget, a tool name. Schema and registry data, not prompt text.
+Write the text to its file. Give the commit line: the agreed intent in a sentence, the checks that changed the text, and the word count before and after. Any evaluation the project runs on its prompts is yours to run, since it costs real model calls.
