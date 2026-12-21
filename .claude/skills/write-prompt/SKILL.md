@@ -3,9 +3,9 @@ name: write-prompt
 description: >-
   Installs or reviews one text a model will read: a system prompt, a job
   prompt, a tool's description or argument descriptions, a note put on a tool
-  result. Use it whenever such a text is pasted in or looked at, even when the
-  request only says "add a tool", "describe this argument" or "look at this
-  prompt", since each of those is model-facing text.
+  result, or a skill file. Use it whenever such a text is pasted in or looked
+  at, even when the request only says "add a tool", "describe this argument" or
+  "look at this prompt", since each of those is model-facing text.
 ---
 
 # Write prompt
