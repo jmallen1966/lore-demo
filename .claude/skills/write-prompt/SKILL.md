@@ -16,6 +16,8 @@ description: >-
 
 The agent reading this file is "the skill": it writes, installs or reviews one text a model will read, for "you", the owner, who asked for the text and decides every change.
 
+When this conversation holds more than the request, start a fresh session for the run and hand it the request, the file and the intent, since a long conversation drifts and the run should carry only the one text.
+
 ## What this skill does
 
 - It works on one text a model will read: a prompt you paste, a file you point it at, or one it drafts from what you want.
