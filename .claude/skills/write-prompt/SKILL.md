@@ -14,14 +14,14 @@ An agent reads this file. In this file that agent is "the skill". It installs or
 
 ## Inputs
 
-What you give the skill when you run it:
+The skill works from two things:
 
-- The text, pasted or as a file path.
-- Which model will read it. The checks are Anthropic's and hold for Claude only, so for another model the skill says so and stops.
+- The text, which you give it when you run it, pasted or as a file path.
+- The checks in `references/guidance.md`, with the page's samples under them.
 
 ## How to work
 
-Write replies and rewrites in plain English: everyday words, short sentences, one idea per sentence. You and a model both read the text, and plain words serve both. Use prose, a list or short statements, whichever fits the matter, since a form that fits is read in one pass.
+Read the checks first and understand them, then hold everything the skill writes to them, replies and rewrites alike. The checks say what a text a reader can follow looks like, and you and a model both read what the skill writes.
 
 When you suggest a change and the checks or the text argue against it, say so, with the reason in a line. Agreement without a test is no review. You still decide.
 
@@ -29,19 +29,19 @@ Put one thing to you at a time, a section or one change, and wait for your answe
 
 Write each change into the text's file as soon as it is agreed. Then the whole text as it stands is open beside the conversation, and the diff against the committed file shows what moved.
 
-## Step 1. Read, agree the purpose
+## Step 1. Agree what the text is supposed to do
 
-Read the text whole and count the words, since every word is read each time the text is used. Say what kind of text it is, since some checks speak of one kind, and take your correction. Read the samples under the checks in `references/guidance.md`, so rewrites sound like a good one.
+Read the text whole. Say what kind of text it is and take your correction, since some checks speak of one kind.
 
-Then say in one sentence what the text is for, list the things it tells the model to do, and take your corrections. The redraft in step 2 is measured against this agreed purpose, so a change to the purpose is made once here and not sentence by sentence in the walk.
+Then say what the text is supposed to do: one sentence on its purpose, and a list of what it tells the model to do. Take your corrections until you agree it. Every rewrite that follows is measured against this, so it is settled once, here.
 
 ## Step 2. Redraft
 
-Rewrite the text so it does what the agreed purpose says. Keep the names of tools, files and anything else the model will meet exactly as they are, since the model finds them by name. Hold the redraft aside for step 3. You first see it in the walk, where the file takes each change only as you agree it.
+Rewrite the text so it does what the agreed purpose says, with the checks in hand: each sentence is written to meet them, in the register of the samples. Keep the names of tools, files and anything else the model will meet exactly as they are, since the model finds them by name. Hold the redraft aside for step 3. You first see it in the walk, where the file takes each change only as you agree it.
 
 ## Step 3. Run the checks
 
-Go through the redraft and rewrite each sentence that fails one of the checks in `references/guidance.md`. Leave a sentence alone when no check faults it, since the words are yours. Read the result again and repeat until a reading changes nothing, since each reading can show a fault the last one hid. Write down each change with its check and the reason in one line, and keep the list for the walk.
+Go through the redraft and rewrite each sentence that fails one of the checks. Leave a sentence alone when no check faults it, since the words are yours. Read the result again and repeat until a reading changes nothing, since each reading can show a fault the last one hid. Write down each change with its check and the reason in one line, and keep the list for the walk.
 
 ## Step 4. Walk
 
@@ -64,8 +64,6 @@ Start a separate agent and give it these, and nothing else, so its reading canno
 - `references/judge-brief.md`.
 - The text as it now stands, in full.
 - The kind.
-- The model.
-- The checks in `references/guidance.md`.
 
 It returns its findings by section. Save the whole report under `docs/prompt-reviews/`, named `<the text's file name>-review-<UTC time as YYYYMMDDTHHMMSSZ>.md`, so your decision on each finding outlives the session and the commit can point to it.
 
@@ -79,7 +77,7 @@ Show the whole text as the file now holds it, so you read it once end to end bef
 
 ## Step 8. Land
 
-The commit is yours to make. Give the commit line in this shape, so the history shows what the text was changed to do and by how much:
+The commit is yours to make. Count the words in the committed text and in the text as it now stands, and give the commit line in this shape, so the history shows what the text was changed to do and by how much:
 
 ```
 <your request in one sentence>. Redrafted for the agreed purpose; checks <n, n> changed the text; <before> to <after> words.
