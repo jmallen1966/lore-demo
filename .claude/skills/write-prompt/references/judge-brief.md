@@ -18,8 +18,6 @@ A check fails when a sentence does not meet it. Then quote the sentence exactly,
 
 A check passes with a note when a sentence breaks it but says why. Then quote the sentence and its reason under the section, headed with the check's number and the word "noted", so the owner sees the departure without a finding against it.
 
-After the checks, read the text once more for two things no check catches. A duplicate: a sentence that says what another already says. Quote it, name the sentence that covers it, and say cut it. A contradiction: two sentences that cannot both be followed. Quote both and say how they clash.
-
 ## What you return
 
 ```
@@ -34,15 +32,9 @@ Check <n>, <its name>
 Check <n>, noted
   "<the sentence>"
   <the reason the sentence gives, in one line>
-Duplicate
-  "<the sentence>"
-  Says what "<the other sentence>" already says. Cut it.
-Contradiction
-  "<the sentence>" and "<the other sentence>"
-  <how they clash, in one line>
 
 ## <next faulted section>
 ...
 ```
 
-Only sections with a finding appear, in the text's order. Under each section come the failing checks in order, then duplicates, then contradictions. A text with no section heading is one section. The report is your whole reply, since it is saved to a file as it stands.
+Only sections with a finding appear, in the text's order. Under each section come the failing checks in order. A text with no section heading is one section. The report is your whole reply, since it is saved to a file as it stands.
