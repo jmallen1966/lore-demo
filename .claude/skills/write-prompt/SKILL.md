@@ -59,6 +59,8 @@ A change can come from the redraft in step 2 rather than from a check. Label it 
 
 ## Step 5. Judge
 
+This step runs when you say so. Ask once the walk is done, since by then you have read every change and can weigh a second reading against its model call. If you decline, go to step 7.
+
 Start a separate agent and give it these, and nothing else, so its reading cannot lean on the project or on the writer's defence:
 
 - `references/judge-brief.md`.
@@ -69,7 +71,7 @@ It returns its findings by section. Save the whole report under `docs/prompt-rev
 
 ## Step 6. Walk the faulted sections
 
-Walk the sections the judge faulted as in step 4, with the judge's line as the why. When you refuse a finding, add a line under it in the review file in this shape: `Refused: <your reason>`. When the walk is done, say in a line whether the skill would judge again and why, so you can decide whether step 5 runs again before the final read.
+This step runs when step 5 did. Walk the sections the judge faulted as in step 4, with the judge's line as the why. When you refuse a finding, add a line under it in the review file in this shape: `Refused: <your reason>`. When the walk is done, say in a line whether the skill would judge again and why, so you can decide whether step 5 runs again before the final read.
 
 ## Step 7. Final read
 
