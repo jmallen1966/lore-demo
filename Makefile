@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 LORE := .venv/bin/lore
 
-.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app eval eval-gate ui ui-dev assistant-serve mcp-serve api-serve slack-serve box-build box-up box-down box-reset box-config
+.PHONY: test-lake upload-lake setup lint test serve web ping setup-app lint-app test-app eval eval-gate ui ui-dev assistant-serve mcp-serve api-serve slack-serve vm-install box-build box-up box-down box-reset box-config
 
 setup:
 	test -d .venv || python3 -m venv .venv
@@ -37,6 +37,11 @@ api-serve:           # the HTTP API for the UI, on 127.0.0.1:8030; the panel rea
 
 slack-serve:         # Lore in Slack: Socket Mode out to Slack, questions forwarded to the conversation service (LORE_ASSISTANT_URL)
 	$(PY) -m app.channels.slack
+
+vm-install:          # the five processes as systemd units on this VM, started on boot (deploy/vm); rerun after editing a unit
+	sudo cp deploy/vm/lore-app-*.service deploy/vm/lore-app.target /etc/systemd/system/
+	sudo systemctl daemon-reload
+	sudo systemctl enable lore-app.target lore-app-mcp lore-app-api lore-app-assistant lore-app-slack lore-app-ui
 
 ui:
 	cd ui && npm install --no-audit --no-fund && npm run build

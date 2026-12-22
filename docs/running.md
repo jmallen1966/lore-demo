@@ -14,9 +14,10 @@ from `lore.toml.example` and named by `LORE_SETTINGS`; unset, the defaults apply
 | Panel | `make ui-dev` | 127.0.0.1:5173, proxies to the API and the assistant |
 | Lore in Slack | `make slack-serve` | no port: connects out to Slack, asks the conversation service, writes channel records to the lake |
 
-Run in the background with pid files in `logs/{mcp,api,assistant,ui-dev}.pid`. The assistant runs as
-`uvicorn app.assistant.service:app`, so `pkill -f app.assistant` misses it: stop it by its pid file or
-`pkill -f "uvicorn app.assistant.service"`.
+On the VM the five run as systemd units that start on boot, `lore-app.target`, installed by `make vm-install`
+from `deploy/vm/`; `sudo systemctl restart lore-app-assistant` restarts one, `lore-app.target` all. Their output
+goes to `logs/<name>.log`. Run by hand instead, in the background, with pid files in `logs/<name>.pid`; the
+assistant runs as `uvicorn app.assistant.service:app`, so `pkill -f app.assistant` misses it.
 
 Restart after a Python change; Vite serves panel changes live. The assistant reads `app/assistant/prompts/system.md`
 and the tool list at start, and the MCP server reads the schema at start, so a prompt, tool or schema change needs
