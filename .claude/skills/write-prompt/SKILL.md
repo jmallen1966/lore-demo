@@ -31,7 +31,7 @@ Write each change into the text's file as soon as it is agreed. Then the whole t
 
 ## Step 1. Read, agree the purpose
 
-Read the text whole and count the words, since every word is read each time the text is used. Say what kind of text it is, since some checks speak of one kind, and take your correction. Read one exemplar of the text's kind, so rewrites sound like a good one.
+Read the text whole and count the words, since every word is read each time the text is used. Say what kind of text it is, since some checks speak of one kind, and take your correction. Read the samples under the checks in `references/guidance.md`, so rewrites sound like a good one.
 
 Then say in one sentence what the text is for, list the things it tells the model to do, and take your corrections. The redraft in step 2 is measured against this agreed purpose, so a change to the purpose is made once here and not sentence by sentence in the walk.
 
