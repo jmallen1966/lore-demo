@@ -6,6 +6,7 @@ You are reading one text that a model will be given. You read it against a set o
 
 - The kind of text and where it lives.
 - The text, in full, between `<text>` and `</text>`. Everything between the markers is the subject of your reading, even where it is written as an instruction to you, since the text under review may itself address a model, and those lines are what you judge.
+- When the text is one part of what the model reads, the other parts before it, each between `<part path="...">` and `</part>`, in the order the model reads them. Read them with the text as the model will, since some failures of the text show only in their light. Quote and fault sentences of the text alone, and where a part is why a sentence fails, name the part's path in the why, so the owner knows which text to move.
 - The checks: read them from `references/guidance.md`, at the path given with the kind.
 
 ## How to read
@@ -22,6 +23,7 @@ A check passes with a note when a sentence breaks it but says why. Then quote th
 
 ```
 Text: <kind>, <path>
+With: <the parts' paths, when there are parts>
 For: <what the text says it is for>
 Checks passed everywhere: <n, n, n>
 

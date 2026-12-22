@@ -14,10 +14,11 @@ An agent reads this file. In this file that agent is "the skill". It installs or
 
 ## Inputs
 
-The skill works from two things:
+The skill works from these:
 
 - The text, which you give it when you run it, pasted or as a file path.
 - The checks in `references/guidance.md`, each with the samples that illustrate it.
+- When the text is one part of what the model reads, the other parts, as file paths in the order the model reads them. The skill reads them beside the text and changes nothing in them, since each part is reviewed in its own run.
 
 ## How to work
 
@@ -31,17 +32,17 @@ Write each change into the text's file as soon as it is agreed. A pasted text ha
 
 ## Step 1. Agree what the text is supposed to do
 
-Read the text whole. Say what kind of text it is and take your correction, since some checks speak of one kind.
+Read the text whole, and the other parts with it. Say what kind of text it is and take your correction, since some checks speak of one kind.
 
-Then say what the text is supposed to do: one sentence on its purpose, and a list of what it tells the model to do. Take your corrections until you agree it. Every rewrite that follows is measured against this, so it is settled once, here.
+Then say what the text is supposed to do: one sentence on its purpose, and a list of what it tells the model to do. Where there are other parts, the list holds what the text adds to them, since the model reads the parts too. Take your corrections until you agree it. Every rewrite that follows is measured against this, so it is settled once, here.
 
 ## Step 2. Redraft
 
-Rewrite the text so it does what the agreed purpose says, with the checks in hand: each sentence is written to meet them, in the register of the samples. Keep the names of tools, files and anything else the model will meet exactly as they are, since the model finds them by name. Hold the redraft aside for step 3. You first see it in the walk, so you never read a rewrite without the check or purpose item that drove it.
+Rewrite the text so it does what the agreed purpose says, with the checks in hand: each sentence is written to meet them, in the register of the samples. Keep the names of tools, files and anything else the model will meet exactly as they are, since the model finds them by name. Read each sentence against the other parts as well, since the model reads them as one text: where a part already says it, or says otherwise, the change shows in the walk with the part named, so you decide which text moves. Hold the redraft aside for step 3. You first see it in the walk, so you never read a rewrite without the check or purpose item that drove it.
 
 ## Step 3. Run the checks
 
-Go through the redraft and rewrite each sentence that fails one of the checks. Leave a sentence alone when no check faults it, since every change shown in the walk must carry a check or a purpose item as its reason. Read the result again and repeat until a reading changes nothing, since each reading can show a fault the last one hid. Write down each change with its check and the reason in one line, and keep the list for the walk.
+Go through the redraft, with the other parts beside it, and rewrite each sentence that fails one of the checks. Leave a sentence alone when no check faults it, since every change shown in the walk must carry a check or a purpose item as its reason. Read the result again and repeat until a reading changes nothing, since each reading can show a fault the last one hid. Write down each change with its check and the reason in one line, and keep the list for the walk.
 
 ## Step 4. Walk
 
@@ -62,7 +63,7 @@ A change can come from the redraft in step 2 rather than from a check. Label it 
 Start a separate agent and give it these, and nothing else, so its reading cannot lean on the project or on the writer's defence:
 
 - `references/judge-brief.md`.
-- The text as it now stands, in full.
+- The text as it now stands, in full, and before it the other parts in the model's order, each marked as the brief says, so the judge reads what the model reads and faults only the text.
 - The kind.
 
 It returns its findings by section. Save the whole report under `docs/prompt-reviews/`, named `<the text's file name>-review-<UTC time as YYYYMMDDTHHMMSSZ>.md`, so your decision on each finding outlives the session and the commit can point to it.
@@ -77,7 +78,7 @@ Show the whole text as the file now holds it, so you read it once end to end bef
 
 ## Step 8. Land
 
-The commit is yours to make. Count the words in the committed text and in the text as it now stands, and give the commit line in this shape, so the history shows what the text was changed to do and by how much:
+The commit is yours to make. Count the words in the committed text and in the text as it now stands, the other parts left out since the skill did not touch them, and give the commit line in this shape, so the history shows what the text was changed to do and by how much:
 
 ```
 <your request in one sentence>. Redrafted for the agreed purpose; checks <n, n> changed the text; <before> to <after> words.
