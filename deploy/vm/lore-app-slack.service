@@ -1,0 +1,21 @@
+# Lore in Slack: Socket Mode out to Slack, questions to the assistant, channels to the lake. One of the five units of lore-app.target: the app's development stack on this VM, run from the checkout
+# at /home/azureuser/lore-demo with its .env, started on boot once Docker (the stores) is up. Installed by
+# `make vm-install`. Output goes to the checkout's logs/slack.log, where the hand-started processes wrote.
+[Unit]
+Description=Lore slack
+PartOf=lore-app.target
+After=network-online.target docker.service lore-app-assistant.service
+Wants=network-online.target
+
+[Service]
+User=azureuser
+WorkingDirectory=/home/azureuser/lore-demo
+EnvironmentFile=/home/azureuser/lore-demo/.env
+ExecStart=/home/azureuser/lore-demo/.venv/bin/python -m app.channels.slack
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/home/azureuser/lore-demo/logs/slack.log
+StandardError=append:/home/azureuser/lore-demo/logs/slack.log
+
+[Install]
+WantedBy=lore-app.target

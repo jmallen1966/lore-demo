@@ -1,0 +1,9 @@
+# The app's development stack on this VM as one unit: start, stop or restart all five together with
+# `systemctl start|stop|restart lore-app.target`, or one with its own name (lore-app-mcp, -api, -assistant, -slack,
+# -ui). Enabled at boot by `make vm-install`. The stores are Docker containers with their own restart policy.
+[Unit]
+Description=Lore app stack (MCP server, API, assistant, Slack, panel)
+Wants=lore-app-mcp.service lore-app-api.service lore-app-assistant.service lore-app-slack.service lore-app-ui.service
+
+[Install]
+WantedBy=multi-user.target

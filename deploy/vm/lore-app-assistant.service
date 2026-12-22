@@ -1,0 +1,21 @@
+# The conversation service, 127.0.0.1:8010. One of the five units of lore-app.target: the app's development stack on this VM, run from the checkout
+# at /home/azureuser/lore-demo with its .env, started on boot once Docker (the stores) is up. Installed by
+# `make vm-install`. Output goes to the checkout's logs/assistant.log, where the hand-started processes wrote.
+[Unit]
+Description=Lore assistant
+PartOf=lore-app.target
+After=network-online.target docker.service lore-app-mcp.service lore-app-api.service
+Wants=network-online.target
+
+[Service]
+User=azureuser
+WorkingDirectory=/home/azureuser/lore-demo
+EnvironmentFile=/home/azureuser/lore-demo/.env
+ExecStart=/home/azureuser/lore-demo/.venv/bin/python -m uvicorn app.assistant.service:app --host 127.0.0.1 --port 8010
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/home/azureuser/lore-demo/logs/assistant.log
+StandardError=append:/home/azureuser/lore-demo/logs/assistant.log
+
+[Install]
+WantedBy=lore-app.target

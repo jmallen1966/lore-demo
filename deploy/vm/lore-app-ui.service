@@ -1,0 +1,21 @@
+# The panel's Vite dev server, 127.0.0.1:5173. One of the five units of lore-app.target: the app's development stack on this VM, run from the checkout
+# at /home/azureuser/lore-demo with its .env, started on boot once Docker (the stores) is up. Installed by
+# `make vm-install`. Output goes to the checkout's logs/ui.log, where the hand-started processes wrote.
+[Unit]
+Description=Lore ui
+PartOf=lore-app.target
+After=network-online.target docker.service lore-app-assistant.service
+Wants=network-online.target
+
+[Service]
+User=azureuser
+WorkingDirectory=/home/azureuser/lore-demo/ui
+EnvironmentFile=/home/azureuser/lore-demo/.env
+ExecStart=/usr/bin/npm run dev
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/home/azureuser/lore-demo/logs/ui.log
+StandardError=append:/home/azureuser/lore-demo/logs/ui.log
+
+[Install]
+WantedBy=lore-app.target
