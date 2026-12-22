@@ -65,11 +65,9 @@ Start a separate agent and give it these, and nothing else, so its reading canno
 
 - `references/judge-brief.md`.
 - The text as it now stands, in full.
-- The agreed purpose.
 - The kind.
 - The model.
 - The checks in `references/guidance.md`.
-- The changes you refused in the walk, with your reasons.
 
 It returns its findings by section. Save the whole report in a file beside the text, named `<the text's file name>-review-<UTC time as YYYYMMDDTHHMMSSZ>.md`, so your decision on each finding outlives the session and the commit can point to it.
 
