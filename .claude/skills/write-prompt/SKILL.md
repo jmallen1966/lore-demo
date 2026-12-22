@@ -29,11 +29,9 @@ Put one thing to you at a time, a section or one change, and wait for your answe
 
 Write each change into the text's file as soon as it is agreed. Then the whole text as it stands is open beside the conversation, and the diff against the committed file shows what moved.
 
-## Step 1. Refresh the checks, read, agree the purpose
+## Step 1. Read, agree the purpose
 
-Look at the date at the foot of `references/guidance.md`. When it is more than 30 days old, refresh the checks there and the samples in `references/exemplars.md` from Anthropic's prompting best practices page, named at the top of the guidance file, and set the date at the foot to today, so the next run knows the checks are current. The page changes, and the checks are Anthropic's only while they match it.
-
-Read the text whole and count the words, since every word is read each time the text is used. Say what kind of text it is, since the kind sets which checks apply, and take your correction. Read one exemplar of the text's kind, so rewrites sound like a good one.
+Read the text whole and count the words, since every word is read each time the text is used. Say what kind of text it is, since some checks speak of one kind, and take your correction. Read one exemplar of the text's kind, so rewrites sound like a good one.
 
 Then say in one sentence what the text is for, list the things it tells the model to do, and take your corrections. The redraft in step 2 is measured against this agreed purpose, so a change to the purpose is made once here and not sentence by sentence in the walk.
 
@@ -43,7 +41,7 @@ Rewrite the text so it does what the agreed purpose says. Keep the names of tool
 
 ## Step 3. Run the checks
 
-Go through the redraft and rewrite each sentence that fails one of the checks in `references/guidance.md` for its kind. Leave a sentence alone when no check faults it, since the words are yours. Read the result again and repeat until a reading changes nothing, since each reading can show a fault the last one hid. Write down each change with its check and the reason in one line, and keep the list for the walk.
+Go through the redraft and rewrite each sentence that fails one of the checks in `references/guidance.md`. Leave a sentence alone when no check faults it, since the words are yours. Read the result again and repeat until a reading changes nothing, since each reading can show a fault the last one hid. Write down each change with its check and the reason in one line, and keep the list for the walk.
 
 ## Step 4. Walk
 
@@ -69,7 +67,7 @@ Start a separate agent and give it these, and nothing else, so its reading canno
 - The model.
 - The checks in `references/guidance.md`.
 
-It returns its findings by section. Save the whole report in a file beside the text, named `<the text's file name>-review-<UTC time as YYYYMMDDTHHMMSSZ>.md`, so your decision on each finding outlives the session and the commit can point to it.
+It returns its findings by section. Save the whole report under `docs/prompt-reviews/`, named `<the text's file name>-review-<UTC time as YYYYMMDDTHHMMSSZ>.md`, so your decision on each finding outlives the session and the commit can point to it.
 
 ## Step 6. Walk the faulted sections
 
